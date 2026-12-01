@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { assessMethodLabResearchAssurance } from './researchAssurance';
 import type { MethodLabResearchObject } from './researchObjects';
+import { renderResearchEditorialPassportHtml, SFI_RESEARCH_EDITORIAL_CONTRACT, SFI_RESEARCH_EDITORIAL_FILE } from './researchPassportPreview';
 
 function canonical(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(canonical);
@@ -28,16 +29,18 @@ function object(overrides: Partial<MethodLabResearchObject> = {}): MethodLabRese
   };
 }
 function pkg(o: MethodLabResearchObject) {
+  const editorial = o.editorialContract === SFI_RESEARCH_EDITORIAL_CONTRACT;
   const manifest = {
-    schema: 'SFI-METHOD-LAB-RESEARCH-PACKAGE-1.0',
+    schema: editorial ? 'SFI-METHOD-LAB-RESEARCH-PACKAGE-1.1' : 'SFI-METHOD-LAB-RESEARCH-PACKAGE-1.0',
+    ...(editorial ? {editorialContract: SFI_RESEARCH_EDITORIAL_CONTRACT} : {}),
     generatedAt: o.updatedAt,
     sourceOfTruth: 'METHOD_LAB_EVENT_LEDGER',
     promotionRequired: true,
     rawDataIncluded: false,
     object: { objectId: o.objectId, version: o.version },
   };
-  const files = ['README.md','FINDINGS.md','PUBLIC_TRACE.md','METRICS.json','PROVENANCE.md','THREATS_TO_VALIDITY.md','manifest.json']
-    .map(path => ({ path, content: path === 'manifest.json' ? JSON.stringify(manifest, null, 2) : 'Test public derivative: '+path }))
+  const files = ['README.md','FINDINGS.md','PUBLIC_TRACE.md','METRICS.json','PROVENANCE.md','THREATS_TO_VALIDITY.md',...(editorial ? [SFI_RESEARCH_EDITORIAL_FILE] : []),'manifest.json']
+    .map(path => ({ path, content: path === 'manifest.json' ? JSON.stringify(manifest, null, 2) : path === SFI_RESEARCH_EDITORIAL_FILE ? renderResearchEditorialPassportHtml(o) : 'Test public derivative: '+path }))
     .map(file => ({ ...file, sha256: hash(file.content) }));
   return { objectId: o.objectId, version: o.version,
     packageHash: hash(files.map(f => ({ path: f.path, sha256: f.sha256 }))), files, manifest };
@@ -121,4 +124,40 @@ test('no source or private raw data flows through the assurance output', () => {
   const output=JSON.stringify(assessMethodLabResearchAssurance(o,pkg(o)));
   assert.ok(!output.includes('private:do-not-export'));
   assert.ok(!output.includes('private-not-for-output'));
+});
+
+test('new editorial package is deterministic, escaped, and bounded by public evidence', () => {
+  const o=object({editorialContract:SFI_RESEARCH_EDITORIAL_CONTRACT,
+    title:'PRIVATE TITLE',summary:'PRIVATE SUMMARY',publicTitle:'Public <script>alert(1)</script>',
+    publicFindings:[{id:'F1',title:'Bounded claim',state:'DERIVED',summary:'Reconstructed',evidenceRefs:['PRIVATE-REFERENCE']}],
+    publicMetrics:{notAssessed:null,zero:0}, returnState:'PENDING'});
+  const p=pkg(o), r=assessMethodLabResearchAssurance(o,p);
+  assert.equal(r.eligibleForGovernedReview,true);
+  assert.equal(p.files.length,8);
+  assert.equal(p.packageHash,pkg(o).packageHash);
+  const html=p.files.find(f=>f.path===SFI_RESEARCH_EDITORIAL_FILE)!.content;
+  assert.ok(html.includes('&lt;script&gt;'));
+  assert.ok(!html.includes('<script>'));
+  assert.ok(!html.includes('PRIVATE TITLE'));
+  assert.ok(!html.includes('PRIVATE SUMMARY'));
+  assert.ok(!html.includes('PRIVATE-REFERENCE'));
+  assert.ok(html.includes('NOT REPRESENTED'));
+  assert.ok(html.includes('PENDING'));
+  assert.ok(html.includes('<td>0</td>'));
+  assert.ok(html.includes('<td>NOT REPRESENTED</td>'));
+});
+test('new editorial policy rejects missing finding linkage and rehashed substituted passport', () => {
+  const o=object({editorialContract:SFI_RESEARCH_EDITORIAL_CONTRACT});
+  const p=pkg(o);
+  assert.ok(assessMethodLabResearchAssurance(o,p).failed.includes('P1_CLAIM_LEVEL_LINKAGE'));
+  const f=p.files.find(x=>x.path===SFI_RESEARCH_EDITORIAL_FILE)!;
+  f.content='Unrelated document'; f.sha256=hash(f.content);
+  p.packageHash=hash(p.files.map(x=>({path:x.path,sha256:x.sha256})));
+  assert.ok(assessMethodLabResearchAssurance(o,p).failed.includes('P1_EDITORIAL_PASSPORT'));
+});
+test('legacy package remains seven files and does not acquire new editorial assertions', () => {
+  const o=object(), p=pkg(o);
+  assert.equal(p.files.length,7);
+  assert.equal(p.manifest.schema,'SFI-METHOD-LAB-RESEARCH-PACKAGE-1.0');
+  assert.ok(!assessMethodLabResearchAssurance(o,p).checks.some(c=>c.code==='P1_EDITORIAL_PASSPORT'));
 });
