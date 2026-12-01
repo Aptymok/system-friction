@@ -220,6 +220,13 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, error: 'research_publication_snapshot_mismatch',
         currentVersion: object.version, currentPackageHash: publicationPackage.packageHash }, { status: 409 });
     }
+    if (object.editorialContract !== SFI_RESEARCH_EDITORIAL_CONTRACT) {
+      return NextResponse.json({ ok: false, error: 'research_editorial_contract_required', next: 'Register a new explicitly public-safe research version; historical packages are not rewritten.' }, { status: 409 });
+    }
+    const assurance = assessMethodLabResearchAssurance(object, publicationPackage);
+    if (!assurance.eligibleForGovernedReview) {
+      return NextResponse.json({ ok: false, error: 'research_editorial_assurance_failed', failed: assurance.failed, packageHash: publicationPackage.packageHash }, { status: 409 });
+    }
     const proposal = await createActionProposal({
       proposalType: 'research_hub_promotion',
       actorId: cred.subjectId,
