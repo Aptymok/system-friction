@@ -86,6 +86,9 @@ export async function GET(request: Request, context: RouteContext) {
     const projection = await readOperationalRealityChain(caseId, user.id);
     return NextResponse.json({
       ok: true, ...base,
+      caseRecord: { ...projection.caseRecord, projectId: base.caseRecord.projectId },
+      objects: projection.objects,
+      readiness: projection.readiness,
       realityChain: projection.realityChain,
       inactivity: projection.inactivity,
       temporalProvenance: projection.temporalProvenance,
