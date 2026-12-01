@@ -3,6 +3,7 @@ import 'server-only';
 import { appendEpistemicEvent } from '@/lib/events/eventStore';
 import { recordValue, sha256 } from '@/lib/operational/common';
 import { createServiceSupabaseClient } from '@/runtime/supabase/server';
+import { renderResearchEditorialPassportHtml, SFI_RESEARCH_EDITORIAL_CONTRACT, SFI_RESEARCH_EDITORIAL_FILE } from './researchPassportPreview';
 
 export const METHOD_LAB_RESEARCH_METADATA_KIND = 'METHOD_LAB_RESEARCH_OBJECT';
 
@@ -58,6 +59,7 @@ export type MethodLabResearchObject = {
   version: string;
   source: 'METHOD_LAB' | 'HUB_BOOTSTRAP' | 'EXTERNAL_AGENT';
   updatedAt: string | null;
+  editorialContract?: typeof SFI_RESEARCH_EDITORIAL_CONTRACT;
 };
 
 export type MethodLabResearchState = {
@@ -187,6 +189,7 @@ export function normalizeMethodLabResearchObject(value: unknown, fallback?: Meth
     version: text(row.version) || fallback?.version || '0.1.0',
     source: ['METHOD_LAB', 'HUB_BOOTSTRAP', 'EXTERNAL_AGENT'].includes(source) ? source as MethodLabResearchObject['source'] : fallback?.source ?? 'METHOD_LAB',
     updatedAt: text(row.updatedAt) || fallback?.updatedAt || null,
+    ...(row.editorialContract === SFI_RESEARCH_EDITORIAL_CONTRACT || fallback?.editorialContract === SFI_RESEARCH_EDITORIAL_CONTRACT ? { editorialContract: SFI_RESEARCH_EDITORIAL_CONTRACT } : {}),
   };
 }
 
@@ -227,7 +230,9 @@ export async function readMethodLabResearchState(limit = 500): Promise<MethodLab
 }
 
 export async function persistMethodLabResearchObject(input: { object: MethodLabResearchObject; actorId: string; refs?: string[] }) {
-  const normalized = normalizeMethodLabResearchObject({ ...input.object, source: 'METHOD_LAB', updatedAt: new Date().toISOString() });
+  const normalized = normalizeMethodLabResearchObject({ ...input.object,
+    ...(['PRIVATE', 'WORKING', 'PUBLIC_DERIVATIVE_READY'].includes(input.object.publicationState) ? { editorialContract: SFI_RESEARCH_EDITORIAL_CONTRACT } : {}),
+    source: 'METHOD_LAB', updatedAt: new Date().toISOString() });
   if (!normalized) return { ok: false as const, error: 'invalid_research_object' };
   const lineage = [...new Set([...(input.refs ?? []), ...normalized.evidenceRefs, ...normalized.lineage])];
   return appendEpistemicEvent({
@@ -282,8 +287,11 @@ export function methodLabResearchHubTarget(object: MethodLabResearchObject) {
 
 export function buildMethodLabPublicationPackage(object: MethodLabResearchObject) {
   const publicObject = safePublicObject(object);
+  // Legacy snapshots retain the exact original package. New versioned writes opt in through the existing writers.
+  const editorial = object.editorialContract === SFI_RESEARCH_EDITORIAL_CONTRACT;
   const manifest = {
-    schema: 'SFI-METHOD-LAB-RESEARCH-PACKAGE-1.0',
+    schema: editorial ? 'SFI-METHOD-LAB-RESEARCH-PACKAGE-1.1' : 'SFI-METHOD-LAB-RESEARCH-PACKAGE-1.0',
+    ...(editorial ? { editorialContract: SFI_RESEARCH_EDITORIAL_CONTRACT } : {}),
     generatedAt: object.updatedAt ?? `OBJECT_VERSION:${object.version}`,
     sourceOfTruth: 'METHOD_LAB_EVENT_LEDGER',
     promotionRequired: true,
@@ -306,6 +314,7 @@ export function buildMethodLabPublicationPackage(object: MethodLabResearchObject
     { path: 'METRICS.json', content: JSON.stringify(object.publicMetrics, null, 2) },
     { path: 'PROVENANCE.md', content: `# Provenance — ${object.objectId}\n\n${publicObject.lineage.map((item, index) => `${index + 1}. ${item}`).join('\n') || 'No lineage registered.'}\n\nEvidence references retained by Method Lab: ${object.evidenceRefs.length}. Raw restricted records are not exported.` },
     { path: 'THREATS_TO_VALIDITY.md', content: `# Threats to validity — ${object.objectId}\n\n${object.publicLimitations.map((item) => `- ${item}`).join('\n') || '- No public limitations supplied; release requires review.'}` },
+    ...(editorial ? [{ path: SFI_RESEARCH_EDITORIAL_FILE, content: renderResearchEditorialPassportHtml(object) }] : []),
     { path: 'manifest.json', content: JSON.stringify(manifest, null, 2) },
   ].map((file) => ({ ...file, sha256: sha256(file.content) }));
   const packageHash = sha256(files.map((file) => ({ path: file.path, sha256: file.sha256 })));
