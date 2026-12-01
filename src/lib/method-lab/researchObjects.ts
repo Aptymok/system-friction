@@ -162,11 +162,13 @@ export function normalizeMethodLabResearchObject(value: unknown, fallback?: Meth
   const returnState = text(row.returnState);
   const publicationState = text(row.publicationState);
   const source = text(row.source);
+  const editorial = row.editorialContract === SFI_RESEARCH_EDITORIAL_CONTRACT || fallback?.editorialContract === SFI_RESEARCH_EDITORIAL_CONTRACT;
+  const publicFallback = !editorial || fallback?.editorialContract === SFI_RESEARCH_EDITORIAL_CONTRACT ? fallback : undefined;
   return {
     objectId,
     objectClass: ['AUDIT', 'RESEARCH', 'SPECIFICATION', 'DERIVATIVE', 'CASE'].includes(objectClass) ? objectClass as MethodLabResearchObjectClass : fallback?.objectClass ?? 'CASE',
     title: text(row.title) || fallback?.title || objectId,
-    publicTitle: text(row.publicTitle) || fallback?.publicTitle || text(row.title) || objectId,
+    publicTitle: editorial ? text(row.publicTitle) || publicFallback?.publicTitle || 'Public title not supplied' : text(row.publicTitle) || fallback?.publicTitle || text(row.title) || objectId,
     objective: text(row.objective) || fallback?.objective || '',
     method: text(row.method) || fallback?.method || 'UNSPECIFIED',
     state: text(row.state) || fallback?.state || 'CAPTURED',
@@ -174,7 +176,7 @@ export function normalizeMethodLabResearchObject(value: unknown, fallback?: Meth
     returnState: ['NOT_APPLICABLE', 'PENDING', 'OBSERVED', 'VERIFIED'].includes(returnState) ? returnState as MethodLabResearchReturnState : fallback?.returnState ?? 'NOT_APPLICABLE',
     publicationState: ['PRIVATE', 'WORKING', 'PUBLIC_DERIVATIVE_READY', 'PROMOTION_REQUESTED', 'HUB_PUBLISHED', 'RELEASE_CANDIDATE', 'RELEASED'].includes(publicationState) ? publicationState as MethodLabResearchPublicationState : fallback?.publicationState ?? 'PRIVATE',
     summary: text(row.summary) || fallback?.summary || '',
-    publicSummary: text(row.publicSummary) || fallback?.publicSummary || text(row.summary) || '',
+    publicSummary: editorial ? text(row.publicSummary) || publicFallback?.publicSummary || '' : text(row.publicSummary) || fallback?.publicSummary || text(row.summary) || '',
     confidence: Object.prototype.hasOwnProperty.call(row, 'confidence')
       ? finiteConfidence(row.confidence)
       : fallback?.confidence ?? null,
@@ -189,7 +191,7 @@ export function normalizeMethodLabResearchObject(value: unknown, fallback?: Meth
     version: text(row.version) || fallback?.version || '0.1.0',
     source: ['METHOD_LAB', 'HUB_BOOTSTRAP', 'EXTERNAL_AGENT'].includes(source) ? source as MethodLabResearchObject['source'] : fallback?.source ?? 'METHOD_LAB',
     updatedAt: text(row.updatedAt) || fallback?.updatedAt || null,
-    ...(row.editorialContract === SFI_RESEARCH_EDITORIAL_CONTRACT || fallback?.editorialContract === SFI_RESEARCH_EDITORIAL_CONTRACT ? { editorialContract: SFI_RESEARCH_EDITORIAL_CONTRACT } : {}),
+    ...(editorial ? { editorialContract: SFI_RESEARCH_EDITORIAL_CONTRACT } : {}),
   };
 }
 
