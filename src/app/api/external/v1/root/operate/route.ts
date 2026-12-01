@@ -18,9 +18,12 @@ import { replayVerifiedSourceObservations } from '@/lib/persistence/verifiedObse
 import {
   createPredictionEntry,
   listPredictionEntries,
+  getPredictionEntry,
   normalizeCreatePredictionInput,
 } from '@/lib/sfi/predictions/service';
-import { validateMihmP4IssuePacket } from '@/lib/mihm/foundationProspectiveScoring';
+import { createHash } from 'node:crypto';
+import { listVerificationsForPrediction, closeVerification } from '@/lib/sfi/predictions/verificationService';
+import { validateMihmP4IssuePacket, evaluateMihmP4ExistingRegistry } from '@/lib/mihm/foundationProspectiveScoring';
 import { readUniversalCycleHistory } from '@/lib/sfi/universalSignalCycle';
 import { assessUniversalClosure } from '@/lib/sfi/universalClosure';
 import { getCurrentUniversalClosureRecommendation, hasVerifiedLatestUniversalReturnCalibration } from '@/lib/sfi/universalCalibrationState';
@@ -457,6 +460,7 @@ export async function POST(req: Request) {
         { id: 'sfi_state', effect: 'READ', description: 'Read one bounded cross-institution control-plane projection: WORLD hypotheses/outcomes/learning, Cases, health, incidents and commercial state.' },
         { id: 'capability_map', effect: 'READ', description: 'Describe the canonical surfaces ROOT can orchestrate without duplicating their authority.' },
         { id: 'proposals_record_observed_outcome', effect: 'GOVERNED_OUTCOME', description: 'Record one queued proposal outcome using its existing observed RETURN.' },
+        { id: 'predictions_verify_p4', effect: 'GOVERNED_SOURCE_VERIFICATION', description: 'Read or close an existing pre-target P4 verification using a fixed official source, server-computed contrast and canonical writer. No new rule or prediction.' },
         { id: 'predictions_list', effect: 'READ', description: 'Read existing canonical prediction entries through sovereign OAuth; no writes.' },
         { id: 'predictions_create_p4', effect: 'GOVERNED_PREDICTION_RECORD', description: 'Persist one P4 T0 precommitted numeric prediction via the existing prediction service with sovereign ROOT auth, explicit confirmation and strict pre-issue guards. Registration is not outcome validation.' },
       ],
@@ -647,6 +651,91 @@ export async function POST(req: Request) {
       status:result.ok?200:result.status??503,
       headers:{'Cache-Control':'no-store'},
     });
+  }
+
+  if (operation === 'predictions_verify_p4') {
+    // Bounded first deployment: exact existing prospective targets only.
+    // The caller cannot supply a URL, a verdict, a hash, a count or an actor.
+    const targets = {
+      '5e3abfa9-f993-4798-a787-6eedeba053eb': {
+        hypothesis: 'SFI-MIHM-P4-NYC311-MANHATTAN-20261124-H1',
+        caseId: '114da107-2584-410c-b193-8dff00745ac5',
+        key: 'NYC311:MANHATTAN:CREATED_DATE:2026-11-24',
+        unit: 'requests', target: '2026-11-25T05:00:00Z',
+        due: '2026-11-28T05:00:00Z',
+        url: 'https://data.cityofnewyork.us/resource/erm2-nwe9.json?$select=count%28%2A%29%20as%20total&$where=borough%3D%27MANHATTAN%27%20AND%20created_date%20%3E%3D%20%272026-11-24T00%3A00%3A00%27%20AND%20created_date%20%3C%20%272026-11-25T00%3A00%3A00%27',
+      },
+      '0e6ea8f9-9154-4aa4-99a2-3c7182f1e859': {
+        hypothesis: 'SFI-MIHM-P4-USGS-M25-GLOBAL-3H-20261121-H1',
+        caseId: '2d7390c8-dcad-4e10-a611-46594e7e1b7f',
+        key: 'USGS:M2.5_PLUS:GLOBAL:2026-11-21T07-10Z:OCCURRENCE_COUNT',
+        unit: 'events', target: '2026-11-21T10:00:00Z',
+        due: '2026-11-21T11:30:00Z',
+        url: 'https://earthquake.usgs.gov/fdsnws/event/1/count?starttime=2026-11-21T07:00:00&endtime=2026-11-21T09:59:59.999&minmagnitude=2.5',
+      },
+    } as const;
+    const id = body.prediction_id;
+    if (typeof id !== 'string' || !Object.hasOwn(targets, id))
+      return NextResponse.json({ok:false,operation,error:'EXACT_SUPPORTED_PREDICTION_REQUIRED'},{status:400});
+    const target = targets[id as keyof typeof targets];
+    const entry = await getPredictionEntry(target.hypothesis);
+    if (!entry.ok) return NextResponse.json(entry,{status:entry.status??503});
+    if (entry.data.id !== id || entry.data.case_id !== target.caseId)
+      return NextResponse.json({ok:false,operation,error:'PREDICTION_IDENTITY_MISMATCH'},{status:409});
+    const listed = await listVerificationsForPrediction(id);
+    if (!listed.ok) return NextResponse.json(listed,{status:listed.status??503});
+    const active = listed.data.filter(v=>v.verification_state!=='SUPERSEDED');
+    const readback = () => evaluateMihmP4ExistingRegistry([entry.data], listed.data);
+    if (body.mode === 'read') return NextResponse.json({ok:true,operation,verifications:listed.data,score:readback(),readOnly:true},{headers:{'Cache-Control':'no-store'}});
+    if (body.mode !== 'close' || body.confirmation!==true || !(root.credential.scopes??[]).includes('execute'))
+      return NextResponse.json({ok:false,operation,error:'CONFIRMED_EXECUTE_SCOPE_REQUIRED'},{status:403});
+    if (active.length!==1)
+      return NextResponse.json({ok:false,operation,error:'EXACT_EXISTING_VERIFICATION_RULE_REQUIRED',count:active.length},{status:409});
+    const v=active[0];
+    if (v.verification_state==='CLOSED') return NextResponse.json({ok:true,operation,alreadyClosed:true,verification:v,score:readback(),caseReturnIssued:false});
+    if (!['OPEN','DUE','OVERDUE'].includes(v.verification_state) || v.hypothesis_id!==target.hypothesis ||
+        !Number.isFinite(Date.parse(v.created_at)) || Date.parse(v.created_at)>=Date.parse(target.target) ||
+        v.verification_rule?.observable!==target.key || v.verification_rule?.window!==v.return_window ||
+        !v.verification_rule?.source_query || !v.verification_rule?.entity ||
+        v.source_quality_tier>2 || Date.now()<Date.parse(target.due))
+      return NextResponse.json({ok:false,operation,error:'VERIFICATION_RULE_OR_TIME_GATE_BLOCKED'},{status:422});
+    const packet=validateMihmP4IssuePacket(entry.data.prediccion_explicita,new Date(entry.data.prediction_registered_at).toISOString());
+    if(!packet.ok || !packet.packet || packet.packet.targetKey!==target.key || packet.packet.unit!==target.unit || packet.packet.targetAt!==target.target)
+      return NextResponse.json({ok:false,operation,error:'FROZEN_PACKET_INVALID',blockers:packet.blockers},{status:422});
+    // Require the original verification rule to name the same source and exact query.
+    // No fuzzy matching, arbitrary network destination or retrospective rule creation.
+    const declared = v.ground_truth_source_url;
+    const query = v.ground_truth_source_query;
+    if (!declared || !query || (declared!==target.url && declared+'?'+query!==target.url))
+      return NextResponse.json({ok:false,operation,error:'SOURCE_RULE_RECONCILIATION_REQUIRED'},{status:422});
+    let raw:Buffer, value:number;
+    try {
+      const response=await fetch(target.url,{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(15000)});
+      if(!response.ok) throw new Error('SOURCE_HTTP_'+response.status);
+      raw=Buffer.from(await response.arrayBuffer());
+      if(raw.length===0||raw.length>4096) throw new Error('SOURCE_RESPONSE_SIZE_INVALID');
+      const sourceText=raw.toString('utf8').trim();
+      const countText=target.unit==='requests'?JSON.parse(sourceText)?.[0]?.total:sourceText;
+      if(typeof countText!=='string'||!/^\d+$/.test(countText)) throw new Error('SOURCE_COUNT_INVALID');
+      value=Number(countText);
+      if(!Number.isSafeInteger(value)||value<0) throw new Error('SOURCE_COUNT_INVALID');
+    } catch {
+      return NextResponse.json({ok:false,operation,error:'OFFICIAL_SOURCE_NOT_OBSERVED'},{status:502});
+    }
+    const capturedAt=new Date().toISOString(),sha256=createHash('sha256').update(raw).digest('hex');
+    const baselineError=Math.abs(packet.packet.baseline.value-value);
+    const candidateError=Math.abs(packet.packet.mihm.value-value);
+    const outcome={value,unit:target.unit,observedAt:target.target,availableAt:capturedAt,capturedAt,sha256,sourceRef:target.url,
+      rawResponse:raw.toString('utf8'),baselineError,candidateError,availabilityMeaning:'FIRST_OBSERVED_BY_THIS_VERIFIER_NOT_PROVIDER_FIRST_PUBLICATION'};
+    const closed=await closeVerification({id:v.id,evaluation_result:candidateError<baselineError?'TRUE':'FALSE',
+      source_snapshot_hash:sha256,source_value:outcome,evidence_state_after_verification:'VERIFIED',
+      verified_by:root.credential.subjectId!,verification_notes:'Official source directly retrieved; frozen paired absolute errors; tie is no advantage. Counts may be revised. No general scientific validation or Case RETURN implied.'});
+    if(!closed.ok) return NextResponse.json(closed,{status:closed.status??409});
+    const persisted=await listVerificationsForPrediction(id);
+    if(!persisted.ok) return NextResponse.json({ok:false,operation,error:'CLOSURE_READBACK_FAILED',writeReceipt:closed.data},{status:503});
+    const saved=persisted.data.find(x=>x.id===v.id);
+    const verified=saved?.verification_state==='CLOSED'&&saved.source_snapshot_hash===sha256;
+    return NextResponse.json({ok:verified,operation,verification:saved??null,score:evaluateMihmP4ExistingRegistry([entry.data],persisted.data),caseReturnIssued:false},{status:verified?200:409,headers:{'Cache-Control':'no-store'}});
   }
 
   if (operation === 'predictions_create_p4') {
