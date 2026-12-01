@@ -704,6 +704,12 @@ export async function POST(req: Request) {
       return NextResponse.json({ok:false,operation,error:'FROZEN_PACKET_INVALID',blockers:packet.blockers},{status:422});
     // Require the original verification rule to name the same source and exact query.
     // No fuzzy matching, arbitrary network destination or retrospective rule creation.
+    // A target count alone is insufficient if the predeclared adjudication differs.
+    const rule=v.verification_rule;
+    const midpoint=(packet.packet.baseline.value+packet.packet.mihm.value)/2;
+    if(rule.comparator!=='less_than'||typeof rule.threshold!=='string'||!rule.threshold.trim()||
+       Number(rule.threshold)!==midpoint||packet.packet.mihm.value>=packet.packet.baseline.value)
+      return NextResponse.json({ok:false,operation,error:'PREDECLARED_COMPARATOR_RECONCILIATION_REQUIRED'},{status:422});
     const declared = v.ground_truth_source_url;
     const query = v.ground_truth_source_query;
     if (!declared || !query || (declared!==target.url && declared+'?'+query!==target.url))
@@ -712,7 +718,11 @@ export async function POST(req: Request) {
     try {
       const response=await fetch(target.url,{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(15000)});
       if(!response.ok) throw new Error('SOURCE_HTTP_'+response.status);
-      raw=Buffer.from(await response.arrayBuffer());
+      const reader=response.body?.getReader();
+      if(!reader) throw new Error('SOURCE_BODY_MISSING');
+      const chunks:Uint8Array[]=[]; let length=0;
+      try { while(true){const chunk=await reader.read(); if(chunk.done)break; length+=chunk.value.length; if(length>4096){await reader.cancel();throw new Error('SOURCE_RESPONSE_SIZE_INVALID');} chunks.push(chunk.value);} } finally {reader.releaseLock();}
+      raw=Buffer.concat(chunks);
       if(raw.length===0||raw.length>4096) throw new Error('SOURCE_RESPONSE_SIZE_INVALID');
       const sourceText=raw.toString('utf8').trim();
       const countText=target.unit==='requests'?JSON.parse(sourceText)?.[0]?.total:sourceText;
@@ -734,8 +744,9 @@ export async function POST(req: Request) {
     const persisted=await listVerificationsForPrediction(id);
     if(!persisted.ok) return NextResponse.json({ok:false,operation,error:'CLOSURE_READBACK_FAILED',writeReceipt:closed.data},{status:503});
     const saved=persisted.data.find(x=>x.id===v.id);
-    const verified=saved?.verification_state==='CLOSED'&&saved.source_snapshot_hash===sha256;
-    return NextResponse.json({ok:verified,operation,verification:saved??null,score:evaluateMihmP4ExistingRegistry([entry.data],persisted.data),caseReturnIssued:false},{status:verified?200:409,headers:{'Cache-Control':'no-store'}});
+    const score=evaluateMihmP4ExistingRegistry([entry.data],persisted.data);
+    const verified=saved?.verification_state==='CLOSED'&&saved.source_snapshot_hash===sha256&&score.scored===1;
+    return NextResponse.json({ok:verified,operation,verification:saved??null,score,caseReturnIssued:false},{status:verified?200:409,headers:{'Cache-Control':'no-store'}});
   }
 
   if (operation === 'predictions_create_p4') {
