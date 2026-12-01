@@ -6,7 +6,7 @@ import { assessMethodLabResearchAssurance } from '@/lib/method-lab/researchAssur
 import { buildMethodLabIndependentReviewDossier } from '@/lib/method-lab/researchReviewDossier';
 import { runMethodLabSimulation } from '@/lib/method-lab/simulationRun';
 import { runMihmFoundationDiagnostic } from '@/lib/method-lab/mihmFoundationDiagnosticRun';
-import { previewMethodLabRealityPassport } from '@/lib/method-lab/researchPassportPreview';
+import { previewMethodLabRealityPassport, SFI_RESEARCH_EDITORIAL_CONTRACT } from '@/lib/method-lab/researchPassportPreview';
 import { appendEpistemicEvent } from '@/lib/events/eventStore';
 import { appendOperationalEvent, createActionProposal, recordValue, sha256 } from '@/lib/operational/common';
 import { createServiceSupabaseClient } from '@/runtime/supabase/server';
@@ -311,6 +311,14 @@ export async function POST(req: Request) {
       }
     }
 
+    // Stamp the new editorial contract on versioned research writes, not on historical reads.
+    // Keep the caller fingerprint unchanged for idempotent retries across deployment.
+    const editorialEligible = metadata.kind === 'METHOD_LAB_RESEARCH_OBJECT' &&
+      typeof researchMeta.objectId === 'string' && researchMeta.objectId.trim() &&
+      ['PRIVATE', 'WORKING', 'PUBLIC_DERIVATIVE_READY'].includes(String(researchMeta.publicationState ?? 'PRIVATE'));
+    const persistedMetadata = editorialEligible
+      ? { ...metadata, researchObject: { ...researchMeta, editorialContract: SFI_RESEARCH_EDITORIAL_CONTRACT } }
+      : metadata;
     const payload = {
       title,
       content,
@@ -318,7 +326,7 @@ export async function POST(req: Request) {
       commandId: commandId || null,
       commandFingerprint: incomingFingerprint,
       refs,
-      metadata,
+      metadata: persistedMetadata,
       credentialLabel: cred.label ?? null,
       delegatedRole: cred.role ?? 'agent',
       confidenceState: confidenceIsValid ? 'EXPLICIT' : 'UNASSESSED',
