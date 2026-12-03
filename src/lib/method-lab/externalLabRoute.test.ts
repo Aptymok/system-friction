@@ -60,6 +60,10 @@ function harness(runError?: string) {
     vm.runInNewContext(code, { exports: moduleExports, require: (id: string) => id === 'server-only' ? {} : id in mocks ? mocks[id] : id.startsWith('@/lib/sfi/') || id.startsWith('@/lib/governance/') ? {} : require(id), Response, Date });
     return moduleExports;
   };
+  mocks['../graph/realityChainProjection'] = { buildRealityPassport: () => ({}) };
+  const editorial = load('src/lib/method-lab/researchPassportPreview.ts');
+  mocks['./researchPassportPreview'] = editorial;
+  mocks['@/lib/method-lab/researchPassportPreview'] = { ...editorial, ...(mocks['@/lib/method-lab/researchPassportPreview'] as object) };
   mocks['@/lib/method-lab/researchObjects'] = load('src/lib/method-lab/researchObjects.ts');
   mocks['@/lib/method-lab/researchAssurance'] = load('src/lib/method-lab/researchAssurance.ts');
   mocks['@/lib/method-lab/researchReviewDossier'] = load('src/lib/method-lab/researchReviewDossier.ts');
@@ -254,7 +258,7 @@ test('published research metadata survives MCP, receipt and real object projecti
   assert.deepEqual(schema.not.required, ['metadata', 'researchMetadata']);
   assert.equal((await h.post(projected.body, projected.scope)).status, 201);
   const receipt = await (await h.post({ operation: 'report', commandId: body.commandId }, 'lab:read')).json();
-  assert.deepEqual(receipt.event.payload.metadata, researchMetadata);
+  assert.deepEqual(receipt.event.payload.metadata, { ...researchMetadata, researchObject: { ...researchMetadata.researchObject, editorialContract: 'SFI-RESEARCH-EDITORIAL-1.0' } });
   const report = await h.post({ operation: 'report', objectId: 'qa-research' }, 'lab:read');
   assert.equal(report.status, 200);
   const object = (await report.json()).researchObject;
@@ -271,6 +275,13 @@ test('published research metadata survives MCP, receipt and real object projecti
   assert.equal(passportReport.researchAssurance?.p5PublicationStatus, 'NOT_PUBLISHED_BY_ASSESSMENT');
   assert.equal(passportReport.researchAssurance?.eligibleForGovernedReview, false, 'a private research object cannot pass a public assurance boundary');
   assert.equal(passportReport.researchPassportPreview?.graphPersisted, false);
+  assert.equal(passportReport.publicationPackage.manifest.schema, 'SFI-METHOD-LAB-RESEARCH-PACKAGE-1.1');
+  assert.equal(passportReport.publicationPackage.files.length, 8);
+  const editorialFile = passportReport.publicationPackage.files.find((file: {path:string})=>file.path==='REALITY_PASSPORT.html');
+  assert.ok(editorialFile.content.includes('PUBLIC CLAIM BOUNDARY'));
+  assert.ok(editorialFile.content.includes('NOT REPRESENTED'));
+  assert.ok(!editorialFile.content.includes('Bounded research'), 'private title must not be silently exposed');
+  assert.ok(!editorialFile.content.includes('source-pdf'), 'raw source references must stay internal');
   const { researchMetadata: ignored, ...canonical } = body;
   assert.equal((await h.post({ ...canonical, metadata: researchMetadata })).status, 200);
   assert.equal(h.events.length, 1);

@@ -8,6 +8,8 @@ import {
   readMethodLabResearchState,
   isResearchDisclosureRestricted,
 } from '@/lib/method-lab/researchObjects';
+import { assessMethodLabResearchAssurance } from '@/lib/method-lab/researchAssurance';
+import { SFI_RESEARCH_EDITORIAL_CONTRACT } from '@/lib/method-lab/researchPassportPreview';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -41,7 +43,9 @@ export async function POST(req: Request) {
   if (operation === 'upsert') {
     const currentId = text((body.object as Body | undefined)?.objectId);
     const current = currentId ? (await findObject(currentId)).object ?? undefined : undefined;
-    const object = normalizeMethodLabResearchObject(body.object, current);
+    const raw = body.object && typeof body.object === 'object' && !Array.isArray(body.object) ? body.object as Body : {};
+    const writeState = text(raw.publicationState) || current?.publicationState || 'PRIVATE';
+    const object = normalizeMethodLabResearchObject({ ...raw, ...(['PRIVATE', 'WORKING', 'PUBLIC_DERIVATIVE_READY'].includes(writeState) ? { editorialContract: SFI_RESEARCH_EDITORIAL_CONTRACT } : {}) }, current);
     if (!object) return NextResponse.json({ ok: false, error: 'valid_research_object_required' }, { status: 400 });
     if (isResearchDisclosureRestricted(object.objectId) && object.publicationState !== 'PRIVATE') {
       return NextResponse.json({ ok: false, error: 'research_disclosure_restricted' }, { status: 403 });
@@ -66,10 +70,17 @@ export async function POST(req: Request) {
     if (isResearchDisclosureRestricted(objectId)) {
       return NextResponse.json({ ok: false, error: 'research_disclosure_restricted' }, { status: 403 });
     }
-    if (!['PUBLIC_DERIVATIVE_READY', 'PROMOTION_REQUESTED', 'HUB_PUBLISHED', 'RELEASE_CANDIDATE'].includes(object.publicationState)) {
+    if (object.publicationState !== 'PUBLIC_DERIVATIVE_READY') {
       return NextResponse.json({ ok: false, error: 'public_derivative_not_ready', publicationState: object.publicationState }, { status: 409 });
     }
     const publicationPackage = buildMethodLabPublicationPackage(object);
+    if (object.editorialContract !== SFI_RESEARCH_EDITORIAL_CONTRACT) {
+      return NextResponse.json({ ok: false, error: 'research_editorial_contract_required', next: 'Register a new explicitly public-safe research version; historical packages are not rewritten.' }, { status: 409 });
+    }
+    const assurance = assessMethodLabResearchAssurance(object, publicationPackage);
+    if (!assurance.eligibleForGovernedReview) {
+      return NextResponse.json({ ok: false, error: 'research_editorial_assurance_failed', failed: assurance.failed, packageHash: publicationPackage.packageHash }, { status: 409 });
+    }
     const proposal = await createActionProposal({
       proposalType: 'research_hub_promotion',
       actorId: auth.ctx.user.id,

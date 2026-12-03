@@ -6,7 +6,7 @@ import { assessMethodLabResearchAssurance } from '@/lib/method-lab/researchAssur
 import { buildMethodLabIndependentReviewDossier } from '@/lib/method-lab/researchReviewDossier';
 import { runMethodLabSimulation } from '@/lib/method-lab/simulationRun';
 import { runMihmFoundationDiagnostic } from '@/lib/method-lab/mihmFoundationDiagnosticRun';
-import { previewMethodLabRealityPassport } from '@/lib/method-lab/researchPassportPreview';
+import { previewMethodLabRealityPassport, SFI_RESEARCH_EDITORIAL_CONTRACT } from '@/lib/method-lab/researchPassportPreview';
 import { appendEpistemicEvent } from '@/lib/events/eventStore';
 import { appendOperationalEvent, createActionProposal, recordValue, sha256 } from '@/lib/operational/common';
 import { createServiceSupabaseClient } from '@/runtime/supabase/server';
@@ -220,6 +220,13 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, error: 'research_publication_snapshot_mismatch',
         currentVersion: object.version, currentPackageHash: publicationPackage.packageHash }, { status: 409 });
     }
+    if (object.editorialContract !== SFI_RESEARCH_EDITORIAL_CONTRACT) {
+      return NextResponse.json({ ok: false, error: 'research_editorial_contract_required', next: 'Register a new explicitly public-safe research version; historical packages are not rewritten.' }, { status: 409 });
+    }
+    const assurance = assessMethodLabResearchAssurance(object, publicationPackage);
+    if (!assurance.eligibleForGovernedReview) {
+      return NextResponse.json({ ok: false, error: 'research_editorial_assurance_failed', failed: assurance.failed, packageHash: publicationPackage.packageHash }, { status: 409 });
+    }
     const proposal = await createActionProposal({
       proposalType: 'research_hub_promotion',
       actorId: cred.subjectId,
@@ -311,6 +318,14 @@ export async function POST(req: Request) {
       }
     }
 
+    // Stamp the new editorial contract on versioned research writes, not on historical reads.
+    // Keep the caller fingerprint unchanged for idempotent retries across deployment.
+    const editorialEligible = metadata.kind === 'METHOD_LAB_RESEARCH_OBJECT' &&
+      typeof researchMeta.objectId === 'string' && researchMeta.objectId.trim() &&
+      ['PRIVATE', 'WORKING', 'PUBLIC_DERIVATIVE_READY'].includes(String(researchMeta.publicationState ?? 'PRIVATE'));
+    const persistedMetadata = editorialEligible
+      ? { ...metadata, researchObject: { ...researchMeta, editorialContract: SFI_RESEARCH_EDITORIAL_CONTRACT } }
+      : metadata;
     const payload = {
       title,
       content,
@@ -318,7 +333,7 @@ export async function POST(req: Request) {
       commandId: commandId || null,
       commandFingerprint: incomingFingerprint,
       refs,
-      metadata,
+      metadata: persistedMetadata,
       credentialLabel: cred.label ?? null,
       delegatedRole: cred.role ?? 'agent',
       confidenceState: confidenceIsValid ? 'EXPLICIT' : 'UNASSESSED',

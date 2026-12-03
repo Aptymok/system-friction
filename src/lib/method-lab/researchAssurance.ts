@@ -5,6 +5,7 @@
  */
 import { createHash } from 'node:crypto';
 import type { MethodLabResearchObject } from './researchObjects';
+import { renderResearchEditorialPassportHtml, SFI_RESEARCH_EDITORIAL_CONTRACT, SFI_RESEARCH_EDITORIAL_FILE } from './researchPassportPreview';
 
 export const SFI_RESEARCH_ASSURANCE_CONTRACT = 'SFI-RESEARCH-ASSURANCE-REVIEW-1.0' as const;
 
@@ -33,7 +34,7 @@ function contentHash(value: unknown): string {
 
 export function assessMethodLabResearchAssurance(
   object: MethodLabResearchObject,
-  publicationPackage: { objectId: string; version: string; packageHash: string; files: { path: string; content: string; sha256: string }[]; manifest: { schema: string; rawDataIncluded: boolean; promotionRequired: boolean; object: { objectId: string; version: string } } },
+  publicationPackage: { objectId: string; version: string; packageHash: string; files: { path: string; content: string; sha256: string }[]; manifest: { schema: string; editorialContract?: string; rawDataIncluded: boolean; promotionRequired: boolean; object: { objectId: string; version: string } } },
 ) {
   const checks: Finding[] = [];
   const add = (code: string, condition: boolean, explanation: string): void => {
@@ -45,15 +46,17 @@ export function assessMethodLabResearchAssurance(
     publicationPackage.objectId === object.objectId && publicationPackage.version === object.version),
     'Identity and version must agree with the immutable package target.');
   const files = publicationPackage.files;
-  const exactFiles = files.length === REQUIRED_PUBLIC_FILES.length &&
+  const editorial = object.editorialContract === SFI_RESEARCH_EDITORIAL_CONTRACT;
+  const requiredFiles = editorial ? [...REQUIRED_PUBLIC_FILES, SFI_RESEARCH_EDITORIAL_FILE] : REQUIRED_PUBLIC_FILES;
+  const exactFiles = files.length === requiredFiles.length &&
     new Set(files.map(f => f.path)).size === files.length &&
-    REQUIRED_PUBLIC_FILES.every(path => files.some(f => f.path === path));
+    requiredFiles.every(path => files.some(f => f.path === path));
   const actualFileHashes = files.every(f => typeof f.content === 'string' &&
     /^[a-f0-9]{64}$/.test(f.sha256) && contentHash(f.content) === f.sha256);
   const actualPackageHash = /^[a-f0-9]{64}$/.test(publicationPackage.packageHash) &&
     contentHash(files.map(f => ({ path: f.path, sha256: f.sha256 }))) === publicationPackage.packageHash;
   add('P1_PACKAGE_INTEGRITY', exactFiles && actualFileHashes && actualPackageHash,
-    'All seven expected files must be unique and their SHA256 values and aggregate package hash must be recomputed from their actual contents.');
+    'All files required by the package version must be unique; SHA256 values and the aggregate package hash must be recomputed from their actual contents.');
   const manifestFile = files.find(f => f.path === 'manifest.json');
   let manifestMatches = false;
   try {
@@ -63,7 +66,8 @@ export function assessMethodLabResearchAssurance(
     manifestMatches = false;
   }
   add('P1_MANIFEST_BINDING', manifestMatches &&
-    publicationPackage.manifest.schema === 'SFI-METHOD-LAB-RESEARCH-PACKAGE-1.0' &&
+    publicationPackage.manifest.schema === (editorial ? 'SFI-METHOD-LAB-RESEARCH-PACKAGE-1.1' : 'SFI-METHOD-LAB-RESEARCH-PACKAGE-1.0') &&
+    (editorial ? publicationPackage.manifest.editorialContract === SFI_RESEARCH_EDITORIAL_CONTRACT : publicationPackage.manifest.editorialContract === undefined) &&
     publicationPackage.manifest.object?.objectId === object.objectId &&
     publicationPackage.manifest.object?.version === object.version,
     'The hashed manifest must match the exact package object, version and schema; a valid hash alone cannot claim another research identity.');
@@ -81,6 +85,14 @@ export function assessMethodLabResearchAssurance(
   add('P1_LIMITATIONS', object.publicLimitations.length > 0 &&
     object.publicLimitations.every(s => s.trim().length > 0),
     'Explicit public limitations required to prevent silent overclaiming.');
+
+  if (editorial) {
+    const passport = files.find(f => f.path === SFI_RESEARCH_EDITORIAL_FILE);
+    add('P1_EDITORIAL_PASSPORT', passport?.content === renderResearchEditorialPassportHtml(object),
+      'The editorial projection must exactly match the declared public research object; a rehashed replacement is not sufficient.');
+    add('P1_CLAIM_LEVEL_LINKAGE', object.publicFindings.every(f => f.state === 'UNVERIFIED' || f.evidenceRefs.length > 0),
+      'Every public finding except explicitly unverified claims must retain individual source references. References are not independent source verification.');
+  }
 
   // P2: separate adversarial checks. These are deterministic falsification prompts,
   // not an independent or peer scientific review.
