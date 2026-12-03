@@ -18,6 +18,9 @@ const provider=read('src/lib/ai/providerRouter.ts');
 const agentLlm=read('src/infrastructure/ai/agentLlmClient.ts');
 const agentModelRequirements=read('src/lib/sfi/cognitive-runtime/agentModelRequirements.ts');
 const amv=read('src/app/api/amv/field-response/route.ts');
+const amvRuntimeRoute=read('src/app/api/amv/route.ts');
+const amvV4Contract=read('src/lib/amv/amvV4Contract.ts');
+const amvBootstrap=read('src/lib/sfi/cognitiveBootstrap.ts');
 const providerCanary=read('src/app/api/root/ai/providers/route.ts');
 const reports=read('src/lib/reports/scheduledAgentReports.ts');
 const coAgencyContract=read('docs/architecture/sfi/SFI-HETEROGENEOUS-COAGENCY-1.0.md');
@@ -187,6 +190,23 @@ assert.match(calibration,/Persistent model learning remains governed/);
 for(const token of ['world_daily','world_weekly','internal_daily','prospect_weekly','attractor_daily','runReportAgent','runNoKeyProspectRadar']) assert.ok(reports.includes(token),`scheduled_autonomy_missing:${token}`);
 const cronPaths=new Set((vercel.crons??[]).map((item)=>item.path));
 for(const required of ['/api/cron/worldspect','/api/cron/world-observatory','/api/cron/sfi-institutional-cycle','/api/cron/predictive-engine','/api/cron/continuity-report']) assert.ok(cronPaths.has(required),`autonomous_cron_missing:${required}`);
+
+
+assert.match(amvRuntimeRoute, /requireAuthenticatedUser/);
+assert.match(amvRuntimeRoute, /requireRootViewer/);
+assert.match(amvRuntimeRoute, /scopeHasPermission/);
+assert.match(amvRuntimeRoute, /sourceState: 'declared'/, 'caller-supplied AMV context must remain DECLARED');
+assert.match(amvV4Contract, /independentCuriosity/);
+assert.match(amvV4Contract, /negative_results_preserved/);
+assert.match(amvV4Contract, /Meaning is interpretation/);
+assert.match(amvV4Contract, /PROVISIONAL_INTEGRATION_CONTRACT/);
+assert.match(amvV4Contract, /operateSfiRoot/);
+assert.match(amvV4Contract, /operateSfiWorld/);
+assert.match(amvV4Contract, /operateSfiLab/);
+assert.match(amvV4Contract, /operateSfiCaseWorkspace/);
+assert.match(amvV4Contract, /DELEGATED_THROUGH_ROOT/);
+assert.match(amvV4Contract, /SEPARATE_OWNER_SCOPED_MCP/);
+assert.match(amvBootstrap, /amvIntegration/);
 
 console.log(JSON.stringify({
   ok:true,

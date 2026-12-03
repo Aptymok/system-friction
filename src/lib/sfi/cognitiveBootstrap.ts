@@ -8,6 +8,8 @@ import { buildBoundedTwinContextFromCognitiveSpine } from '@/lib/institution/cog
 import { readUniversalOpenCycles } from '@/lib/sfi/universalSignalCycle';
 import { readUniversalLearningQuarantine } from '@/lib/sfi/universalLearningQuarantine';
 import { SFI_CONVERGED_COGNITIVE_AGENT_REGISTRY } from '@/lib/sfi/cognitive-runtime/convergedRegistry';
+import { SFI_AMV_V4_CONTRACT } from '@/lib/amv/amvV4Contract';
+import { listAmvDashboardContracts } from '@/lib/amv/core/amvStateBuilder';
 
 export const SFI_COGNITIVE_BOOTSTRAP_CONTRACT = 'SFI-COGNITIVE-BOOTSTRAP-1.0' as const;
 
@@ -104,6 +106,11 @@ export async function buildSfiCognitiveBootstrap(input: {
     ? quarantine.promotions.slice(0, 12).map((event) => compactPromotion(event as Row))
     : [];
 
+  const amvIntegration = {
+    ...SFI_AMV_V4_CONTRACT,
+    runtimeScopeInventory: listAmvDashboardContracts(),
+  };
+
   const institutionalContract = {
     identity: {
       name: 'System Friction Institute',
@@ -139,6 +146,7 @@ export async function buildSfiCognitiveBootstrap(input: {
       methods: ['SFI_INFERENCE', 'DIOL_SF', 'MIHM_V3', 'PPOI', 'MOP_H', 'MOP_S', 'FAD', 'WSV', 'MINIMAL_FIELD_PERTURBATION', 'TRANSDIMENSIONAL_COHERENCE', 'OBSERVATION_AND_RESULT_CONTRAST', 'CONFIGURATION_AND_RESPONSE_LIBRARY'],
       selectionRule: 'Select the minimum method/automation set required by the observed object, question, temporal structure and evidence debt; do not run every role by default.',
     },
+    semanticInterpretation: amvIntegration,
     learningPolicy: {
       flow: ['OBSERVED_RUN', 'LEARNING_CANDIDATE', 'QUARANTINE', 'ROOT_REVIEW', 'PROMOTED_VERIFIED_CONTRAST', 'COGNITIVE_SPINE'],
       excludedFromSpine: ['TEST_SYNTHETIC', 'FAILED_EXPERIMENT', 'UNPROMOTED_OPERATIONAL_EVIDENCE', 'RAW_AGENT_PROSE', 'UNCONTRASTED_HYPOTHESES'],
@@ -155,6 +163,7 @@ export async function buildSfiCognitiveBootstrap(input: {
     contract: SFI_COGNITIVE_BOOTSTRAP_CONTRACT,
     constitutionHash: constitution.hash,
     institutionalContract,
+    amvIntegration,
     cognitiveSpine: {
       snapshotHash: materialized.snapshot.snapshotHash,
       sourceCutoff: materialized.snapshot.semanticPayload.sourceCutoff,
@@ -189,6 +198,7 @@ export async function buildSfiCognitiveBootstrap(input: {
     },
     constitution,
     institutionalContract,
+    amvIntegration,
     cognitiveSpine: {
       snapshotId: materialized.snapshot.snapshotId,
       snapshotHash: materialized.snapshot.snapshotHash,
@@ -230,7 +240,7 @@ export async function buildSfiCognitiveBootstrap(input: {
       })),
     },
     warnings,
-    useInstruction: 'Treat this capsule as the current SFI cognitive contract for this authorized session. Retrieve case-specific evidence separately; do not treat prior institutional context as a new observation.',
+    useInstruction: 'Treat this capsule as the current SFI cognitive contract for this authorized session. AMV V4 interprets meaning across connected surfaces but does not create evidence, authority or execution. Discover canonical component contracts through the gateway manifest and invoke only existing owner operations. Retrieve case-specific evidence separately; do not treat prior institutional context as a new observation.',
     epistemicBoundary: 'Bootstrap consumption supplies governed context. It does not create evidence, authorize external action, promote learning, or convert institutional memory into present-tense observation.',
   };
 }

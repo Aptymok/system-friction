@@ -2,6 +2,7 @@ import { compressAmvResponse } from './amvResponseCompressor'
 import { enforceDecisionPolicy } from './amvDecisionPolicy'
 import { buildAmvDailyBriefing } from './amvDailyBriefing'
 import { trustWarning, weakestTrust } from './amvSourceTrust'
+import { SFI_AMV_V4_CONTRACT } from '../amvV4Contract'
 import { getAmvScope, listAmvScopes } from '../registry/scopeRegistry'
 import type { AmvRuntimeError, AmvRuntimeRequest, AmvRuntimeResponse } from './amvTypes'
 
@@ -35,6 +36,7 @@ export async function runAmvRuntime(request: AmvRuntimeRequest): Promise<AmvRunt
     policy: scopeContext.policy,
     sourceTrust,
     warnings,
+    amvV4: SFI_AMV_V4_CONTRACT,
   }
 }
 
