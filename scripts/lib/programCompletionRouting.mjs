@@ -50,3 +50,13 @@ export function matchRequirementIssue(requirement, openIssues) {
 
   return bestScore >= (sourceWs ? 5 : 3) ? best : null;
 }
+
+/**
+ * SFI-00 coordinates cross-workstream integration. An active Control Room
+ * trajectory does not convert an evidence-backed PARTIAL requirement into
+ * implementation IN_PROGRESS; it only supplies a durable coordination route.
+ */
+export function activeTrajectoryDisposition(requirement, repositoryEvidenceCount = 0) {
+  const owner = String(requirement?.owner ?? '').trim().toUpperCase();
+  return owner === 'SFI-00' && repositoryEvidenceCount > 0 ? 'PARTIAL' : 'IN_PROGRESS';
+}

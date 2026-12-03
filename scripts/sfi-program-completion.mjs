@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { matchRequirementIssue, significantTokens } from './lib/programCompletionRouting.mjs';
+import { activeTrajectoryDisposition, matchRequirementIssue, significantTokens } from './lib/programCompletionRouting.mjs';
 
 const root = process.cwd();
 const outDir = path.join(root, 'artifacts', 'program-completion');
@@ -178,11 +178,18 @@ function classify(requirement) {
     nextAction: 'Observe actual external state and record exact owner, next action and receipt required; do not fabricate completion.',
     returnCondition: 'Real external receipt or explicit observed external state is durably recorded.',
   };
-  if (active) return {
-    status: 'IN_PROGRESS', evidence: codeEvidence, trajectoryRef: `#${active.number}`, trajectoryKind: 'OPEN_GITHUB_ISSUE',
-    nextAction: `Continue bounded implementation/verification through ${requirement.owner}; update #${active.number} with immutable evidence and RETURN state.`,
-    returnCondition: 'Exact-head QA plus execution/persistence/reentry/production/RETURN evidence required by the source contract.',
-  };
+  if (active) {
+    const status = activeTrajectoryDisposition(requirement, codeEvidence.length);
+    const controlRoom = String(requirement.owner || '').toUpperCase() === 'SFI-00';
+    return {
+      status, evidence: codeEvidence, trajectoryRef: `#${active.number}`,
+      trajectoryKind: controlRoom ? 'CONTROL_ROOM_COORDINATION_QUEUE' : 'OPEN_GITHUB_ISSUE',
+      nextAction: controlRoom
+        ? `Continue bounded integration/evidence coordination in #${active.number}; delegate implementation to the canonical WS owner where applicable and retain this requirement as PARTIAL until its RETURN is independently verified.`
+        : `Continue bounded implementation/verification through ${requirement.owner}; update #${active.number} with immutable evidence and RETURN state.`,
+      returnCondition: 'Exact-head QA plus execution/persistence/reentry/production/RETURN evidence required by the source contract.',
+    };
+  }
   if (codeEvidence.length) return {
     status: 'PARTIAL', evidence: codeEvidence, trajectoryRef: '#405', trajectoryKind: 'CONTROL_ROOM_COMPLETION_QUEUE',
     nextAction: `Dispatch a bounded verification/completion slice to ${requirement.owner}; presence is not accepted as operational proof.`,

@@ -6,7 +6,7 @@ import {
   completionDiagnosticFor,
   enrichCompletionDiagnostics,
 } from './lib/programCompletionDiagnostics.mjs';
-import { matchRequirementIssue } from './lib/programCompletionRouting.mjs';
+import { activeTrajectoryDisposition, matchRequirementIssue } from './lib/programCompletionRouting.mjs';
 
 const fixtures = [
   { id: 'cert', status: 'SATISFIED', evidence: ['WORKFLOW_RUN:1'], requirement: 'verified', source: 'fixture' },
@@ -81,6 +81,32 @@ assert.equal(
   null,
   'a missing owner trajectory must never fall back to another SFI owner',
 );
+
+assert.equal(
+  matchRequirementIssue({
+    id: 'MASTER-06',
+    owner: 'SFI-00',
+    source: 'docs/program/SFI-MASTER-PROGRAM.md#definition-of-program-completion',
+    requirement: 'adding/removing a frontier model does not require architecture redesign;',
+  }, [{
+    number: 899,
+    title: 'SFI-00 · Active Integration and Evidence-Reconciliation Trajectory',
+    body: 'Owner: SFI-00\\nMASTER-06 adding/removing a frontier model does not require architecture redesign;',
+  }])?.number,
+  899,
+  'SFI-00 requirements must route to the active Control Room queue, not the closed sweep #405',
+);
+assert.equal(
+  activeTrajectoryDisposition({ owner: 'SFI-00' }, 8),
+  'PARTIAL',
+  'an active SFI-00 coordination queue must not promote an evidence-backed PARTIAL requirement to IN_PROGRESS',
+);
+assert.equal(
+  activeTrajectoryDisposition({ owner: 'SFI-02' }, 8),
+  'IN_PROGRESS',
+  'implementation-owner trajectories retain IN_PROGRESS when actively assigned',
+);
+
 
 assert.deepEqual(COMPLETION_DIAGNOSTIC_STATES, [
   'CERTIFIED',
