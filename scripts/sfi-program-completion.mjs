@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { matchRequirementIssue } from './lib/programCompletionRouting.mjs';
 
 const root = process.cwd();
 const outDir = path.join(root, 'artifacts', 'program-completion');
@@ -59,11 +60,6 @@ function ownerFromSource(source, text = '') {
 
 function normalizeRequirementText(value) {
   return value.replace(/^[-*]\s+/, '').replace(/^\d+[.)]\s+/, '').replace(/\s+/g, ' ').trim();
-}
-
-function significantTokens(text) {
-  const stop = new Set(['that','this','with','from','when','where','only','must','should','required','through','into','without','while','after','before','under','have','remain','real','current','existing','every','same','their','them','then','than','para','como','debe','deben','desde','entre','cuando','donde','cada','todo']);
-  return [...new Set((text.toLowerCase().match(/[a-z0-9_:-]{4,}/g) || []).filter(t => !stop.has(t)))].slice(0, 10);
 }
 
 function extractProgramCriteria(master) {
@@ -153,19 +149,7 @@ function legacyIssueRequirements() {
 }
 
 function issueMatch(requirement) {
-  const sourceWs = requirement.source.match(/WS-(0[1-8])/i)?.[1];
-  const tokens = significantTokens(requirement.requirement).slice(0, 6);
-  let best = null;
-  let bestScore = 0;
-  for (const issue of openIssues) {
-    if (issue.number === 389 || issue.number === 405) continue;
-    const hay = `${issue.title || ''} ${issue.body || ''}`.toLowerCase();
-    let score = 0;
-    if (sourceWs && hay.includes(`ws-${sourceWs}`)) score += 5;
-    for (const token of tokens) if (hay.includes(token)) score += 1;
-    if (score > bestScore) { bestScore = score; best = issue; }
-  }
-  return bestScore >= (sourceWs ? 5 : 3) ? best : null;
+  return matchRequirementIssue(requirement, openIssues);
 }
 
 function repositoryEvidence(requirement) {

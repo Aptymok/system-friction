@@ -6,6 +6,7 @@ import {
   completionDiagnosticFor,
   enrichCompletionDiagnostics,
 } from './lib/programCompletionDiagnostics.mjs';
+import { matchRequirementIssue } from './lib/programCompletionRouting.mjs';
 
 const fixtures = [
   { id: 'cert', status: 'SATISFIED', evidence: ['WORKFLOW_RUN:1'], requirement: 'verified', source: 'fixture' },
@@ -17,6 +18,70 @@ const fixtures = [
 ];
 
 assert.equal(SFI_PROGRAM_COMPLETION_DIAGNOSTICS_CONTRACT, 'SFI-PROGRAM-COMPLETION-DIAGNOSTICS-1.0');
+
+const routingIssues = [
+  {
+    number: 761,
+    title: 'FULL REMAKE · SFI-02 · Cognitive Twin and Method Lab',
+    body: [
+      'Owner: SFI-02',
+      'WS-02-TWIN-METHOD-LAB',
+      'MASTER-08 · Twin state remains external to model context;',
+      'MASTER-09 · Method Lab can reproduce and compare experiments without contaminating observation;',
+    ].join('\\n'),
+  },
+  {
+    number: 763,
+    title: 'FULL REMAKE · SFI-04 · Machine Interfaces',
+    body: [
+      'Owner: SFI-04',
+      'WS-04-MACHINE-INTERFACES',
+      'MASTER-17 · an authenticated client can use only explicitly granted scopes;',
+      'No private Twin state is exposed through public MCP.',
+    ].join('\\n'),
+  },
+];
+assert.equal(
+  matchRequirementIssue({
+    id: 'MASTER-08',
+    owner: 'SFI-02',
+    source: 'docs/program/SFI-MASTER-PROGRAM.md#definition-of-program-completion',
+    requirement: 'Twin state remains external to model context;',
+  }, routingIssues)?.number,
+  761,
+  'MASTER-08 must route to the declared SFI-02 owner, not the lexically similar SFI-04 issue',
+);
+assert.equal(
+  matchRequirementIssue({
+    id: 'MASTER-17',
+    owner: 'SFI-04',
+    source: 'docs/program/SFI-MASTER-PROGRAM.md#definition-of-program-completion',
+    requirement: 'an authenticated client can use only explicitly granted scopes;',
+  }, routingIssues)?.number,
+  763,
+  'SFI-04 machine-interface requirements must remain with the SFI-04 owner',
+);
+assert.equal(
+  matchRequirementIssue({
+    id: 'WS-02-003',
+    owner: 'SFI-02',
+    source: 'docs/program/workstreams/WS-02-TWIN-METHOD-LAB.md',
+    requirement: 'what later RETURN/outcome occurred;',
+  }, routingIssues)?.number,
+  761,
+  'WS-02 requirements must route to the SFI-02 workstream trajectory',
+);
+assert.equal(
+  matchRequirementIssue({
+    id: 'MASTER-08',
+    owner: 'SFI-02',
+    source: 'docs/program/SFI-MASTER-PROGRAM.md#definition-of-program-completion',
+    requirement: 'Twin state remains external to model context;',
+  }, [routingIssues[1]]),
+  null,
+  'a missing owner trajectory must never fall back to another SFI owner',
+);
+
 assert.deepEqual(COMPLETION_DIAGNOSTIC_STATES, [
   'CERTIFIED',
   'IMPLEMENTATION_INCOMPLETE_OR_UNPROVEN',
