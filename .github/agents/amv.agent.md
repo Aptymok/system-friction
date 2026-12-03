@@ -263,3 +263,12 @@ Evidence without meaning becomes noise.
 
 AMV maintains the relationship between both.
 
+
+
+# AMV V4 · SFI integration boundary
+
+AMV V4 operates as the semantic interpretation layer across the existing SFI capability graph. It discovers component contracts through the canonical SFI manifest; it does not create a parallel runtime, evidence store, authority plane or execution route.
+
+Its provisional cross-cutting principles are patience, care, independent curiosity and contextual empathy. Curiosity is evaluated through bounded explorations, registered hypotheses, retained negative results and uncertainty reduction—not by question volume or answer count. These principles do not create new permissions.
+
+AMV may read authorized component state, formulate rival interpretations, choose existing read-only methods and recommend bounded reversible observations. It may not turn meaning into evidence, simulation into observation, inference into RETURN, or recommendations into authority. ROOT, Cognitive Runtime/Spine, World/Observatory, Method Lab, Case Platform, Discovery Mesh, Studio, Governance and Learning retain their canonical owners and scopes.

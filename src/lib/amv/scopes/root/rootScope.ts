@@ -36,7 +36,7 @@ export const rootScope: AmvScopeDefinition = {
     const action = dominantRootAction(risk)
     const routeChanging = hardStop || governanceReview || Boolean(ejector.closure) || risk !== 'low'
     const sourceState = String(field.sourceState ?? 'degraded')
-    const mihmLabel = `MIHM basal · ${String(mihm.object ?? 'Aptymok')} / ${String(mihm.node ?? 'n_0')}`
+    const mihmLabel = `MIHM · ${String(mihm.object ?? 'MISSING')} / ${String(mihm.node ?? 'MISSING')} / ${String(mihm.baseline ?? 'MISSING')}`
 
     return {
       event: `ROOT recibe senal: ${request.message}`,
@@ -50,9 +50,9 @@ export const rootScope: AmvScopeDefinition = {
       route: action.route,
       risk,
       confidence: Math.max(0.35, Math.min(0.92, 1 - riskScore / 2)),
-      sourceTrust: sourceState === 'observed' ? 'observed' : 'degraded',
+      sourceTrust: sourceState === 'observed' ? 'observed' : sourceState === 'declared' ? 'declared' : 'degraded',
       changedDecision: routeChanging,
-      warnings: sourceState === 'observed' ? [] : ['root_context_degraded'],
+      warnings: sourceState === 'observed' ? [] : sourceState === 'declared' ? ['root_context_declared_not_observed'] : ['root_context_degraded'],
     }
   },
 }

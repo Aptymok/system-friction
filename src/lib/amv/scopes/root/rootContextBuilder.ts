@@ -60,21 +60,29 @@ export function rootEjectorDetector(message: string) {
 export function rootWsvTranslator(selectedContext: unknown) {
   const state = rootFieldState(selectedContext)
   return {
-    world: state.sourceState === 'observed' ? 'observado' : 'degradado',
-    trust: state.sourceState === 'observed' ? 'observed' : 'degraded',
+    world: state.sourceState === 'observed' ? 'observado' : state.sourceState === 'declared' ? 'declarado' : 'degradado',
+    trust: state.sourceState === 'observed' ? 'observed' : state.sourceState === 'declared' ? 'declared' : 'degraded',
   }
 }
 
+function finiteNumberOrNull(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null
+}
+
 export function rootMihmTranslator(selectedContext: unknown) {
-  const matrix = asRecord(asRecord(asRecord(selectedContext).seed).mihmRuntimeMatrix)
+  const context = asRecord(selectedContext)
+  const matrix = asRecord(asRecord(context.seed).mihmRuntimeMatrix)
+  const sourceState = textFrom(context.sourceState, textFrom(matrix.sourceState, 'degraded'))
   return {
-    object: textFrom(matrix.object, rootDashboardSpec.defaultMihm.object),
-    node: textFrom(matrix.node, rootDashboardSpec.defaultMihm.node),
-    baseline: textFrom(matrix.baseline, rootDashboardSpec.defaultMihm.baseline),
-    regime: textFrom(matrix.regime, 'basal'),
-    ihg: typeof matrix.ihg === 'number' ? matrix.ihg : 0,
-    nti: typeof matrix.nti === 'number' ? matrix.nti : 0.5,
-    ldi: typeof matrix.ldi === 'number' ? matrix.ldi : 72,
+    object: textFrom(matrix.object, 'MISSING'),
+    node: textFrom(matrix.node, 'MISSING'),
+    baseline: textFrom(matrix.baseline, 'MISSING'),
+    regime: textFrom(matrix.regime, 'MISSING'),
+    ihg: finiteNumberOrNull(matrix.ihg),
+    nti: finiteNumberOrNull(matrix.nti),
+    ldi: finiteNumberOrNull(matrix.ldi),
+    sourceState,
+    epistemicClass: sourceState.toUpperCase(),
   }
 }
 

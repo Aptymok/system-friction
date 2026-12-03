@@ -3,8 +3,9 @@ import type { AmvSourceSignal, AmvTrustLevel } from './amvTypes'
 const TRUST_ORDER: Record<AmvTrustLevel, number> = {
   observed: 4,
   derived: 3,
-  degraded: 2,
-  untrusted: 1,
+  declared: 2,
+  degraded: 1,
+  untrusted: 0,
 }
 
 export function weakestTrust(sources: AmvSourceSignal[]): AmvTrustLevel {
