@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { matchRequirementIssue } from './lib/programCompletionRouting.mjs';
+import { matchRequirementIssue, significantTokens } from './lib/programCompletionRouting.mjs';
 
 const root = process.cwd();
 const outDir = path.join(root, 'artifacts', 'program-completion');

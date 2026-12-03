@@ -5,7 +5,7 @@ const STOP_WORDS = new Set([
   'para','como','debe','deben','desde','entre','cuando','donde','cada','todo',
 ]);
 
-function significantTokens(value) {
+export function significantTokens(value) {
   const text = String(value ?? '').toLowerCase();
   return [...new Set((text.match(/[a-z0-9_:-]{4,}/g) || []).filter(token => !STOP_WORDS.has(token)))].slice(0, 10);
 }
