@@ -1,6 +1,6 @@
 export type AmvRiskLevel = 'low' | 'medium' | 'high' | 'hard_stop'
 
-export type AmvTrustLevel = 'observed' | 'derived' | 'degraded' | 'untrusted'
+export type AmvTrustLevel = 'observed' | 'derived' | 'declared' | 'degraded' | 'untrusted'
 
 export type AmvVisibleResponse = {
   evento: string
@@ -81,6 +81,7 @@ export type AmvRuntimeResponse = {
   policy: AmvPolicy
   sourceTrust: AmvTrustLevel
   warnings: string[]
+  amvV4: Record<string, unknown>
 }
 
 export type AmvRuntimeError = {
