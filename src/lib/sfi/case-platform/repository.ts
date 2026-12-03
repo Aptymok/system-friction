@@ -452,15 +452,11 @@ export async function listOperationalCaseObjects(caseId: string, userId: string)
 export async function readOperationalCase(caseId: string, userId: string) {
   const row = await caseRow(caseId);
   await assertTenantAccess(text(row.tenant_id), userId, 'READ');
-  const objects = await listOperationalCaseObjects(caseId, userId);
+  const objects = (await readRealityChainCaseRows('sfi_case_objects', caseId, text(row.tenant_id), 'created_at')).map(objectFromRow);
   const caseRecord = hydrateCase(row, objects);
   const profile = getSfiServiceProfile(caseRecord.serviceProfileId);
-  const presentSourceTypes = Array.from(new Set(objects
-    .filter((object) => object.kind === 'SOURCE')
-    .map((object) => text(object.payload.sourceType))
-    .filter(Boolean))).sort();
-  const requiredSources = profile ? [...profile.requiredSources] : [];
-  const missingSources = requiredSources.filter((source) => !presentSourceTypes.includes(source));
+  const sourceProtocolReadiness = computeCaseSourceReadiness(profile?.requiredSources ?? [], objects, caseRecord.temporalWindow.cutoff);
+  const { requiredSources, presentSourceTypes, missingSources, sourceCoverage, readyForAnalysis } = sourceProtocolReadiness;
   return {
     caseRecord,
     objects,
@@ -468,8 +464,8 @@ export async function readOperationalCase(caseId: string, userId: string) {
       requiredSources,
       presentSourceTypes,
       missingSources,
-      sourceCoverage: requiredSources.length ? (requiredSources.length - missingSources.length) / requiredSources.length : 1,
-      readyForAnalysis: Boolean(profile) && missingSources.length === 0,
+      sourceCoverage,
+      readyForAnalysis: Boolean(profile) && readyForAnalysis,
     },
   };
 }
@@ -524,6 +520,7 @@ export async function readOperationalRealityChain(
     throw new Error('SFI_REALITY_CHAIN_CONCURRENT_CASE_MODIFICATION');
   }
   const profile = getSfiServiceProfile(caseRecord.serviceProfileId);
+  const sourceProtocolReadiness = computeCaseSourceReadiness(profile?.requiredSources ?? [], objects, caseRecord.temporalWindow.cutoff);
   const reviews = audits.flatMap((row): CaseReviewCycle[] => {
     if (row.action !== 'CASE_SOURCE_REVIEW_COMPLETED') return [];
     const review = record(row.after_state);
@@ -543,7 +540,14 @@ export async function readOperationalRealityChain(
     authorityEvidence: projectCaseAuthorityEvidence(realityChain),
     trajectoryContrast: projectCaseTrajectoryContrast(caseRecord, objects, realityChain),
     returnLearning: projectCaseReturnLearning(realityChain),
-    sourceProtocolReadiness: computeCaseSourceReadiness(profile?.requiredSources ?? [], objects, caseRecord.temporalWindow.cutoff),
+    readiness: {
+      requiredSources: sourceProtocolReadiness.requiredSources,
+      presentSourceTypes: sourceProtocolReadiness.presentSourceTypes,
+      missingSources: sourceProtocolReadiness.missingSources,
+      sourceCoverage: sourceProtocolReadiness.sourceCoverage,
+      readyForAnalysis: Boolean(profile) && sourceProtocolReadiness.readyForAnalysis,
+    },
+    sourceProtocolReadiness,
     revision: startingRow.closure_revision ?? null,
     consistencyBoundary: 'Cross-provider parity and live closure authority are not certified by this read.',
   };

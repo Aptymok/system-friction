@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { strict as assert } from 'node:assert';
+import { computeCaseSourceReadiness, SFI_CASE_SOURCE_PROTOCOL_CONTRACT } from '../src/lib/sfi/case-platform/sourceProtocolReadiness';
 import {
   assembleSfiReportV1,
   assessSfiInstrumentAccess,
@@ -52,6 +53,33 @@ async function main() {
   assert(objectsRoute.includes('cannot create EVIDENCE'), 'client epistemic boundary must be explicit');
   assert(reportsRoute.includes('requireSfiMember'), 'report generation must remain institutional in Operational V1');
   assert(reportsRoute.includes('executionAuthority: false'), 'report API must not expose action authority');
+
+  // Regression for HIDROAGS: both readers must use the same declared source protocol.
+  const baseRead = repository.slice(repository.indexOf('export async function readOperationalCase('), repository.indexOf('export async function readOperationalRealityChain('));
+  const chainRead = repository.slice(repository.indexOf('export async function readOperationalRealityChain('), repository.indexOf('export async function transitionOperationalCase('));
+  assert(baseRead.includes('computeCaseSourceReadiness('), 'general case reader must consume canonical source protocol');
+  assert(baseRead.includes("readRealityChainCaseRows('sfi_case_objects'"), 'general reader must not silently omit a source protocol beyond a page limit');
+  assert(chainRead.includes('readiness: {'), 'Reality Chain readiness must be recalculated on its own snapshot');
+  assert(chainRead.includes('sourceProtocolReadiness.sourceCoverage'));
+  const detailRoute = await text('src/app/api/cases/[caseId]/route.ts');
+  assert(detailRoute.includes('readiness: projection.readiness') && detailRoute.includes('objects: projection.objects'), 'browser projection must share readiness and objects');
+  const cutoff='2026-10-27';
+  const required=['GOVERNMENT_TECHNICAL_REPORT','INDEPENDENT_MEASURED_PUMPING_SERIES'];
+  const sources=[{kind:'SOURCE',payload:{sourceType:required[0]}}];
+  const protocol={kind:'RECORD',payload:{contract:SFI_CASE_SOURCE_PROTOCOL_CONTRACT,caseCutoff:cutoff,observationMode:'READ_ONLY',question:'Bounded groundwater research',requiredSourceTypes:required}};
+  const missing=computeCaseSourceReadiness(['DECLARED_BY_PROTOCOL'],sources,cutoff);
+  assert.equal(missing.protocolStatus,'DECLARATION_MISSING');
+  assert.equal(missing.readyForAnalysis,false);
+  const partial=computeCaseSourceReadiness(['DECLARED_BY_PROTOCOL'],[...sources,protocol],cutoff);
+  assert.equal(partial.sourceCoverage,0.5);
+  assert.deepEqual(partial.missingSources,[required[1]]);
+  assert.equal(partial.readyForAnalysis,false);
+  const complete=computeCaseSourceReadiness(['DECLARED_BY_PROTOCOL'],[...sources,protocol,{kind:'SOURCE',payload:{sourceType:required[1]}}],cutoff);
+  assert.equal(complete.readyForAnalysis,true);
+  assert.equal(complete.boundary,'SOURCE_TYPES_PRESENT_NOT_ACCEPTED_EVIDENCE_OR_ROOT_AUTHORITY');
+  assert.equal(computeCaseSourceReadiness(['DECLARED_BY_PROTOCOL'],[...sources,protocol,protocol],cutoff).protocolStatus,'DECLARATION_CONFLICT');
+  assert.equal(computeCaseSourceReadiness(['DECLARED_BY_PROTOCOL'],[...sources,protocol],'2026-10-28').protocolStatus,'DECLARATION_INVALID');
+  assert.equal(computeCaseSourceReadiness([required[0]],sources,cutoff).readyForAnalysis,true);
 
   // Human Signal ingress is an authenticated adapter over the existing Universal Signal owner.
   assert(humanSignalPage.includes('HumanSignalIngress'), 'human NEW SIGNAL page missing');
