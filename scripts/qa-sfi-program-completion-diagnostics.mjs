@@ -106,6 +106,21 @@ assert.equal(
   'IN_PROGRESS',
   'implementation-owner trajectories retain IN_PROGRESS when actively assigned',
 );
+assert.equal(
+  matchRequirementIssue({
+    id: 'LEGACY154-004',
+    owner: 'SFI-00',
+    source: 'docs/ROOT_WORLD_CASE_AND_DISCOVERY_ENGINE.md',
+    requirement: 'evidence and provenance;',
+  }, [{
+    number: 899,
+    title: 'SFI-00 · Active Integration and Evidence-Reconciliation Trajectory',
+    body: 'Owner: SFI-00\\nThis is the single active Control Room queue.',
+  }])?.number,
+  899,
+  'SFI-00 routing must not depend on lexical overlap when one active Control Room queue exists',
+);
+
 
 
 assert.deepEqual(COMPLETION_DIAGNOSTIC_STATES, [

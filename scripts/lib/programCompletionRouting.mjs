@@ -27,6 +27,9 @@ export function matchRequirementIssue(requirement, openIssues) {
     ? openIssues.filter(issue => declaredOwner(issue) === owner)
     : openIssues;
 
+  // SFI-00 has one active Control Room queue; use institutional ownership, not keyword overlap.
+  if (owner === 'SFI-00' && ownerCandidates.length === 1) return ownerCandidates[0];
+
   // If the declared owner has no active trajectory, return no match so the
   // completion controller routes the gap to ROOT instead of another owner.
   if (owner && ownerCandidates.length === 0) return null;
