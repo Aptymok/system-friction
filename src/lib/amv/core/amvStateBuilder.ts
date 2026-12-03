@@ -1,6 +1,7 @@
 import { getAmvDashboardByScope, listAmvDashboards } from '../registry/dashboardRegistry'
 import { getAmvScope, listAmvScopes } from '../registry/scopeRegistry'
 import { buildScoreFrictionScopeState } from '../scopes/scorefriction/scorefrictionStateConnector'
+import { buildAmvCanonicalScopeState } from './amvCanonicalStateConnector'
 import type { AmvScopeState, AmvScopeStateError } from './amvScopeStateTypes'
 
 function labelForScope(scope: string) {
@@ -10,22 +11,9 @@ function labelForScope(scope: string) {
 export function buildDegradedAmvScopeState(scope: string, warning?: string): AmvScopeState {
   const dashboardSpec = getAmvDashboardByScope(scope)
   return {
-    ok: true,
-    scope,
-    label: dashboardSpec?.title ?? labelForScope(scope),
-    state: 'degraded',
-    dashboardSpec,
-    latestReading: null,
-    sourceTrust: 'degraded',
-    evidenceSummary: {
-      count: 0,
-      verified: 0,
-      declared: 0,
-      derived: 0,
-      degraded: 1,
-      sandbox: 0,
-      sourceCoverage: 0,
-    },
+    ok: true, scope, label: dashboardSpec?.title ?? labelForScope(scope), state: 'degraded', dashboardSpec,
+    latestReading: null, sourceTrust: 'degraded',
+    evidenceSummary: { count: 0, verified: 0, declared: 0, derived: 0, degraded: 1, sandbox: 0, sourceCoverage: 0 },
     recentEvents: [],
     archiveLayerSummary: [
       { layer: 'technical_audit', count: 1, canFeedRegime: false },
@@ -33,8 +21,7 @@ export function buildDegradedAmvScopeState(scope: string, warning?: string): Amv
       { layer: 'sandbox', count: 0, canFeedRegime: false },
     ],
     warnings: [warning ?? 'Contrato observable disponible. Sin estado vivo suficiente.'],
-    canFeedRegime: false,
-    canSupportAttractor: false,
+    canFeedRegime: false, canSupportAttractor: false,
   }
 }
 
@@ -43,13 +30,13 @@ export async function buildAmvScopeState(scopeInput: string): Promise<AmvScopeSt
   if (!scope) return { ok: false, error: 'missing_scope', availableScopes: listAmvScopes() }
   if (!getAmvScope(scope)) return { ok: false, error: 'unknown_scope', availableScopes: listAmvScopes() }
   if (scope === 'scorefriction') return buildScoreFrictionScopeState()
-  if (scope === 'predictive-engine') {
-    return buildDegradedAmvScopeState(
-      scope,
-      'Predictive Engine has a persisted governed runtime, but its service-role health is not projected through the unauthenticated AMV state surface.',
-    )
+  try {
+    const state = await buildAmvCanonicalScopeState(scope, getAmvDashboardByScope(scope))
+    if (state.ok) return state
+    return buildDegradedAmvScopeState(scope, state.error)
+  } catch (error) {
+    return buildDegradedAmvScopeState(scope, error instanceof Error ? error.message : 'amv_canonical_state_read_failed')
   }
-  return buildDegradedAmvScopeState(scope)
 }
 
 export async function buildAllAmvScopeStates() {
@@ -60,10 +47,8 @@ export async function buildAllAmvScopeStates() {
 
 export function listAmvDashboardContracts() {
   return listAmvDashboards().map((dashboard) => ({
-    scope: dashboard.scope,
-    title: dashboard.title,
-    panels: dashboard.panels.length,
-    lanes: dashboard.lanes,
-    hasStateConnector: dashboard.scope === 'scorefriction',
+    scope: dashboard.scope, title: dashboard.title, panels: dashboard.panels.length, lanes: dashboard.lanes,
+    hasStateConnector: true,
+    connectorType: dashboard.scope === 'scorefriction' ? 'SCOREFRICTION_CANONICAL_CONNECTOR' : 'SFI_CANONICAL_READ_MODELS',
   }))
 }
