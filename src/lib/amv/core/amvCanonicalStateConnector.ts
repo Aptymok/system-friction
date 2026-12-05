@@ -90,7 +90,7 @@ async function readBundle(): Promise<Bundle> {
 function evidenceClassCounts(items: Record<string, unknown>[]) {
   const result = { verified: 0, declared: 0, derived: 0, sandbox: 0, audit: 0, unclassified: 0 };
   for (const item of items) {
-    const klass = [item.epistemicClass, item.epistemic_class, item.sourceTrust, item.source_trust, item.trust_level].map((value) => text(value)).find(Boolean)?.toLowerCase() ?? '';
+    const klass = [item.epistemicClass, item.epistemic_class, item.sourceTrust, item.source_trust, item.trust_level, item.trust].map((value) => text(value)).find(Boolean)?.toLowerCase() ?? '';
     if (klass === 'observed' || klass === 'verified') result.verified += 1;
     else if (klass === 'declared') result.declared += 1;
     else if (klass === 'derived' || klass === 'inferred') result.derived += 1;
@@ -102,7 +102,7 @@ function evidenceClassCounts(items: Record<string, unknown>[]) {
 }
 
 function evidenceTrustForItem(item: Record<string, unknown>): AmvEvidenceTrust {
-  const klass = [item.epistemicClass, item.epistemic_class, item.sourceTrust, item.source_trust, item.trust_level]
+  const klass = [item.epistemicClass, item.epistemic_class, item.sourceTrust, item.source_trust, item.trust_level, item.trust]
     .map((value) => text(value)).find(Boolean)?.toLowerCase() ?? '';
   if (klass === 'observed' || klass === 'verified') return 'verified';
   if (klass === 'declared') return 'declared';
