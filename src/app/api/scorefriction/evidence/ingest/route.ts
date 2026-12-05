@@ -15,6 +15,8 @@ function str(value: unknown, fallback = '') {
 }
 
 export async function POST(request: Request) {
+  const gate = await requireRootActor('scorefriction.evidence.ingest.write');
+  if (!gate.ok) return NextResponse.json(gate.body, { status: gate.status });
   const body = record(await request.json().catch(() => ({})))
   const caseId = str(body.caseId, `SF-${Date.now().toString(36)}`)
   const raw = str(body.raw, JSON.stringify(body.payload ?? {}))

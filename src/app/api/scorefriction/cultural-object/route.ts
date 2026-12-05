@@ -13,6 +13,8 @@ function str(value: unknown, fallback = '') {
 }
 
 export async function POST(request: Request) {
+  const gate = await requireRootActor('scorefriction.cultural-object.write');
+  if (!gate.ok) return NextResponse.json(gate.body, { status: gate.status });
   const body = record(await request.json().catch(() => ({})))
   const caseId = str(body.caseId ?? body.case_id, `SF-${Date.now().toString(36)}`)
   const label = str(body.label ?? body.title ?? body.sourceUrl, 'cultural-signal-object')
