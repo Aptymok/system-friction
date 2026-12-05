@@ -16,6 +16,13 @@ test('ScoreFriction keeps raw observations separate from explicit verification r
   assert.doesNotMatch(scoreFriction, /latestReliability >= 0\.7 \|\| verifications\.length > 0 \? 'observed'/);
 });
 
+test('ScoreFriction regime and attractor gates use verification returns linked to the latest case', () => {
+  assert.match(scoreFriction, /const latestCasePrototypeIds = new Set\(prototypes\.filter/);
+  assert.match(scoreFriction, /verificationsForLatestCase: latestCaseVerifications\.length/);
+  assert.match(scoreFriction, /selectedContext\.tables\.verificationsForLatestCase > 0/);
+  assert.doesNotMatch(scoreFriction, /canSupportAttractor = verified > 0/);
+});
+
 test('ScoreFriction aggregate trust cannot become verified while unclassified observations remain', () => {
   assert.match(scoreFriction, /trust: selectedContext\.tables\.verifications === selectedContext\.evidence_count && selectedContext\.evidence_count > 0 \? 'verified' : 'unknown'/);
   assert.match(scoreFriction, /unclassified,/);
