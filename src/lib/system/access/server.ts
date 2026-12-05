@@ -22,7 +22,7 @@ import {
 export class AccessDeniedError extends Error {
   constructor(
     public readonly status: 401 | 403 | 404 | 503,
-    public readonly code: 'AUTH_REQUIRED' | 'AUTH_UNAVAILABLE' | 'FOUNDER_REQUIRED' | 'FIELD_USER_REQUIRED' | 'SFI_MEMBER_REQUIRED' | 'OWNER_REQUIRED' | 'NOT_FOUND',
+    public readonly code: 'AUTH_REQUIRED' | 'AUTH_UNAVAILABLE' | 'FOUNDER_REQUIRED' | 'EMAIL_VERIFICATION_REQUIRED' | 'FIELD_USER_REQUIRED' | 'SFI_MEMBER_REQUIRED' | 'OWNER_REQUIRED' | 'NOT_FOUND',
     message: string,
   ) {
     super(message);
@@ -355,7 +355,7 @@ export async function requireFieldUser() {
 export async function requireFounder() {
   const context = await requireAuthenticatedUser();
   if (!hasVerifiedEmail(context.user)) {
-    throw new AccessDeniedError(403, 'FOUNDER_REQUIRED', 'A verified email address is required for Founder authority.');
+    throw new AccessDeniedError(403, 'EMAIL_VERIFICATION_REQUIRED', 'A verified email address is required for Founder authority.');
   }
   const configuredAuthority = resolveFounderAuthority({
     userId: context.user.id,

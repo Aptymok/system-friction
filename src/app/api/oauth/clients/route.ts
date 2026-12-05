@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { AccessDeniedError, requireUserProfile } from '@/lib/system/access/server';
+import { hasVerifiedEmail } from '@/lib/system/access/founderAuthority';
 import {
   SFI_PERSONAL_SCOPES,
   SFI_ROOT_SCOPES,
@@ -34,6 +35,14 @@ function jsonError(error: unknown) {
   return NextResponse.json({ ok: false, error: message }, { status });
 }
 
+async function requireVerifiedOAuthProfile() {
+  const context = await requireUserProfile();
+  if (!hasVerifiedEmail(context.user)) {
+    throw new AccessDeniedError(403, 'EMAIL_VERIFICATION_REQUIRED', 'A verified email address is required to manage OAuth clients.');
+  }
+  return context;
+}
+
 function scopeCeiling(context: Awaited<ReturnType<typeof requireUserProfile>>) {
   const role = String(context.profile.role || 'operator').toLowerCase();
   if (role === 'root' || role === 'system') return [...SFI_ROOT_SCOPES];
@@ -43,7 +52,7 @@ function scopeCeiling(context: Awaited<ReturnType<typeof requireUserProfile>>) {
 
 export async function GET() {
   try {
-    const context = await requireUserProfile();
+    const context = await requireVerifiedOAuthProfile();
     return NextResponse.json({
       ok: true,
       clients: await listOwnedSfiOAuthClients(context.user.id),
@@ -57,7 +66,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const context = await requireUserProfile();
+    const context = await requireVerifiedOAuthProfile();
     const body = row(await request.json().catch(() => ({})));
     const operation = text(body.operation) || 'create';
     const ceiling = scopeCeiling(context);
@@ -109,7 +118,7 @@ export async function POST(request: Request) {
 
 export async function PATCH(request: Request) {
   try {
-    const context = await requireUserProfile();
+    const context = await requireVerifiedOAuthProfile();
     const body = row(await request.json().catch(() => ({})));
     const clientId = text(body.clientId);
     if (!clientId) return NextResponse.json({ ok: false, error: 'SFI_OAUTH_CLIENT_ID_REQUIRED' }, { status: 400 });
@@ -136,7 +145,7 @@ export async function PATCH(request: Request) {
 
 export async function DELETE(request: Request) {
   try {
-    const context = await requireUserProfile();
+    const context = await requireVerifiedOAuthProfile();
     const clientId = new URL(request.url).searchParams.get('client_id')?.trim() || '';
     if (!clientId) return NextResponse.json({ ok: false, error: 'SFI_OAUTH_CLIENT_ID_REQUIRED' }, { status: 400 });
     return NextResponse.json({

@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { AccessDeniedError, requireAuthenticatedUser, requireUserProfile } from '@/lib/system/access/server';
 import { findInstitutionalMember } from '@/lib/system/access/institutionalMembers';
+import { hasVerifiedEmail } from '@/lib/system/access/founderAuthority';
 import { readContinuityProfile, recordContinuityEvent } from '@/lib/sfi/continuityPostgres';
 import { issueSfiOAuthAuthorizationCode } from '@/lib/sfi/oauthAuthorizationCodeStore';
 import {
@@ -150,6 +151,10 @@ export async function GET(req: NextRequest) {
       return redirectOAuthError(redirectUri, state, 'access_denied', 'An active SFI account is required.', issuer);
     }
     throw error;
+  }
+
+  if (!hasVerifiedEmail(context.user)) {
+    return redirectOAuthError(redirectUri, state, 'access_denied', 'A verified email address is required to authorize SFI access.', issuer);
   }
 
   if (!canSfiOAuthClientAuthorizeSubject(client, context.user.id)) {

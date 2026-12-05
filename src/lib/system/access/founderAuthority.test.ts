@@ -104,6 +104,14 @@ test('server and proxy authority gates require verified email metadata', () => {
   assert.match(proxy, /identity\.emailVerified/);
 });
 
+
+const oauthAuthorize = readFileSync('src/app/api/oauth/authorize/route.ts', 'utf8');
+const oauthClients = readFileSync('src/app/api/oauth/clients/route.ts', 'utf8');
+const accessServer = readFileSync('src/lib/system/access/server.ts', 'utf8');
+assert.match(oauthAuthorize, /hasVerifiedEmail\(context\.user\)/);
+assert.match(oauthClients, /requireVerifiedOAuthProfile/);
+assert.match(accessServer, /EMAIL_VERIFICATION_REQUIRED/);
+
 test('founder identity translation is reused by Neon server and proxy admission', () => {
   const runtime = readFileSync('src/runtime/supabase/server.ts', 'utf8');
   const proxy = readFileSync('src/proxy.ts', 'utf8');
