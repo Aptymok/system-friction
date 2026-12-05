@@ -28,7 +28,7 @@ assert.match(sql, /REVOKE ALL ON FUNCTION/);
 assert.match(sql, /digest\(convert_to\(p_canonical_utf8, 'UTF8'\)/);
 assert.match(schema, /'canonical'/);
 assert.match(schema, /confidence: number \\| null/);
-assert.match(store, /confidence: normalizeConfidence\\(input\\.confidence\\)/);
+assert.match(store, /confidence: normalizeConfidence\(input\.confidence\)/);
 assert.doesNotMatch(store, /input\\.confidence \\?\\? 0/);
 assert.match(hardening, /ALTER COLUMN confidence DROP DEFAULT/);
 assert.match(hardening, /ALTER COLUMN confidence DROP NOT NULL/);
