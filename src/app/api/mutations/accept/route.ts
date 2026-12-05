@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server';
 import { createServiceSupabaseClient } from '@/runtime/supabase/server';
-import { appendOperationalEvent, buildMutationLogbookRow, requireGovernedActor, stringValue, updateActionProposalStatus } from '@/lib/operational/common';
+import { appendOperationalEvent, buildMutationLogbookRow, requireRootActor, stringValue, updateActionProposalStatus } from '@/lib/operational/common';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: Request) {
-  const gate = await requireGovernedActor('mutations.accept');
+  const gate = await requireRootActor('mutations.accept');
   if (!gate.ok) return NextResponse.json(gate.body, { status: gate.status });
 
   const body = await req.json().catch(() => ({}));
@@ -21,14 +21,12 @@ export async function POST(req: Request) {
   if (lookupError) return NextResponse.json({ ok: false, error: 'proposal_lookup_failed' }, { status: 503 });
   if (!existing) return NextResponse.json({ ok: false, error: 'action_proposal_not_found_or_forbidden' }, { status: 404 });
 
-  if (!gate.ctx.isRoot) {
-    const expected = existing.expected_field_delta && typeof existing.expected_field_delta === 'object' && !Array.isArray(existing.expected_field_delta)
-      ? existing.expected_field_delta as Record<string, unknown>
-      : {};
-    const proposerId = typeof expected.actorId === 'string' && expected.actorId.trim() ? expected.actorId.trim() : null;
-    if (!proposerId || proposerId === gate.ctx.user.id) {
-      return NextResponse.json({ ok: false, error: 'independent_reviewer_required' }, { status: 403 });
-    }
+  const expected = existing.expected_field_delta && typeof existing.expected_field_delta === 'object' && !Array.isArray(existing.expected_field_delta)
+    ? existing.expected_field_delta as Record<string, unknown>
+    : {};
+  const proposerId = typeof expected.actorId === 'string' && expected.actorId.trim() ? expected.actorId.trim() : null;
+  if (!proposerId || proposerId === gate.ctx.user.id) {
+    return NextResponse.json({ ok: false, error: 'independent_root_reviewer_required' }, { status: 403 });
   }
 
   const event = await appendOperationalEvent({

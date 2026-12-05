@@ -43,6 +43,15 @@ assert.match(oauthAuthorize, /dcrPersonal\s*\?\s*SFI_PERSONAL_SCOPES/);
 assert.match(oauthAuthorize, /dcrPersonal\s*\?\s*'personal_operator'/);
 
 
+const mutationAccept = read('src/app/api/mutations/accept/route.ts');
+const mutationReject = read('src/app/api/mutations/reject/route.ts');
+const mutationState = read('src/app/api/mutations/state/route.ts');
+assert.match(mutationAccept, /requireRootActor\('mutations\.accept'\)/);
+assert.match(mutationReject, /requireRootActor\('mutations\.reject'\)/);
+assert.match(mutationState, /requireRootViewer\('mutations\.state\.read'\)/);
+assert.match(mutationAccept, /!proposerId \|\| proposerId === gate\.ctx\.user\.id/);
+assert.match(mutationReject, /!proposerId \|\| proposerId === gate\.ctx\.user\.id/);
+
 const contracts = listExecutionContracts();
 const agentIds = [...new Set(SFI_CONVERGED_COGNITIVE_AGENT_REGISTRY.map((agent) => agent.id))].sort();
 const contractIds = [...new Set(contracts.map((contract) => contract.agentId))].sort();
