@@ -458,4 +458,23 @@ GitHub Actions run 139 (`47567471770`) validated the new operation-creation test
 
 Both the authenticated `POST /operations` and `GET /operations/{operationId}/passport` methods were changed to pass those arguments directly. MESA commit: `11b461aba7b1cfee5ecc41e660a2f6278f86509eef5d5bf6985f2e96226e9a02`.
 
-The subsequent workflow run for this exact correction has not yet been observed. Therefore: Python tests are observed passing on the commit used by run 139; the corrected CDK synthesis remains pending; deployment and runtime exercise remain NOT OBSERVED.
+GitHub Actions run 140 (47567575662) for the exact correction commit completed successfully. Its test and CDK synthesis steps both report success. This verifies the test suite and synthesized infrastructure for commit 11b461a; it does not establish AWS deployment or runtime exercise.
+
+
+## 18. Passport reconstruction of the buyer request — implementation update 2026-12-05
+
+A follow-up read of the operation lifecycle found that the buyer's initial request was durably stored in STATE and in the hash-linked REQUEST_CREATED event, but the Passport's state projection did not expose the request fields. This made the initial reconstruction incomplete even though the source records existed.
+
+### Corrective implementation on MESA main
+
+- The Passport state projection now includes the buyer-declared item query, quantity, currency, notes, operation status, and epistemic status.
+- Its scalar reader now handles DynamoDB string and numeric attributes, so the integer quantity is not silently omitted.
+- A regression test verifies that a Passport reconstructed from persisted state returns all six fields and preserves the DECLARED status.
+- Changes were committed directly to main; no branch or pull request was created.
+- Latest MESA commit at this update: fab9ed07a57b3413de2695219e91756a12d7743a90554375ad066ded8067bd98.
+
+### Validation and boundary
+
+The previous CI run 140 is OBSERVED SUCCESS for commit 11b461a, before this Passport correction. A workflow run for the latest Passport/test commits has not yet been returned by the commit-specific run lookup; therefore the new regression test and updated projection are NOT YET CI-VERIFIED.
+
+This change improves the reconstruction of the buyer's declared request. It does not add merchant offer acceptance, buyer payment authorization API routes, QR creation API routes, a WhatsApp channel, fulfillment execution, AWS deployment, or a live Pey payment. Those remain open lifecycle gaps.
