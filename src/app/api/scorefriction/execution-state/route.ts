@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireRootViewer } from '@/lib/root/server';
 import { createServiceSupabaseClient } from '@/runtime/supabase/server';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
+  const gate = await requireRootViewer('scorefriction.execution-state.read');
+  if (!gate.ok) return NextResponse.json(gate.body, { status: gate.status });
   const caseId = req.nextUrl.searchParams.get('case_id');
   if (!caseId) return NextResponse.json({ error: 'case_id is required' }, { status: 400 });
 
