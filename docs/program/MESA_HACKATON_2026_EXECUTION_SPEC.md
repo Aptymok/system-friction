@@ -356,3 +356,59 @@ The MVP must show separate, bounded agent executions and recorded handoffs:
 - Evidence Agent: records agent inputs, outputs, timestamps, actor identity, and provenance.
 
 A deterministic authorization service, not an LLM, gates payment creation. Agents cannot invent stock or prices, accept commitments on behalf of merchants, approve charges, or declare a payment or delivery complete.
+
+
+## 14. MESA implementation status — repository read-back 2026-12-05
+
+This section records the current state observed in the independent repository `Aptymok/mesa`. It supersedes any earlier implication that all §13 requirements are still only design requirements, but it does not convert committed code into an exercised or validated production system.
+
+**Repository state observed**
+- Repository: https://github.com/Aptymok/mesa
+- Branch: `main`
+- Latest commit read during this update: `87b4e450e70bf184e2c12070cf6c3d6031557b63cd2d873f7cd9a270ec63300a`
+- The repository contains Python source, tests, AWS CDK definitions, local verification scripts, and separate Shopify/WooCommerce adapter modules.
+
+### 14.1 Implemented in code
+
+- Typed operation, actor, offer, payment authorization, payment observation, and event contracts.
+- Deterministic buyer authorization bound to the exact buyer, operation, offer, merchant, amount, currency, purpose, and validity window.
+- Append-only buyer authorization and merchant payment-account consent records, with separate revocation records.
+- QR creation workflow that requires both persisted buyer authorization and merchant-owner consent. A DynamoDB transaction rechecks both records and absence of revocations before the external QR request.
+- Pey client code for bank-account read-back, CoDi QR creation, and transaction read-back. The merchant account must be ACTIVE and its provider-returned holder name must match the legal name declared in the merchant consent record. This is a name match, not independent legal KYC.
+- Durable QR-creation intent before the provider POST. A network/5xx ambiguity is recorded as `CREATION_UNKNOWN`; no automatic second QR POST is issued.
+- Standard Webhooks signature and timestamp verification over the original API Gateway body bytes, including base64 recovery.
+- Pey QR webhook normalization against transaction read-back, including transaction ID, QR ID, merchant destination account, amount, PAID status, CODI method, payable type, currency, and payment timestamp.
+- DynamoDB payment classification: first valid transaction can make fulfillment `RELEASE_READY`; a distinct second transaction is recorded as overpayment without another release; duplicate transaction IDs retain their original accepted/overpayment classification.
+- Signed webhook receipt persistence before 2xx, early duplicate receipt recognition, and 5xx on unresolved provider/persistence failures.
+- Operation Passport reconstruction library for event hash-chain validation, payment records, buyer authorization/revocation, merchant account consent/revocation, and webhook receipts.
+- AWS CDK source for API Gateway, Python 3.12 Lambda, DynamoDB with point-in-time recovery and retain policy, and imported Secrets Manager references.
+- Read-only Shopify Admin GraphQL adapter (API version 2026-10), read-only WooCommerce REST API v3 adapter, and a provider-neutral catalog observation contract.
+- Deterministic Request, Supplier, Offer Evaluation, and Coordinator role workflow. It reads a real catalog when credentials are supplied, records agent executions and handoffs, persists up to 25 matching normalized catalog observations with explicit truncation, and routes candidate selection to merchant confirmation. It does not create an accepted offer or reserve stock.
+- Local PowerShell and Bash scripts to install dependencies, run tests, and synthesize CDK.
+
+### 14.2 Not implemented or not operationally exercised
+
+- No production actor authentication/identity issuer, account recovery, or verified-actor token flow. The current domain contracts require trusted Actor inputs; they do not establish identity by themselves.
+- No merchant onboarding workflow or independent proof of legal account ownership beyond explicit consent records and Pey account-name read-back.
+- No Shopify OAuth/app installation or merchant-facing Shopify app.
+- No WordPress plugin or brief-verified WordPress bounty deliverable. The WooCommerce REST connector is a Python client, not a WordPress plugin.
+- No live merchant credentials have been connected; no actual catalog observations have been obtained from Shopify or WooCommerce.
+- No LLM provider is connected. The current role chain is deterministic Python, not a model-driven autonomous agent system.
+- No fulfillment worker or merchant-side action has been executed and read back.
+- No Operation Passport HTTP API or user interface.
+- No AWS synthesis result, deployment, or production runtime exercise has been observed.
+- No production Pey credentials, real merchant transaction, signed live webhook, or real CoDi payment has been exercised.
+- No passing test run has been observed.
+
+### 14.3 CI correction and validation state
+
+The first observed GitHub Actions run failed at checkout because the repository exposes SHA-256 Git object IDs while the runner's checkout action initialized SHA-1 (`fatal: mismatched algorithms: client sha1; server sha256`). The workflow was changed to obtain the public source archive instead of using Git transport, and now includes a manual `workflow_dispatch` path plus Python tests and CDK synthesis. No successful run of that revised workflow has been observed. Tests are written, not verified as passing.
+
+### 14.4 Current gates remain unchanged
+
+- The 2026-12-08 18:00 Mexico City production go/no-go checkpoint remains active.
+- Production eligibility still depends on Pey validation, production credentials, eligible integrator/account destination, a real merchant with its own authorized destination account, and a safe low-value production payment.
+- The two bounty deliverables must remain distinct and separable. The public prize page does not provide the complete functional briefs; the written questions to Pey listed earlier remain unanswered and have not been sent.
+- The 2026-12-10 postulation deadline and 2026-12-12 final delivery deadline remain hard gates.
+
+**Institutional interpretation:** MESA has progressed from architecture documents to a substantial committed Python implementation, including a deterministic multi-role catalog workflow and payment/webhook foundations. It has not yet reached operational exercise, empirical validation, production readiness, or bounty-submission readiness. Do not report those states as complete until the corresponding real observations and RETURNs exist.
