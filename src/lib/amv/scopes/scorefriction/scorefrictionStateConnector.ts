@@ -200,7 +200,7 @@ export async function buildScoreFrictionScopeState(): Promise<AmvScopeState> {
   const verified = selectedContext.tables.verifications
   const derived = 0
   const unclassified = selectedContext.tables.observations
-  const canFeedRegime = liveEnough && !selectedContext.manual_test && (latestReliability >= 0.7 || selectedContext.tables.verificationsForLatestCase > 0) && selectedContext.source_coverage > 0
+  const canFeedRegime = liveEnough && !selectedContext.manual_test && selectedContext.tables.verificationsForLatestCase > 0 && selectedContext.source_coverage > 0
   const canSupportAttractor = liveEnough && selectedContext.tables.verificationsForLatestCase > 0 && !selectedContext.manual_test
 
   return {
