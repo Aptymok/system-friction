@@ -17,7 +17,7 @@ export type SFIEvent<TPayload = unknown> = {
   eventId: string;
   eventName: string;
   epistemicClass: EpistemicClass;
-  confidence: number;
+  confidence: number | null;
   payload: TPayload;
   occurredAt: string;
   source?: {
@@ -63,7 +63,7 @@ export function isEpistemicClass(value: unknown): boolean {
 }
 
 export function isConfidence(value: unknown): boolean {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1;
+  return value === null || (typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1);
 }
 
 export function validateEpistemicEventShape(event: unknown): boolean {
