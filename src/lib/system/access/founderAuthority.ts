@@ -30,13 +30,10 @@ export type FounderAuthorityResolution = {
 
 export function hasVerifiedEmail(user: unknown) {
   const value = record(user);
-  const userMetadata = record(value.user_metadata);
   const appMetadata = record(value.app_metadata);
   return Boolean(
     (typeof value.email_confirmed_at === 'string' && value.email_confirmed_at.trim()) ||
     (typeof value.confirmed_at === 'string' && value.confirmed_at.trim()) ||
-    userMetadata.email_verified === true ||
-    userMetadata.emailVerified === true ||
     appMetadata.email_verified === true ||
     appMetadata.emailVerified === true
   );

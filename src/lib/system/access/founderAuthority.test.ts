@@ -88,7 +88,8 @@ test('registered institutional member cannot become founder through profile flag
 test('Founder and ROOT admission require a verified email', () => {
   assert.equal(hasVerifiedEmail({ email: 'jmarin@systemfriction.org', email_confirmed_at: null }), false);
   assert.equal(hasVerifiedEmail({ email: 'jmarin@systemfriction.org', email_confirmed_at: '2026-12-05T00:00:00Z' }), true);
-  assert.equal(hasVerifiedEmail({ user_metadata: { email_verified: true } }), true);
+  assert.equal(hasVerifiedEmail({ user_metadata: { email_verified: true } }), false);
+  assert.equal(hasVerifiedEmail({ app_metadata: { email_verified: true } }), true);
   assert.equal(hasVerifiedEmail({ user_metadata: { email_verified: false } }), false);
 });
 

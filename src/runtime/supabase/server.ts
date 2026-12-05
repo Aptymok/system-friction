@@ -144,7 +144,7 @@ export async function getVerifiedNeonServerUser(): Promise<User | null> {
     email,
     aud: 'authenticated',
     role: 'authenticated',
-    app_metadata: { provider: 'neon', providers: ['neon'] },
+    app_metadata: { provider: 'neon', providers: ['neon'], email_verified: emailVerified },
     user_metadata: {
       auth_provider: 'neon',
       neon_auth_user_id: body?.user?.id ?? null,
