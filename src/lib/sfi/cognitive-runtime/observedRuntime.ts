@@ -196,7 +196,7 @@ async function buildObservedSnapshot(): Promise<SfiCognitiveRuntimeSnapshot> {
     eventId: String(row.event_id ?? row.id ?? ''),
     eventName: String(row.event_name ?? 'epistemic.event'),
     epistemicClass: String(row.epistemic_class ?? 'missing'),
-    confidence: typeof row.confidence === 'number' ? row.confidence : Number.isFinite(Number(row.confidence)) ? Number(row.confidence) : null,
+    confidence: row.confidence === null || row.confidence === undefined ? null : typeof row.confidence === 'number' ? row.confidence : Number.isFinite(Number(row.confidence)) ? Number(row.confidence) : null,
     occurredAt: occurredAt(row),
     sourceId: sourceId(row),
   }));
