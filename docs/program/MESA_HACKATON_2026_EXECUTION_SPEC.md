@@ -412,3 +412,32 @@ The first observed GitHub Actions run failed at checkout because the repository 
 - The 2026-12-10 postulation deadline and 2026-12-12 final delivery deadline remain hard gates.
 
 **Institutional interpretation:** MESA has progressed from architecture documents to a substantial committed Python implementation, including a deterministic multi-role catalog workflow and payment/webhook foundations. It has not yet reached operational exercise, empirical validation, production readiness, or bounty-submission readiness. Do not report those states as complete until the corresponding real observations and RETURNs exist.
+
+
+## 15. Buyer operation entry point — implementation update 2026-12-05
+
+Repository read-back from `Aptymok/mesa` confirms a new authenticated buyer entry point has been added on `main`.
+
+### Implemented in committed code
+
+- `POST /operations` is now defined in the API and protected by the Cognito authorizer.
+- The handler resolves the authenticated participant from Cognito claims and permits only the buyer role to create a request.
+- The request validates a bounded item description, integer quantity, three-letter currency, and optional buyer notes. It does not accept a merchant identity, offer, payment amount, or authorization as buyer-declared facts.
+- The initial operation `STATE` record, hash-chain `HEAD`, and `REQUEST_CREATED` event are written in one DynamoDB transaction. A partial creation is not reported as successful.
+- The event is marked `DECLARED` and records the buyer's request. It is not an observed catalog result, merchant offer, inventory reservation, order acceptance, or payment authorization.
+- Unit tests cover atomic three-record creation, canonical event/head hash agreement, invalid request rejection without database writes, and transaction failure behavior.
+
+### Validation state
+
+- The first CI attempts after adding the tests failed during pytest collection because the test parameter name `request` is reserved by pytest. This is a test-harness defect, not a failure of the operation-creation implementation.
+- The parameter was renamed to `payload` in commit `704b19d97fbeae112d280779437364b5a909f9309e35a9b130603aefa6e26770`.
+- At the time of this update, a passing CI run for that correction has not yet been observed. CDK synthesis and deployment remain unverified.
+- The endpoint is code-defined, not deployed or exercised against a real Cognito pool or DynamoDB table.
+
+### Remaining lifecycle gap
+
+The next missing operational chain is merchant-side offer acceptance and buyer payment authorization, followed by a protected QR-creation route. The current `POST /operations` endpoint creates only the buyer's declared request. It intentionally does not create fake offers or enable payment. The previously implemented QR workflow remains a domain function without an API route, and its current operation-state creation behavior must be reconciled with the new pre-existing operation `STATE` before it can be connected safely.
+
+### Meaning for MESA
+
+MESA now has a real code-level starting point for a buyer operation and an initial append-only evidence record. This closes the "no way to begin an operation" gap in the API design. It does not close the full commerce lifecycle, and it does not change the production, merchant, Pey, bounty-IP, or deadline gates in §14.4.
