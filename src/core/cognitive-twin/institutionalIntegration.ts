@@ -20,7 +20,7 @@ type IntegrationOrgan = { organ:string; table:string; description:string; filter
 function record(value: unknown): Row { return value && typeof value === 'object' && !Array.isArray(value) ? value as Row : {}; }
 function text(value: unknown) { return typeof value === 'string' && value.trim() ? value.trim() : null; }
 function strings(value: unknown) { return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0) : []; }
-function number(value: unknown) { const parsed = typeof value === 'number' ? value : Number(value); return Number.isFinite(parsed) ? parsed : null; }
+function number(value: unknown) { if (value === null || value === undefined) return null; const parsed = typeof value === 'number' ? value : Number(value); return Number.isFinite(parsed) ? parsed : null; }
 
 const INTEGRATION_ORGANS: IntegrationOrgan[] = [
   { organ:'ROOT_EVIDENCE', table:'root_evidence_entries', description:'Institutional evidence is ingested as candidate Twin experience with preserved provenance.' },
