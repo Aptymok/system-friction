@@ -15,7 +15,7 @@ export type EmitEpistemicEventInput = {
   sourceType: string;
   actorId: string | null;
   nodeId?: string | null;
-  confidence: number;
+  confidence: number | null;
   payload: Record<string, unknown>;
   lineage?: string[];
   uncertainty?: string | null;
