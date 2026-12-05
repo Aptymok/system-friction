@@ -4,7 +4,7 @@ import type { NextRequest } from 'next/server'
 import { normalizeSupabaseUrl } from '@/runtime/supabase/url'
 import { readContinuityProfileByEmail } from '@/lib/sfi/continuityPostgres'
 import { findInstitutionalMember } from '@/lib/system/access/institutionalMembers'
-import { canonicalFounderUserId, isConfiguredFounderIdentity } from '@/lib/system/access/founderAuthority'
+import { canonicalFounderUserId, hasVerifiedEmail, isConfiguredFounderIdentity } from '@/lib/system/access/founderAuthority'
 
 const AUTH_COOKIE_NAMES = ['sb-access-token', 'sb-refresh-token', 'supabase-auth-token']
 const SFI_NEON_SESSION_COOKIE = 'sfi_neon_auth_session'
@@ -33,7 +33,7 @@ const ROOT_INTERNAL_FRAME_PREFIXES = [
 ] as const
 
 type ModuleAccess = Record<string, unknown> | null | undefined
-type SessionIdentity = { id: string; email: string | null }
+type SessionIdentity = { id: string; email: string | null; emailVerified: boolean }
 
 function authErrorText(error: unknown) {
   if (error instanceof Error) return error.message
@@ -62,8 +62,8 @@ function clearSupabaseAuthCookies(response: NextResponse, request: NextRequest) 
   names.forEach((name) => response.cookies.delete(name))
 }
 
-function isRootRouteUser(userId?: string | null, role?: string | null, email?: string | null) {
-  return (
+function isRootRouteUser(userId?: string | null, role?: string | null, email?: string | null, emailVerified = false) {
+  return emailVerified && (
     isConfiguredFounderIdentity({ userId, email }) ||
     role === 'root' ||
     role === 'system'
@@ -80,8 +80,10 @@ function isStudioRouteUser(
   role?: string | null,
   email?: string | null,
   moduleAccess?: ModuleAccess,
+  emailVerified = false,
 ) {
-  if (isRootRouteUser(userId, role, email)) return true
+  if (!emailVerified) return false
+  if (isRootRouteUser(userId, role, email, emailVerified)) return true
   if (hasEnabledModule(moduleAccess, 'studio', 'simulator')) return true
   if (findInstitutionalMember(email)?.modules.studio === true) return true
 
@@ -287,7 +289,7 @@ export async function proxy(request: NextRequest) {
       .eq('user_id', identity.id)
       .maybeSingle()
 
-    const allowedWithoutProfile = isStudioRouteUser(identity.id, null, identity.email, null)
+    const allowedWithoutProfile = isStudioRouteUser(identity.id, null, identity.email, null, identity.emailVerified)
     if (profileError && !allowedWithoutProfile) return redirectToAuthUnavailable(request)
 
     if (!isStudioRouteUser(identity.id, profile?.role, identity.email, profile?.module_access as ModuleAccess, identity.emailVerified)) {

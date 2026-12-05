@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
-import { createCulturalSignalObject, type CulturalSignalObject } from '@/lib/scorefriction/cultural-signal-object'
+
+import { requireRootActor } from '@/lib/root/server'import { createCulturalSignalObject, type CulturalSignalObject } from '@/lib/scorefriction/cultural-signal-object'
 import { applyPhenomenonMapping, mapCulturalObjectToPhenomenon } from '@/lib/scorefriction/phenomenon-mapper'
 
 export const dynamic = 'force-dynamic'

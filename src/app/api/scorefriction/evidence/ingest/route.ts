@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
-import { createEvidenceEnvelope } from '@/lib/sfi/evidence'
+
+import { requireRootActor } from '@/lib/root/server'import { createEvidenceEnvelope } from '@/lib/sfi/evidence'
 import { createServiceSupabaseClient } from '@/runtime/supabase/server'
 import { randomUUID } from 'crypto';
 import { InstitutionalMemoryWriter } from '@/core/memory/InstitutionalMemoryWriter';
