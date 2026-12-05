@@ -1,5 +1,6 @@
 import { createServerSupabaseClient, createServiceSupabaseClient } from '@/runtime/supabase/server';
 import { isRootUser } from '@/lib/server/productionBackend';
+import { hasVerifiedEmail } from '@/lib/system/access/founderAuthority';
 import { readOperationalConsoleState } from '@/lib/sfi/operationalConsole';
 import { generateSfiOperationalResponse } from '@/lib/sfi/responseEngine';
 import { readCanonicalGraphState } from '@/lib/graph/canonicalGraph';
@@ -166,7 +167,7 @@ async function readAccess() {
     .eq('user_id', user.id)
     .maybeSingle();
   const role = text((profile as Row | null)?.role, null as unknown as string);
-  const authorized = isRootUser(role, user.email, Boolean(user.email_confirmed_at));
+  const authorized = isRootUser(role, user.email, hasVerifiedEmail(user));
   return {
     authenticated: true,
     authorized,
