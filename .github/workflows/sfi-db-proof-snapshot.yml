@@ -119,7 +119,8 @@ jobs:
           NODE
           openssl cms -encrypt -binary -aes-256-cbc -in "$ARCHIVE" -out "$CIPHERTEXT" -outform DER docs/db/SFI_DATAHISTORY_ARCHIVE_RECIPIENT_CERT.pem
           openssl cms -cmsout -print -inform DER -in "$CIPHERTEXT" | grep -qi 'aes-256-cbc'
-          sha256sum "$CIPHERTEXT" >> "$MANIFEST.sha256"
+          sha256sum "$CIPHERTEXT" > "$CIPHERTEXT.sha256"
+          sha256sum "$MANIFEST" > "$MANIFEST.sha256"
           rm -f "$ARCHIVE"
 
       - name: Resolve and verify V2 receipt
