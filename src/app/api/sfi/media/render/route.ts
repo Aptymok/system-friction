@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { NextRequest, NextResponse } from 'next/server';
+import { requireRootActor } from '@/lib/root/server';
 import { appendLogbookEntry } from '@/lib/logbook/query';
 import { persistSfiMediaAssets } from '@/lib/sfi/persistence/sfiExecutionPersistence';
 import { generateAsset } from '@/lib/sfi/media/providers';
@@ -92,6 +93,8 @@ async function writeBinaryAsset(input: { type: 'image' | 'video'; caseId: string
 }
 
 export async function POST(request: NextRequest) {
+  const gate = await requireRootActor('media.render.execute');
+  if (!gate.ok) return NextResponse.json(gate.body, { status: gate.status });
   const input = await request.json().catch(() => ({})) as Record<string, unknown>;
   const createdAt = new Date().toISOString();
   const caseId = caseIdFrom(input);

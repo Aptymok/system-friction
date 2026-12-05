@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireRootActor } from '@/lib/root/server';
 import { appendAmvLearning } from '@/lib/amv/learning';
 import { appendLogbookEntry } from '@/lib/logbook/query';
 import { analyzeSfiLabInput } from '@/lib/sfi-psi/analyzer';
@@ -13,6 +14,8 @@ function isAnalysis(value: unknown): value is SfiLabAnalysis {
 }
 
 export async function POST(request: NextRequest) {
+  const gate = await requireRootActor('lab.media-plan.execute');
+  if (!gate.ok) return NextResponse.json(gate.body, { status: gate.status });
   const body = await request.json().catch(() => ({})) as Record<string, unknown>;
   let analysis: SfiLabAnalysis | null = isAnalysis(body.analysis) ? body.analysis : null;
   if (!analysis && typeof body.analysisId === 'string') analysis = await getSfiLabAnalysis(body.analysisId);

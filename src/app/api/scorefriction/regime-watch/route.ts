@@ -4,7 +4,7 @@ import { buildOperationalCycle } from '@/lib/scorefriction/operationalCycle';
 import { assessAdaptiveCaseBaseline, deriveAdaptiveTrajectoryPlan, evaluateRegimeWatch } from '@/lib/scorefriction/regimeWatch';
 import { deriveHypothesisIntakeFromNarrative } from '@/lib/sfi/caseIntakeResolver';
 import { createActionProposal, sha256 } from '@/lib/operational/common';
-import { auditRootAction, requireRootActor } from '@/lib/root/server';
+import { auditRootAction, requireRootActor, requireRootViewer } from '@/lib/root/server';
 import { readUniversalCycleHistory } from '@/lib/sfi/universalSignalCycle';
 import { hasVerifiedLatestUniversalReturnCalibration } from '@/lib/sfi/universalCalibrationState';
 import { readOperationalCase } from '@/lib/sfi/case-platform/repository';
@@ -18,10 +18,14 @@ async function readWatch(request: NextRequest, body?: Record<string, unknown>) {
 }
 
 export async function GET(request: NextRequest) {
-  return NextResponse.json(await readWatch(request));
+  const gate = await requireRootViewer('scorefriction.regime_watch.read');
+  if (!gate.ok) return NextResponse.json(gate.body, { status: gate.status });
+  return NextResponse.json(await readWatch(request), { headers: { 'Cache-Control': 'private, no-store' } });
 }
 
 export async function POST(request: NextRequest) {
+  const viewerGate = await requireRootViewer('scorefriction.regime_watch.read');
+  if (!viewerGate.ok) return NextResponse.json(viewerGate.body, { status: viewerGate.status });
   const body = await request.json().catch(() => ({}));
   if (body?.operation === 'adaptive_plan') {
     // Existing regime-watch reads remain unchanged. Adaptive drafts are ROOT
@@ -220,6 +224,8 @@ export async function POST(request: NextRequest) {
       executionAuthorized:false,worldReturnVerified:false,learningPromoted:false,
     },{status:201});
   }
+  const writeGate = await requireRootActor('scorefriction.regime_watch.alert');
+  if (!writeGate.ok) return NextResponse.json(writeGate.body, { status: writeGate.status });
   const watch = await readWatch(request, body);
   if (watch.severity === 'warning' || watch.severity === 'critical') {
     await appendLogbookEntry({
