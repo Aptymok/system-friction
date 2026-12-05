@@ -1,4 +1,5 @@
-﻿import { NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
+import { requireRootActor } from '@/lib/root/server';
 import { applyProposalTraceRepair } from '@/lib/sfi/proposalTraceRepair';
 
 export const dynamic = 'force-dynamic';
@@ -11,6 +12,9 @@ async function routeId(ctx: RouteContext) {
 }
 
 export async function POST(req: Request, ctx: RouteContext) {
+  const gate = await requireRootActor('sfi.proposal_trace_repair.apply');
+  if (!gate.ok) return NextResponse.json(gate.body, { status: gate.status });
+
   const proposalId = await routeId(ctx);
   if (!proposalId) return NextResponse.json({ ok: false, error: 'missing_proposal_id' }, { status: 400 });
 

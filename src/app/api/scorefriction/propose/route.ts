@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireRootActor } from '@/lib/root/server';
 import { createScoreFrictionPrototype } from '@/lib/scorefriction/store';
 
 export const dynamic = 'force-dynamic';
@@ -8,6 +9,9 @@ function record(value: unknown): Record<string, unknown> {
 }
 
 export async function POST(request: NextRequest) {
+  const gate = await requireRootActor('scorefriction.prototype.create');
+  if (!gate.ok) return NextResponse.json(gate.body, { status: gate.status });
+
   const body = record(await request.json().catch(() => ({})));
   if (typeof body.case_id !== 'string' || !body.case_id.trim()) {
     return NextResponse.json({ ok: false, error: 'case_id_required' }, { status: 400 });

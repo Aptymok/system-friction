@@ -1,9 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireRootActor } from '@/lib/root/server';
 import { recordScoreFrictionVerification } from '@/lib/scorefriction/store';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
+  const gate = await requireRootActor('scorefriction.verification.create');
+  if (!gate.ok) return NextResponse.json(gate.body, { status: gate.status });
+
   const body = await request.json().catch(() => ({}));
   if (!body.platform) {
     return NextResponse.json({ ok: false, error: 'platform_required' }, { status: 400 });

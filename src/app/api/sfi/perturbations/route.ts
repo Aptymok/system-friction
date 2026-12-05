@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { requireRootActor } from '@/lib/root/server';
 import { appendEpistemicEvent } from '@/lib/events/eventStore';
 import { createActionProposal } from '@/lib/operational/common';
 import { createServiceSupabaseClient } from '@/runtime/supabase/server';
@@ -7,6 +8,10 @@ import { asRecord, textValue } from '@/lib/sfi/operationalConsole';
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: Request) {
+  const gate = await requireRootActor('sfi.perturbation.propose');
+  if (!gate.ok) return NextResponse.json(gate.body, { status: gate.status });
+  const actorId = gate.ctx.user.id;
+
   const body = asRecord(await req.json().catch(() => ({})));
   const title = textValue(body.title);
   const intention = textValue(body.intention);
@@ -44,7 +49,8 @@ export async function POST(req: Request) {
       confidence: 1,
       payload,
       occurredAt: new Date().toISOString(),
-      source: { sourceId: 'sfi-console', sourceType: 'sfi_console' },
+      source: { sourceId: 'SFI_ROOT_CONSOLE', sourceType: 'authenticated_root' },
+      actorId,
       logbookId: 'SFI',
       lineage: [],
     });
@@ -64,6 +70,7 @@ export async function POST(req: Request) {
         status: 'candidate',
         source_pipeline: {
           epistemic_event_id: event.data.id,
+          actor_id: actorId,
           ...payload,
         },
       })
@@ -73,13 +80,14 @@ export async function POST(req: Request) {
 
     const proposal = await createActionProposal({
       proposalType: 'perturbation_execution',
-      actorId: 'sfi_console',
+      actorId,
       title: `Execute perturbation: ${title}`,
       objective: `Create a governed execution path for ${title}. Evidence required: ${evidenceExpected}. Expected effect: ${desiredFutureState}. Verification window: ${timeWindow}.`,
       status: 'draft',
       eventId: event.data.id,
       payload: {
         perturbation_id: perturbation.id,
+        actor_id: actorId,
         ...payload,
       },
     });

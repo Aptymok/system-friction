@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireGovernedActor } from '@/lib/operational/common';
 import { analyzeOperationalInput } from '@/observatory/operational/analysis';
 import { logOperationalEvent } from '@/observatory/operational/storage';
 
 export async function POST(req: NextRequest) {
+  const gate = await requireGovernedActor('cognitive_twin.analyze');
+  if (!gate.ok) return NextResponse.json(gate.body, { status: gate.status });
+
   const form = await req.formData();
   const text = String(form.get('text') ?? '');
   const file = form.get('file');
@@ -23,7 +27,7 @@ export async function POST(req: NextRequest) {
     identityTrace: reading.metadata.hash,
   };
 
-  logOperationalEvent('cognitive_twin', { reading, cognitiveVector });
+  logOperationalEvent('cognitive_twin', { actorId: gate.ctx.user.id, reading, cognitiveVector });
 
   return NextResponse.json({
     success: true,
