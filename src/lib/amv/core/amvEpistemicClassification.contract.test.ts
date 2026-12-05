@@ -20,6 +20,8 @@ test('ScoreFriction regime and attractor gates use verification returns linked t
   assert.match(scoreFriction, /const latestCasePrototypeIds = new Set\(prototypes\.filter/);
   assert.match(scoreFriction, /verificationsForLatestCase: latestCaseVerifications\.length/);
   assert.match(scoreFriction, /selectedContext\.tables\.verificationsForLatestCase > 0/);
+  assert.match(scoreFriction, /canFeedRegime = liveEnough && !selectedContext\.manual_test && selectedContext\.tables\.verificationsForLatestCase > 0/);
+  assert.doesNotMatch(scoreFriction, /canFeedRegime = .*latestReliability >= 0\.7/);
   assert.doesNotMatch(scoreFriction, /canSupportAttractor = verified > 0/);
 });
 
