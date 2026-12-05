@@ -123,12 +123,15 @@ export async function getVerifiedNeonServerUser(): Promise<User | null> {
   }
 
   const body = await response.json().catch(() => null) as
-    | { user?: { id?: string; email?: string; name?: string; createdAt?: string } | null }
+    | { user?: { id?: string; email?: string; name?: string; createdAt?: string; emailVerified?: boolean; email_verified?: boolean; emailVerifiedAt?: string; email_verified_at?: string } | null }
     | null;
   const email = body?.user?.email?.trim().toLowerCase();
   if (!email) return null;
+  const emailVerified = body?.user?.emailVerified === true
+    || body?.user?.email_verified === true
+    || Boolean(body?.user?.emailVerifiedAt || body?.user?.email_verified_at);
 
-  const founderUserId = canonicalFounderUserId({ email });
+  const founderUserId = emailVerified ? canonicalFounderUserId({ email }) : null;
   const profile = founderUserId
     ? null
     : await readContinuityProfileByEmail(email).catch(() => null);
@@ -146,6 +149,7 @@ export async function getVerifiedNeonServerUser(): Promise<User | null> {
       auth_provider: 'neon',
       neon_auth_user_id: body?.user?.id ?? null,
       name: body?.user?.name ?? null,
+      email_verified: emailVerified,
     },
     identities: [],
     created_at: body?.user?.createdAt || new Date(0).toISOString(),

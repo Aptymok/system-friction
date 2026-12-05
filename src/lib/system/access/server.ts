@@ -9,7 +9,7 @@ import {
   SfiAuthUnavailableError,
 } from '@/runtime/supabase/server';
 import { findInstitutionalMember } from './institutionalMembers';
-import { resolveFounderAuthority } from './founderAuthority';
+import { hasVerifiedEmail, resolveFounderAuthority } from './founderAuthority';
 import {
   readContinuityFieldCaseOwner,
   readContinuityInstitutionalAccountGrantByEmail,
@@ -354,6 +354,9 @@ export async function requireFieldUser() {
 
 export async function requireFounder() {
   const context = await requireAuthenticatedUser();
+  if (!hasVerifiedEmail(context.user)) {
+    throw new AccessDeniedError(403, 'FOUNDER_REQUIRED', 'A verified email address is required for Founder authority.');
+  }
   const configuredAuthority = resolveFounderAuthority({
     userId: context.user.id,
     email: context.user.email,

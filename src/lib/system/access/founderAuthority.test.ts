@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { resolveFounderAuthority } from './founderAuthority';
+import { hasVerifiedEmail, resolveFounderAuthority } from './founderAuthority';
 
 function withFounderEnv(
   values: { SYSTEM_ROOT_EMAIL?: string; SFI_FOUNDER_EMAILS?: string; SFI_FOUNDER_USER_IDS?: string },
@@ -82,6 +82,26 @@ test('registered institutional member cannot become founder through profile flag
       profile: { role: 'root', module_access: { full_access: true } },
     }).isFounder, false);
   });
+});
+
+
+test('Founder and ROOT admission require a verified email', () => {
+  assert.equal(hasVerifiedEmail({ email: 'jmarin@systemfriction.org', email_confirmed_at: null }), false);
+  assert.equal(hasVerifiedEmail({ email: 'jmarin@systemfriction.org', email_confirmed_at: '2026-12-05T00:00:00Z' }), true);
+  assert.equal(hasVerifiedEmail({ user_metadata: { email_verified: true } }), true);
+  assert.equal(hasVerifiedEmail({ user_metadata: { email_verified: false } }), false);
+});
+
+test('server and proxy authority gates require verified email metadata', () => {
+  const backend = readFileSync('src/lib/server/productionBackend.ts', 'utf8');
+  const access = readFileSync('src/lib/system/access/server.ts', 'utf8');
+  const runtime = readFileSync('src/runtime/supabase/server.ts', 'utf8');
+  const proxy = readFileSync('src/proxy.ts', 'utf8');
+  assert.match(backend, /const emailVerified = hasVerifiedEmail\(user\)/);
+  assert.match(backend, /canObserveRoot:[\s\S]*?emailVerified/);
+  assert.match(access, /if \(!hasVerifiedEmail\(context\.user\)\)/);
+  assert.match(runtime, /email_verified: emailVerified/);
+  assert.match(proxy, /identity\.emailVerified/);
 });
 
 test('founder identity translation is reused by Neon server and proxy admission', () => {

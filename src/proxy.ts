@@ -133,12 +133,15 @@ async function readNeonProxyIdentity(request: NextRequest): Promise<SessionIdent
   }
 
   const body = await authResponse.json().catch(() => null) as
-    | { user?: { id?: string; email?: string } | null }
+    | { user?: { id?: string; email?: string; emailVerified?: boolean; email_verified?: boolean; emailVerifiedAt?: string; email_verified_at?: string } | null }
     | null
   const email = body?.user?.email?.trim().toLowerCase()
   if (!email) return null
+  const emailVerified = body?.user?.emailVerified === true
+    || body?.user?.email_verified === true
+    || Boolean(body?.user?.emailVerifiedAt || body?.user?.email_verified_at)
 
-  const founderUserId = canonicalFounderUserId({ email })
+  const founderUserId = emailVerified ? canonicalFounderUserId({ email }) : null
   const profile = founderUserId
     ? null
     : await readContinuityProfileByEmail(email).catch(() => null)
@@ -146,7 +149,7 @@ async function readNeonProxyIdentity(request: NextRequest): Promise<SessionIdent
     ?? (typeof profile?.user_id === 'string' ? profile.user_id : null)
   if (!canonicalUserId) return null
 
-  return { id: canonicalUserId, email }
+  return { id: canonicalUserId, email, emailVerified }
 }
 
 function requestedPath(request: NextRequest) {
@@ -239,7 +242,12 @@ export async function proxy(request: NextRequest) {
     } else if (result.error) {
       primaryAuthUnavailable = true
     } else if (subject) {
-      identity = { id: subject, email }
+      const verifiedUserResult = await supabase.auth.getUser()
+      const verifiedUser = !verifiedUserResult.error && verifiedUserResult.data.user?.id === subject
+        ? verifiedUserResult.data.user
+        : null
+      if (verifiedUserResult.error && !isMissingSessionError(verifiedUserResult.error)) primaryAuthUnavailable = true
+      if (verifiedUser) identity = { id: subject, email: verifiedUser.email ?? email, emailVerified: Boolean(verifiedUser.email_confirmed_at) }
     }
   } catch (error) {
     if (isMissingSessionError(error)) {
@@ -262,9 +270,23 @@ export async function proxy(request: NextRequest) {
   }
   if (!identity) return redirectToLoginWithNext(request)
 
-  if (pathname.startsWith('/root')) return response
+  if (pathname.startsWith('/root')) {
+    if (!identity.emailVerified) return NextResponse.redirect(new URL('/unauthorized?reason=email_verification_required', request.url))
+    const { data: profile, error: profileError } = await supabase
+      .from('profiles')
+      .select('role')
+      .eq('user_id', identity.id)
+      .maybeSingle()
+    const member = findInstitutionalMember(identity.email)
+    const rootAllowed = isRootRouteUser(identity.id, profile?.role, identity.email, identity.emailVerified)
+    const observerAllowed = profile?.role === 'observer' && member?.modules.root === true
+    if (profileError && !rootAllowed) return redirectToAuthUnavailable(request)
+    if (!rootAllowed && !observerAllowed) return NextResponse.redirect(new URL('/unauthorized', request.url))
+    return response
+  }
 
   if (pathname.startsWith('/studio')) {
+    if (!identity.emailVerified) return NextResponse.redirect(new URL('/unauthorized?reason=email_verification_required', request.url))
     const { data: profile, error: profileError } = await supabase
       .from('profiles')
       .select('role,module_access')
@@ -274,7 +296,7 @@ export async function proxy(request: NextRequest) {
     const allowedWithoutProfile = isStudioRouteUser(identity.id, null, identity.email, null)
     if (profileError && !allowedWithoutProfile) return redirectToAuthUnavailable(request)
 
-    if (!isStudioRouteUser(identity.id, profile?.role, identity.email, profile?.module_access as ModuleAccess)) {
+    if (!isStudioRouteUser(identity.id, profile?.role, identity.email, profile?.module_access as ModuleAccess, identity.emailVerified)) {
       return NextResponse.redirect(new URL('/unauthorized', request.url))
     }
   }

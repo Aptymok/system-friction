@@ -7,7 +7,7 @@ import {
   SfiAuthUnavailableError,
 } from '@/runtime/supabase/server';
 import { findInstitutionalMember } from '@/lib/system/access/institutionalMembers';
-import { isConfiguredFounderIdentity, resolveFounderAuthority } from '@/lib/system/access/founderAuthority';
+import { hasVerifiedEmail, isConfiguredFounderIdentity, resolveFounderAuthority } from '@/lib/system/access/founderAuthority';
 import { hasActiveInstitutionalAccountGrant } from '@/lib/system/access/server';
 import { readContinuityProfile, readContinuityProfileByEmail } from '@/lib/sfi/continuityPostgres';
 import { readActorNodeProjection } from '@/lib/server/actorNodeProjection';
@@ -146,8 +146,9 @@ export async function getServerUserContext() {
       ?? (user.email ? await readContinuityProfileByEmail(user.email).catch(() => null) : null);
   }
 
-  const institutionalMember = findInstitutionalMember(user.email);
-  const configuredFounder = isConfiguredFounderIdentity({ userId: user.id, email: user.email });
+  const emailVerified = hasVerifiedEmail(user);
+  const institutionalMember = emailVerified ? findInstitutionalMember(user.email) : null;
+  const configuredFounder = emailVerified && isConfiguredFounderIdentity({ userId: user.id, email: user.email });
 
   if (profileReadError) {
     console.error('PROFILE READ ERROR', {
@@ -156,7 +157,7 @@ export async function getServerUserContext() {
     });
   }
 
-  if (!profile && !profileReadError && (configuredFounder || institutionalMember)) {
+  if (emailVerified && !profile && !profileReadError && (configuredFounder || institutionalMember)) {
     const role = configuredFounder
       ? 'root'
       : institutionalMember?.role ?? 'observer';
@@ -205,20 +206,21 @@ export async function getServerUserContext() {
     profile = createdProfile;
   }
 
-  const profileRecord = profile ? record(profile) : null;
-  const role = typeof profile?.role === 'string' ? profile.role : null;
+  const authorizedProfile = emailVerified ? profile : profile ? { ...profile, role: 'unverified', module_access: {} } : null;
+  const profileRecord = authorizedProfile ? record(authorizedProfile) : null;
+  const role = typeof authorizedProfile?.role === 'string' ? authorizedProfile.role : null;
   const founderAuthority = resolveFounderAuthority({
-    userId: user.id,
-    email: user.email,
-    profile: profileRecord,
+    userId: emailVerified ? user.id : null,
+    email: emailVerified ? user.email : null,
+    profile: emailVerified ? profileRecord : null,
   });
-  const isRoot = founderAuthority.isFounder;
-  const legacyRootWithoutAuthority = isRootRole(role) && !isRoot;
-  const registeredObserver = isRegisteredInstitutionalRootObserver(user.email);
-  const profileAccess = profile ? record(profile.module_access) : {};
+  const isRoot = emailVerified && founderAuthority.isFounder;
+  const legacyRootWithoutAuthority = emailVerified && isRootRole(role) && !isRoot;
+  const registeredObserver = emailVerified && isRegisteredInstitutionalRootObserver(user.email);
+  const profileAccess = authorizedProfile ? record(authorizedProfile.module_access) : {};
   let activeInstitutionalAccount = false;
 
-  if (profileAccess.institutional_account === true) {
+  if (emailVerified && profileAccess.institutional_account === true) {
     try {
       activeInstitutionalAccount = await hasActiveInstitutionalAccountGrant(user);
     } catch (error) {
@@ -229,7 +231,7 @@ export async function getServerUserContext() {
     }
   }
 
-  const observerRoleAuthorized = isInstitutionalObserverRole(role) && (
+  const observerRoleAuthorized = emailVerified && isInstitutionalObserverRole(role) && (
     Boolean(institutionalMember) || activeInstitutionalAccount
   );
 
@@ -237,14 +239,15 @@ export async function getServerUserContext() {
     supabase,
     service,
     user,
-    profile,
+    profile: authorizedProfile,
+    emailVerified,
     isRoot,
     founderAuthoritySource: founderAuthority.source,
     canObserveRoot:
-      isRoot ||
+      emailVerified && (isRoot ||
       observerRoleAuthorized ||
       legacyRootWithoutAuthority ||
-      registeredObserver,
+      registeredObserver),
     authState: 'authenticated' as const,
     authError: profileReadError?.message ?? primaryAuthError ?? null,
   };
