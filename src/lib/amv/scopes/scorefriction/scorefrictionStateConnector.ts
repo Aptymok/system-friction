@@ -215,6 +215,7 @@ export async function buildScoreFrictionScopeState(): Promise<AmvScopeState> {
       derived,
       degraded: liveEnough ? 0 : 1,
       sandbox: 0,
+      unclassified,
       sourceCoverage: selectedContext.source_coverage,
       latestObservedAt,
     },
