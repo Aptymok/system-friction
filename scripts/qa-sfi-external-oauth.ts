@@ -20,6 +20,7 @@ const oauthRegistry = text('src/lib/sfi/oauthClientRegistry.ts');
 const oauthCodeStore = text('src/lib/sfi/oauthAuthorizationCodeStore.ts');
 const continuityStore = text('src/lib/sfi/continuityPostgres.ts');
 const oauthClients = text('src/app/api/oauth/clients/route.ts');
+const oauthRegister = text('src/app/api/oauth/register/route.ts');
 const oauthRegistryMigration = text('supabase/migrations/20260827220000_sfi_oauth_client_registry.sql');
 const externalAuth = text('src/lib/sfi/externalAuth.ts');
 const sessionToken = text('src/lib/sfi/externalSessionToken.ts');
@@ -43,7 +44,16 @@ const openapi = JSON.parse(text('public/openapi.json')) as Record<string, any>;
 assert.match(authorize, /requireUserProfile\(\)/, 'oauth_must_bind_to_authenticated_account_profile');
 assert.match(authorize, /SFI_PERSONAL_SCOPES/, 'oauth_must_use_personal_scope_set');
 assert.match(authorize, /context\.member\?\.external\?\.scopes/, 'institutional_scopes_must_come_from_member_registry');
-assert.match(authorize, /personalPrincipal = !rootDelegate && !context\.member/, 'normal_account_detection_must_not_infer_institutional_membership');
+assert.match(authorize, /personalPrincipal = dcrPersonal \|\| \(!rootDelegate && !context\.member\)/, 'DCR and non-institutional users must receive subject-bound personal tenant');
+assert.match(oauthRegister, /SFI_PERSONAL_SCOPES/);
+assert.doesNotMatch(oauthRegister, /SFI_ROOT_SCOPES/);
+assert.match(oauthRegistry, /normalizeSfiOAuthScopes\(input\.scopes, SFI_PERSONAL_SCOPES\)/);
+assert.match(oauthRegistry, /normalizeSfiOAuthScopes\(data\.s, SFI_PERSONAL_SCOPES\)/);
+assert.match(authorize, /const dcrPersonal = client\.source === 'dcr_stateless'/);
+assert.match(authorize, /dcrPersonal\s*\?\s*SFI_PERSONAL_SCOPES/);
+assert.match(authorize, /dcrPersonal\s*\?\s*'personal_operator'/);
+assert.match(authorize, /hasVerifiedEmail\(context\.user\)/, 'OAuth authorization requires a verified email');
+assert.match(oauthClients, /requireVerifiedOAuthProfile/);
 assert.match(authorize, /principalScopes\.has\(scope\) && clientScopes\.has\(scope\)/, 'normal_accounts_must_receive_principal_client_intersection');
 assert.match(authorize, /if \(rootDelegate\)[\s\S]*grantedScopes = requestedScopes;[\s\S]*else[\s\S]*requestedScopes\.filter\(\(scope\) => principalScopes\.has\(scope\) && clientScopes\.has\(scope\)\)/, 'non_root_institutional_oauth_must_partial_grant_principal_client_intersection');
 assert.doesNotMatch(authorize, /requestedScopes\.some\(\(scope\) => !principalScopes\.has\(scope\)/, 'non_root_institutional_oauth_must_not_abort_on_client_superset_scope');
@@ -119,7 +129,7 @@ assert.equal(registryExports.validateSfiOAuthClientSecret(claude, ''), true, 'Cl
 assert.equal(registryExports.validateSfiOAuthClientSecret(claude, 'arbitrary-secret'), false, 'Claude CIMD rejects extraneous secrets');
 assert.ok(authorize.includes("client.source === 'claude_cimd'"), 'Claude PKCE requirement must be in authorize route');
 assert.ok(authorize.includes("codeChallengeMethod !== 'S256'"), 'PKCE S256 must be enforced');
-assert.ok(authorize.includes("const rootDelegate = profileRole === 'root' || profileRole === 'system'"), 'ROOT identity remains profile-bound');
+assert.ok(authorize.includes("const rootDelegate = !dcrPersonal && (profileRole === 'root' || profileRole === 'system')"), 'ROOT identity remains profile-bound and excludes public DCR clients');
 
 })().catch((error: unknown) => {
   console.error('Claude OAuth CIMD boundary check failed:', error);

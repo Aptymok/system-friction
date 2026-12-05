@@ -11,9 +11,11 @@ assert.match(oauthConfig, /SFI_ROOT_SCOPES[\s\S]*'governance:decide'/, 'root sco
 const personalBlock = oauthConfig.match(/export const SFI_PERSONAL_SCOPES = \[([\s\S]*?)\] as const;/)?.[1] ?? '';
 assert.equal(personalBlock.includes("'governance:decide'"), false, 'personal OAuth scopes must not include governance:decide');
 
-assert.match(authorize, /const rootDelegate = profileRole === 'root' \|\| profileRole === 'system'/, 'OAuth root delegation must derive from authenticated profile role');
+assert.match(authorize, /const dcrPersonal = client\.source === 'dcr_stateless'/, 'public DCR clients must be explicitly classified as personal');
+assert.match(authorize, /const rootDelegate = !dcrPersonal && \(profileRole === 'root' \|\| profileRole === 'system'\)/, 'only non-DCR clients may derive ROOT delegation from authenticated profile role');
+assert.match(authorize, /dcrPersonal\s*\?\s*SFI_PERSONAL_SCOPES/, 'DCR clients must use personal scope ceiling');
 assert.match(authorize, /rootDelegate\s*\? SFI_ROOT_SCOPES/, 'root scopes must only be selected for rootDelegate principals');
-assert.match(authorize, /const delegatedRole = rootDelegate[\s\S]*'root_delegate'/, 'issued OAuth credential must bind root_delegate role to rootDelegate');
+assert.match(authorize, /const delegatedRole = dcrPersonal[\s\S]*'personal_operator'[\s\S]*rootDelegate[\s\S]*'root_delegate'/, 'DCR credentials remain personal while ROOT role requires rootDelegate');
 assert.match(authorize, /const tenantId = personalPrincipal \? `user:\$\{context\.user\.id\}` : 'sfi'/, 'institutional principals must be issued in SFI tenant');
 
 assert.match(externalAuth, /credential\.authMethod === 'oauth'/, 'external auth must preserve OAuth identity metadata');
