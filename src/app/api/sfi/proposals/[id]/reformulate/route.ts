@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { requireRootActor } from '@/lib/root/server';
 import { createServiceSupabaseClient } from '@/runtime/supabase/server';
 import { asRecord, textValue } from '@/lib/sfi/operationalConsole';
 
@@ -12,6 +13,8 @@ async function routeId(ctx: RouteContext) {
 }
 
 export async function POST(req: Request, ctx: RouteContext) {
+  const gate = await requireRootActor('sfi.proposals.[id].reformulate.write');
+  if (!gate.ok) return NextResponse.json(gate.body, { status: gate.status });
   const proposalId = await routeId(ctx);
   const body = asRecord(await req.json().catch(() => ({})));
   const objective = textValue(body.objective);

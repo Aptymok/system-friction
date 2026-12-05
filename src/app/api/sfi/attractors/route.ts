@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto';
 import { NextResponse } from 'next/server';
+import { requireRootActor, requireRootViewer } from '@/lib/root/server';
 import { createServiceSupabaseClient } from '@/runtime/supabase/server';
 import { asRecord, textValue } from '@/lib/sfi/operationalConsole';
 
@@ -12,6 +13,8 @@ function priorityOf(row: Record<string, unknown>) {
 }
 
 export async function GET() {
+  const gate = await requireRootViewer('sfi.attractors.read');
+  if (!gate.ok) return NextResponse.json(gate.body, { status: gate.status });
   try {
     const supabase = createServiceSupabaseClient();
     const { data, error } = await supabase
@@ -35,6 +38,8 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const gate = await requireRootActor('sfi.attractors.write');
+  if (!gate.ok) return NextResponse.json(gate.body, { status: gate.status });
   const body = asRecord(await req.json().catch(() => ({})));
   const title = textValue(body.title);
   const desiredFutureState = textValue(body.desired_future_state);

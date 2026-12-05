@@ -1,10 +1,13 @@
 import { NextResponse } from 'next/server';
+import { requireRootActor } from '@/lib/root/server';
 import { createServiceSupabaseClient } from '@/runtime/supabase/server';
 import { readOperationalConsoleState } from '@/lib/sfi/operationalConsole';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST() {
+  const gate = await requireRootActor('sfi.operational-snapshot.write');
+  if (!gate.ok) return NextResponse.json(gate.body, { status: gate.status });
   try {
     const state = await readOperationalConsoleState();
     const cycle = state.operationalCycle.data ?? {};
