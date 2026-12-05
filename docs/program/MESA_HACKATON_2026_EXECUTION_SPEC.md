@@ -365,7 +365,7 @@ This section records the current state observed in the independent repository `A
 **Repository state observed**
 - Repository: https://github.com/Aptymok/mesa
 - Branch: `main`
-- Latest commit read during this update: `89428ad7d6bdf68bedeb9140e0aaca7ceed3337191f04ef94259c6f25cf304df`
+- Latest commit read during this update: `382be4cce10abf37cb4519e6c008765d3d44ef77376b1a6f38e8340a5eb145a9`
 - The repository contains Python source, tests, AWS CDK definitions, local verification scripts, and separate Shopify/WooCommerce adapter modules.
 
 ### 14.1 Implemented in code
@@ -396,13 +396,13 @@ This section records the current state observed in the independent repository `A
 - No LLM provider is connected. The current role chain is deterministic Python, not a model-driven autonomous agent system.
 - No fulfillment worker or merchant-side action has been executed and read back.
 - A Cognito-protected Operation Passport HTTP route is defined in code but not deployed or exercised; no user interface exists.
-- No AWS synthesis result, deployment, or production runtime exercise has been observed.
+- No successful AWS synthesis result, deployment, or production runtime exercise has been observed.
 - No production Pey credentials, real merchant transaction, signed live webhook, or real CoDi payment has been exercised.
-- No passing test run has been observed.
+- A CI run on the preceding code state passed all 54 Python tests (`54 passed in 0.11s`). The same run failed during CDK synthesis because API Gateway `add_method` received unsupported `method_options`; the call was corrected to `options`, and DynamoDB PITR was updated to the current CDK specification in commit `f6a9619`. A rerun against that correction has not yet been observed.
 
 ### 14.3 CI correction and validation state
 
-The first observed GitHub Actions run failed at checkout because the repository exposes SHA-256 Git object IDs while the runner's checkout action initialized SHA-1 (`fatal: mismatched algorithms: client sha1; server sha256`). The workflow was changed to obtain the public source archive instead of using Git transport, and now includes a manual `workflow_dispatch` path plus Python tests and CDK synthesis. No successful run of that revised workflow has been observed. Tests are written, not verified as passing.
+The first observed GitHub Actions run failed at checkout because the repository exposes SHA-256 Git object IDs while the runner's checkout action initialized SHA-1 (`fatal: mismatched algorithms: client sha1; server sha256`). The workflow was changed to obtain the public source archive instead of using Git transport. A subsequent run successfully downloaded the archive and passed all 54 Python tests, but failed at CDK synthesis due to an invalid API Gateway argument. The invalid argument was corrected and the current DynamoDB PITR property adopted; a new run has not yet confirmed synthesis. The workflow retains a manual `workflow_dispatch` path.
 
 ### 14.4 Current gates remain unchanged
 
