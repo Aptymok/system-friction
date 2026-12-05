@@ -22,6 +22,7 @@ export type AmvEvidenceSummary = {
   derived: number
   degraded: number
   sandbox: number
+  audit: number
   unclassified: number
   sourceCoverage: number
   latestObservedAt?: string
