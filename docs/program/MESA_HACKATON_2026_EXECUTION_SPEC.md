@@ -505,3 +505,44 @@ MESA CI run 149 (47570850820) for commit 88a607b failed in pytest: 64 tests pass
 The test fixture was corrected to include the merchant binding when exercising the merchant_owners group. Correction commit: e5c9a09d0179aa1a8198252529d4c54e319c19e3c567f04c58b43ea5f44faf10. CI run 150 (47570899032) was observed in progress at the time of this note. Do not report the buyer route as CI-verified until run 150 completes successfully.
 
 The production behavior remains bounded: only an authenticated buyer can create the buyer-declared request; a merchant-owner identity is rejected; malformed or missing authentication does not write to DynamoDB. No deployment or live Cognito exercise has occurred.
+
+## 21. Commercial lifecycle API integration — implementation update 2026-12-05
+
+This update records the latest source read-back from Aptymok/mesa after connecting merchant offers, buyer authorization, merchant destination-account consent, CoDi QR creation, revocation controls, and Passport access.
+
+**Latest MESA commit observed:** 374d2d1c7b2d99fb2cbc9717f211c14eccbecfa53854b71fe7c2029f0e441fd4 on main.
+
+### 21.1 Implemented in committed code
+
+- Merchant offer creation is available at POST /operations/{operationId}/offers, protected by Cognito. It requires a merchant-owner identity bound to the merchant, a valid operation event chain, and a source reference found in a persisted CATALOG_OBSERVATIONS event belonging to that merchant.
+- The offer's quantity and currency must match the buyer's request. The merchant explicitly declares the total amount, description, and expiry. A catalog match is not silently promoted to a merchant offer.
+- Offer record, MERCHANT_OFFER_CONFIRMED event, and operation-head advance are written in one DynamoDB transaction. A merchant-provided idempotency key makes retries resolve to the same offer identity; reusing the key with different offer details is rejected.
+- Operation Passport now exposes confirmed offer records. A merchant owner may read the Passport only when the owner identity and merchant binding match a confirmed offer on that operation, or the recorded payment participant state.
+- Buyer authorization is exposed at POST /operations/{operationId}/offers/{offerId}/authorizations. The amount, currency, and merchant are derived from the persisted offer, not accepted as buyer-controlled payment fields. The buyer's verified contact and identity-provider provenance are retained with the authorization.
+- Merchant destination-account consent is exposed at POST /merchants/{merchantId}/payment-account-consents, with merchant binding checked against the Cognito actor.
+- QR creation is exposed at POST /operations/{operationId}/payment-qr. The merchant owner invokes it using the persisted buyer authorization and merchant account consent. The workflow reads back the Pey bank account, checks ACTIVE CoDi status and account-holder-name match, reserves the operation before the provider POST, and does not blindly retry ambiguous outcomes.
+- Buyer authorization revocation and merchant account-consent revocation are exposed as separate authenticated routes. Original authorization records remain unchanged.
+- The QR reservation workflow was corrected to update the buyer-created operation STATE under conditional checks rather than attempting to create a second STATE record. This resolves a direct incompatibility between operation creation and QR reservation.
+- The API Gateway CDK stack now includes the corresponding Cognito-protected routes.
+
+### 21.2 CI RETURN
+
+GitHub Actions run 167 (47578215610) for the exact MESA commit 374d2d1c7b2d99fb2cbc9717f211c14eccbecfa53854b71fe7c2029f0e441fd4 completed successfully:
+- Python test suite: 65 passed in 0.16 seconds.
+- AWS CDK infrastructure synthesis: success.
+
+Earlier CI runs exposed a missing optional AWS SDK import during test collection; the import was moved into the DynamoDB execution path. The final run above verifies the corrected source state. CI and CDK synthesis do not establish AWS deployment, live Cognito execution, live merchant catalog access, or a real Pey payment.
+
+### 21.3 Remaining operational gaps
+
+- There is still no merchant-facing route or user interface to configure Shopify/WooCommerce credentials and invoke the catalog workflow. The workflow remains a Python callable and requires real merchant credentials.
+- No live catalog has been observed from a participating merchant.
+- No production AWS deployment or Cognito user/merchant-owner onboarding has occurred.
+- No production Pey credentials, real CoDi QR, signed live webhook, or real payment have been exercised by MESA.
+- No fulfillment worker or merchant-side action has been executed and verified.
+- No web/mobile user interface exists.
+- No Shopify OAuth/app installation or separate WordPress plugin deliverable has been completed.
+- The deterministic agent chain is not yet an LLM-backed agent system.
+
+**Institutional interpretation:** the backend now contains a code-level path from a buyer request through a merchant-confirmed offer, exact buyer authorization, merchant account consent, and Pey QR creation, with revocation and evidence reconstruction. The catalog acquisition entry point, live participants, deployment, payment RETURN, and fulfillment remain open. Therefore this is a CI-verified backend implementation increment—not an operationally exercised commerce application or production-ready hackathon submission.
+
