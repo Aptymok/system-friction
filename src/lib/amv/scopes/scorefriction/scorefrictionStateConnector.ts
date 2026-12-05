@@ -145,9 +145,13 @@ export async function buildScoreFrictionSelectedContext() {
 
   const latestObservation = observations[0]
   const latestCaseId = str(latestObservation?.case_id)
-  const latestCasePrototypeIds = new Set(prototypes.filter((prototype) => str(prototype.case_id) === latestCaseId).map((prototype) => str(prototype.id)).filter(Boolean))
+  const latestCasePrototypeIds = new Set(latestObservation && latestCaseId
+    ? prototypes.filter((prototype) => str(prototype.case_id) === latestCaseId).map((prototype) => str(prototype.id)).filter(Boolean)
+    : [])
   const latestCaseVerifications = verifications.filter((verification) => latestCasePrototypeIds.has(str(verification.prototype_id)))
-  const latestVectors = vectors.find((row) => str(row.observation_id) === str(latestObservation?.id)) ?? vectors[0] ?? null
+  const latestVectors = latestObservation
+    ? vectors.find((row) => str(row.observation_id) === str(latestObservation.id)) ?? null
+    : null
   const latestVectorsWithMihm = latestVectors ? {
     ...latestVectors,
     mihm_cultural_vector: deriveMihmCulturalVector(record(latestVectors.mihm_cultural_vector)) || record(latestVectors.mihm_cultural_vector)
@@ -161,6 +165,7 @@ export async function buildScoreFrictionSelectedContext() {
 
   if (!latestObservation) pushWarning(warnings, 'scorefriction_state_degraded: no hay observaciones reales registradas')
   if (vectors.length === 0) pushWarning(warnings, 'scorefriction_vectors_missing')
+  else if (latestObservation && !latestVectors) pushWarning(warnings, 'scorefriction_latest_observation_vector_missing')
   if (events.length === 0) pushWarning(warnings, 'scorefriction_logbook_missing')
   if (manualTest) pushWarning(warnings, MANUAL_TEST_WARNING)
 
@@ -196,7 +201,7 @@ export async function buildScoreFrictionScopeState(): Promise<AmvScopeState> {
   const derived = 0
   const unclassified = selectedContext.tables.observations
   const canFeedRegime = liveEnough && !selectedContext.manual_test && (latestReliability >= 0.7 || selectedContext.tables.verificationsForLatestCase > 0) && selectedContext.source_coverage > 0
-  const canSupportAttractor = selectedContext.tables.verificationsForLatestCase > 0 && !selectedContext.manual_test
+  const canSupportAttractor = liveEnough && selectedContext.tables.verificationsForLatestCase > 0 && !selectedContext.manual_test
 
   return {
     ok: true,
