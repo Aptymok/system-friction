@@ -41,7 +41,7 @@ function validDate(value: unknown): string | undefined {
   return value;
 }
 function maxDate(values: Array<string | undefined>): string | undefined {
-  return values.filter((value): value is string => Boolean(value)).sort().at(-1);
+  return values.filter((value): value is string => Boolean(value)).sort((left, right) => Date.parse(left) - Date.parse(right)).at(-1);
 }
 function safeEnvelope(value: unknown, fallbackSource: string): SourceEnvelope {
   const item = record(value);
