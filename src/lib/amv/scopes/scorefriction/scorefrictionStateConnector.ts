@@ -203,7 +203,7 @@ export async function buildScoreFrictionScopeState(): Promise<AmvScopeState> {
       label: latestLabel(latestObservation),
       observedAt: latestObservedAt,
       summary: `Caso ${str(latestObservation.case_id, 'sin caso')} con ${selectedContext.evidence_count} piezas de evidencia conectadas.`,
-      trust: selectedContext.trust === 'observed' ? 'verified' : 'inferred',
+      trust: selectedContext.tables.verifications === selectedContext.evidence_count && selectedContext.evidence_count > 0 ? 'verified' : 'unknown',
       source: str(latestObservation.source_name, 'scorefriction'),
       payload: selectedContext,
     } : null,
