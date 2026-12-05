@@ -22,12 +22,17 @@ export async function processEpistemicEvent(
     return { promoted: false, reason: decision.reason, policySourceId: decision.policySourceId };
   }
 
+  const effectiveConfidence = decision.confidence ?? event.confidence;
+  if (effectiveConfidence === null || !Number.isFinite(effectiveConfidence) || effectiveConfidence < 0 || effectiveConfidence > 1) {
+    return { promoted: false, reason: 'confidence_unassessed_requires_explicit_evaluation', policySourceId: decision.policySourceId };
+  }
+
   const result = await writeInstitutionalMemory({
     source: { component: 'institutionalEventPipeline', agentId: event.event_name },
     entityType: decision.entityType,
     entityId: event.id,
     eventType: decision.memoryType,
-    confidence: decision.confidence ?? event.confidence,
+    confidence: effectiveConfidence,
     payload: {
       epistemicEventId: event.id,
       epistemicEventName: event.event_name,
