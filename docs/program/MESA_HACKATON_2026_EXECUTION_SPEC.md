@@ -85,6 +85,12 @@ The repository contains reusable prior work. Reuse its concepts and contracts; d
 - Existing cognitive-agent execution is governed by SFI's own execution contracts and case authorization. Do not expose it to MESA merchants or imply that C07 is operationally released.
 
 ### Prior-component declaration
+The following Git history confirms that the reusable foundations existed before the Hackathon construction period began on 2026-11-14:
+- Event schema: latest relevant schema-alignment commit 2026-08-07 (commit 66164090b4cedd760850437879fccc26f9143f52; foundational schema commit 2026-05-27).
+- Event store: relevant audit-hardening commits through 2026-10-14 (for example cf2914f88f3d7a384c0ed99d837af957034fc790).
+- Reality Chain/report assembler: relevant provenance and passport work through 2026-11-04 (commit f809c4ff3ddb0b7d5cb099fb11c7157295f3c56e).
+- Cognitive decision-provenance reconstruction: implementation commits dated 2026-08-16 (for example e23be88a4fa5e3ccacf0da6402b302f2347cb83e).
+
 In the final submission, declare the SFI methodology and any repository components actually reused, identifying which existed before the Hackathon and which new code was built during it. Keep this declaration truthful and reviewable.
 
 ## 5. MVP boundary
