@@ -496,3 +496,12 @@ A source-level audit after §18 found a discrepancy: the buyer operation creatio
 The code and infrastructure changes are committed, but a CI run for this exact commit has not yet been observed. The route must remain CI-UNVERIFIED until GitHub Actions completes successfully. It is still not deployed or exercised against a real Cognito/API Gateway/DynamoDB environment.
 
 This audit correction supersedes any earlier statement implying that POST /operations was already available in the deployed API. No deployed API endpoint is claimed.
+
+
+## 20. CI return on buyer-route wiring — test fixture correction 2026-12-05
+
+MESA CI run 149 (47570850820) for commit 88a607b failed in pytest: 64 tests passed and one role-boundary test failed because the test's merchant-owner Cognito claims omitted the required admin-assigned merchant_id. The endpoint correctly rejected the incomplete identity with 401; the test expected 403 without supplying a valid merchant-owner identity.
+
+The test fixture was corrected to include the merchant binding when exercising the merchant_owners group. Correction commit: e5c9a09d0179aa1a8198252529d4c54e319c19e3c567f04c58b43ea5f44faf10. CI run 150 (47570899032) was observed in progress at the time of this note. Do not report the buyer route as CI-verified until run 150 completes successfully.
+
+The production behavior remains bounded: only an authenticated buyer can create the buyer-declared request; a merchant-owner identity is rejected; malformed or missing authentication does not write to DynamoDB. No deployment or live Cognito exercise has occurred.
