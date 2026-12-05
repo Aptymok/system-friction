@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireRootActor, requireRootViewer } from '@/lib/root/server';
 import { buildOperationalCycle, persistOperationalCycle, normalizeScope } from '@/lib/scorefriction/operationalCycle';
 import type { AnalysisMode } from '@/lib/scorefriction/contracts/operationalCycle';
 
@@ -10,6 +11,8 @@ function modes(value: unknown): AnalysisMode[] {
 }
 
 export async function GET(request: NextRequest) {
+  const gate = await requireRootViewer('scorefriction.operational_cycle.read');
+  if (!gate.ok) return NextResponse.json(gate.body, { status: gate.status });
   const url = new URL(request.url);
   const state = await buildOperationalCycle({
     case_id: url.searchParams.get('case_id') ?? 'SFI-OP-LOCAL',
@@ -31,10 +34,12 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const gate = await requireRootActor('scorefriction.operational_cycle.persist');
+  if (!gate.ok) return NextResponse.json(gate.body, { status: gate.status });
   const body = await request.json().catch(() => ({}));
   const input = {
     case_id: typeof body.case_id === 'string' ? body.case_id : `SFI-${Date.now().toString(36)}`,
-    user_id: typeof body.user_id === 'string' ? body.user_id : null,
+    user_id: gate.ctx.user.id,
     objective: typeof body.objective === 'string' ? body.objective : null,
     scope: normalizeScope(body.scope),
     analysis_modes: modes(body.analysis_modes),

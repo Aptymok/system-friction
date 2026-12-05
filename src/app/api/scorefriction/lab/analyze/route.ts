@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireRootActor } from '@/lib/root/server';
 import { createServiceSupabaseClient } from "@/runtime/supabase/server";
 import { analyzeSfiLabInput } from "@/lib/sfi-psi/analyzer";
 import type { SfiLabAnalyzeInput } from "@/lib/sfi-psi/types";
@@ -48,6 +49,8 @@ function normalizeInput(body: any): SfiLabAnalyzeInput & {
 }
 
 export async function POST(req: NextRequest) {
+  const gate = await requireRootActor('scorefriction.lab.analyze.write');
+  if (!gate.ok) return NextResponse.json(gate.body, { status: gate.status });
   let normalized: ReturnType<typeof normalizeInput> | null = null;
 
   try {

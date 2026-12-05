@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireRootActor } from '@/lib/root/server';
 import { normalizeEvidenceInput, parseEvidenceUpload } from '@/lib/scorefriction/ingestion/parsers';
 import { recordScoreFrictionObservation } from '@/lib/scorefriction/store';
 import { isScoreFrictionEvidenceType, type ScoreFrictionEvidenceInput } from '@/lib/scorefriction/evidence-contract';
@@ -29,6 +30,8 @@ async function ingestOne(input: ScoreFrictionEvidenceInput) {
 }
 
 export async function POST(request: NextRequest) {
+  const gate = await requireRootActor('scorefriction.ingest.write');
+  if (!gate.ok) return NextResponse.json(gate.body, { status: gate.status });
   const contentType = request.headers.get('content-type') ?? '';
   const inputs: ScoreFrictionEvidenceInput[] = [];
 
