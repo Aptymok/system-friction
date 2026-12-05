@@ -50,6 +50,10 @@ test('AMV aggregate trust keeps unclassified evidence unknown instead of relabel
   assert.match(canonical, /trust: aggregateEvidenceTrust\(input\)/);
 });
 
+test('AMV maxDate compares timezone-aware instants instead of lexicographic strings', () => {
+  assert.match(canonical, /sort\(\(left, right\) => Date\.parse\(left\) - Date\.parse\(right\)\)/);
+});
+
 test('AMV date aggregation normalizes nullable source timestamps before maxDate', () => {
   assert.match(canonical, /source\.observedAt \?\? undefined/);
 });
