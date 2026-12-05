@@ -475,6 +475,6 @@ A follow-up read of the operation lifecycle found that the buyer's initial reque
 
 ### Validation and boundary
 
-The previous CI run 140 is OBSERVED SUCCESS for commit 11b461a, before this Passport correction. A workflow run for the latest Passport/test commits has not yet been returned by the commit-specific run lookup; therefore the new regression test and updated projection are NOT YET CI-VERIFIED.
+GitHub Actions run 145 (47570656335) for commit fab9ed07a57b3413de2695219e91756a12d7743a90554375ad066ded8067bd98 completed successfully. Its test and AWS CDK synthesis steps both report success, including the new Passport regression test. This verifies tests and synthesis for that commit only; deployment and runtime exercise remain NOT OBSERVED.
 
 This change improves the reconstruction of the buyer's declared request. It does not add merchant offer acceptance, buyer payment authorization API routes, QR creation API routes, a WhatsApp channel, fulfillment execution, AWS deployment, or a live Pey payment. Those remain open lifecycle gaps.
