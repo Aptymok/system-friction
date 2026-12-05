@@ -166,7 +166,7 @@ async function readAccess() {
     .eq('user_id', user.id)
     .maybeSingle();
   const role = text((profile as Row | null)?.role, null as unknown as string);
-  const authorized = isRootUser(role, user.email);
+  const authorized = isRootUser(role, user.email, Boolean(user.email_confirmed_at));
   return {
     authenticated: true,
     authorized,

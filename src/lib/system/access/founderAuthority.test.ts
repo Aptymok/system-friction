@@ -113,6 +113,12 @@ test('founder identity translation is reused by Neon server and proxy admission'
   assert.match(proxy, /founderUserId[\s\S]*?readContinuityProfileByEmail\(email\)\.catch/);
 });
 
+const readModel = readFileSync('src/lib/founder-console/readModel.ts', 'utf8');
+const productionBackend = readFileSync('src/lib/server/productionBackend.ts', 'utf8');
+assert.match(productionBackend, /emailVerified = false/);
+assert.match(productionBackend, /return emailVerified &&/);
+assert.match(readModel, /isRootUser\(role, user\.email, Boolean\(user\.email_confirmed_at\)\)/);
+
 test('founder-state endpoint uses requireRootActor as the single sovereign admission gate', () => {
   const route = readFileSync('src/app/api/root/founder-state/route.ts', 'utf8');
   assert.match(route, /requireRootActor\('founder-state\.read'\)/);

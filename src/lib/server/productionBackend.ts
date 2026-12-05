@@ -41,9 +41,10 @@ export function isInstitutionalObserverRole(role?: string | null) {
 
 export function isRootUser(
   role?: string | null,
-  email?: string | null
+  email?: string | null,
+  emailVerified = false,
 ) {
-  return (
+  return emailVerified && (
     isRootRole(role) ||
     isConfiguredFounderIdentity({ email })
   );
@@ -62,10 +63,11 @@ function isRegisteredInstitutionalRootObserver(email?: string | null) {
 
 export function canObserveRoot(
   role?: string | null,
-  email?: string | null
+  email?: string | null,
+  emailVerified = false,
 ) {
-  return (
-    isRootUser(role, email) ||
+  return emailVerified && (
+    isRootUser(role, email, emailVerified) ||
     isInstitutionalObserverRole(role) ||
     isRegisteredInstitutionalRootObserver(email)
   );
