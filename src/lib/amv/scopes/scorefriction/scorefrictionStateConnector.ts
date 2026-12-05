@@ -144,6 +144,9 @@ export async function buildScoreFrictionSelectedContext() {
   }
 
   const latestObservation = observations[0]
+  const latestCaseId = str(latestObservation?.case_id)
+  const latestCasePrototypeIds = new Set(prototypes.filter((prototype) => str(prototype.case_id) === latestCaseId).map((prototype) => str(prototype.id)).filter(Boolean))
+  const latestCaseVerifications = verifications.filter((verification) => latestCasePrototypeIds.has(str(verification.prototype_id)))
   const latestVectors = vectors.find((row) => str(row.observation_id) === str(latestObservation?.id)) ?? vectors[0] ?? null
   const latestVectorsWithMihm = latestVectors ? {
     ...latestVectors,
@@ -176,6 +179,7 @@ export async function buildScoreFrictionSelectedContext() {
       vectors: vectors.length,
       prototypes: prototypes.length,
       verifications: verifications.length,
+      verificationsForLatestCase: latestCaseVerifications.length,
       events: events.length,
     },
   }
@@ -191,8 +195,8 @@ export async function buildScoreFrictionScopeState(): Promise<AmvScopeState> {
   const verified = selectedContext.tables.verifications
   const derived = 0
   const unclassified = selectedContext.tables.observations
-  const canFeedRegime = liveEnough && !selectedContext.manual_test && (latestReliability >= 0.7 || verified > 0) && selectedContext.source_coverage > 0
-  const canSupportAttractor = verified > 0 && !selectedContext.manual_test
+  const canFeedRegime = liveEnough && !selectedContext.manual_test && (latestReliability >= 0.7 || selectedContext.tables.verificationsForLatestCase > 0) && selectedContext.source_coverage > 0
+  const canSupportAttractor = selectedContext.tables.verificationsForLatestCase > 0 && !selectedContext.manual_test
 
   return {
     ok: true,
