@@ -252,3 +252,42 @@ No simulated provider, synthetic bank event, fabricated metric, or hardcoded suc
 - Pey API terms: https://pey.mx/legal/terminos-api
 - Shopify webhook docs: https://shopify.dev/docs/api/webhooks/latest
 - WooCommerce webhook docs: https://developer.woocommerce.com/docs/apis/rest-api/v3/webhooks/
+
+
+## 12. Official-rule verification update — 2026-12-05
+
+This section supersedes any earlier ambiguity in this document where the official rules are more explicit.
+
+### 12.1 Production is mandatory
+
+The current official rules page, last updated 2026-11-04, states:
+- A project must integrate the Pey API functionally and demonstrably: generate at least one CoDi payment message through the API and react to its result (for example, via status webhooks).
+- Projects must function in the production environment to be considered for deliverables.
+- For real-money production use, the integrator must be a legal entity or an individual with business activity, provide business identity details and a destination CLABE in their own name, and pass Pey validation.
+- Pey does not guarantee that production approval will complete before the submission deadline.
+
+Consequently, a sandbox-only demonstration is not sufficient under the published general rules. The project must obtain production readiness; a real low-value payment is the most direct evidence that the complete flow works, but do not execute a charge until account eligibility, merchant identity, amount, destination, and human authorization are confirmed.
+
+### 12.2 Postulation is a hard gate
+
+Postulation closes 2026-12-10 at 23:59 Mexico City time. A project not postulated by then cannot be delivered, even if fully built. Final delivery closes 2026-12-12 at 23:59. The public demo and the three-minute video must show the CoDi message through the product's reaction to its result. Demo and video must remain accessible through results.
+
+### 12.3 Public-sector participant eligibility
+
+The rules expressly allow public servants to participate, while making each participant responsible for checking compatibility with their applicable public-service obligations, including the General Law of Administrative Responsibilities. This is a participant-side compliance check, not a reason to presume ineligibility. Before accepting any award or signing a bounty assignment, confirm applicable INEGI rules on outside activities, conflicts, intellectual property, use of work time/equipment/data, and receipt of prizes.
+
+### 12.4 Bounty IP and separability
+
+The current rules confirm:
+- Multiple bounties are allowed only with a different deliverable for each sponsor.
+- A bounty assignment covers the specific code, designs, documentation, models, content, and materials created during the Hackathon to solve that bounty.
+- If the bounty deliverable needs the team's own pre-existing components, the sponsor receives a perpetual, irrevocable, worldwide, royalty-free license to those components unless the bounty brief says otherwise.
+- The team cannot continue using, licensing, or commercializing the assigned bounty deliverable after assignment unless the sponsor grants a license.
+- The team may renounce before signing the assignment, retaining its IP.
+
+The two adapters therefore need to be genuinely separable deliverables. A shared MESA core written during the Hackathon is not automatically a pre-existing component and must not be represented as one. Obtain a written interpretation of the boundary before enrolling in either bounty.
+
+### 12.5 Evidence sources checked 2026-12-05
+
+- Official rules, last updated 2026-11-04: https://hackatonmexico.com/reglas (sections 3, 5, 6, 8, 10, 12, 15).
+- Official prizes page: https://pey.build/prizes (Shopify and WordPress bounty amounts and shared AWS requirements).
