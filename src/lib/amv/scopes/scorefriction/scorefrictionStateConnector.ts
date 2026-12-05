@@ -185,6 +185,7 @@ export async function buildScoreFrictionScopeState(): Promise<AmvScopeState> {
   const selectedContext = await buildScoreFrictionSelectedContext()
   const latestObservation = record(selectedContext.latest_observation)
   const latestEvent = record(selectedContext.latest_event)
+  const latestReliability = num(latestObservation.reliability_score, 0)
   const latestObservedAt = str(latestObservation.created_at) || str(latestEvent.created_at) || undefined
   const liveEnough = selectedContext.evidence_count > 0 && Boolean(selectedContext.latest_observation)
   const verified = selectedContext.tables.verifications
