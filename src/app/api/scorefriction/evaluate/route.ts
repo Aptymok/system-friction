@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireRootActor } from '@/lib/root/server';
 import { buildScoreFrictionEvaluationContract } from '@/lib/scorefriction/evaluationContract';
 import { buildScoreFrictionPredictionDraft } from '@/lib/scorefriction/predictionDraft';
 import { evaluateScoreFrictionCase, evaluateScoreFrictionObservation } from '@/lib/scorefriction/store';
@@ -84,6 +85,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const gate = await requireRootActor('scorefriction.evaluate.execute');
+  if (!gate.ok) return NextResponse.json(gate.body, { status: gate.status });
   const body = record(await request.json().catch(() => ({})));
   const rawPayload = record(body.raw_payload);
   const contract = buildContract(body);

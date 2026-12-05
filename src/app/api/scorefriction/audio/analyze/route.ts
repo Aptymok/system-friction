@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireRootActor } from '@/lib/root/server';
 import { buildScoreFrictionEvaluationContract } from '@/lib/scorefriction/evaluationContract';
 import { evaluateScoreFrictionCase, evaluateScoreFrictionObservation, recordScoreFrictionAudioObservation } from '@/lib/scorefriction/store';
 import { buildScoreFrictionOperationalReading } from '@/lib/scorefriction/python/pythonMihmToOperational';
@@ -102,6 +103,8 @@ async function worldspectContext(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const gate = await requireRootActor('scorefriction.audio.analyze.execute');
+  if (!gate.ok) return NextResponse.json(gate.body, { status: gate.status });
   const contentType = request.headers.get('content-type') ?? '';
   if (contentType.includes('multipart/form-data')) {
     const form = await request.formData();
