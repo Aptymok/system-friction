@@ -62,7 +62,7 @@ test('ROOT and Cluster Atlas preserve explicit epistemic classes and do not infe
 });
 
 test('AMV aggregate trust keeps unclassified evidence unknown instead of relabeling it inferred', () => {
-  assert.match(canonical, /if \(\(input\.unclassified \?\? 0\) > 0\) return 'unknown'/);
+  assert.match(canonical, /input\.count <= 0 \|\| \(input\.unclassified \?\? 0\) > 0\) return 'unknown'/);
   assert.match(canonical, /trust: aggregateEvidenceTrust\(input\)/);
 });
 
