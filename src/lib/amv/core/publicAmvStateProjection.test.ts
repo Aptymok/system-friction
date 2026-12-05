@@ -21,7 +21,7 @@ const fake: AmvScopeState = {
   sourceTrust: 'observed',
   evidenceSummary: {
     count: 4, verified: 1, declared: 1, derived: 2, degraded: 0,
-    sandbox: 0, unclassified: 0, sourceCoverage: 0.4,
+    sandbox: 0, audit: 0, unclassified: 0, sourceCoverage: 0.4,
   },
   recentEvents: [{ id: 'private-event-id', label: 'private-event-name', trust: 'verified', summary: 'private-event-summary' }],
   archiveLayerSummary: [{ layer: 'living_observatory', count: 4, canFeedRegime: true }],
