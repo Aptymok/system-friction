@@ -71,7 +71,7 @@ assert.equal(classifyPublicTable('future_new_table'), 'UNCLASSIFIED', 'new publi
 const exactAudit = auditPublicTableClassification(CLASSIFIED_PUBLIC_TABLES);
 assert.equal(exactAudit.unclassified.length, 0);
 assert.equal(exactAudit.classifiedButNotObserved.length, 0);
-assert.equal(exactAudit.preserveData.length, 10);
+assert.equal(exactAudit.preserveData.length, 16);
 assert.equal(exactAudit.reseedMinimal.length, 8);
 assert.equal(exactAudit.purgeData.length, 147);
 
