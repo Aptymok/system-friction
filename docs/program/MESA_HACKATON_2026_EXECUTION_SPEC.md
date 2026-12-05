@@ -478,3 +478,21 @@ A follow-up read of the operation lifecycle found that the buyer's initial reque
 GitHub Actions run 145 (47570656335) for commit fab9ed07a57b3413de2695219e91756a12d7743a90554375ad066ded8067bd98 completed successfully. Its test and AWS CDK synthesis steps both report success, including the new Passport regression test. This verifies tests and synthesis for that commit only; deployment and runtime exercise remain NOT OBSERVED.
 
 This change improves the reconstruction of the buyer's declared request. It does not add merchant offer acceptance, buyer payment authorization API routes, QR creation API routes, a WhatsApp channel, fulfillment execution, AWS deployment, or a live Pey payment. Those remain open lifecycle gaps.
+
+
+## 19. Buyer operation route wiring audit — corrective implementation 2026-12-05
+
+A source-level audit after §18 found a discrepancy: the buyer operation creation function and import existed, and the CDK stack had an operations resource, but the Lambda handler did not dispatch POST /operations and the CDK resource did not register its POST method. Earlier documentation therefore overstated API route availability.
+
+### Corrective changes committed to MESA main
+
+- Added an authenticated endpoint function that resolves Cognito claims, permits only the buyer role, validates JSON input, and calls the atomic operation-creation function.
+- Added handler dispatch for POST /operations and a Cognito-protected API Gateway POST method.
+- Added tests for successful atomic creation, merchant-owner denial, missing authentication, and malformed JSON rejection without database writes.
+- Changes were committed directly to main. Latest code/test commit at this note: 88a607b72e718ee0b344f8dc2099032bcab809cd70f689d9c0e4f622ee9a7f44.
+
+### Validation boundary
+
+The code and infrastructure changes are committed, but a CI run for this exact commit has not yet been observed. The route must remain CI-UNVERIFIED until GitHub Actions completes successfully. It is still not deployed or exercised against a real Cognito/API Gateway/DynamoDB environment.
+
+This audit correction supersedes any earlier statement implying that POST /operations was already available in the deployed API. No deployed API endpoint is claimed.
