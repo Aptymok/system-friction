@@ -16,7 +16,7 @@ export type MemoryDecision = {
   shouldWrite: boolean;
   entityType?: string;
   memoryType?: string;
-  confidence?: number;
+  confidence?: number | null;
   reason: string;
   /** Identifica qué versión/fuente de política produjo esta decisión — necesario para auditar decisiones pasadas si la política cambia. */
   policySourceId: string;
