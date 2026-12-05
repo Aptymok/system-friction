@@ -2929,7 +2929,7 @@
         "IHG = integral(GF) * (1 + L_social) * (1 + MRC) / E_relacional_total",
         "IHG óptimo  ?^ 0 (homeostasis)",
         "IHG < 0: sistema en desequilibrio hacia alta fricción",
-        "Valor actual: IHG = -0.620"
+        "Valor histórico declarado (no reproducible; en cuarentena): IHG = -0.620"
       ],
       "relations": [
         "SF_P_0041",

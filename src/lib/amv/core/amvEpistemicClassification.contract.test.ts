@@ -17,7 +17,7 @@ test('ScoreFriction keeps raw observations separate from explicit verification r
 });
 
 test('ScoreFriction regime and attractor gates use verification returns linked to the latest case', () => {
-  assert.match(scoreFriction, /const latestCasePrototypeIds = new Set\(prototypes\.filter/);
+  assert.match(scoreFriction, /const latestCasePrototypeIds = new Set\(latestObservation && latestCaseId[\s\S]*?prototypes\.filter\(\(prototype\) => str\(prototype\.case_id\) === latestCaseId\)/);
   assert.match(scoreFriction, /verificationsForLatestCase: latestCaseVerifications\.length/);
   assert.match(scoreFriction, /selectedContext\.tables\.verificationsForLatestCase > 0/);
   assert.match(scoreFriction, /canFeedRegime = liveEnough && !selectedContext\.manual_test && selectedContext\.tables\.verificationsForLatestCase > 0/);
