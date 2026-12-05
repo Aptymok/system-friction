@@ -1,18 +1,25 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireRootActor } from '@/lib/root/server';
 import { readVisibleLogbookEntries } from '@/lib/logbook/query';
 import type { LogbookScope, LogbookViewer } from '@/lib/logbook/permissions';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
-  const role = (request.nextUrl.searchParams.get('role') ?? 'root') as LogbookViewer['role'];
+  const gate = await requireRootActor('logbook.visible.read');
+  if (!gate.ok) return NextResponse.json(gate.body, { status: gate.status });
+
+  // Identity and authority come only from the verified session. Query parameters
+  // may narrow the result, but can never impersonate a role, user, or email.
   const viewer: LogbookViewer = {
-    role,
-    user_id: request.nextUrl.searchParams.get('user_id'),
-    email: request.nextUrl.searchParams.get('email') ?? process.env.SYSTEM_ROOT_EMAIL ?? null,
+    role: 'root',
+    user_id: gate.ctx.user.id,
+    email: gate.ctx.user.email ?? null,
   };
   const scope = request.nextUrl.searchParams.get('scope') as LogbookScope | 'all' | null;
-  const case_id = request.nextUrl.searchParams.get('case_id');
-  return NextResponse.json({ ok: true, entries: await readVisibleLogbookEntries(viewer, { scope: scope ?? 'all', case_id }) });
+  const caseId = request.nextUrl.searchParams.get('case_id');
+  return NextResponse.json({
+    ok: true,
+    entries: await readVisibleLogbookEntries(viewer, { scope: scope ?? 'all', case_id: caseId }),
+  }, { headers: { 'Cache-Control': 'private, no-store' } });
 }
-
