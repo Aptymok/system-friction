@@ -3,7 +3,7 @@ import 'server-only';
 import { readRootSystemState } from '@/lib/root/sovereign/readers/readRootSystemState';
 import { readRootEvidenceGraph } from '@/lib/root/sovereign/readers/readRootEvidenceGraph';
 import { readRootAmv } from '@/lib/root/sovereign/readers/readRootAmv';
-import { readRootExecution } from '@/lib/root/sovereign/readRootExecution';
+import { readRootExecution } from '@/lib/root/sovereign/readers/readRootExecution';
 import { readCognitiveTwinState } from '@/core/cognitive-twin/readState';
 import { getPredictiveEngineHealth } from '@/lib/predictive-engine/service';
 import type { AmvScopeState, AmvScopeStateError } from './amvScopeStateTypes';
@@ -125,7 +125,7 @@ function makeState(input: {
   const state = successful > 0 ? 'live' : errors.length ? 'degraded' : 'missing';
   const warnings = [...new Set([...(input.warnings ?? []), ...errors, ...(state === 'missing' ? ['canonical_state_missing'] : [])])];
   const sourceTrust = state === 'live' && errors.length === 0 ? 'observed' : state === 'live' ? 'derived' : 'degraded';
-  const latestAt = input.latestAt ?? maxDate(input.sources.map((source) => source.observedAt)) ?? undefined;
+  const latestAt = input.latestAt ?? maxDate(input.sources.map((source) => source.observedAt ?? undefined)) ?? undefined;
   const evidenceSummary = {
     count: input.count,
     verified: input.verified ?? 0,
