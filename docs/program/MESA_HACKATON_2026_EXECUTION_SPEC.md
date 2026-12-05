@@ -291,3 +291,68 @@ The two adapters therefore need to be genuinely separable deliverables. A shared
 
 - Official rules, last updated 2026-11-04: https://hackatonmexico.com/reglas (sections 3, 5, 6, 8, 10, 12, 15).
 - Official prizes page: https://pey.build/prizes (Shopify and WordPress bounty amounts and shared AWS requirements).
+
+
+## 13. Review corrections — actor identity, webhook idempotency, production gate, and bounty sequencing (2026-12-05)
+
+This section adds implementation requirements identified by the external review. It does not claim that any of them are implemented.
+
+### 13.1 Actor authentication
+
+Buyer and supplier actions must be attributable to verified actors. A buyer authorization must identify the buyer and bind approval to the exact operation, offer, merchant, amount, and purpose. A supplier offer must identify the merchant actor and its authorized data source.
+
+MVP options:
+- Prefer Cognito if configuration and deployment fit the remaining schedule.
+- Otherwise issue a cryptographically signed, short-lived, single-use link to a verified participant contact channel. Bind it to actor, operation, permitted action, expiry, and unique nonce. Store a hash/nonce consumption record and consume atomically. Reject replay, expiry, scope mismatch, and wrong-operation use.
+- A link URL alone is not identity proof. Record issuance, delivery channel, consumption, and resulting actor action.
+- Buyer approval does not substitute for merchant authorization, and vice versa.
+
+### 13.2 Pey webhook raw body and replay protection
+
+Verify Standard Webhooks signatures against the exact original request bytes. With API Gateway and Lambda, account for isBase64Encoded; decode the body exactly once when true. Do not parse and reserialize JSON before signature verification. Validate the signed timestamp within a bounded tolerance window before accepting the event. Parse and validate the payload only after signature verification.
+
+Retain the event identity, timestamp, signature verification result, and a raw-body digest sufficient for audit. Never log webhook secrets.
+
+### 13.3 Webhook retry and idempotent 2xx behavior
+
+Keep provider webhook-event identity separate from Pey transactionId.
+
+- A valid event that is durably accepted receives 2xx.
+- An exact valid retry of an already accepted provider event receives 2xx and causes no repeated side effect.
+- A valid new event referring to an already processed transactionId receives 2xx after recognizing the duplicate; do not repeat payment or fulfillment transitions.
+- A distinct transactionId for the same QR is recorded as a second payment/overpayment; it receives 2xx after durable recording but cannot release the commercial action again.
+- Invalid signature/timestamp/schema and transient persistence failures must not be acknowledged as accepted.
+- A conditional-write conflict is an idempotent duplicate only when the stored record proves that exact event/transaction was already accepted. Otherwise treat it as a real conflict/failure.
+
+### 13.4 SFI prior-component declaration
+
+The SFI foundations reviewed in §4 are TypeScript implementations in the separate SFI repository. The MESA bounty runtime requires Python. The defensible declaration is therefore:
+- SFI's pre-existing methodology and reference implementations informed MESA's event model, epistemic typing, lineage, hash-chain, atomic-append, and provenance design.
+- MESA's required Python runtime is a new implementation unless specific source code is actually copied or adapted.
+- Do not claim direct code reuse if only concepts and designs were reused.
+- The final prior-component declaration must distinguish pre-Hackathon SFI assets, third-party dependencies, and new MESA code written during the Hackathon.
+
+### 13.5 Production readiness checkpoint
+
+Set an internal production go/no-go checkpoint for **2026-12-08 at 18:00 Mexico City time**. Record Pey account validation, production credentials, integrator eligibility, a real participating merchant with its own destination account and authorization, and the ability to execute a safe low-value production payment.
+
+The published rules require production functionality. Sandbox-only evidence must be labeled SIMULATED/SANDBOX and must not be represented as satisfying that requirement. If prerequisites are not met by the checkpoint, mark the production path BLOCKED and escalate with Pey; do not silently redefine acceptance.
+
+### 13.6 Bounty sequencing without abandoning the dual-bounty objective
+
+The declared target remains the general award plus Shopify and WordPress bounties, each with a distinct deliverable. Build in this order:
+1. MESA core: authenticated actors, multi-agent handoffs, operation evidence, authorization boundary, and CoDi payment lifecycle.
+2. First connector: choose based on the actual full brief, access to a test merchant/store, IP terms, and time remaining.
+3. Second connector: keep independently packageable and implement after verifying its brief, IP boundary, and remaining capacity.
+4. Pursue both if two distinct deliverables can be completed and legally separated by the deadline. If the evidence makes that impossible, document the reason and decision explicitly; do not silently drop either target.
+
+### 13.7 Minimum multi-agent demonstration
+
+The MVP must show separate, bounded agent executions and recorded handoffs:
+- Request Agent: structures a buyer's need.
+- Supplier Agent: retrieves a current offer from an authorized merchant source.
+- Offer Evaluation Agent: compares sourced offer fields with the request.
+- Coordinator Agent: routes tasks and tracks dependencies.
+- Evidence Agent: records agent inputs, outputs, timestamps, actor identity, and provenance.
+
+A deterministic authorization service, not an LLM, gates payment creation. Agents cannot invent stock or prices, accept commitments on behalf of merchants, approve charges, or declare a payment or delivery complete.
