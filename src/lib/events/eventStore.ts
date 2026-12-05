@@ -18,8 +18,11 @@ function sha256(value: unknown) {
     .digest('hex');
 }
 
-function clamp01(value: number) {
-  return Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0));
+function normalizeConfidence(value: unknown): number | null {
+  if (value === null || value === undefined) return null;
+  const numeric = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(numeric)) return null;
+  return Math.max(0, Math.min(1, numeric));
 }
 
 function normalizeEvent(
@@ -54,7 +57,7 @@ function normalizeEvent(
         : 'epistemic.event',
 
     epistemicClass,
-    confidence: clamp01(Number(input.confidence ?? 0)),
+    confidence: normalizeConfidence(input.confidence),
     payload,
     occurredAt,
     source: input.source ?? {
@@ -214,7 +217,7 @@ export async function verifyEpistemicEventChain(logbookId = 'default', _limit = 
         eventId: String(row.event_id), eventName: String(row.event_name),
         logbookId: String(row.logbook_id), epistemicClass: row.epistemic_class as EpistemicClass,
         schemaVersion: String(row.schema_version), source: row.source,
-        confidence: Number(row.confidence), payload: row.payload, checksum: String(row.checksum),
+        confidence: row.confidence === null || row.confidence === undefined ? null : Number(row.confidence), payload: row.payload, checksum: String(row.checksum),
         lineage: Array.isArray(row.lineage) ? row.lineage : [],
         uncertainty: typeof row.uncertainty === 'string' ? row.uncertainty : undefined,
         occurredAt: new Date(String(row.occurred_at)).toISOString(), hashPrev: prior,
