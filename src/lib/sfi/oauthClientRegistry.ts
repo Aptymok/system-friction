@@ -5,6 +5,7 @@ import { createServiceSupabaseClient } from '@/runtime/supabase/server';
 import { readContinuityOAuthClient, touchContinuityOAuthClient } from '@/lib/sfi/continuityPostgres';
 import {
   readSfiOAuthConfig,
+  SFI_PERSONAL_SCOPES,
   SFI_ROOT_SCOPES,
   SFI_SUPPORTED_SCOPES,
 } from '@/lib/sfi/oauthConfig';
@@ -196,7 +197,7 @@ function dcrSignature(payload: string) {
 
 export function createStatelessSfiDcrClient(input: { name: string; redirectUris: unknown; scopes?: unknown; tokenMethod?: 'none' | 'client_secret_post' | 'client_secret_basic' }) {
   const redirectUris = normalizeSfiOAuthRedirectUris(input.redirectUris);
-  const allowedScopes = normalizeSfiOAuthScopes(input.scopes, SFI_ROOT_SCOPES);
+  const allowedScopes = normalizeSfiOAuthScopes(input.scopes, SFI_PERSONAL_SCOPES);
   const tokenMethod = input.tokenMethod || 'client_secret_post';
   const clientSecret = tokenMethod === 'none' ? '' : `sfi_dcr_sec_${randomBytes(32).toString('base64url')}`;
   const payload = Buffer.from(JSON.stringify({ n: input.name.slice(0, 120) || 'MCP client', r: redirectUris, s: allowedScopes, h: clientSecret ? hashSfiOAuthClientSecret(clientSecret) : '', m: tokenMethod, iat: Date.now() }), 'utf8').toString('base64url');
@@ -215,7 +216,7 @@ function resolveStatelessSfiDcrClient(clientId: string): ResolvedSfiOAuthClient 
   try {
     const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as { n?: string; r?: unknown; s?: unknown; h?: string; m?: string; iat?: number };
     if (!data.iat || Date.now() - data.iat > 30 * 24 * 60 * 60 * 1000 || Date.now() + 60_000 < data.iat) return null;
-    return { clientId, name: data.n || 'MCP client', redirectUris: normalizeSfiOAuthRedirectUris(data.r), allowedScopes: normalizeSfiOAuthScopes(data.s, SFI_ROOT_SCOPES), audience: 'OWNER_ONLY', ownerId: null, source: 'dcr_stateless', secretHash: text(data.h), legacySecret: data.m === 'none' ? 'PUBLIC_PKCE' : undefined };
+    return { clientId, name: data.n || 'MCP client', redirectUris: normalizeSfiOAuthRedirectUris(data.r), allowedScopes: normalizeSfiOAuthScopes(data.s, SFI_PERSONAL_SCOPES), audience: 'OWNER_ONLY', ownerId: null, source: 'dcr_stateless', secretHash: text(data.h), legacySecret: data.m === 'none' ? 'PUBLIC_PKCE' : undefined };
   } catch { return null; }
 }
 

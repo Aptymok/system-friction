@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createStatelessSfiDcrClient } from '@/lib/sfi/oauthClientRegistry';
-import { SFI_ROOT_SCOPES } from '@/lib/sfi/oauthConfig';
+import { SFI_PERSONAL_SCOPES } from '@/lib/sfi/oauthConfig';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
   if (!['none', 'client_secret_post', 'client_secret_basic'].includes(tokenMethod)) {
     return oauthRegistrationError('invalid_client_metadata', 'DCR clients must use none, client_secret_post, or client_secret_basic.');
   }
-  const requestedScopes = typeof body.scope === 'string' ? body.scope.split(/\s+/).filter(Boolean) : [...SFI_ROOT_SCOPES];
+  const requestedScopes = typeof body.scope === 'string' ? body.scope.split(/\s+/).filter(Boolean) : [...SFI_PERSONAL_SCOPES];
   try {
     const created = createStatelessSfiDcrClient({
       name: typeof body.client_name === 'string' ? body.client_name : 'Remote MCP client',

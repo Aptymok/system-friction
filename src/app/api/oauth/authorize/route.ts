@@ -224,16 +224,21 @@ export async function GET(req: NextRequest) {
   }
 
   const profileRole = String(context.profile.role || 'operator').toLowerCase();
-  const rootDelegate = profileRole === 'root' || profileRole === 'system';
+  // Public dynamic-registration clients are always user-personal, never an
+  // institutional or ROOT delegation—even when the authorizing user is ROOT.
+  const dcrPersonal = client.source === 'dcr_stateless';
+  const rootDelegate = !dcrPersonal && (profileRole === 'root' || profileRole === 'system');
   const institutionalScopes = context.member?.external?.scopes ?? null;
-  const personalPrincipal = !rootDelegate && !context.member;
+  const personalPrincipal = dcrPersonal || (!rootDelegate && !context.member);
 
   const principalScopes = new Set<string>(
-    rootDelegate
-      ? SFI_ROOT_SCOPES
-      : institutionalScopes?.length
-        ? institutionalScopes
-        : SFI_PERSONAL_SCOPES,
+    dcrPersonal
+      ? SFI_PERSONAL_SCOPES
+      : rootDelegate
+        ? SFI_ROOT_SCOPES
+        : institutionalScopes?.length
+          ? institutionalScopes
+          : SFI_PERSONAL_SCOPES,
   );
 
   const defaultRequestedScopes = [...principalScopes].filter((scope) => clientScopes.has(scope));
@@ -267,9 +272,11 @@ export async function GET(req: NextRequest) {
   const label = context.member?.displayName || String(context.profile.alias || context.user.email || 'SFI user');
   const slug = actorSlug(context.member?.displayName || String(context.profile.alias || ''));
   const actorId = slug ? `external:${slug}` : `external:user:${context.user.id}`;
-  const delegatedRole = rootDelegate
-    ? 'root_delegate'
-    : context.member?.external?.role ?? 'personal_operator';
+  const delegatedRole = dcrPersonal
+    ? 'personal_operator'
+    : rootDelegate
+      ? 'root_delegate'
+      : context.member?.external?.role ?? 'personal_operator';
   const tenantId = personalPrincipal ? `user:${context.user.id}` : 'sfi';
   const code = randomBytes(32).toString('base64url');
   const expiresAt = new Date(Date.now() + 2 * 60 * 1000).toISOString();

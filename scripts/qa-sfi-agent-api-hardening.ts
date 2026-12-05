@@ -31,6 +31,17 @@ const caseMigration = read('supabase/migrations/20260816124000_sfi_case_platform
 const projectMigration = read('supabase/migrations/20260902010000_sfi_final_operating_form.sql');
 const actionMigration = read('supabase/migrations/20260816140000_sfi_case_governed_action_v1.sql');
 const deploymentWorkflow = read('.github/workflows/sfi-vercel-prebuilt-production.yml');
+const oauthRegister = read('src/app/api/oauth/register/route.ts');
+const oauthRegistry = read('src/lib/sfi/oauthClientRegistry.ts');
+const oauthAuthorize = read('src/app/api/oauth/authorize/route.ts');
+assert.match(oauthRegister, /SFI_PERSONAL_SCOPES/);
+assert.doesNotMatch(oauthRegister, /SFI_ROOT_SCOPES/);
+assert.match(oauthRegistry, /normalizeSfiOAuthScopes\(input\.scopes, SFI_PERSONAL_SCOPES\)/);
+assert.match(oauthRegistry, /normalizeSfiOAuthScopes\(data\.s, SFI_PERSONAL_SCOPES\)/);
+assert.match(oauthAuthorize, /const dcrPersonal = client\.source === 'dcr_stateless'/);
+assert.match(oauthAuthorize, /dcrPersonal\s*\?\s*SFI_PERSONAL_SCOPES/);
+assert.match(oauthAuthorize, /dcrPersonal\s*\?\s*'personal_operator'/);
+
 
 const contracts = listExecutionContracts();
 const agentIds = [...new Set(SFI_CONVERGED_COGNITIVE_AGENT_REGISTRY.map((agent) => agent.id))].sort();
