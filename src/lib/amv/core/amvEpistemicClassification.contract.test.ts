@@ -22,7 +22,7 @@ test('ScoreFriction aggregate trust cannot become verified while unclassified ob
 });
 
 test('AMV imports the canonical ROOT execution reader from its actual readers directory', () => {
-  assert.match(canonical, /readRootExecution from '@\/lib\/root\/sovereign\/readers\/readRootExecution'/);
+  assert.match(canonical, /import \\{ readRootExecution \\} from '@\\/lib\\/root\\/sovereign\\/readers\\/readRootExecution'/);
 });
 
 test('AMV date aggregation normalizes nullable source timestamps before maxDate', () => {
