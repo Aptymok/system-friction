@@ -42,7 +42,7 @@ function logSupabaseClientDiagnostics() {
 
 function trustFromEvent(row: Row): AmvEvidenceTrust {
   const klass = str(row.epistemic_class)
-  if (klass === 'observed' || klass === 'imported' || klass === 'extracted') return 'verified'
+  if (klass === 'observed' || klass === 'verified') return 'verified'
   if (klass === 'declared') return 'declared'
   if (klass === 'derived' || klass === 'inferred') return 'inferred'
   if (klass === 'simulated') return 'sandbox'
@@ -153,7 +153,7 @@ export async function buildScoreFrictionSelectedContext() {
   const evidenceCount = observations.length + verifications.length
   const sourceCoverage = observations.reduce((sum, row) => sum + num(row.source_coverage_contribution, 0), 0)
   const latestReliability = num(latestObservation?.reliability_score, 0)
-  const trust: AmvTrustLevel = evidenceCount === 0 ? 'degraded' : latestReliability >= 0.7 || verifications.length > 0 ? 'observed' : 'derived'
+  const trust: AmvTrustLevel = evidenceCount === 0 ? 'degraded' : 'observed'
   const manualTest = isManualTestObservation(latestObservation) || isManualTestEvent(latestEvent)
 
   if (!latestObservation) pushWarning(warnings, 'scorefriction_state_degraded: no hay observaciones reales registradas')
@@ -187,9 +187,10 @@ export async function buildScoreFrictionScopeState(): Promise<AmvScopeState> {
   const latestEvent = record(selectedContext.latest_event)
   const latestObservedAt = str(latestObservation.created_at) || str(latestEvent.created_at) || undefined
   const liveEnough = selectedContext.evidence_count > 0 && Boolean(selectedContext.latest_observation)
-  const verified = selectedContext.trust === 'observed' ? 1 : 0
-  const derived = liveEnough && selectedContext.trust !== 'observed' ? 1 : 0
-  const canFeedRegime = liveEnough && !selectedContext.manual_test && selectedContext.trust === 'observed' && selectedContext.source_coverage > 0
+  const verified = selectedContext.tables.verifications
+  const derived = 0
+  const unclassified = selectedContext.tables.observations
+  const canFeedRegime = liveEnough && !selectedContext.manual_test && (latestReliability >= 0.7 || verified > 0) && selectedContext.source_coverage > 0
   const canSupportAttractor = verified > 0 && !selectedContext.manual_test
 
   return {
