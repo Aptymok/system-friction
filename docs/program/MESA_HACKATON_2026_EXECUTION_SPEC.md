@@ -365,7 +365,7 @@ This section records the current state observed in the independent repository `A
 **Repository state observed**
 - Repository: https://github.com/Aptymok/mesa
 - Branch: `main`
-- Latest commit read during this update: `87b4e450e70bf184e2c12070cf6c3d6031557b63cd2d873f7cd9a270ec63300a`
+- Latest commit read during this update: `89428ad7d6bdf68bedeb9140e0aaca7ceed3337191f04ef94259c6f25cf304df`
 - The repository contains Python source, tests, AWS CDK definitions, local verification scripts, and separate Shopify/WooCommerce adapter modules.
 
 ### 14.1 Implemented in code
@@ -381,21 +381,21 @@ This section records the current state observed in the independent repository `A
 - DynamoDB payment classification: first valid transaction can make fulfillment `RELEASE_READY`; a distinct second transaction is recorded as overpayment without another release; duplicate transaction IDs retain their original accepted/overpayment classification.
 - Signed webhook receipt persistence before 2xx, early duplicate receipt recognition, and 5xx on unresolved provider/persistence failures.
 - Operation Passport reconstruction library for event hash-chain validation, payment records, buyer authorization/revocation, merchant account consent/revocation, and webhook receipts.
-- AWS CDK source for API Gateway, Python 3.12 Lambda, DynamoDB with point-in-time recovery and retain policy, and imported Secrets Manager references.
+- AWS CDK source for API Gateway, Python 3.12 Lambda, DynamoDB with point-in-time recovery and retain policy, Cognito participant user pool/client with buyer and merchant-owner groups, authenticated Passport route, and imported Secrets Manager references.
 - Read-only Shopify Admin GraphQL adapter (API version 2026-10), read-only WooCommerce REST API v3 adapter, and a provider-neutral catalog observation contract.
 - Deterministic Request, Supplier, Offer Evaluation, and Coordinator role workflow. It reads a real catalog when credentials are supplied, records agent executions and handoffs, persists up to 25 matching normalized catalog observations with explicit truncation, and routes candidate selection to merchant confirmation. It does not create an accepted offer or reserve stock.
 - Local PowerShell and Bash scripts to install dependencies, run tests, and synthesize CDK.
 
 ### 14.2 Not implemented or not operationally exercised
 
-- No production actor authentication/identity issuer, account recovery, or verified-actor token flow. The current domain contracts require trusted Actor inputs; they do not establish identity by themselves.
+- Cognito user pool, buyer/merchant-owner role groups, JWT actor resolver, and authenticated Passport route are defined in code, but they are not deployed or operationally exercised. Account recovery and admin role-assignment workflows are not yet exercised. The domain contracts do not establish legal identity or merchant KYC.
 - No merchant onboarding workflow or independent proof of legal account ownership beyond explicit consent records and Pey account-name read-back.
 - No Shopify OAuth/app installation or merchant-facing Shopify app.
 - No WordPress plugin or brief-verified WordPress bounty deliverable. The WooCommerce REST connector is a Python client, not a WordPress plugin.
 - No live merchant credentials have been connected; no actual catalog observations have been obtained from Shopify or WooCommerce.
 - No LLM provider is connected. The current role chain is deterministic Python, not a model-driven autonomous agent system.
 - No fulfillment worker or merchant-side action has been executed and read back.
-- No Operation Passport HTTP API or user interface.
+- A Cognito-protected Operation Passport HTTP route is defined in code but not deployed or exercised; no user interface exists.
 - No AWS synthesis result, deployment, or production runtime exercise has been observed.
 - No production Pey credentials, real merchant transaction, signed live webhook, or real CoDi payment has been exercised.
 - No passing test run has been observed.
