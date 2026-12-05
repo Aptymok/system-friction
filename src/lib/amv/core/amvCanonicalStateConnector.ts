@@ -8,6 +8,7 @@ import { readCognitiveTwinState } from '@/core/cognitive-twin/readState';
 import { getPredictiveEngineHealth } from '@/lib/predictive-engine/service';
 import type { AmvScopeState, AmvScopeStateError } from './amvScopeStateTypes';
 import type { AmvDashboardSpec } from './dashboardSpecTypes';
+import type { AmvEvidenceTrust } from './evidenceTypes';
 
 type SourceClass = 'observed' | 'missing' | 'degraded';
 type SourceEnvelope = { data: Record<string, unknown>; dataClass: SourceClass; observedAt: string | null; error: string | null; source: string };
@@ -99,6 +100,23 @@ function evidenceClassCounts(items: Record<string, unknown>[]) {
   return result;
 }
 
+function aggregateEvidenceTrust(input: {
+  count: number;
+  verified?: number;
+  declared?: number;
+  derived?: number;
+  sandbox?: number;
+  unclassified?: number;
+}): AmvEvidenceTrust {
+  if (input.count <= 0) return 'unknown';
+  if ((input.verified ?? 0) === input.count) return 'verified';
+  if ((input.unclassified ?? 0) > 0) return 'unknown';
+  if ((input.sandbox ?? 0) > 0) return 'sandbox';
+  if ((input.declared ?? 0) > 0) return 'declared';
+  if ((input.derived ?? 0) > 0) return 'inferred';
+  return 'unknown';
+}
+
 function makeState(input: {
   scope: string;
   dashboardSpec?: AmvDashboardSpec;
@@ -146,7 +164,7 @@ function makeState(input: {
     latestReading: state === 'live' ? {
       label: input.label,
       summary: input.summary,
-      trust: input.count > 0 && input.verified === input.count ? 'verified' : input.count > 0 ? 'inferred' : 'unknown',
+      trust: aggregateEvidenceTrust(input),
       observedAt: latestAt,
       source: input.sources.map((source) => source.source).join(' + '),
       payload: { count: input.count, sourceCoverage: evidenceSummary.sourceCoverage },
