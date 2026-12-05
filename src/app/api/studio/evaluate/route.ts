@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient, createServiceSupabaseClient } from '@/runtime/supabase/server';
 import { buildStudioEvaluationReport, type StudioEvaluateInput, type StudioObjectKind } from '@/lib/studio/evaluation';
-import { isConfiguredFounderIdentity } from '@/lib/system/access/founderAuthority';
+import { hasVerifiedEmail, isConfiguredFounderIdentity } from '@/lib/system/access/founderAuthority';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -49,6 +49,7 @@ async function authorizeStudio() {
   const supabase = await createServerSupabaseClient();
   const { data: { user }, error } = await supabase.auth.getUser();
   if (error || !user) return { ok: false as const, response: NextResponse.json({ ok: false, error: 'unauthorized' }, { status: 401 }) };
+  if (!hasVerifiedEmail(user)) return { ok: false as const, response: NextResponse.json({ ok: false, error: 'email_verification_required' }, { status: 403 }) };
 
   let role: string | null = null;
   try {
