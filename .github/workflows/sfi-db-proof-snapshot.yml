@@ -80,6 +80,48 @@ jobs:
           set -euo pipefail
           node scripts/db/create-db-evidence-snapshot.mjs
 
+      - name: Encrypt private repository records for continuity
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE="/tmp/sfi-private-repository-records.tar.gz"
+          CIPHERTEXT="${SFI_DB_EVIDENCE_DIR}/SFI_PRIVATE_REPOSITORY_RECORDS.tar.gz.p7m"
+          MANIFEST="${SFI_DB_EVIDENCE_DIR}/SFI_PRIVATE_REPOSITORY_RECORDS_MANIFEST.json"
+          FILES=(
+            "data/logbook-visible.jsonl"
+            "data/amv-learning.jsonl"
+            "data/sfi-operational-events.json"
+          )
+          for file in "${FILES[@]}"; do test -s "$file"; done
+          tar -czf "$ARCHIVE" "${FILES[@]}"
+          node --input-type=module - <<'NODE'
+          import fs from 'node:fs';
+          import crypto from 'node:crypto';
+          const paths = [
+            'data/logbook-visible.jsonl',
+            'data/amv-learning.jsonl',
+            'data/sfi-operational-events.json',
+          ];
+          const files = paths.map((path) => {
+            const bytes = fs.readFileSync(path);
+            return {
+              path,
+              bytes: bytes.length,
+              sha256: crypto.createHash('sha256').update(bytes).digest('hex'),
+            };
+          });
+          fs.writeFileSync(process.env.SFI_DB_EVIDENCE_DIR + '/SFI_PRIVATE_REPOSITORY_RECORDS_MANIFEST.json', JSON.stringify({
+            schema: 'SFI-PRIVATE-REPOSITORY-RECORDS-ARCHIVE-1',
+            encryption: 'CMS EnvelopedData / AES-256-CBC',
+            recipientCertificate: 'docs/db/SFI_DATAHISTORY_ARCHIVE_RECIPIENT_CERT.pem',
+            files,
+          }, null, 2) + '\n');
+          NODE
+          openssl cms -encrypt -binary -aes-256-cbc -in "$ARCHIVE" -out "$CIPHERTEXT" -outform DER docs/db/SFI_DATAHISTORY_ARCHIVE_RECIPIENT_CERT.pem
+          openssl cms -cmsout -print -inform DER -in "$CIPHERTEXT" | grep -qi 'aes-256-cbc'
+          sha256sum "$CIPHERTEXT" >> "$MANIFEST.sha256"
+          rm -f "$ARCHIVE"
+
       - name: Resolve and verify V2 receipt
         id: receipt
         shell: bash
