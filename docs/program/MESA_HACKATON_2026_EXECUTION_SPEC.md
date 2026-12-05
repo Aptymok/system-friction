@@ -450,3 +450,12 @@ The first two CI attempts that included the new operation-creation tests exposed
 The next observed run still executed a source snapshot containing the stale reference. To remove ambiguity caused by rapid successive commits and branch-archive retrieval, the workflow was then changed to download the archive for the exact triggering commit SHA rather than the mutable `main` branch. That workflow correction is committed as `74f4b9d2add0537a8f497e6df13e0edabaa02e4c78ad53dba8f5c69770f65cb9`.
 
 **Current validation:** GitHub Actions run 139 (`47567471770`) was observed queued after the commit-pinned workflow change. Its completion, pytest result, and CDK synthesis result have not yet been observed. Do not report the new operation-creation tests or current CDK synthesis as passing until that run completes successfully.
+
+
+## 17. CDK synthesis correction — current Python API Gateway signature (2026-12-05)
+
+GitHub Actions run 139 (`47567471770`) validated the new operation-creation tests: **60 passed in 0.16 seconds**. CDK synthesis then exposed that `IResource.add_method` in the installed AWS CDK Python API does not accept an `options` object. The current Python reference documents `authorizer` and `authorization_type` as direct keyword-only arguments to `add_method` (AWS CDK `ResourceBase` reference: https://docs.aws.amazon.com/cdk/api/v2/python/aws_cdk.aws_apigateway/ResourceBase.html).
+
+Both the authenticated `POST /operations` and `GET /operations/{operationId}/passport` methods were changed to pass those arguments directly. MESA commit: `11b461aba7b1cfee5ecc41e660a2f6278f86509eef5d5bf6985f2e96226e9a02`.
+
+The subsequent workflow run for this exact correction has not yet been observed. Therefore: Python tests are observed passing on the commit used by run 139; the corrected CDK synthesis remains pending; deployment and runtime exercise remain NOT OBSERVED.
