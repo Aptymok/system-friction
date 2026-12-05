@@ -247,7 +247,7 @@ export async function proxy(request: NextRequest) {
         ? verifiedUserResult.data.user
         : null
       if (verifiedUserResult.error && !isMissingSessionError(verifiedUserResult.error)) primaryAuthUnavailable = true
-      if (verifiedUser) identity = { id: subject, email: verifiedUser.email ?? email, emailVerified: Boolean(verifiedUser.email_confirmed_at) }
+      if (verifiedUser) identity = { id: subject, email: verifiedUser.email ?? email, emailVerified: hasVerifiedEmail(verifiedUser) }
     }
   } catch (error) {
     if (isMissingSessionError(error)) {
@@ -272,15 +272,9 @@ export async function proxy(request: NextRequest) {
 
   if (pathname.startsWith('/root')) {
     if (!identity.emailVerified) return NextResponse.redirect(new URL('/unauthorized?reason=email_verification_required', request.url))
-    const { data: profile, error: profileError } = await supabase
-      .from('profiles')
-      .select('role')
-      .eq('user_id', identity.id)
-      .maybeSingle()
     const member = findInstitutionalMember(identity.email)
-    const rootAllowed = isRootRouteUser(identity.id, profile?.role, identity.email, identity.emailVerified)
-    const observerAllowed = profile?.role === 'observer' && member?.modules.root === true
-    if (profileError && !rootAllowed) return redirectToAuthUnavailable(request)
+    const rootAllowed = isRootRouteUser(identity.id, null, identity.email, identity.emailVerified)
+    const observerAllowed = member?.modules.root === true
     if (!rootAllowed && !observerAllowed) return NextResponse.redirect(new URL('/unauthorized', request.url))
     return response
   }
