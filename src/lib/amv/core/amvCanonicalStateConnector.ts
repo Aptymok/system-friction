@@ -87,13 +87,14 @@ async function readBundle(): Promise<Bundle> {
 }
 
 function evidenceClassCounts(items: Record<string, unknown>[]) {
-  const result = { verified: 0, declared: 0, derived: 0, sandbox: 0 };
+  const result = { verified: 0, declared: 0, derived: 0, sandbox: 0, unclassified: 0 };
   for (const item of items) {
     const klass = text(item.epistemicClass ?? item.epistemic_class ?? item.sourceTrust ?? item.source_trust ?? item.trust_level).toLowerCase();
-    if (klass === 'observed' || klass === 'verified' || klass === 'imported' || klass === 'extracted') result.verified += 1;
+    if (klass === 'observed' || klass === 'verified') result.verified += 1;
     else if (klass === 'declared') result.declared += 1;
     else if (klass === 'derived' || klass === 'inferred') result.derived += 1;
     else if (klass === 'simulated' || klass === 'sandbox') result.sandbox += 1;
+    else result.unclassified += 1;
   }
   return result;
 }
@@ -107,6 +108,7 @@ function makeState(input: {
   declared?: number;
   derived?: number;
   sandbox?: number;
+  unclassified?: number;
   latestAt?: string | null;
   label: string;
   summary: string;
@@ -131,6 +133,7 @@ function makeState(input: {
     derived: input.derived ?? 0,
     degraded: failed,
     sandbox: input.sandbox ?? 0,
+    unclassified: input.unclassified ?? 0,
     sourceCoverage: input.sources.length ? successful / input.sources.length : 0,
     latestObservedAt: latestAt,
   };
@@ -143,7 +146,7 @@ function makeState(input: {
     latestReading: state === 'live' ? {
       label: input.label,
       summary: input.summary,
-      trust: input.verified ? 'verified' : 'inferred',
+      trust: input.count > 0 && input.verified === input.count ? 'verified' : input.count > 0 ? 'inferred' : 'unknown',
       observedAt: latestAt,
       source: input.sources.map((source) => source.source).join(' + '),
       payload: { count: input.count, sourceCoverage: evidenceSummary.sourceCoverage },
@@ -178,8 +181,8 @@ export async function buildAmvCanonicalScopeState(scope: string, dashboardSpec?:
     const attractors = rows(amvData.attractors);
     const ejectors = rows(amvData.ejectors);
     const events = [record(systemData.latestEpistemicEvent), record(systemData.latestAudit), ...rows(executionData.recentActions)].filter((item) => Object.keys(item).length > 0);
-    const classCounts = evidenceClassCounts([...evidenceObjects, ...graphNodes]);
     const countValue = evidenceObjects.length + graphNodes.length + graphEdges.length + memories.length + attractors.length + ejectors.length;
+    const classCounts = evidenceClassCounts([...evidenceObjects, ...graphNodes, ...graphEdges, ...memories, ...attractors, ...ejectors]);
     return makeState({
       scope, dashboardSpec, label: 'ROOT institutional state',
       sources: [bundle.rootSystem, bundle.rootGraph, bundle.rootAmv, bundle.rootExecution],
@@ -213,7 +216,7 @@ export async function buildAmvCanonicalScopeState(scope: string, dashboardSpec?:
     const objects = rows(graphData.objects);
     const nodes = rows(graphData.nodes);
     const edges = rows(graphData.edges);
-    const classCounts = evidenceClassCounts([...objects, ...nodes]);
+    const classCounts = evidenceClassCounts([...objects, ...nodes, ...edges]);
     return makeState({
       scope, dashboardSpec, label: 'Cluster Atlas canonical graph',
       sources: [bundle.rootGraph],
