@@ -441,3 +441,12 @@ The next missing operational chain is merchant-side offer acceptance and buyer p
 ### Meaning for MESA
 
 MESA now has a real code-level starting point for a buyer operation and an initial append-only evidence record. This closes the "no way to begin an operation" gap in the API design. It does not close the full commerce lifecycle, and it does not change the production, merchant, Pey, bounty-IP, or deadline gates in §14.4.
+
+
+## 16. CI follow-up — test correction and commit-pinned source archive (2026-12-05)
+
+The first two CI attempts that included the new operation-creation tests exposed a test-only defect: pytest reserves the parameter name `request`. The test parameter was renamed to `payload`, but the first correction left one stale reference in the test call. A second correction changed that call to `request=payload` in MESA commit `6a25279b83a5efd384411169b8b7067098197ab7e7dd5f654af87fd2ca5b9b06`.
+
+The next observed run still executed a source snapshot containing the stale reference. To remove ambiguity caused by rapid successive commits and branch-archive retrieval, the workflow was then changed to download the archive for the exact triggering commit SHA rather than the mutable `main` branch. That workflow correction is committed as `74f4b9d2add0537a8f497e6df13e0edabaa02e4c78ad53dba8f5c69770f65cb9`.
+
+**Current validation:** GitHub Actions run 139 (`47567471770`) was observed queued after the commit-pinned workflow change. Its completion, pytest result, and CDK synthesis result have not yet been observed. Do not report the new operation-creation tests or current CDK synthesis as passing until that run completes successfully.
