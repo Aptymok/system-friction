@@ -1,4 +1,20 @@
-# CORTE VERIFICADO DE CONTINUIDAD — 2026-11-15 UTC
+# CORTE VERIFICADO DE CONTINUIDAD — 2026-12-05 UTC
+
+Este corte reemplaza el encabezado operativo del 2026-11-15 como referencia de repositorio/CI. Conserva por separado la última reconciliación integral del programa, que todavía no se ha repetido sobre el HEAD actual.
+
+- **Repositorio:** [Aptymok/system-friction](https://github.com/Aptymok/system-friction), público; rama predeterminada `main`.
+- **HEAD observado:** [`ce87e003ff0ef9a969c16d177fc1fa8e2383abba`](https://github.com/Aptymok/system-friction/commit/ce87e003ff0ef9a969c16d177fc1fa8e2383abba), commit del 2026-12-05 21:23:44 UTC. La rama `main` está sin protección de rama configurada en la lectura realizada; no se modificó esa configuración.
+- **Integración:** cero PR abiertos observados. No se crearon ramas ni PR durante esta continuación.
+- **Cambios posteriores a 551d05f:** los cuatro commits siguientes registran correcciones y retornos de auditoría de MESA en el archivo de evidencia del proyecto. No son evidencia de que los 26 requisitos SFI de la cola #899 hayan cambiado de estado.
+- **SFI Verify:** [ejecución 47570935483](https://github.com/Aptymok/system-friction/actions/runs/47570935483), disparada por push sobre el HEAD actual `ce87e003`, completada con `success`. Los dos trabajos reportados terminaron correctamente. Esto verifica los controles incluidos en ese workflow; no certifica por sí solo el cierre del programa SFI.
+- **Última reconciliación integral del programa observada:** [controlador 47069570596](https://github.com/Aptymok/system-friction/actions/runs/47069570596), ejecutado el 2026-12-03 sobre `e7a4aed05ffdb3e8e1a342cf22c16f9730cba09f`, no sobre el HEAD actual. Su RETURN reportó 205 requisitos: **103 SATISFIED, 76 IN_PROGRESS, 26 PARTIAL, 0 MISSING, 0 UNCLASSIFIED**; **0 defectos duros**. La certificación exacta de SFI-08 era una capa de assurance, no una escritura al ledger canónico.
+- **Cola activa:** [issue #899 — SFI-00 Active Integration and Evidence-Reconciliation Trajectory](https://github.com/Aptymok/system-friction/issues/899). Las 26 entradas PARTIAL siguen abiertas y asignadas a esta cola de coordinación; la asignación no las satisface. El comentario de reconciliación del 2026-12-03 reporta además 96 requisitos con evidencia de implementación pero sin RETURN_PASS válido, 1 RETURN de producción pendiente y 5 acciones externas pendientes. Estas cifras pertenecen al controlador de 2026-12-03 y requieren nueva reconciliación exact-head antes de presentarse como estado actualizado.
+- **Producción:** NOT RECHECKED en esta continuación. No se afirma despliegue, observación productiva ni RETURN nuevo para `ce87e003`.
+- **Siguiente acción segura:** reejecutar la reconciliación integral y la assurance SFI-08 sobre un mismo HEAD actual; después tomar la primera entrada de #899, reconstruir requisito, propietario, capacidad existente y evidencia faltante, y reparar sólo el hueco demostrado. Mantener los estados PARTIAL/IN_PROGRESS hasta RETURN verificable.
+- **Restricciones vigentes:** trabajo directo en `main`; no crear ramas/PR; no mocks, datos ficticios ni recibos sintéticos; no modificar producción ni externalizar/publicar sin la autoridad requerida.
+
+---
+
 
 Este bloque actualiza el estado operativo observado; las secciones históricas siguientes se conservan como antecedentes fechados **2026-09-07** y no deben interpretarse como HEAD, despliegue o deuda vigente sin reconfirmación.
 
