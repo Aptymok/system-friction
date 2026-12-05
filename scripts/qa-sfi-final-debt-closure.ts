@@ -90,7 +90,7 @@ assert.ok(snapshotSource.includes('reset-classification.json'), 'database_snapsh
 assert.ok(snapshotSource.includes('preserve_exact_counts'), 'database_snapshot_missing_preserve_counts');
 assert.ok(snapshotVerifier.includes('SFI_DB_EVIDENCE_RECEIPT_V2'), 'database_snapshot_verifier_not_v2');
 assert.ok(snapshotVerifier.includes('reset_classification_sha256'), 'database_snapshot_verifier_missing_classification_hash');
-assert.ok(resetClassification.includes('SFI-CANONICAL-RESET-CLASSIFICATION-1.2'), 'database_reset_missing_continuity_reseed_amendment');
+assert.ok(resetClassification.includes('SFI-CANONICAL-RESET-CLASSIFICATION-1.3'), 'database_reset_missing_continuity_reseed_amendment');
 for (const worldTable of [
   'world_source_observations',
   'world_friction_readings',
@@ -102,6 +102,12 @@ for (const worldTable of [
   'world_vector_observations',
   'world_vector_reports',
   'world_vector_alerts',
+  'sfi_c07_mission_jobs',
+  'sfi_continuity_applied_operations',
+  'sfi_data_plane_primary_outbox',
+  'sfi_legacy_ai_admission_buckets',
+  'sfi_public_contact_submissions',
+  'sfi_public_newsletter_subscribers',
 ]) {
   assert.ok(resetClassification.includes(`'${worldTable}'`), `database_reset_missing_protected_world_table:${worldTable}`);
 }

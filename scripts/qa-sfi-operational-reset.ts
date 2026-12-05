@@ -38,8 +38,16 @@ const WORLD_LONGITUDINAL_TABLES = [
   'world_vector_alerts',
 ] as const;
 
-assert.equal(SFI_CANONICAL_RESET_CONTRACT, 'SFI-CANONICAL-RESET-CLASSIFICATION-1.2');
-assert.deepEqual(PRESERVE_DATA_TABLES, WORLD_LONGITUDINAL_TABLES);
+assert.equal(SFI_CANONICAL_RESET_CONTRACT, 'SFI-CANONICAL-RESET-CLASSIFICATION-1.3');
+assert.deepEqual(PRESERVE_DATA_TABLES, [
+  ...WORLD_LONGITUDINAL_TABLES,
+  'sfi_c07_mission_jobs',
+  'sfi_continuity_applied_operations',
+  'sfi_data_plane_primary_outbox',
+  'sfi_legacy_ai_admission_buckets',
+  'sfi_public_contact_submissions',
+  'sfi_public_newsletter_subscribers',
+]);
 assert.deepEqual(RESEED_MINIMAL_TABLES, [
   'profiles',
   'sfi_tenants',
@@ -51,7 +59,7 @@ assert.deepEqual(RESEED_MINIMAL_TABLES, [
   'sfi_continuity_state',
 ]);
 assert.equal(PURGE_DATA_TABLES.length, 147, 'live reset baseline must explicitly classify all 147 non-World/non-genesis public tables');
-assert.equal(CLASSIFIED_PUBLIC_TABLES.length, 165, 'reset baseline must classify every public table observed after Discovery integration');
+assert.equal(CLASSIFIED_PUBLIC_TABLES.length, 171, 'reset baseline must classify every public table observed after continuity and public-submission integration');
 assert.equal(new Set(CLASSIFIED_PUBLIC_TABLES).size, CLASSIFIED_PUBLIC_TABLES.length, 'reset classification must contain no duplicate table');
 for (const table of PRESERVE_DATA_TABLES) assert.equal(classifyPublicTable(table), 'PRESERVE_DATA');
 for (const table of RESEED_MINIMAL_TABLES) assert.equal(classifyPublicTable(table), 'RESEED_MINIMAL');

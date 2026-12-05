@@ -1,4 +1,4 @@
-export const SFI_CANONICAL_RESET_CONTRACT = 'SFI-CANONICAL-RESET-CLASSIFICATION-1.2';
+export const SFI_CANONICAL_RESET_CONTRACT = 'SFI-CANONICAL-RESET-CLASSIFICATION-1.3';
 
 // Founder-directed preservation boundary (2026-09-07): World observation and
 // hypothesis history is institutional evidence and must never be discarded by
@@ -17,6 +17,13 @@ export const PRESERVE_DATA_TABLES = [
   'world_vector_observations',
   'world_vector_reports',
   'world_vector_alerts',
+  // Operational continuity and public-submission records are preserved across reset.
+  'sfi_c07_mission_jobs',
+  'sfi_continuity_applied_operations',
+  'sfi_data_plane_primary_outbox',
+  'sfi_legacy_ai_admission_buckets',
+  'sfi_public_contact_submissions',
+  'sfi_public_newsletter_subscribers',
 ];
 
 // These rows do NOT survive as legacy data. They are cleared and deterministically
