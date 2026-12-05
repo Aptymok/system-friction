@@ -45,6 +45,22 @@ test('AMV imports the canonical ROOT execution reader from its actual readers di
   assert.ok(canonical.includes("import { readRootExecution } from '@/lib/root/sovereign/readers/readRootExecution';"));
 });
 
+test('AMV distinguishes audit evidence from unknown evidence', () => {
+  assert.match(canonical, /else if \(klass === 'audit'\) result\.audit \+= 1/);
+  assert.match(canonical, /if \(klass === 'audit'\) return 'audit'/);
+  assert.match(canonical, /audit: input\.audit \?\? 0/);
+});
+
+test('AMV mixed evidence classes do not collapse into one misleading trust label', () => {
+  assert.match(canonical, /populated\.length === 1 \? populated\[0\]\.trust : 'unknown'/);
+  assert.match(canonical, /classes\.reduce\(\(sum, item\) => sum \+ item\.count, 0\) !== input\.count/);
+});
+
+test('ROOT and Cluster Atlas preserve explicit epistemic classes and do not infer missing classes', () => {
+  assert.match(canonical, /trust: evidenceTrustForItem\(item\)/);
+  assert.match(canonical, /return 'unknown'/);
+});
+
 test('AMV aggregate trust keeps unclassified evidence unknown instead of relabeling it inferred', () => {
   assert.match(canonical, /if \(\(input\.unclassified \?\? 0\) > 0\) return 'unknown'/);
   assert.match(canonical, /trust: aggregateEvidenceTrust\(input\)/);
