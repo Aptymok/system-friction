@@ -1,0 +1,248 @@
+# MESA — Hackatón México 2026: execution specification
+
+**Status:** design baseline / NOT YET IMPLEMENTED  
+**Prepared:** 2026-12-05  
+**Repository:** Aptymok/system-friction  
+**Target branch:** main  
+**Product author:** System Friction Institute (SFI)
+
+## 1. Product definition
+
+MESA is a coordination and reconstruction layer for economic activity performed by independent people and businesses.
+
+It connects needs and commitments; offers and availability supplied by real participants; human authorizations; CoDi payment messages and verified payment outcomes; fulfillment observations and evidence; and a reconstructable history of the operation.
+
+MESA does not custody, aggregate, route, split, or disperse money. Each merchant remains responsible for its own commercial relationship, destination account, fulfillment, refunds, and customer obligations.
+
+**Core promise:** reconstruct what was requested, offered, authorized, paid, fulfilled, changed, disputed, or left unconfirmed—without turning an inference or missing event into a fact.
+
+## 2. Hackathon target
+
+Pursue one general award plus two distinct bounty deliverables:
+1. General project: MESA.
+2. Shopify Bounty: a Shopify-specific integration deliverable.
+3. WordPress Bounty: a separate WordPress-specific integration deliverable.
+
+The public Pey prizes page confirms the two bounties and the common infrastructure requirement:
+- AWS CDK deploys the project.
+- AWS Lambda + API Gateway; functions written in Python.
+- DynamoDB if the project persists data.
+
+The public page does not expose a distinct functional acceptance brief for Shopify versus WordPress. The authenticated Pey portal / organizer response must be checked before committing to either bounty implementation.
+
+Official deadlines (Mexico City time):
+- Project registration and bounty enrollment: 2026-12-10 23:59.
+- Final submission: 2026-12-12 23:59.
+- Results: 2026-12-14.
+
+A complete general submission requires a public demo, a video no longer than three minutes showing the complete CoDi message → result → product reaction, source/repository access or equivalent, declaration of prior/third-party components, and concise test instructions.
+
+## 3. Competition rules and legal gates
+
+### 3.1 CoDi and merchant funds
+
+The project must generate at least one CoDi payment message through Pey's API and react to its result. A decorative, simulated, or merely promised integration does not satisfy the published rule.
+
+Pey's terms prohibit an integrator from using a concentrator account to collect money for several merchants and distribute it later. They do allow a software platform to enable merchant accounts when each merchant registers and passes validation, receives funds only into a destination account it owns, and accepts Pey's terms.
+
+They also allow a software provider to operate a merchant's integration with that merchant's authorization and under the applicable terms. Do not assume that a single MESA credential can create charges for unrelated merchants.
+
+For real-money production use, the integrator must satisfy Pey's production requirements, including business status, a destination account in its own name, and Pey validation. A sandbox exists, but the final demo should not rely on a simulated payment being treated as a real CoDi result. Obtain written confirmation from Pey if production activation is not available.
+
+### 3.2 Multi-bounty intellectual property
+
+A project may enter multiple bounties only with a different deliverable for each sponsor; the same deliverable cannot be offered to two sponsors. The general award does not require assignment. A bounty winner assigns patrimonial rights in the specific deliverable. A deliverable may require a perpetual, irrevocable, worldwide, royalty-free license to the team's own pre-existing components it needs to run.
+
+The MESA core is being designed during the Hackathon period, not before it. Therefore, the boundary between the general MESA project, the shared core, the Shopify deliverable, and the WordPress deliverable must be clarified in writing before the architecture treats the shared core as outside both bounty assignments. Do not represent newly built code as pre-existing SFI code.
+
+### 3.3 Binding organizer questions
+
+Before bounty implementation, obtain written answers through the Pey portal and/or the official legal contact:
+
+1. Can one MESA project enter both bounties when it submits two distinct, separately packaged connectors, one for Shopify and one for WordPress?
+2. If both connectors call a shared MESA service/core built during the Hackathon, is that core considered part of either bounty deliverable, or may it remain part of the general project? What license, if any, would each sponsor receive?
+3. Do the bounties have separate functional acceptance criteria beyond the published AWS CDK / Lambda / API Gateway / Python / DynamoDB stack requirement? Where are their complete briefs and assignment templates?
+4. How should the Hackathon rule that each project uses one adult team member's Pey credentials be applied to a software platform that enables individual merchants to register and validate their own destination accounts?
+5. Is a production CoDi payment required for bounty validation, or is the required standard a functional production API integration with a verifiable payment result? The final demo should aim for a real low-value payment unless Pey confirms otherwise.
+
+No written answer is yet observed.
+
+## 4. Reuse of existing SFI capabilities
+
+The repository contains reusable prior work. Reuse its concepts and contracts; do not expose institutional write surfaces as a public commerce API.
+
+### Reusable foundations
+- packages/events/src/schema.ts: typed epistemic event shape, source, lineage, confidence, occurrence time, payload, canonicalization.
+- src/lib/events/eventStore.ts: event construction, canonical hash material, append/read/chain verification.
+- src/lib/events/atomicAppend.ts: atomic append pattern and hash-chain head handling.
+- src/core/case-platform/reportAssembler.ts: source/record/evidence relationships, canonical references, unresolved-reference reporting, evidence assessment and timeline reconstruction.
+- src/core/cognitive-spine/contracts/decisionProvenance.ts and src/lib/institution/cognitiveSpineProvenanceReconstruction.ts: provenance and decision-path reconstruction patterns.
+
+### Not a reusable MESA runtime as-is
+- The current SFI event store is backed by SFI's existing Supabase infrastructure and institutional authority model. Do not write public merchant events directly into its ROOT-governed surface.
+- Case Platform access is tenant- and role-gated and is not a public merchant event API.
+- C07 mission queue code is feature-gated, bounded to an authorized case/canary, and explicitly not a released public queue. It is not the MESA commerce orchestrator.
+- Existing cognitive-agent execution is governed by SFI's own execution contracts and case authorization. Do not expose it to MESA merchants or imply that C07 is operationally released.
+
+### Prior-component declaration
+In the final submission, declare the SFI methodology and any repository components actually reused, identifying which existed before the Hackathon and which new code was built during it. Keep this declaration truthful and reviewable.
+
+## 5. MVP boundary
+
+### Demonstrate one complete real operation
+1. A real buyer submits one bounded need.
+2. A real supplier or merchant provides a current offer from its own data.
+3. A human buyer accepts the offer and explicitly authorizes the purchase.
+4. MESA creates a CoDi QR through Pey for the merchant that is entitled to receive that payment.
+5. Pey sends a signed webhook; MESA verifies the Standard Webhooks signature.
+6. MESA reads back the transaction from Pey where supported and checks transaction identity, status, amount, payment method, and associated QR.
+7. A confirmed payment triggers one bounded action, such as marking the order paid and releasing a preparation/fulfillment task.
+8. MESA reconstructs the operation timeline and shows source, actor, authorization, event time, record time, payment result, fulfillment state, and unresolved gaps.
+
+Use two agent roles only:
+- **Buyer/coordination agent:** decomposes a need, queries authorized supplier data, compares offers, and proposes a next action.
+- **Supplier agent:** reads the supplier's own availability and returns an offer. It cannot commit inventory, accept an order, or initiate a charge without the owner's authorization.
+
+An LLM may structure requests and proposals. It cannot establish that an event occurred, authorize a payment, or promote its inference to evidence.
+
+### Excluded from the MVP
+- Weather and general web research.
+- Multiple autonomous purchasing agents.
+- Multi-merchant payment aggregation or pooled settlement.
+- Automatic refunds, lending, credit, escrow, or dispute adjudication.
+- Broad inventory forecasting.
+- Full Shopify and WordPress feature parity beyond the smallest demonstrable bounty-specific connectors.
+
+These remain future extensions, not hidden promises in the demo.
+
+## 6. Event and payment integrity
+
+### Epistemic states
+Use explicit states aligned with SFI's existing event model:
+- DECLARED: a participant's assertion or commitment.
+- OBSERVED: an event directly received from an identified source.
+- DERIVED: a reproducible calculation from recorded inputs.
+- INFERRED: an interpretation that remains an interpretation.
+- NOT_OBSERVED: an expected event has no confirming record at the stated cutoff.
+- CONTRADICTED: evidence conflicts with a claim.
+- UNKNOWN: the state cannot be determined from available information.
+
+Absence of a webhook is not a bank rejection. A timeout is not a payment failure. A payment confirmation is not proof of delivery.
+
+### Pey webhook rules
+- Verify the Standard Webhooks signature against the raw request body before accepting the event.
+- Persist the exact provider event identity and relevant payload fields needed for reconstruction.
+- Use transactionId as the payment-event idempotency identity.
+- A retry of the same transactionId must not repeat the business side effect.
+- Pey documents that one QR may receive multiple payments before expiration; each payment has a different transactionId. A second distinct transaction is not a webhook retry. Record it as a second payment / overpayment condition and require review; do not trigger the fulfillment action a second time.
+- Use a short QR expiry (minimum documented expiry is 360 seconds) where compatible with the use case, but still handle multiple distinct payments safely.
+- Never infer a payment rejection solely from missing confirmation.
+- Store Pey credentials and webhook secrets in AWS Secrets Manager or an equivalent secret store; never in source code, browser code, public logs, or DynamoDB event payloads.
+
+## 7. AWS implementation baseline
+
+Use Python AWS CDK for infrastructure unless the bounty brief explicitly permits another CDK language. All API handlers are Python Lambda functions behind API Gateway. DynamoDB is the operational store.
+
+### Minimum service surface
+- POST /operations: create an operation and record the initial need.
+- POST /operations/{id}/offers: record an offer from an authorized supplier.
+- POST /operations/{id}/authorizations: record explicit human authorization.
+- POST /operations/{id}/charges: create a Pey CoDi QR for the entitled merchant.
+- POST /webhooks/pey: verify and process Pey webhook deliveries.
+- GET /operations/{id}/passport: return the reconstructable timeline and current derived state.
+
+Keep the public API small. Shopify and WooCommerce adapters should translate their own order events into the MESA operation contract; they must not duplicate the reconstruction engine.
+
+### DynamoDB single-table pattern
+Use operation-scoped partitioning and conditional writes:
+- PK = OP#<operation_id>
+- SK = META for the operation head and current version.
+- SK = EVT#<zero-padded-sequence>#<event_id> for immutable events.
+- PK = PAY#<transaction_id>, SK = DEDUP for a durable payment-event deduplication record.
+
+For every append, compute the canonical event hash using the prior operation hash. Use TransactWriteItems with a conditional update of the operation head, immutable event insertion, and payment dedup insertion (when applicable). A conditional failure must not be reported as a successful append. This is a per-operation chain; do not imply a single global chronological chain across all merchants.
+
+The exact schema, GSIs, TTL policy, IAM permissions, and retention policy must be validated before deployment. Payment deduplication records must not expire while the corresponding payment remains relevant to audit.
+
+### Payment action guard
+Maintain a separate conditional business-state transition for the operation:
+- only AUTHORIZED -> PAYMENT_CONFIRMED -> ACTION_RELEASED is eligible;
+- the action release must be conditional and occur once per operation;
+- additional distinct payments against the same QR are recorded but cannot release the action again;
+- mismatched amount, wrong QR mapping, invalid signature, unknown transaction, or ambiguous read-back goes to review without action.
+
+A webhook handler must be safe under concurrent deliveries and retries.
+
+## 8. Bounty adapter boundaries
+
+### Shopify deliverable
+A separate adapter receives a Shopify order event (initially order creation/update), verifies the Shopify webhook authenticity, maps the order to a MESA operation, and returns the MESA status/passport link to the merchant workflow. Use Shopify's current supported webhook/API mechanism and least-privilege scopes.
+
+### WordPress deliverable
+A separate WooCommerce adapter receives order events, verifies the WooCommerce webhook HMAC signature, maps the order to a MESA operation, and returns the MESA status/passport link to the merchant workflow. Use the supported WooCommerce REST/webhook interfaces.
+
+The two adapters must be distinct code deliverables and separately documented. Do not assume that sharing the same newly created core satisfies the bounty IP terms; resolve this with the organizers first.
+
+## 9. Demo acceptance criteria
+
+The demo is accepted internally only when all of the following are observed:
+- a real participant submits a need;
+- a real supplier provides an offer from its own current data;
+- a human explicitly authorizes the offer;
+- the product generates a Pey CoDi message;
+- a payment event is received and signature-verified;
+- the transaction read-back (where supported) agrees on identity and amount;
+- the same webhook delivered twice causes one business action;
+- a second distinct payment against the same QR is preserved and does not repeat the action;
+- the operation passport reconstructs the source, offer, authorization, charge, payment, action, and fulfillment state;
+- an absent expected event remains NOT_OBSERVED, not REJECTED;
+- the public demo remains accessible without invitation, with safe test credentials if login is required.
+
+No simulated provider, synthetic bank event, fabricated metric, or hardcoded success state may be presented as an observed outcome.
+
+## 10. Immediate work order
+
+1. Obtain the full bounty acceptance briefs and written answers to the five legal/credential questions.
+2. Establish the actual Pey account state and whether production credentials can be approved in time.
+3. Identify one real merchant/supplier willing and eligible to participate, with its own destination account and explicit authorization.
+4. Implement the Python AWS CoDi path and operation event chain first.
+5. Run and record a real low-value payment and webhook round-trip.
+6. Add the smallest distinct Shopify and WooCommerce adapters that meet the confirmed bounty briefs.
+7. Complete the public demo, three-minute video, prior-component declaration, and test instructions.
+8. Submit early enough to verify the Portal has accepted the complete package.
+
+## 11. Current evidence ledger
+
+### OBSERVED
+- Public Pey prizes page lists Shopify and WordPress bounties at MXN $60,000 each and the AWS CDK / Lambda / API Gateway / Python / DynamoDB requirements.
+- Hackathon rules require functional Pey CoDi API integration and a reaction to the result; they specify the general evaluation weights and final delivery elements.
+- Pey documentation describes QR creation, Standard Webhooks signatures, transactionId, transaction read-back, and multiple payments per active QR.
+- SFI main contains the event schema/store, atomic append, reality-chain/report assembly, decision-provenance reconstruction, and a gated C07 queue.
+
+### DECLARED / USER-SUPPLIED
+- The user's Pey prizes page content and bounty infrastructure requirements were supplied in the conversation and are consistent with the public prizes page.
+
+### INFERRED
+- The safest hackathon MVP is one real merchant-facing CoDi payment and one real supplier offer, with the rest of the network modeled as authorized operation relationships rather than a pooled-payment network.
+- The general MESA project and the two bounty connectors should be kept separable.
+
+### UNKNOWN / BLOCKED
+- Pey account status, API credentials, production eligibility and approval.
+- Actual bounty-specific acceptance briefs and assignment templates in the authenticated Portal.
+- Written Pey interpretation of shared-core/IP treatment and multi-merchant credentials.
+- Availability of a real merchant/supplier participant.
+- Whether production payment is required for bounty acceptance or a verified sandbox result is sufficient.
+- Any MESA code, AWS stack, payment, merchant onboarding, public demo, or hackathon registration has been implemented or completed.
+
+## 12. Source register
+
+- Hackatón México rules: https://hackatonmexico.com/reglas
+- Pey prizes page: https://pey.build/prizes
+- Pey CoDi API: https://docs.pey.mx/docs/api/codi-api/
+- Pey QR creation: https://docs.pey.mx/docs/api/create-qr/
+- Pey QR payment webhook: https://docs.pey.mx/docs/webhooks/codi/qr/
+- Pey webhook verification: https://docs.pey.mx/docs/webhooks/introduction/
+- Pey transaction lookup: https://docs.pey.mx/docs/api/get-transaction/
+- Pey API terms: https://pey.mx/legal/terminos-api
+- Shopify webhook docs: https://shopify.dev/docs/api/webhooks/latest
+- WooCommerce webhook docs: https://developer.woocommerce.com/docs/apis/rest-api/v3/webhooks/
