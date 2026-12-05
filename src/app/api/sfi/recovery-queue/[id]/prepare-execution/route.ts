@@ -1,4 +1,5 @@
 ﻿import { NextResponse } from 'next/server';
+import { requireRootActor, requireRootViewer } from '@/lib/root/server';
 import {
   buildPrepareExecutionDiagnostic,
   prepareInternalExecutionLedger,
@@ -14,6 +15,8 @@ async function routeId(ctx: RouteContext) {
 }
 
 export async function GET(_req: Request, ctx: RouteContext) {
+  const gate = await requireRootViewer('sfi.recovery_queue.prepare_diagnostic.read');
+  if (!gate.ok) return NextResponse.json(gate.body, { status: gate.status });
   const proposalId = await routeId(ctx);
   if (!proposalId) return NextResponse.json({ ok: false, error: 'missing_proposal_id' }, { status: 400 });
 
@@ -37,6 +40,8 @@ export async function GET(_req: Request, ctx: RouteContext) {
 }
 
 export async function POST(req: Request, ctx: RouteContext) {
+  const gate = await requireRootActor('sfi.recovery_queue.prepare_internal_execution');
+  if (!gate.ok) return NextResponse.json(gate.body, { status: gate.status });
   const proposalId = await routeId(ctx);
   if (!proposalId) return NextResponse.json({ ok: false, error: 'missing_proposal_id' }, { status: 400 });
 
