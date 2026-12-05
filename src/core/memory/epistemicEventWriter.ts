@@ -31,7 +31,7 @@ export type EpistemicEventRow = {
   source?: Record<string, unknown>;
   actor_id?: string | null;
   node_id?: string | null;
-  confidence: number;
+  confidence: number | null;
   payload: Record<string, unknown>;
   occurred_at: string;
   created_at: string;
