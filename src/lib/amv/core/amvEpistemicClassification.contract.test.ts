@@ -23,6 +23,17 @@ test('ScoreFriction regime and attractor gates use verification returns linked t
   assert.doesNotMatch(scoreFriction, /canSupportAttractor = verified > 0/);
 });
 
+test('ScoreFriction never borrows a vector from a different observation', () => {
+  assert.match(scoreFriction, /const latestVectors = latestObservation\s*\?\s*vectors\.find\(\(row\) => str\(row\.observation_id\) === str\(latestObservation\.id\)\) \?\? null/);
+  assert.doesNotMatch(scoreFriction, /vectors\.find\(\(row\) => str\(row\.observation_id\)[\s\S]{0,100}\?\? vectors\[0\]/);
+  assert.match(scoreFriction, /scorefriction_latest_observation_vector_missing/);
+});
+
+test('ScoreFriction cannot use orphaned case verifications to support an attractor', () => {
+  assert.match(scoreFriction, /latestObservation && latestCaseId/);
+  assert.match(scoreFriction, /canSupportAttractor = liveEnough && selectedContext\.tables\.verificationsForLatestCase > 0/);
+});
+
 test('ScoreFriction aggregate trust cannot become verified while unclassified observations remain', () => {
   assert.match(scoreFriction, /trust: selectedContext\.tables\.verifications === selectedContext\.evidence_count && selectedContext\.evidence_count > 0 \? 'verified' : 'unknown'/);
   assert.match(scoreFriction, /unclassified,/);
