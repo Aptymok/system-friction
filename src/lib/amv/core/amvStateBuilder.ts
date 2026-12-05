@@ -13,7 +13,7 @@ export function buildDegradedAmvScopeState(scope: string, warning?: string): Amv
   return {
     ok: true, scope, label: dashboardSpec?.title ?? labelForScope(scope), state: 'degraded', dashboardSpec,
     latestReading: null, sourceTrust: 'degraded',
-    evidenceSummary: { count: 0, verified: 0, declared: 0, derived: 0, degraded: 1, sandbox: 0, sourceCoverage: 0 },
+    evidenceSummary: { count: 0, verified: 0, declared: 0, derived: 0, degraded: 1, sandbox: 0, unclassified: 0, sourceCoverage: 0 },
     recentEvents: [],
     archiveLayerSummary: [
       { layer: 'technical_audit', count: 1, canFeedRegime: false },
