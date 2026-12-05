@@ -25,6 +25,11 @@ test('AMV imports the canonical ROOT execution reader from its actual readers di
   assert.ok(canonical.includes("import { readRootExecution } from '@/lib/root/sovereign/readers/readRootExecution';"));
 });
 
+test('AMV aggregate trust keeps unclassified evidence unknown instead of relabeling it inferred', () => {
+  assert.match(canonical, /if \(\(input\.unclassified \?\? 0\) > 0\) return 'unknown'/);
+  assert.match(canonical, /trust: aggregateEvidenceTrust\(input\)/);
+});
+
 test('AMV date aggregation normalizes nullable source timestamps before maxDate', () => {
   assert.match(canonical, /source\.observedAt \?\? undefined/);
 });
