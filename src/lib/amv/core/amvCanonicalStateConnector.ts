@@ -88,16 +88,28 @@ async function readBundle(): Promise<Bundle> {
 }
 
 function evidenceClassCounts(items: Record<string, unknown>[]) {
-  const result = { verified: 0, declared: 0, derived: 0, sandbox: 0, unclassified: 0 };
+  const result = { verified: 0, declared: 0, derived: 0, sandbox: 0, audit: 0, unclassified: 0 };
   for (const item of items) {
-    const klass = text(item.epistemicClass ?? item.epistemic_class ?? item.sourceTrust ?? item.source_trust ?? item.trust_level).toLowerCase();
+    const klass = [item.epistemicClass, item.epistemic_class, item.sourceTrust, item.source_trust, item.trust_level].map((value) => text(value)).find(Boolean)?.toLowerCase() ?? '';
     if (klass === 'observed' || klass === 'verified') result.verified += 1;
     else if (klass === 'declared') result.declared += 1;
     else if (klass === 'derived' || klass === 'inferred') result.derived += 1;
     else if (klass === 'simulated' || klass === 'sandbox') result.sandbox += 1;
+    else if (klass === 'audit') result.audit += 1;
     else result.unclassified += 1;
   }
   return result;
+}
+
+function evidenceTrustForItem(item: Record<string, unknown>): AmvEvidenceTrust {
+  const klass = [item.epistemicClass, item.epistemic_class, item.sourceTrust, item.source_trust, item.trust_level]
+    .map((value) => text(value)).find(Boolean)?.toLowerCase() ?? '';
+  if (klass === 'observed' || klass === 'verified') return 'verified';
+  if (klass === 'declared') return 'declared';
+  if (klass === 'derived' || klass === 'inferred') return 'inferred';
+  if (klass === 'simulated' || klass === 'sandbox') return 'sandbox';
+  if (klass === 'audit') return 'audit';
+  return 'unknown';
 }
 
 function aggregateEvidenceTrust(input: {
@@ -106,15 +118,20 @@ function aggregateEvidenceTrust(input: {
   declared?: number;
   derived?: number;
   sandbox?: number;
+  audit?: number;
   unclassified?: number;
 }): AmvEvidenceTrust {
-  if (input.count <= 0) return 'unknown';
-  if ((input.verified ?? 0) === input.count) return 'verified';
-  if ((input.unclassified ?? 0) > 0) return 'unknown';
-  if ((input.sandbox ?? 0) > 0) return 'sandbox';
-  if ((input.declared ?? 0) > 0) return 'declared';
-  if ((input.derived ?? 0) > 0) return 'inferred';
-  return 'unknown';
+  if (input.count <= 0 || (input.unclassified ?? 0) > 0) return 'unknown';
+  const classes = [
+    { count: input.verified ?? 0, trust: 'verified' as const },
+    { count: input.declared ?? 0, trust: 'declared' as const },
+    { count: input.derived ?? 0, trust: 'inferred' as const },
+    { count: input.sandbox ?? 0, trust: 'sandbox' as const },
+    { count: input.audit ?? 0, trust: 'audit' as const },
+  ];
+  if (classes.reduce((sum, item) => sum + item.count, 0) !== input.count) return 'unknown';
+  const populated = classes.filter((item) => item.count > 0);
+  return populated.length === 1 ? populated[0].trust : 'unknown';
 }
 
 function makeState(input: {
@@ -126,11 +143,12 @@ function makeState(input: {
   declared?: number;
   derived?: number;
   sandbox?: number;
+  audit?: number;
   unclassified?: number;
   latestAt?: string | null;
   label: string;
   summary: string;
-  recentEvents?: Array<{ id?: string; label: string; occurredAt?: string; trust: 'verified' | 'declared' | 'inferred' | 'unknown'; summary?: string }>;
+  recentEvents?: Array<{ id?: string; label: string; occurredAt?: string; trust: AmvEvidenceTrust; summary?: string }>;
   selectedContext: unknown;
   warnings?: string[];
   livingObservatoryCount?: number;
@@ -151,6 +169,7 @@ function makeState(input: {
     derived: input.derived ?? 0,
     degraded: failed,
     sandbox: input.sandbox ?? 0,
+    audit: input.audit ?? 0,
     unclassified: input.unclassified ?? 0,
     sourceCoverage: input.sources.length ? successful / input.sources.length : 0,
     latestObservedAt: latestAt,
@@ -207,7 +226,7 @@ export async function buildAmvCanonicalScopeState(scope: string, dashboardSpec?:
       count: countValue, ...classCounts,
       latestAt: maxDate([bundle.rootSystem.observedAt ?? undefined, bundle.rootGraph.observedAt ?? undefined, bundle.rootAmv.observedAt ?? undefined, bundle.rootExecution.observedAt ?? undefined]),
       summary: `${evidenceObjects.length} canonical evidence objects, ${graphNodes.length} graph nodes, ${graphEdges.length} graph edges, ${memories.length} AMV memories, ${attractors.length} attractors and ${ejectors.length} ejectors.`,
-      recentEvents: events.map((item) => ({ id: text(item.event_id ?? item.id) || undefined, label: text(item.event_name ?? item.action ?? item.title, 'ROOT event'), occurredAt: validDate(item.occurred_at ?? item.created_at), trust: text(item.epistemic_class ?? item.epistemicClass).toLowerCase() === 'declared' ? 'declared' : text(item.epistemic_class ?? item.epistemicClass).toLowerCase() === 'observed' ? 'verified' : 'inferred', summary: text(item.summary ?? item.target) || undefined })),
+      recentEvents: events.map((item) => ({ id: text(item.event_id ?? item.id) || undefined, label: text(item.event_name ?? item.action ?? item.title, 'ROOT event'), occurredAt: validDate(item.occurred_at ?? item.created_at), trust: evidenceTrustForItem(item), summary: text(item.summary ?? item.target) || undefined })),
       selectedContext: { system: systemData, graph: { nodeCount: graphNodes.length, edgeCount: graphEdges.length, evidenceObjectCount: evidenceObjects.length }, amv: { memoryCount: memories.length, attractorCount: attractors.length, ejectorCount: ejectors.length }, execution: { recentActionCount: rows(executionData.recentActions).length } },
     });
   }
@@ -242,7 +261,7 @@ export async function buildAmvCanonicalScopeState(scope: string, dashboardSpec?:
       ...classCounts,
       latestAt: bundle.rootGraph.observedAt,
       summary: `${objects.length} evidence objects, ${nodes.length} graph nodes and ${edges.length} edges available for structural comparison.`,
-      recentEvents: nodes.slice(0, 8).map((item) => ({ id: text(item.id ?? item.node_id) || undefined, label: text(item.label, 'Graph node'), occurredAt: validDate(item.created_at), trust: text(item.epistemic_class).toLowerCase() === 'declared' ? 'declared' : 'inferred' })),
+      recentEvents: nodes.slice(0, 8).map((item) => ({ id: text(item.id ?? item.node_id) || undefined, label: text(item.label, 'Graph node'), occurredAt: validDate(item.created_at), trust: evidenceTrustForItem(item) })),
       selectedContext: { objectCount: objects.length, nodes: nodes.slice(0, 40), edges: edges.slice(0, 80), evidenceObjects: objects.slice(0, 40) },
     });
   }
@@ -258,7 +277,7 @@ export async function buildAmvCanonicalScopeState(scope: string, dashboardSpec?:
       derived: Number(hasWorld) + Number(Object.keys(latestEvent).length > 0),
       latestAt: bundle.rootSystem.observedAt,
       summary: hasWorld ? `World Vector T0 ${text(worldVector.observed_at, 'MISSING')} · ${text(worldVector.sector, 'MISSING')} · ${text(worldVector.dominant_signal, 'No dominant signal')}.` : 'No persisted World Vector observation is available.',
-      recentEvents: Object.keys(latestEvent).length ? [{ id: text(latestEvent.event_id ?? latestEvent.id) || undefined, label: text(latestEvent.event_name, 'Epistemic event'), occurredAt: validDate(latestEvent.occurred_at), trust: 'inferred' }] : [],
+      recentEvents: Object.keys(latestEvent).length ? [{ id: text(latestEvent.event_id ?? latestEvent.id) || undefined, label: text(latestEvent.event_name, 'Epistemic event'), occurredAt: validDate(latestEvent.occurred_at), trust: evidenceTrustForItem(latestEvent) }] : [],
       selectedContext: { worldVector: hasWorld ? worldVector : null, latestEpistemicEvent: Object.keys(latestEvent).length ? latestEvent : null },
       livingObservatoryCount: Number(hasWorld),
     });
