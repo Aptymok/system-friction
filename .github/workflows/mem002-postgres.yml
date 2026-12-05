@@ -7,7 +7,8 @@ on:
       - 'src/lib/events/**'
       - 'src/core/memory/epistemicEventWriter.ts'
       - 'src/lib/governance/**'
-      - 'supabase/migrations/20261014193000_mem002_atomic_epistemic_append.sql'
+      - 'supabase/migrations/*.sql'
+      - 'scripts/sql/epistemic-event-hardening.sql'
       - 'scripts/qa-sfi-mem002-*'
       - '.github/workflows/mem002-postgres.yml'
   workflow_dispatch:
@@ -16,7 +17,8 @@ on:
       - 'src/lib/events/**'
       - 'src/core/memory/epistemicEventWriter.ts'
       - 'src/lib/governance/**'
-      - 'supabase/migrations/20261014193000_mem002_atomic_epistemic_append.sql'
+      - 'supabase/migrations/*.sql'
+      - 'scripts/sql/epistemic-event-hardening.sql'
       - 'scripts/qa-sfi-mem002-*'
       - '.github/workflows/mem002-postgres.yml'
 jobs:

@@ -7,11 +7,11 @@ import { canonicalizeEventPayload } from '../packages/events/src/schema';
 const sql = postgres(process.env.MEM002_TEST_DATABASE_URL ?? 'postgres://mem002:mem002@localhost:5432/mem002', { max: 24 });
 const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(canonicalizeEventPayload(value))).digest('hex');
 const now = '2026-10-14T20:00:00.000Z';
-const make = (id: string, logbook = 'MEM002-TEST') => ({
+const make = (id: string, logbook = 'MEM002-TEST', confidence: number | null = 1) => ({
   eventId: id, eventName: 'test.mem002', logbookId: logbook,
   epistemicClass: 'observed', schemaVersion: 'mem002-test-v1',
   source: { sourceId: 'MEM002', sourceType: 'integration' },
-  confidence: 1, payload: { id, accented: 'áéí', nested: { b: 2, a: 1 } },
+  confidence, payload: { id, accented: 'áéí', nested: { b: 2, a: 1 } },
   lineage: [] as string[], uncertainty: null, occurredAt: now,
 });
 
@@ -49,7 +49,7 @@ async function run() {
         event_id text not null unique, event_name text not null,
         logbook_id text not null, epistemic_class text not null,
         schema_version text not null, source jsonb not null,
-        actor_id text, node_id uuid, confidence numeric not null,
+        actor_id text, node_id uuid, confidence numeric not null default 0,
         payload jsonb not null, checksum text not null,
         lineage text[] not null default '{}', uncertainty text,
         occurred_at timestamptz not null, created_at timestamptz not null default now(),
@@ -66,6 +66,9 @@ async function run() {
     console.log('MEM002_GRANTS_SQL:', migration.slice(migration.indexOf('-- No execute rights')));
     await sql.unsafe(migration.slice(migration.indexOf('-- No execute rights')));
     console.log('MEM002_STAGE: migration applied');
+    const hardeningMigration = readFileSync('scripts/sql/epistemic-event-hardening.sql', 'utf8');
+    await sql.unsafe(hardeningMigration);
+    console.log('MEM002_STAGE: missing-confidence and append-only guard applied');
     const legacy = 'legacy-' + randomUUID();
     await sql`insert into public.epistemic_events
       (event_id,event_name,logbook_id,epistemic_class,schema_version,source,confidence,payload,checksum,lineage,occurred_at,hash_prev,hash_self)
@@ -106,12 +109,12 @@ async function run() {
     completed.push('T2');
 
     async function directAttempt(input: ReturnType<typeof make>, options: {
-      stale?: boolean; checksum?: string; confidence?: number; nullPayload?: boolean; receiptOnly?: boolean;
+      stale?: boolean; checksum?: string; confidence?: number | null; nullPayload?: boolean; receiptOnly?: boolean;
     } = {}) {
       const head = await sql`select hash_self from public.epistemic_events where logbook_id=${input.logbookId} order by sequence desc limit 1`;
       const hashPrev = options.stale ? null : (head[0]?.hash_self ?? null);
       const checksum = digest(input.payload);
-      const confidence = options.confidence ?? input.confidence;
+      const confidence = options.confidence === undefined ? input.confidence : options.confidence;
       const material = { ...input, checksum, hashPrev, confidence };
       const bytes = JSON.stringify(canonicalizeEventPayload(material));
       return sql`select public.sfi_append_epistemic_event_v2(
@@ -174,19 +177,16 @@ async function run() {
     await rejected('T10-null', { nullPayload: true }, 'SFI_EVENT_MATERIAL_REQUIRED');
     completed.push('T10');
 
-    // T11: injected corruption is detectable; transaction rollback restores the row.
-    let tamperDetected = false;
+    // T11: SQL append-only guard rejects direct UPDATE without changing the historical row.
+    let updateBlocked = false;
     try {
-      await sql.begin(async tx => {
-        await tx`update public.epistemic_events set payload='{"tampered":true}'::jsonb where event_id=${rows[1].event_id}`;
-        const edited = await tx`select payload,checksum from public.epistemic_events where event_id=${rows[1].event_id}`;
-        tamperDetected = edited.length === 1 && digest(edited[0].payload) !== edited[0].checksum;
-        throw new Error('EXPECTED_T11_ROLLBACK');
-      });
-    } catch (error) { assert.ok(String(error).includes('EXPECTED_T11_ROLLBACK')); }
-    assert.ok(tamperDetected, 'T11 tampering detected');
-    const restored = await sql`select payload,checksum from public.epistemic_events where event_id=${rows[1].event_id}`;
-    assert.equal(digest(restored[0].payload), restored[0].checksum, 'T11 rollback');
+      await sql`update public.epistemic_events set payload='{"tampered":true}'::jsonb where event_id=${rows[1].event_id}`;
+    } catch (error) { updateBlocked = String(error).includes('SFI_EPISTEMIC_EVENTS_APPEND_ONLY'); }
+    assert.ok(updateBlocked, 'T11 direct UPDATE rejected by database trigger');
+    const unchanged = await sql`select payload,checksum,hash_self from public.epistemic_events where event_id=${rows[1].event_id}`;
+    assert.equal(unchanged.length, 1);
+    assert.equal(digest(unchanged[0].payload), unchanged[0].checksum, 'T11 historical payload unchanged');
+    assert.equal(unchanged[0].hash_self, rows[1].hash_self, 'T11 historical hash unchanged');
     completed.push('T11');
 
     // T12: permission boundary and payload-free compact receipts.
@@ -197,7 +197,65 @@ async function run() {
     assert.ok(minimal[0].receipt.hash_self);
     assert.equal(minimal[0].receipt.payload, undefined, 'T12 compact receipt does not leak payload');
     completed.push('T12');
-    assert.equal(new Set(completed).size, 12);
+
+    // T13: missing confidence is stored as NULL, never coerced to zero.
+    const missingConfidence = make('missing-confidence-' + randomUUID(), 'MEM002-MISSING', null);
+    await append(missingConfidence);
+    const missingRow = await sql`select confidence,hash_prev,hash_self from public.epistemic_events where event_id=${missingConfidence.eventId}`;
+    assert.equal(missingRow.length, 1);
+    assert.equal(missingRow[0].confidence, null, 'T13 missing confidence remains NULL');
+    assert.equal(missingRow[0].hash_self, digest({ ...missingConfidence, checksum: digest(missingConfidence.payload), hashPrev: null }), 'T13 NULL confidence included in canonical hash');
+    completed.push('T13');
+
+    // T14: explicit numeric zero remains zero.
+    const explicitZero = make('explicit-zero-' + randomUUID(), 'MEM002-ZERO', 0);
+    await append(explicitZero);
+    const zeroRow = await sql`select confidence,hash_prev,hash_self from public.epistemic_events where event_id=${explicitZero.eventId}`;
+    assert.equal(zeroRow.length, 1);
+    assert.equal(Number(zeroRow[0].confidence), 0, 'T14 explicit zero remains zero');
+    assert.equal(zeroRow[0].hash_self, digest({ ...explicitZero, checksum: digest(explicitZero.payload), hashPrev: null }), 'T14 explicit zero included in canonical hash');
+    completed.push('T14');
+
+    // T15: SQL append-only guard rejects direct DELETE.
+    let deleteBlocked = false;
+    try { await sql`delete from public.epistemic_events where event_id=${rows[1].event_id}`; }
+    catch (error) { deleteBlocked = String(error).includes('SFI_EPISTEMIC_EVENTS_APPEND_ONLY'); }
+    assert.ok(deleteBlocked, 'T15 direct DELETE rejected by database trigger');
+    completed.push('T15');
+
+    // T16: SQL append-only guard rejects TRUNCATE.
+    let truncateBlocked = false;
+    try { await sql.unsafe('TRUNCATE TABLE public.epistemic_events'); }
+    catch (error) { truncateBlocked = String(error).includes('SFI_EPISTEMIC_EVENTS_APPEND_ONLY'); }
+    assert.ok(truncateBlocked, 'T16 TRUNCATE rejected by database trigger');
+    const stillPresent = await sql`select count(*)::int as n from public.epistemic_events where event_id=${rows[1].event_id}`;
+    assert.equal(stillPresent[0].n, 1, 'T16 historical row remains present');
+    completed.push('T16');
+
+    // T17: service_role retains read/append but loses direct mutation and trigger privileges.
+    const rolePrivileges = await sql`select
+      has_table_privilege('service_role','public.epistemic_events','SELECT') as can_select,
+      has_table_privilege('service_role','public.epistemic_events','INSERT') as can_insert,
+      has_table_privilege('service_role','public.epistemic_events','UPDATE') as can_update,
+      has_table_privilege('service_role','public.epistemic_events','DELETE') as can_delete,
+      has_table_privilege('service_role','public.epistemic_events','TRUNCATE') as can_truncate,
+      has_table_privilege('service_role','public.epistemic_events','TRIGGER') as can_trigger`;
+    assert.equal(rolePrivileges[0].can_select, true);
+    assert.equal(rolePrivileges[0].can_insert, true);
+    assert.equal(rolePrivileges[0].can_update, false);
+    assert.equal(rolePrivileges[0].can_delete, false);
+    assert.equal(rolePrivileges[0].can_truncate, false);
+    assert.equal(rolePrivileges[0].can_trigger, false);
+    completed.push('T17');
+
+    // T18: the database column has no numeric default and accepts missingness.
+    const confidenceColumn = await sql`select is_nullable,column_default from information_schema.columns where table_schema='public' and table_name='epistemic_events' and column_name='confidence'`;
+    assert.equal(confidenceColumn.length, 1);
+    assert.equal(confidenceColumn[0].is_nullable, 'YES');
+    assert.equal(confidenceColumn[0].column_default, null);
+    completed.push('T18');
+
+    assert.equal(new Set(completed).size, 18);
     console.log(JSON.stringify({ suite:'MEM-002-T1-T12', result:'PASS', checks:completed.sort(),
       scope:'isolated PostgreSQL 16; production Supabase/REST verification remains separate' }));
 
