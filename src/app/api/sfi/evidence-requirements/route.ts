@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireRootViewer } from '@/lib/root/server';
 import { buildSfiEvidenceRequirements } from '@/lib/sfi/evidenceRequirements';
 
 export const dynamic = 'force-dynamic';
@@ -6,6 +7,8 @@ export const dynamic = 'force-dynamic';
 const ROUTE = '/api/sfi/evidence-requirements';
 
 export async function GET(request: NextRequest) {
+  const gate = await requireRootViewer('sfi.evidence-requirements.read');
+  if (!gate.ok) return NextResponse.json(gate.body, { status: gate.status });
   const proposalId = request.nextUrl.searchParams.get('proposal_id');
   const caseId = request.nextUrl.searchParams.get('case_id')?.trim() || null;
   if (!caseId) {

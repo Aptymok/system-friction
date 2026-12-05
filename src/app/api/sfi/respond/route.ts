@@ -1,9 +1,12 @@
 import { NextResponse } from 'next/server';
+import { requireRootViewer } from '@/lib/root/server';
 import { generateSfiOperationalResponse } from '@/lib/sfi/responseEngine';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
+  const gate = await requireRootViewer('sfi.respond.read');
+  if (!gate.ok) return NextResponse.json(gate.body, { status: gate.status });
   try {
     const response = await generateSfiOperationalResponse();
     return NextResponse.json(response);

@@ -1,4 +1,5 @@
 ﻿import { NextResponse } from 'next/server';
+import { requireRootViewer } from '@/lib/root/server';
 import { buildProposalTraceRepair } from '@/lib/sfi/proposalTraceRepair';
 
 export const dynamic = 'force-dynamic';
@@ -11,6 +12,8 @@ async function routeId(ctx: RouteContext) {
 }
 
 export async function GET(_req: Request, ctx: RouteContext) {
+  const gate = await requireRootViewer('sfi.proposals.[id].repair-draft.read');
+  if (!gate.ok) return NextResponse.json(gate.body, { status: gate.status });
   const proposalId = await routeId(ctx);
   if (!proposalId) return NextResponse.json({ ok: false, error: 'missing_proposal_id' }, { status: 400 });
 

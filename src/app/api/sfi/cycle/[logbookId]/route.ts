@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireRootViewer } from '@/lib/root/server';
 import type { NextRequest } from "next/server";
 
 import {
@@ -14,6 +15,8 @@ export async function GET(
     }>;
   }
 ) {
+  const gate = await requireRootViewer('sfi.cycle.[logbookId].read');
+  if (!gate.ok) return NextResponse.json(gate.body, { status: gate.status });
 
   const {
     logbookId
