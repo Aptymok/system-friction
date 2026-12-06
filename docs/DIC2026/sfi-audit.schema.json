@@ -3,66 +3,485 @@
   "$id": "https://systemfriction.org/schemas/sfi-year-end-audit-2026.json",
   "title": "SFI Year-End Audit Record",
   "type": "object",
-  "required": ["audit_id", "cutoff", "repository", "scope", "status", "findings"],
+  "required": [
+    "audit_id",
+    "cutoff",
+    "repository",
+    "scope",
+    "status",
+    "findings"
+  ],
   "properties": {
-    "audit_id": {"type": "string", "minLength": 1},
-    "cutoff": {"type": "string", "format": "date"},
-    "repository": {"type": "string"},
-    "commit": {"type": ["string", "null"]},
-    "scope": {"type": "array", "items": {"type": "string"}},
-    "status": {"enum": ["BASELINE_DOCUMENTAL_INICIADA", "IN_PROGRESS", "EMPIRICAL_TESTING", "CLOSED_WITH_GAPS", "CLOSED"]},
-    "epistemic_state": {"enum": ["OBSERVED", "DECLARED", "DERIVED", "INFERRED", "HYPOTHESIZED", "SIMULATED", "CONTRADICTED", "MISSING", "UNKNOWN", "NOT_OBSERVED", "BLOCKED"]},
-    "findings": {"type": "array", "items": {"$ref": "#/$defs/finding"}},
-    "evidence": {"type": "array", "items": {"$ref": "#/$defs/evidence"}},
-    "scores": {"type": "array", "items": {"$ref": "#/$defs/score"}},
-    "vetoes": {"type": "array", "items": {"type": "string"}},
-    "conclusion": {"type": "string"}
+    "audit_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "cutoff": {
+      "type": "string",
+      "format": "date"
+    },
+    "repository": {
+      "type": "string"
+    },
+    "commit": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "scope": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "status": {
+      "enum": [
+        "BASELINE_DOCUMENTAL_INICIADA",
+        "IN_PROGRESS",
+        "EMPIRICAL_TESTING",
+        "CLOSED_WITH_GAPS",
+        "CLOSED"
+      ]
+    },
+    "epistemic_state": {
+      "enum": [
+        "OBSERVED",
+        "DECLARED",
+        "DERIVED",
+        "INFERRED",
+        "HYPOTHESIZED",
+        "SIMULATED",
+        "CONTRADICTED",
+        "MISSING",
+        "UNKNOWN",
+        "NOT_OBSERVED",
+        "BLOCKED"
+      ]
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/finding"
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/evidence"
+      }
+    },
+    "scores": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/score"
+      }
+    },
+    "vetoes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "conclusion": {
+      "type": "string"
+    },
+    "claims": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/claim"
+      }
+    }
   },
   "$defs": {
     "finding": {
       "type": "object",
-      "required": ["id", "statement", "status", "impact", "required_evidence"],
+      "required": [
+        "id",
+        "statement",
+        "status",
+        "impact",
+        "required_evidence"
+      ],
       "properties": {
-        "id": {"type": "string"},
-        "statement": {"type": "string"},
-        "status": {"enum": ["OPEN", "IN_PROGRESS", "BLOCKED", "MITIGATED", "CLOSED"]},
-        "epistemic_state": {"$ref": "#/properties/epistemic_state"},
-        "impact": {"type": "string"},
-        "dependencies": {"type": "array", "items": {"type": "string"}},
-        "required_evidence": {"type": "array", "items": {"type": "string"}},
-        "owner": {"type": ["string", "null"]},
-        "authority": {"type": ["string", "null"]},
-        "acceptance_criteria": {"type": "array", "items": {"type": "string"}},
-        "evidence_refs": {"type": "array", "items": {"type": "string"}}
+        "id": {
+          "type": "string"
+        },
+        "statement": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "OPEN",
+            "IN_PROGRESS",
+            "BLOCKED",
+            "MITIGATED",
+            "CLOSED"
+          ]
+        },
+        "epistemic_state": {
+          "$ref": "#/properties/epistemic_state"
+        },
+        "impact": {
+          "type": "string"
+        },
+        "dependencies": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "required_evidence": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "owner": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "authority": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "acceptance_criteria": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "evidence_refs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "search_scope": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "search_method": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "provenance_refs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
       }
     },
     "evidence": {
       "type": "object",
-      "required": ["id", "source", "state", "captured_at", "limitations"],
+      "required": [
+        "id",
+        "source",
+        "state",
+        "captured_at",
+        "limitations"
+      ],
       "properties": {
-        "id": {"type": "string"},
-        "source": {"type": "string"},
-        "source_version": {"type": ["string", "null"]},
-        "state": {"$ref": "#/properties/epistemic_state"},
-        "captured_at": {"type": "string", "format": "date-time"},
-        "observed_at": {"type": ["string", "null"], "format": "date-time"},
-        "available_at": {"type": ["string", "null"], "format": "date-time"},
-        "method": {"type": ["string", "null"]},
-        "limitations": {"type": "array", "items": {"type": "string"}},
-        "integrity_ref": {"type": ["string", "null"]}
+        "id": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "source_version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "state": {
+          "$ref": "#/properties/epistemic_state"
+        },
+        "captured_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "observed_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "available_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "method": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "limitations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "integrity_ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "search_scope": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "search_method": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "blob_sha": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "locator": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "repository": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "commit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
       }
     },
     "score": {
       "type": "object",
-      "required": ["dimension", "weight", "score", "status", "evidence_refs"],
+      "required": [
+        "dimension",
+        "weight",
+        "score",
+        "status",
+        "evidence_refs"
+      ],
       "properties": {
-        "dimension": {"type": "string"},
-        "weight": {"type": "number", "minimum": 0, "maximum": 100},
-        "score": {"type": ["integer", "null"], "minimum": 0, "maximum": 5},
-        "status": {"enum": ["SCORABLE", "NOT_SCORABLE"]},
-        "evidence_refs": {"type": "array", "items": {"type": "string"}},
-        "reason": {"type": ["string", "null"]}
+        "dimension": {
+          "type": "string"
+        },
+        "weight": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "score": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 5
+        },
+        "status": {
+          "enum": [
+            "SCORABLE",
+            "NOT_SCORABLE"
+          ]
+        },
+        "evidence_refs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
       }
+    },
+    "claim": {
+      "type": "object",
+      "required": [
+        "claim_id",
+        "statement",
+        "epistemic_state",
+        "provenance",
+        "scope",
+        "limitations"
+      ],
+      "properties": {
+        "claim_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "statement": {
+          "type": "string",
+          "minLength": 1
+        },
+        "epistemic_state": {
+          "$ref": "#/properties/epistemic_state"
+        },
+        "provenance": {
+          "type": "object",
+          "required": [
+            "source_type",
+            "source_ref",
+            "captured_at"
+          ],
+          "properties": {
+            "source_type": {
+              "enum": [
+                "repository_file",
+                "document",
+                "database_record",
+                "runtime_event",
+                "test_result",
+                "external_source",
+                "human_declaration",
+                "derived_result"
+              ]
+            },
+            "source_ref": {
+              "type": "string",
+              "minLength": 1
+            },
+            "repository": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "commit": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "blob_sha": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "locator": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "producer": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "method": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "captured_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "observed_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "available_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            }
+          },
+          "additionalProperties": false
+        },
+        "scope": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "search_scope": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "search_method": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "expected_object_basis": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "derived_from": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "contradiction_refs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "limitations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "falsification_test": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false
     }
   }
 }
