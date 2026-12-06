@@ -6,7 +6,7 @@ import type { KernelEvidence } from '@/lib/sfi/cognitive-runtime/kernelContext';
 type Row = Record<string, unknown>;
 const rows=(v:unknown):Row[]=>Array.isArray(v)?v.filter((x):x is Row=>Boolean(x)&&typeof x==='object'&&!Array.isArray(x)):[];
 const text=(v:unknown)=>typeof v==='string'&&v.trim()?v.trim():null;
-const number01=(v:unknown)=>{const n=typeof v==='number'?v:Number(v);return Number.isFinite(n)?Math.max(0,Math.min(1,n)):0;};
+const number01=(v:unknown)=>{if(v===null||v===undefined||(typeof v==='string'&&!v.trim()))throw new Error('METHOD_LAB_EVIDENCE_CONFIDENCE_UNASSESSED');const n=typeof v==='number'?v:typeof v==='string'?Number(v):Number.NaN;if(!Number.isFinite(n))throw new Error('METHOD_LAB_EVIDENCE_CONFIDENCE_INVALID');return Math.max(0,Math.min(1,n));};
 
 export async function resolveMethodLabEvidence(evidenceIds:string[]):Promise<KernelEvidence[]>{
   const requested=[...new Set(evidenceIds.filter(Boolean))];
