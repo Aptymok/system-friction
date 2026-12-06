@@ -52,7 +52,7 @@ type AgentInsight = {
 };
 
 const MAX_PROMPT_CHARS = 7_500;
-const MAX_AGENT_OUTPUT_TOKENS = 800;
+const MAX_AGENT_OUTPUT_TOKENS = 1_400;
 const TWIN_RELEVANT_AGENTS = new Set([
   'historical_scout',
   'phenotype_resolver',
@@ -307,7 +307,8 @@ export async function augmentAgentWithLlm(agentId: string, context: KernelContex
     'Cognitive Twin adaptive learning may contain evidence-complete calibrated candidates that are explicitly non-canonical. Use them as prior operational context, never as KernelEvidence, authority, or permanent truth.',
     ...(executionContract?.forbiddenClaims.map((rule) => `Execution-contract boundary: ${rule}`) ?? []),
     'Return ONLY valid JSON with this exact shape: {"summary":string|null,"observations":string[],"hypotheses":string[],"contradictions":string[],"rivalCauses":string[],"systemicMechanism":string|null,"missingEvidence":string[],"recommendations":string[],"interventions":[{"title":string,"rationale":string,"evidenceRefs":string[],"hardRules":string[],"exceptions":string[],"returnContract":string[],"falsificationConditions":string[]}],"confidence":number}.',
-    'Keep it specific to the supplied evidence. If evidence does not justify an intervention, return interventions:[] instead of inventing one.',
+    'Keep the entire response concise and valid JSON. Target at most 900 output tokens: summary <= 2 sentences; observations/hypotheses/contradictions/rivalCauses/missingEvidence/recommendations <= 4 short items each; systemicMechanism <= 2 sentences; interventions <= 1 item, with each field <= 2 concise sentences. Do not repeat the same fact across fields.',
+    'Keep it specific to the supplied evidence. If evidence does not justify an intervention, return interventions:[] instead of inventing one. Never omit closing braces or truncate JSON; if constrained, shorten content rather than leaving the schema incomplete.',
   ].join('\n');
 
   const projection = projectContextForAgent(agentId, context, twin);
