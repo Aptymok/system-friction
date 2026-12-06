@@ -96,3 +96,37 @@ La auditoría sólo se cierra cuando todos los hallazgos tienen estado, evidenci
 **SFI presenta arquitectura y controles parciales observables en el repositorio. Su operación transversal, seguridad integral, gobierno completo del conocimiento y autonomía institucional no están demostrados por la evidencia inspeccionada.**
 
 El presente informe es el dictamen documental inicial del corte 2026-12-06, no una certificación ni el resultado de pruebas operativas que todavía no se han ejecutado. Debe actualizarse con los recibos de las pruebas, no reemplazarse silenciosamente.
+
+
+## 8. Corrección metodológica: alcance de las afirmaciones y procedencia
+
+Este apartado prevalece sobre cualquier formulación anterior de este informe que pueda interpretarse como estado global de un componente o como ausencia demostrada.
+
+### 8.1 Naturaleza de los hallazgos F-01 a F-12
+
+Las filas F-01 a F-12 son localizadores iniciales de inspección procedentes del corte documental. No deben reutilizarse como evidencia suficiente sin completar, para cada afirmación, la ruta exacta, commit, blob/hash cuando esté disponible, símbolo o sección, contenido observado y método de inspección. La mención de una ruta en la tabla no sustituye la lectura y registro de su contenido.
+
+Las afirmaciones de existencia documental deben registrarse como DECLARED cuando sólo se encontró una declaración documental. Las afirmaciones sobre código pueden registrarse como OBSERVED únicamente cuando el archivo y el contenido fueron inspeccionados directamente en el commit identificado. Las afirmaciones sobre comportamiento en producción requieren evidencia de runtime independiente.
+
+### 8.2 Naturaleza de G-01 a G-10
+
+G-01 a G-10 expresan propiedades que la auditoría inicial no demostró. No constituyen declaraciones de que los mecanismos correspondientes no existan. Reescribir cada una como una pregunta verificable con:
+- afirmación exacta que se quiere comprobar;
+- objeto esperado y fundamento de expectativa;
+- alcance de búsqueda;
+- procedimiento reproducible;
+- evidencia obtenida;
+- estado epistemológico atómico;
+- impacto y criterio de aceptación.
+
+En particular, «inventario incompleto», «corpus no auditado», «operación no demostrada» y «conformidad no evaluada» describen límites de la auditoría, no inexistencia del objeto.
+
+### 8.3 Estados diferentes
+
+NOT_ESTABLISHED, NOT_CLOSED, NOT_ASSESSED, OPEN y PENDING son estados de conclusión o gestión del hallazgo, no estados epistemológicos. No deben sustituir OBSERVED, DECLARED, UNKNOWN, NOT_OBSERVED o BLOCKED en una afirmación. La autonomía y conformidad permanecen sin demostración hasta reunir evidencia de sus criterios; esto no equivale a afirmar que ninguna capacidad operativa exista.
+
+### 8.4 Registro atómico
+
+Cada fila de hallazgo debe descomponerse cuando contenga varias afirmaciones. Por ejemplo, «todas las superficies comparten sesión estable» exige pruebas por superficie, ruta, método de autenticación, estado de sesión y rol; un único estado global no es válido. Las conclusiones agregadas sólo se derivan después de conservar los resultados atómicos y su cobertura.
+
+El dictamen del corte es una conclusión limitada al alcance inspeccionado. No debe ampliarse a todo SFI ni a producción sin nuevas observaciones.
