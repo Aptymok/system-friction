@@ -2,7 +2,6 @@
 -- Existing rows and their hash chain remain untouched.
 -- This migration changes only confidence nullability/default and the canonical append RPC.
 
-BEGIN;
 
 ALTER TABLE public.epistemic_events
   ALTER COLUMN confidence DROP DEFAULT,
@@ -118,4 +117,3 @@ $$;
 COMMENT ON COLUMN public.epistemic_events.confidence IS
   'Nullable 0..1. NULL means unassessed; explicit zero remains zero. Historical values are not rewritten.';
 
-COMMIT;
