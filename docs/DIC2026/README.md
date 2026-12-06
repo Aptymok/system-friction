@@ -1,82 +1,72 @@
 # SFI — Auditoría institucional de cierre 2026
 
-**Corte documental:** 2026-12-06  
-**Repositorio:** `Aptymok/system-friction`  
-**Rama objetivo:** `main`  
-**Naturaleza:** paquete de auditoría ejecutable, línea base documental y registro de brechas.  
-**Estado:** `BASELINE_DOCUMENTAL_INICIADA / AUDITORÍA EMPÍRICA PENDIENTE`
+**Corte:** 2026-12-06  
+**Repositorio:** Aptymok/system-friction  
+**Commit de fuente inspeccionado:** 5e25da82b959fa3142447a32b2f2e7490945f884  
+**Estado:** inspección documental/código acotada completada; pruebas empíricas transversales pendientes.
 
-## Propósito
+## Propósito y límites
 
-Este paquete permite evaluar de forma repetible qué existe, qué está implementado, qué se utiliza, qué está probado, qué permanece desconocido y qué debe obtenerse para cerrar las brechas de SFI. No declara certificación, autonomía ni conformidad regulatoria.
+Este paquete conserva el expediente de auditoría del corte 2026. Permite distinguir qué se declaró, qué contenido se inspeccionó, qué reglas aparecen en el código, qué pruebas se ejecutaron y qué propiedades siguen sin evidencia. No declara certificación, autonomía ni conformidad regulatoria.
 
-## Orden de aplicación
+No es un inventario exhaustivo del repositorio ni una afirmación de que todo SFI haya sido inspeccionado. El informe principal define el alcance real y registra un fallo CI observado.
 
-1. Leer [informe principal](./SFI-2026-YEAR-END-AUDIT.md).
-2. Completar [inventario y relaciones](./01-COMPONENT-INVENTORY-AND-RELATIONSHIPS.md).
-3. Evaluar [seguridad y gobernanza](./02-SECURITY-AND-GOVERNANCE-CONTROLS.md).
-4. Evaluar [conocimiento institucional](./03-INSTITUTIONAL-KNOWLEDGE-AND-DOCUMENT-CONTROL.md).
-5. Registrar [métodos y procedencia](./04-METHODS-PROTOCOLS-AND-STANDARDS-REGISTER.md).
-6. Ejecutar [pruebas de autonomía](./05-AUTONOMY-AND-FOUNDER-INDEPENDENCE.md).
-7. Completar [registro de evidencia, hallazgos y retornos](./06-EVIDENCE-FINDINGS-AND-RETURNS.md).
-8. Calcular [índice de madurez](./07-SFI-MATURITY-AND-CLOSURE-INDEX.md).
-9. Validar el paquete con [esquema de datos](./sfi-audit.schema.json) y conservar resultados fechados.
+## Orden de lectura y aplicación
 
-## Estados obligatorios
+1. [Informe principal](./SFI-2026-YEAR-END-AUDIT.md): dictamen limitado, alcance, preguntas abiertas, CI y pruebas adversas.
+2. [F-01 a F-12: fichas atómicas de inspección](./08-F01-F12-ATOMIC-INSPECTION-RECORDS.md): contenido leído, commit/blob SHA, localizador, intentos, métodos no intentados, límites y falsación.
+3. [Inventario y relaciones](./01-COMPONENT-INVENTORY-AND-RELATIONSHIPS.md): aplicar el descubrimiento reproducible al repositorio completo.
+4. [Seguridad y gobernanza](./02-SECURITY-AND-GOVERNANCE-CONTROLS.md): evaluar cada control por activo, operación, principal, prueba y resultado.
+5. [Conocimiento institucional](./03-INSTITUTIONAL-KNOWLEDGE-AND-DOCUMENT-CONTROL.md): procedencia, vigencia, autoridad, contradicciones y consumidores.
+6. [Métodos y estándares](./04-METHODS-PROTOCOLS-AND-STANDARDS-REGISTER.md): separar referencia, adopción, implementación, caller, ejercicio y validación.
+7. [Autonomía y ausencia del fundador](./05-AUTONOMY-AND-FOUNDER-INDEPENDENCE.md): ejecutar escenarios adversos, límites, escalamiento y recuperación.
+8. [Evidencia, hallazgos y RETURN](./06-EVIDENCE-FINDINGS-AND-RETURNS.md): conservar recibos, resultados, efectos externos y persistencia por separado.
+9. [Índice de madurez y cierre](./07-SFI-MATURITY-AND-CLOSURE-INDEX.md): puntuar sólo dimensiones con criterios y evidencia admisible.
+10. [JSON Schema](./sfi-audit.schema.json): estructura estricta para registros de auditoría; el nombre del recurso canónico publicado en $id es sfi-year-end-audit-2026.json.
 
-- `OBSERVED`: observado directamente en fuente, runtime o prueba.
-- `DECLARED`: afirmado por documentación, contrato o responsable, sin verificación suficiente.
-- `DERIVED`: calculado desde entradas identificadas.
-- `INFERRED`: interpretación sustentada, no observación directa.
-- `HYPOTHESIZED`: explicación pendiente de contraste.
-- `SIMULATED`: resultado simulado.
-- `CONTRADICTED`: evidencia que contradice una afirmación.
-- `MISSING`: artefacto o dato esperado que no se encontró en el alcance inspeccionado.
-- `UNKNOWN`: estado no determinado.
-- `NOT_OBSERVED`: no se ejecutó o no se pudo observar la prueba.
-- `BLOCKED`: acceso, dependencia o autoridad impidió la verificación.
+## Estados epistemológicos: sólo para afirmaciones atómicas
 
-No convertir ausencia de evidencia en evidencia de ausencia. No convertir un test de código en evidencia de operación real.
-
-## Regla de cierre
-
-Un control sólo puede marcarse `PASS_VERIFIED` cuando existe evidencia reproducible que satisface su criterio de aceptación. `DOCUMENTED`, `IMPLEMENTED`, `CI_GREEN`, `DEPLOYED`, `RUNTIME_OBSERVED` y `INDEPENDENTLY_VALIDATED` son estados distintos.
-
-## Resultado esperado
-
-Un informe que identifique con precisión:
-- qué está documentado;
-- qué está presente en el código;
-- qué está conectado en el runtime;
-- qué ha sido ejercitado;
-- qué ha sido probado contra fallos y abuso;
-- qué sigue sin evidencia;
-- qué dependencia impide cerrar cada brecha;
-- qué evidencia concreta cerraría cada brecha;
-- qué autoridad se requiere;
-- qué impacto tiene en otras capacidades y en la autonomía.
-
-Este paquete no debe duplicar repositorios ni convertirse en un segundo canon. Es un instrumento de auditoría que apunta a los dueños y fuentes existentes.
-
-
-## Estados epistemológicos: aplicación obligatoria a afirmaciones atómicas
-
-Los estados de esta auditoría no se asignan globalmente a componentes, documentos, controles ni dimensiones. Se asignan a cada afirmación concreta y deben acompañarse de su procedencia.
-
-- OBSERVED: hecho inspeccionado directamente en una fuente, registro, runtime o prueba identificada.
-- DECLARED: afirmación expresada en documentación, contrato o por responsable identificado, aún sin corroboración suficiente.
-- DERIVED: resultado reproducible calculado desde entradas y método identificados.
+- OBSERVED: contenido/hecho inspeccionado directamente en una fuente identificada.
+- DECLARED: una fuente documental, contrato o responsable declara la proposición; no se ha corroborado suficientemente su comportamiento.
+- DERIVED: resultado calculado reproduciblemente desde entradas y método identificados.
 - INFERRED: interpretación sustentada por evidencia citada, no observación directa.
-- HYPOTHESIZED: explicación pendiente de contraste, con prueba que pueda confirmarla o refutarla.
-- SIMULATED: resultado producido en entorno simulado, con configuración y entradas identificadas.
-- CONTRADICTED: evidencia identificada contradice una afirmación identificada; se citan ambas.
-- MISSING: objeto esperado no encontrado dentro de un alcance de búsqueda explícito y reproducible. Nunca significa inexistencia universal.
-- NOT_OBSERVED: ejecución o comportamiento no observado; no implica inexistencia.
-- BLOCKED: intento de verificación impedido por una restricción concreta.
-- UNKNOWN: información insuficiente para determinar el hecho o para definir un objeto esperado verificable.
+- HYPOTHESIZED: explicación pendiente de contraste, con falsación definida.
+- SIMULATED: resultado producido en una simulación identificada.
+- CONTRADICTED: evidencia identificada contradice una afirmación identificada; deben citarse ambas.
+- MISSING: objeto esperado no encontrado dentro de un alcance de búsqueda explícito y reproducible.
+- NOT_OBSERVED: comportamiento o ejecución no observado; no implica inexistencia.
+- BLOCKED: intento concreto impedido por una restricción identificada.
+- UNKNOWN: incertidumbre real que permanece después de documentar qué se intentó y qué evidencia existe. Nunca usarlo como sustituto de no haber abierto un archivo o no haber ejecutado una prueba.
 
-MISSING exige registrar qué objeto se esperaba, por qué se esperaba, repositorio/commit/sistemas inspeccionados, procedimiento, exclusiones y resultado. Sin ese registro, usar UNKNOWN o NOT_OBSERVED.
+Si sólo existe una declaración en README, OpenAPI o un contrato, registra la declaración como DECLARED y conserva por separado el hecho OBSERVED de que el texto existe. Si el archivo fue abierto, registra el contenido exacto inspeccionado. Si no se ejecutó el runtime o test, registra NOT_OBSERVED para ese comportamiento, con intentos y métodos no intentados.
 
-Los estados de ciclo de control (OPEN, CLOSED, IMPLEMENTED, TESTED, NOT_ASSESSED, NOT_SCORABLE, etc.) no son estados epistemológicos y deben mantenerse en campos separados.
+MISSING exige: objeto esperado y fundamento de expectativa; repositorio/sistemas/commit inspeccionados; alcance y exclusiones; método reproducible; número de intentos; resultados; y evidencia de búsqueda. Sin ello no se puede declarar MISSING.
 
-Toda afirmación debe enlazar a evidencia/procedencia: fuente exacta, versión/commit/hash, ubicación, método de obtención y limitaciones. Un archivo observado no demuestra integración; un test estático no demuestra ejecución real; una respuesta exitosa no demuestra persistencia.
+## Evidencia y procedencia
+
+Un objeto evidence representa una fuente o captura verificable; no lleva un estado epistemológico como MISSING o UNKNOWN. Los estados epistemológicos pertenecen a claims atómicos. Para archivos de repositorio se requiere commit completo, blob SHA y localizador. Para CI/runtime se requiere identificador de ejecución, job o captura y su fuente.
+
+Cada inspección debe registrar:
+- métodos realmente intentados, destino, número de intento, resultado y detalle;
+- métodos no intentados y motivo;
+- alcance, exclusiones y limitaciones;
+- prueba de falsación o criterio de cierre.
+
+Los estados de gestión (OPEN, IN_PROGRESS, BLOCKED, CLOSED, NOT_ASSESSED y NOT_SCORABLE) no son estados epistemológicos.
+
+## Reglas de cierre
+
+- DOCUMENTED no significa IMPLEMENTED.
+- IMPLEMENTED no significa EXERCISED.
+- EXERCISED no significa EFFECTIVE.
+- CI_GREEN no significa RUNTIME_OBSERVED.
+- RUNTIME_OBSERVED no significa INDEPENDENTLY_VALIDATED.
+- Una respuesta exitosa no demuestra persistencia.
+- Un recibo READY no demuestra publicación externa.
+- Un test leído no es un test ejecutado.
+
+El esquema fuerza varios campos y condiciones, pero no puede verificar por sí solo que referencias EV/CL existan en otros arrays ni que la evidencia sea auténtica. Se requiere un validador referencial adicional. Los validadores deben activar la aserción de formatos date/date-time; JSON Schema 2020-12 permite que format opere sólo como anotación si el validador no habilita su aserción.
+
+## Resultado al corte
+
+F-01 a F-12 cuentan ahora con fichas de inspección de fuente, no con certificaciones de comportamiento. El informe registra un SFI Verify fallido y dos workflows exitosos en el commit inspeccionado. La ejecución de pruebas transversales, la autenticación en runtime, la validación de autonomía y el cierre empírico permanecen pendientes.
