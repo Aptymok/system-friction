@@ -38,7 +38,7 @@ assert.match(pipeline, /confidence_unassessed_requires_explicit_evaluation/);
 assert.match(pipeline, /confidence: effectiveConfidence/);
 assert.match(cognitiveExperience, /confidence,\s*payload:/, 'Cognitive Twin experience must pass nullable confidence through without a numeric sentinel.');
 assert.doesNotMatch(cognitiveExperience, /confidence\s*\?\?\s*0/, 'Unassessed Cognitive Twin confidence must never be converted to zero before memory policy.');
-assert.doesNotMatch(store, /input\\.confidence \\?\\? 0/);
+assert.doesNotMatch(store, /input\.confidence\s*\?\?\s*0/, 'Unassessed confidence must not be coerced to zero in the event store.');
 assert.match(hardening, /ALTER COLUMN confidence DROP DEFAULT/);
 assert.match(hardening, /ALTER COLUMN confidence DROP NOT NULL/);
 assert.match(hardening, /p_confidence IS NOT NULL/);
