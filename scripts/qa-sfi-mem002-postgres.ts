@@ -66,6 +66,21 @@ async function run() {
     console.log('MEM002_GRANTS_SQL:', migration.slice(migration.indexOf('-- No execute rights')));
     await sql.unsafe(migration.slice(migration.indexOf('-- No execute rights')));
     console.log('MEM002_STAGE: migration applied');
+
+    const nullableMigration = readFileSync('supabase/migrations/20261206070000_mem002_nullable_confidence.sql', 'utf8');
+    await sql.unsafe(nullableMigration);
+    const confidenceSchema = await sql`select is_nullable, column_default from information_schema.columns
+      where table_schema='public' and table_name='epistemic_events' and column_name='confidence'`;
+    assert.equal(confidenceSchema[0]?.is_nullable, 'YES', 'unassessed confidence column must be nullable');
+    assert.equal(confidenceSchema[0]?.column_default, null, 'confidence must not silently default to measured zero');
+    const unassessedInput = make('mem002-unassessed-' + randomUUID(), 'MEM002-UNASSESSED', null);
+    await append(unassessedInput);
+    const unassessedRows = await sql`select confidence from public.epistemic_events where event_id=${unassessedInput.eventId}`;
+    assert.equal(unassessedRows.length, 1);
+    assert.equal(unassessedRows[0].confidence, null, 'unassessed confidence must persist as NULL, not zero');
+    console.log('MEM002_STAGE: explicit unassessed confidence persisted as NULL');
+
+
     const hardeningMigration = readFileSync('scripts/sql/epistemic-event-hardening.sql', 'utf8');
     await sql.unsafe(hardeningMigration);
     console.log('MEM002_STAGE: missing-confidence and append-only guard applied');
