@@ -57,3 +57,26 @@ Un informe que identifique con precisión:
 - qué impacto tiene en otras capacidades y en la autonomía.
 
 Este paquete no debe duplicar repositorios ni convertirse en un segundo canon. Es un instrumento de auditoría que apunta a los dueños y fuentes existentes.
+
+
+## Estados epistemológicos: aplicación obligatoria a afirmaciones atómicas
+
+Los estados de esta auditoría no se asignan globalmente a componentes, documentos, controles ni dimensiones. Se asignan a cada afirmación concreta y deben acompañarse de su procedencia.
+
+- OBSERVED: hecho inspeccionado directamente en una fuente, registro, runtime o prueba identificada.
+- DECLARED: afirmación expresada en documentación, contrato o por responsable identificado, aún sin corroboración suficiente.
+- DERIVED: resultado reproducible calculado desde entradas y método identificados.
+- INFERRED: interpretación sustentada por evidencia citada, no observación directa.
+- HYPOTHESIZED: explicación pendiente de contraste, con prueba que pueda confirmarla o refutarla.
+- SIMULATED: resultado producido en entorno simulado, con configuración y entradas identificadas.
+- CONTRADICTED: evidencia identificada contradice una afirmación identificada; se citan ambas.
+- MISSING: objeto esperado no encontrado dentro de un alcance de búsqueda explícito y reproducible. Nunca significa inexistencia universal.
+- NOT_OBSERVED: ejecución o comportamiento no observado; no implica inexistencia.
+- BLOCKED: intento de verificación impedido por una restricción concreta.
+- UNKNOWN: información insuficiente para determinar el hecho o para definir un objeto esperado verificable.
+
+MISSING exige registrar qué objeto se esperaba, por qué se esperaba, repositorio/commit/sistemas inspeccionados, procedimiento, exclusiones y resultado. Sin ese registro, usar UNKNOWN o NOT_OBSERVED.
+
+Los estados de ciclo de control (OPEN, CLOSED, IMPLEMENTED, TESTED, NOT_ASSESSED, NOT_SCORABLE, etc.) no son estados epistemológicos y deben mantenerse en campos separados.
+
+Toda afirmación debe enlazar a evidencia/procedencia: fuente exacta, versión/commit/hash, ubicación, método de obtención y limitaciones. Un archivo observado no demuestra integración; un test estático no demuestra ejecución real; una respuesta exitosa no demuestra persistencia.
