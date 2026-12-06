@@ -184,7 +184,7 @@ async function validateReturnEvidenceRefs(input: {
   const result = await db.from('epistemic_events')
     .select('event_id,event_name,epistemic_class,payload,logbook_id')
     .in('event_id', refs);
-  if (result.error) return { ok: false as const, verified: [] as string[], rejected: refs, warning: result.error.message };
+  if (result.error) return { ok: false as const, verified: [] as string[], rejected: declaredRefs, warning: result.error.message };
 
   const expectedLogbooks = new Set([
     `universal-cycle:${input.cycleId}`,
