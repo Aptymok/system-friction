@@ -44,7 +44,7 @@ assert.match(nullableMigration, /ALTER COLUMN confidence DROP DEFAULT/);
 assert.match(nullableMigration, /ALTER COLUMN confidence DROP NOT NULL/);
 assert.match(nullableMigration, /p_confidence IS NOT NULL/);
 assert.match(nullableMigration, /SFI_CONFIDENCE_STATE_REQUIRED/);
-assert.match(nullableMigration, /NOT \\(p_canonical_attributes \\? 'confidence'\\)/);
+assert.ok(nullableMigration.includes("IF NOT (p_canonical_attributes ? 'confidence')"), 'canonical confidence state must be explicit');
 assert.match(hardening, /ALTER COLUMN confidence DROP DEFAULT/);
 assert.match(hardening, /ALTER COLUMN confidence DROP NOT NULL/);
 assert.match(hardening, /p_confidence IS NOT NULL/);
