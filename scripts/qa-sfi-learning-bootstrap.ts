@@ -122,6 +122,7 @@ async function main() {
   assert(closure.includes('eventTenant === input.tenantId'), 'return_evidence_must_match_explicit_tenant');
   assert(empiricalContinuation.includes('normalizeReturnEvidenceRef'), 'empirical_continuation_must_normalize_event_refs');
   assert(empiricalContinuation.includes('hasReturnEvidenceMaterial'), 'empirical_continuation_must_require_source_material');
+  assert(empiricalContinuation.includes('hasReturnEvidenceMaterial(eventName, eventPayload)'), 'empirical_validator_must_use_event_payload');
   assert(empiricalContinuation.includes('eventTenant === input.tenantId'), 'empirical_continuation_must_match_explicit_tenant');
   assert(!empiricalContinuation.includes('!eventTenant || eventTenant === input.tenantId'), 'missing_tenant_must_not_be_accepted');
 
