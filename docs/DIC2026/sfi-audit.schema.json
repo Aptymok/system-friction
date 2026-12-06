@@ -121,7 +121,8 @@
         "UNKNOWN",
         "NOT_OBSERVED",
         "BLOCKED"
-      ]
+      ],
+      "description": "UNKNOWN must not substitute for an unopened source or an unexecuted test. Record DECLARED for an uncorroborated source declaration and NOT_OBSERVED for behavior not exercised, with inspection attempts."
     },
     "id": {
       "type": "string",
@@ -486,6 +487,26 @@
         },
         "inspection": {
           "$ref": "#/$defs/inspection"
+        },
+        "derivation_method": {
+          "type": "string",
+          "minLength": 5
+        },
+        "derived_from": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "inference_basis": {
+          "type": "string",
+          "minLength": 10
+        },
+        "simulation_ref": {
+          "type": "string",
+          "minLength": 1
         }
       },
       "allOf": [
@@ -558,6 +579,58 @@
           "then": {
             "required": [
               "declaration_boundary"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "epistemic_state": {
+                "const": "DERIVED"
+              }
+            },
+            "required": [
+              "epistemic_state"
+            ]
+          },
+          "then": {
+            "required": [
+              "derivation_method",
+              "derived_from"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "epistemic_state": {
+                "const": "INFERRED"
+              }
+            },
+            "required": [
+              "epistemic_state"
+            ]
+          },
+          "then": {
+            "required": [
+              "inference_basis"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "epistemic_state": {
+                "const": "SIMULATED"
+              }
+            },
+            "required": [
+              "epistemic_state"
+            ]
+          },
+          "then": {
+            "required": [
+              "simulation_ref"
             ]
           }
         }
@@ -790,7 +863,8 @@
             "null"
           ],
           "minimum": 0,
-          "maximum": 5
+          "maximum": 5,
+          "description": "Integer maturity score on the fixed 0–5 scale: 0 no admissible evidence in scope; 1 declaration; 2 inspectable design; 3 localized implementation; 4 executed tests; 5 sustained operation plus independent evaluation. A score never overrides a veto."
         },
         "status": {
           "enum": [
