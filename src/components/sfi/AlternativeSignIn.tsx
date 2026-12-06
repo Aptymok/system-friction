@@ -6,11 +6,29 @@ import './AlternativeSignIn.css';
 
 type SocialProvider = 'google' | 'apple' | 'facebook';
 
-export function AlternativeSignIn() {
+function safeInternalNext(value: string) {
+  if (!value.startsWith('/') || value.startsWith('//')) return '/entry';
+  try {
+    const target = new URL(value, window.location.origin);
+    const blocked = ['/login', '/signup', '/verify', '/auth-unavailable', '/auth/callback'];
+    if (target.origin !== window.location.origin || blocked.some((path) => target.pathname === path || target.pathname.startsWith(`${path}/`))) {
+      return '/entry';
+    }
+    return `${target.pathname}${target.search}${target.hash}`;
+  } catch {
+    return '/entry';
+  }
+}
+
+export function AlternativeSignIn({ next = '/entry' }: { next?: string }) {
   const [email,setEmail] = useState('');
   const [busy,setBusy] = useState('');
   const [message,setMessage] = useState('');
-  const callback = () => `${window.location.origin}/auth/callback`;
+  const callback = () => {
+    const url = new URL('/auth/callback', window.location.origin);
+    url.searchParams.set('next', safeInternalNext(next));
+    return url.toString();
+  };
 
   async function social(provider: SocialProvider) {
     const client = createBrowserSupabaseClient();
@@ -52,7 +70,7 @@ export function AlternativeSignIn() {
       const { data, error } = await client.auth.signInWithPasskey();
       if (error) throw error;
       if (!data.session) throw new Error('El dispositivo no confirmó una sesión.');
-      window.location.assign('/entry');
+      window.location.assign(safeInternalNext(next));
     } catch (cause) {
       setMessage(cause instanceof Error ? cause.message : 'No se pudo utilizar la clave de acceso.');
       setBusy('');

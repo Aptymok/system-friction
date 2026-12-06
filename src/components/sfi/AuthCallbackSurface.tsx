@@ -3,6 +3,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { createBrowserSupabaseClient } from '@/runtime/supabase/client';
 
+function safeInternalNext(value: string | null) {
+  if (!value || !value.startsWith('/') || value.startsWith('//')) return '/entry';
+  try {
+    const target = new URL(value, window.location.origin);
+    const blocked = ['/login', '/signup', '/verify', '/auth-unavailable', '/auth/callback'];
+    if (target.origin !== window.location.origin || blocked.some((path) => target.pathname === path || target.pathname.startsWith(`${path}/`))) {
+      return '/entry';
+    }
+    return `${target.pathname}${target.search}${target.hash}`;
+  } catch {
+    return '/entry';
+  }
+}
+
 /**
  * Handles PKCE, implicit tokens, email OTP, and social callbacks.
  * Server-side grant/identity matching is the only route to institutional activation.
@@ -19,6 +33,7 @@ export function AuthCallbackSurface() {
       if(!client)throw new Error('Servicio de identidad no disponible.');
       const query=new URLSearchParams(window.location.search);
       const hash=new URLSearchParams(window.location.hash.replace(/^#/,''));
+      const next=safeInternalNext(query.get('next'));
       const code=query.get('code');
       const authError=query.get('error_description')||hash.get('error_description');
       if(authError)throw new Error(authError);
@@ -47,7 +62,7 @@ export function AuthCallbackSurface() {
       const eligibility=check.ok?await check.json() as {eligible?:boolean;status?:string}:null;
       if(!live)return;
       if(eligibility?.eligible && eligibility.status==='ACTIVE'){
-        window.location.replace('/entry');return;
+        window.location.replace(next);return;
       }
       if(eligibility?.eligible && eligibility.status==='INVITED'){
         const activated=await fetch('/api/account/activate',{
@@ -55,11 +70,11 @@ export function AuthCallbackSurface() {
         });
         const response=activated.ok?await activated.json() as {ok?:boolean;activated?:boolean}:null;
         if(response?.ok&&response.activated){
-          window.location.replace('/entry');return;
+          window.location.replace(next);return;
         }
         throw new Error('La identidad se verificó, pero la activación institucional necesita revisión.');
       }
-      window.location.replace('/entry');
+      window.location.replace(next);
     };
     void finish().catch(cause=>{
       if(live)setMessage(cause instanceof Error?cause.message:'No se pudo completar el inicio de sesión.');

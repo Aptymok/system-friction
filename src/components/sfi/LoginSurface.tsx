@@ -63,7 +63,7 @@ export function LoginSurface({
           <a href="/observatory">OBSERVATORY is public and does not require sign-in.</a>
         </div>
       </form>
-      <AlternativeSignIn />
+      <AlternativeSignIn next={next} />
     </main>
   );
 }
