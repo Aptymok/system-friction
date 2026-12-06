@@ -1,83 +1,221 @@
-# 01 — Inventario de componentes y relaciones
+# 01 — Inventario de componentes, constitución y relaciones
 
-**Estado:** inventario inicial derivado de README, registros y rutas localizadas; no exhaustivo hasta ejecutar el descubrimiento automatizado de rutas, API, imports, jobs, tablas y runtime.
+**Propósito:** identificar y reconstruir las unidades reales de SFI a partir de evidencia verificable. Este documento no presupone que los nombres funcionales mencionados aquí correspondan a componentes implementados.
 
-## 1. Registro de componentes
+**Regla principal:** no se asigna un estado global a un componente. Los estados epistemológicos se asignan a afirmaciones atómicas y cada afirmación debe tener procedencia. Una ruta mencionada no demuestra por sí sola que el archivo exista en el commit auditado; un archivo existente no demuestra que forme parte de una capacidad operativa.
 
-| Componente / superficie | Función declarada | Propietario/código localizado | Entradas y variables que deben inventariarse | Salidas y relaciones | Estado de auditoría |
-|---|---|---|---|---|---|
-| ROOT | Gobierno, deliberación y autoridad | `src/app/root`, `src/components/sfi`, `src/lib/root` | actor, role, verified identity, module_access, grants, case, evidence, decision | propuestas, decisiones, permisos, auditoría | Código observado; cobertura runtime pendiente |
-| Cognitive / Cognitive Twin | Reconstrucción contextual y propuestas | `src/lib/sfi/cognitive-runtime`, `src/lib/root` | snapshot, context, evidence refs, memory, model, prompt/version | inference, proposal, trace | Parcialmente localizado |
-| Cognitive Spine | Contexto institucional sellado y proyectado por perfil | `src/core/cognitive-spine`, `src/lib/institution` | snapshot id/hash, ref kind, profile, cutoff, policy/projector versions | bounded context, provenance, trace | Registros y perfiles observados |
-| JR | Procesamiento cognitivo/temporal (nombre funcional a confirmar en código) | localizar caller/registry en runtime | inputs, window, temporal variables, method, run id | derived/simulated output, RETURN | UNKNOWN; no asumir contrato hasta encontrar owner |
-| Observatory / World Vector / WorldSpect | Observación y contraste del mundo | `src/lib/worldspect`, `src/lib/observatory`, rutas Field | source, observation time, availability time, location, signal, cutoff | observations, snapshots, contrasts | Módulos localizados; cobertura por superficie pendiente |
-| Field | Captura de observación y caso | rutas `/field`, perfiles FIELD | subject, observer, T0, blindness, source, evidence | observation and case records | Declarado/código parcial |
-| Method Lab | Protocolos, preregistro, ejecuciones, resultados | `src/lib/method-lab`, `src/app/method-lab` | protocol id/version, run id, snapshot hash, source cutoff, hypotheses, inputs | simulated/derived outputs, preregistration, returns | Contratos observados; uso integral pendiente |
-| Reality Chain | Proyección de señal→evidencia→inferencia→autoridad→acción→retorno | `src/lib/graph/realityChainProjection.ts` | nodes, edges, evidence refs, timestamps, actor, authority | lineage and temporal contrast | Módulo localizado |
-| Timeline | Proyección temporal | `src/app/timeline` | canonical objects, events, public snapshot | timeline view | Código localizado |
-| Studio | Producción y edición de objetos | `src/app/studio`, `src/lib/studio` | object, version, actor, context profile, snapshot | artifact, version, provenance | Proxy + perfiles localizados |
-| Repository / canonical registry | Descubrimiento/publicación de objetos canónicos | `src/lib/discovery/canonicalObjectRegistry.ts`, `src/app/repository` | object type, status, refs, publication disposition | public projection, discovery | Código localizado |
-| Agents / runtime | Ejecución de agentes y ciclos | `src/lib/sfi/cognitive-runtime`, `src/agents` | agent id, task, model, tool, context, grant, limits | inference, proposed action, execution receipt | Localización parcial |
-| External Agent Gateway | Acceso externo gobernado | `src/app/api/external/v1`, OpenAPI, manifest | bearer credential, scopes, operation, actor, payload | observe/propose/execute/lab result | Contrato documentado; operación no probada |
-| Authentication | Identidad y sesión | `src/proxy.ts`, `src/lib/auth`, `src/runtime/supabase` | provider, user id, email verification, cookie, expiry, refresh | authenticated/anonymous/unavailable | Código parcial; sesión transversal no cerrada |
-| Authorization | Acceso por módulo y acción | `src/lib/system/access`, `productionBackend.ts` | role, module_access, grant, scope, actor, resource | allow/deny | Código parcial; cobertura integral pendiente |
-| Governance | Aprobación y control de propuestas | ROOT / governance modules | proposal, reviewer, authority, decision, scope | approved/rejected/deferred | Contratos localizados parcialmente |
-| Case Platform | Gestión de casos y relaciones | buscar rutas y owners en `src/app`, `src/lib` | case id, actors, events, evidence, status | case state, links, decisions | Inventario incompleto |
-| Memory / institutional knowledge | Memoria y continuidad | Cognitive Spine, continuity storage, records | source, class, version, cutoff, authority, retention | context projections and claims | Mecanismos parciales; corpus no auditado |
-| Audit / RETURN | Registro de acciones y resultados | `sfi_audit_events`, run/return contracts a localizar | action, actor, authorization, request, receipt, outcome | audit record, return, contradiction | Esquema/uso integral pendiente |
-| Public / research discovery | Exposición pública y citabilidad | `/llms.txt`, `/ai-index.json`, Repository | canonical object, public status, privacy, source refs | public representation | Código/documentación presentes |
+## 1. Distinciones necesarias
 
-**Importante:** JR, Case Platform, Governance, Memory y Audit requieren confirmación de sus contratos y propietarios exactos. El nombre en una conversación o documento no basta para declarar una implementación.
+| Entidad | Definición de auditoría | Qué se inspecciona |
+|---|---|---|
+| Sistema | El conjunto delimitado bajo auditoría: SFI. | Alcance, fronteras, objetivos, entornos y dependencias externas. |
+| Componente | Unidad funcional identificable por una responsabilidad y límites verificables. Puede atravesar varios módulos y servicios. | Definición, constitución, entradas, salidas, relaciones, autoridad, persistencia y comportamiento. |
+| Módulo | Agrupación de código con límites técnicos identificables (directorio, paquete, namespace o unidad equivalente). | Archivos, exports, imports, dependencias, responsabilidad y consumidores. |
+| Archivo | Unidad física versionada en el repositorio. | Ruta, contenido, blob/commit, historial, autoría disponible, generación y referencias. |
+| Registro | Entrada estructurada de un catálogo o almacenamiento. | Esquema, identificador, origen, valores, versión, persistencia, lectores y escritores. |
+| Servicio/API | Capacidad ofrecida mediante una interfaz invocable. | Endpoint/operación, contrato, caller, identidad, autorización, ejecución, respuesta y errores. |
+| Proceso/job | Secuencia de pasos ejecutada por una persona o runtime. | Disparador, pasos, entradas, salidas, condiciones, responsable, fallos y evidencia de ejecución. |
+| Contrato | Acuerdo técnico o institucional que define comportamiento esperado entre partes. | Fuente normativa, versión, entradas, salidas, restricciones, errores y pruebas de conformidad. |
+| Runtime | Entorno e instancia donde una capacidad se ejecuta. | Versión desplegada, configuración efectiva, identidad, dependencias, logs y observaciones. |
+| Dato/objeto persistido | Unidad de información guardada por un sistema. | Esquema, origen, escritura, lectura, permisos, retención, versionado y trazabilidad. |
 
-## 2. Cadena obligatoria por componente
+Un componente puede estar constituido por varios módulos, archivos, servicios, registros y procesos. No se debe confundir la etiqueta funcional con su implementación física.
 
-Completar una fila por componente y por operación material:
+Un archivo aislado prueba únicamente hechos sobre ese archivo. Un módulo localizado prueba hechos sobre ese módulo. Una ruta HTTP localizada prueba que existe un handler en el código inspeccionado; no prueba que el endpoint esté desplegado, accesible o correctamente autorizado.
 
-| Campo | Valor |
+## 2. Qué debe revisarse de cada componente
+
+La ficha se completa con referencias verificables. Si un campo no se puede determinar, se deja explícitamente sin determinar; no se rellena mediante suposiciones.
+
+| Apartado | Pregunta que debe responderse | Evidencia admisible |
+|---|---|---|
+| Identidad | ¿Qué nombre utiliza realmente el código o la documentación? ¿Dónde se define? | Declaración en código, registry, contrato o documento con ruta y versión. |
+| Función | ¿Qué responsabilidad declara y cuál ejecuta el código? | Definición documental separada de funciones/operaciones implementadas. |
+| Constitución física | ¿Qué archivos y módulos lo forman? | Inventario de rutas del commit auditado, contenido y referencias entre archivos. |
+| Procedencia | ¿De dónde procede cada archivo/contrato/dato? | Historial Git, commit de introducción/modificación, autor/committer disponible, generador, fuente externa y licencia cuando corresponda. |
+| Implementación | ¿Qué lógica existe realmente? | Funciones, clases, tipos, exports, SQL, configuración y código ejecutable localizado. |
+| Entradas y variables | ¿Qué recibe, de dónde viene y cómo se valida? | Definición, tipo, unidad, origen, validación, valores permitidos y usos/callers. |
+| Transformaciones | ¿Qué operaciones se aplican a las entradas? | Código de transformación, método/version, parámetros y orden de ejecución. |
+| Salidas | ¿Qué produce y quién lo consume? | Tipos de retorno, payloads, eventos, archivos, consumidores y contratos. |
+| Relaciones | ¿Con qué otras unidades se conecta y cómo? | Imports, llamadas, referencias, eventos, consultas, RPC, HTTP, colas y relaciones de datos observadas. |
+| Persistencia | ¿Qué se guarda, dónde y mediante qué operación? | Migraciones, tablas, columnas, triggers, políticas, storage, código de escritura/lectura y evidencia de ejecución. |
+| Identidad y autoridad | ¿Quién puede invocarlo y qué permiso habilita cada operación? | Middleware, guards, policies, scopes, grants, roles y pruebas positivas/negativas. |
+| Seguridad | ¿Qué frontera protege y qué controles aplica? | Validación, autenticación, autorización, secretos, aislamiento, rate limits, auditoría y pruebas. |
+| Límite epistemológico | ¿Cómo distingue datos observados, declarados, derivados o simulados? | Tipos, campos, validadores, contratos y casos de prueba concretos. |
+| Observabilidad | ¿Qué deja registrado al ejecutarse? | Logs, traces, métricas, audit events y sus identificadores/correlación. |
+| Pruebas | ¿Qué prueba existe y qué propiedad prueba? | Archivo de test, comando, resultado, fixture y límites de cobertura. |
+| Runtime/producción | ¿Se ejecutó realmente? ¿Qué versión y configuración? | Deployment/commit, caller real, identidad, timestamp, request/response y log. |
+| RETURN | ¿Qué resultado volvió y cómo se contrastó? | Receipt, resultado externo, persistencia, contraste y vínculo con la acción original. |
+| Fallos y recuperación | ¿Qué falla, cómo se detecta y qué recuperación existe? | Manejo de errores, timeout, retry, fallback, compensación y pruebas. |
+| Dependencias | ¿Qué necesita para operar? | Imports, paquetes, servicios, proveedores, credenciales, infraestructura y contratos externos. |
+
+### Ficha por componente y por operación material
+
+No se acepta una sola ficha genérica para operaciones que tengan callers, permisos o efectos diferentes. Cada operación material debe poder seguirse de forma independiente.
+
+| Campo | Contenido requerido |
 |---|---|
-| component_id | |
-| canonical_definition | |
-| source_owner | |
-| implementation_paths | |
-| runtime_entrypoint | |
-| caller(s) | |
-| input_schema_and_variables | |
-| output_schema | |
-| persistence_owner/table | |
-| authority_check | |
-| security_boundary | |
-| epistemic_boundary | |
-| observability/log | |
-| test(s) | |
-| production_observation | |
-| RETURN source | |
-| known_failure_modes | |
-| dependencies | |
-| evidence_refs | |
-| status | UNKNOWN |
+| component_name_as_found | Nombre literal encontrado; si no existe nombre canónico, indicarlo. |
+| definition_source | Ruta, sección, versión y referencia exacta de la definición. |
+| responsibility_claim | Afirmación atómica sobre su responsabilidad. |
+| files_and_modules | Rutas físicas y función comprobada de cada una. |
+| file_provenance | Commit/historial/autores/generador/fuente disponibles por archivo. |
+| entrypoint | Punto de entrada exacto, o UNKNOWN con alcance de búsqueda. |
+| callers | Referencias de los consumidores/callers encontrados. |
+| inputs | Variable, tipo, origen, validación, unidad y referencia. |
+| transformations | Función/método, versión y parámetros. |
+| outputs | Tipo, destino, consumidor y referencia. |
+| persistence | Tabla/objeto, operación de escritura/lectura y política. |
+| identity_authority | Identidad, permiso, scope y ubicación de la comprobación. |
+| security_controls | Controles y pruebas referenciados. |
+| epistemic_controls | Tipado y tratamiento de estados epistemológicos. |
+| runtime_evidence | Entorno, commit, caller, identidad, timestamp y resultado observado. |
+| tests | Pruebas, comando y alcance real. |
+| return_evidence | Receipt/resultado/contraste asociado, o constancia de que no fue observado. |
+| dependencies | Dependencias internas y externas con referencias. |
+| failure_modes | Fallos demostrados por código/pruebas/ejecución, separados de hipótesis. |
+| atomic_claims | Afirmaciones individuales con estado epistemológico y procedencia. |
 
-## 3. Relaciones que no deben perderse
+## 3. Procedencia y estados epistemológicos atómicos
 
+### 3.1 Registro de procedencia
+
+Toda afirmación factual del inventario debe tener una referencia que permita volver a la fuente original.
+
+Para código:
+- repositorio y rama/commit auditado;
+- ruta y, cuando sea posible, líneas o símbolo;
+- blob SHA cuando esté disponible;
+- historial de introducción/modificación y autoría disponible;
+- si el archivo es generado, herramienta/fuente generadora y artefacto de origen.
+
+Para documentación:
+- repositorio, ruta, versión/commit, sección y autor/responsable cuando conste.
+
+Para datos y runtime:
+- sistema de origen, identificador del objeto/evento, timestamp de observación, timestamp de disponibilidad si difiere, entorno, versión desplegada, caller y resultado.
+
+Para fuentes externas:
+- organización/fuente, documento o endpoint, versión/fecha, URL o identificador, fecha de consulta y condiciones de acceso.
+
+La autoría Git no demuestra por sí sola quién diseñó o es dueño institucional de una capacidad. Mantener separados autor de commit, responsable técnico declarado y autoridad institucional.
+
+### 3.2 Estados aplicables a afirmaciones, no a componentes
+
+| Estado | Uso permitido |
+|---|---|
+| OBSERVED | Hecho inspeccionado directamente en fuente, runtime, registro o prueba identificada. Debe citarse el objeto observado. |
+| DECLARED | Afirmación expresada en documentación, contrato o por un responsable identificado, todavía no corroborada suficientemente. |
+| DERIVED | Resultado reproducible calculado desde entradas y método identificados. |
+| INFERRED | Interpretación sustentada por evidencia citada, pero no observada directamente. Explicar el razonamiento. |
+| HYPOTHESIZED | Explicación pendiente de contraste. Registrar qué observación la confirmaría o refutaría. |
+| SIMULATED | Resultado producido en simulación; identificar entorno, configuración y datos de entrada. |
+| CONTRADICTED | Evidencia identificada contradice una afirmación identificada. Citar ambas y describir la contradicción. |
+| MISSING | Artefacto/dato esperado no encontrado dentro de un alcance de búsqueda explícito, reproducible y registrado. No significa que no exista fuera de ese alcance. |
+| NOT_OBSERVED | La ejecución o el comportamiento no fue observado. No implica inexistencia. |
+| BLOCKED | La verificación se intentó, pero una restricción concreta de acceso, dependencia o autoridad impidió completarla. |
+| UNKNOWN | No hay información suficiente para determinar el hecho o ni siquiera se ha establecido un objeto esperado verificable. |
+
+No crear estados híbridos como «parcialmente localizado», «código parcial» o «cobertura pendiente» como sustitutos de hechos. Descomponerlos en afirmaciones atómicas.
+
+Ejemplo correcto:
+- OBSERVED: el archivo src/example.ts existe en el commit auditado y contiene la función runExample (referencia exacta).
+- OBSERVED: runExample importa loadRecord desde src/records.ts (referencia exacta).
+- NOT_OBSERVED: no se ejecutó runExample mediante un caller real en producción durante esta auditoría.
+- UNKNOWN: no se ha determinado si existe otro caller fuera del alcance inspeccionado.
+
+Ejemplo incorrecto:
+- «Example está parcialmente implementado».
+- «No existe persistencia» cuando sólo se inspeccionó un archivo.
+- «El componente no funciona» cuando sólo falló una prueba estática.
+
+### 3.3 Cuándo se permite declarar MISSING
+
+Antes de buscar debe definirse el objeto esperado y la razón por la que debería existir: contrato, referencia desde un caller, migración, configuración, documentación normativa o requisito explícito.
+
+La evidencia de búsqueda debe registrar:
+1. objeto exacto esperado;
+2. fundamento de expectativa;
+3. repositorio, commit, carpetas y sistemas incluidos;
+4. procedimiento/comandos o consultas usados;
+5. exclusiones y limitaciones;
+6. resultado reproducible.
+
+Si no hay fundamento para esperar el objeto, o el alcance no está definido, usar UNKNOWN o NOT_OBSERVED, no MISSING.
+
+La ausencia en una búsqueda limitada nunca autoriza la afirmación universal «no existe».
+
+## 4. Cómo construir el inventario sin inventar componentes
+
+El inventario comienza con descubrimiento físico, no con una lista conceptual de nombres.
+
+1. Fijar repositorio, commit, rama, submódulos y alcance de auditoría.
+2. Enumerar archivos reales del repositorio y clasificar rutas por tipo.
+3. Localizar definiciones explícitas de componentes, módulos, registries, contratos y operaciones.
+4. Enumerar rutas de aplicación, layouts y route handlers.
+5. Enumerar server actions, comandos, cron/jobs, workflows y herramientas MCP.
+6. Enumerar imports/exports, referencias, callers y dependencias.
+7. Enumerar migraciones, tablas, columnas, índices, RPC, triggers, policies y buckets disponibles en el alcance autorizado.
+8. Identificar puntos de entrada y seguir cada operación hasta sus consumidores y persistencia.
+9. Agrupar archivos en componentes sólo cuando exista una responsabilidad y relación demostrable. Registrar el criterio de agrupación.
+10. Contrastar implementación con pruebas y, cuando sea posible, con runtime/producción de la misma versión.
+11. Registrar resultados, límites y fuentes de cada afirmación.
+
+La lista de nombres heredada de documentos anteriores sirve como índice de búsqueda, no como prueba de existencia ni como catálogo canónico. Cada nombre debe resolverse contra evidencia del commit auditado. Si no se encuentra una definición, no se fuerza su existencia: se registra la búsqueda realizada y el resultado con el estado atómico adecuado.
+
+## 5. Relaciones: cómo demostrar cada conexión
+
+No registrar una flecha porque dos conceptos parezcan relacionados. Cada relación debe incluir:
+- origen y destino identificados;
+- tipo de relación (import, llamada, lectura, escritura, evento, autorización, consumo, proyección, delegación, etc.);
+- referencia que demuestra el vínculo;
+- dirección y condición de ejecución;
+- datos que atraviesan el vínculo;
+- identidad/autoridad aplicable;
+- si la relación fue sólo localizada estáticamente o ejecutada realmente.
+
+Relaciones que deben investigarse si aparecen en la implementación:
 1. Authentication → Authorization → Surface/API → Operation → Audit.
 2. Source → Observation → Evidence → Inference → Proposal → Authority → Execution → External result → RETURN → Contrast.
-3. Cognitive Spine snapshot → projection profile → consumer → run → exact snapshot provenance.
+3. Cognitive Spine snapshot → projection profile → consumer → run → provenance del snapshot exacto.
 4. Method Lab protocol/version → preregistration/freeze → execution → result classification → independent contrast → governed promotion proposal.
 5. Canonical registry → publication disposition → Repository / Timeline / discovery / public MCP.
 6. Agent identity → model/tool → credential scope → delegated authority → operation → receipt → return.
-7. Document/library object → provenance relation → cognitive admission gate; documentary relation must not silently become cognitive state.
+7. Document/library object → provenance relation → cognitive admission gate.
 8. Founder authority → delegation/grant → bounded operator/observer → revocation and audit.
 
-## 4. Cómo completar el inventario
+Estas ocho cadenas son preguntas de investigación, no afirmaciones de que todos sus nodos o vínculos estén implementados.
 
-- Enumerar todas las rutas desde `src/app/**/page.tsx` y layouts.
-- Enumerar todos los route handlers `src/app/api/**/route.ts`.
-- Enumerar server actions, cron/jobs, workflow files y MCP tools.
-- Enumerar tablas/migrations, RPC, triggers, storage buckets y policies.
-- Enumerar registries y contracts de agentes, métodos y escenas.
-- Para cada entrada, encontrar callers y persistencia; no contar un archivo aislado como capacidad integrada.
-- Ejecutar prueba de ruta/operación con principal autorizado y no autorizado.
-- Contrastar producción con la misma versión/commit y registrar desviaciones.
+## 6. Criterio para afirmar integración y operación
 
-## 5. Regla de integridad
+- Archivo observado: se comprobó la existencia y contenido del archivo en un commit.
+- Módulo observado: se identificaron sus archivos constituyentes y límites técnicos mediante referencias.
+- Componente identificado: existe evidencia de su definición y de la agrupación funcional de sus partes.
+- Relación localizada: existe referencia estática que conecta origen y destino.
+- Operación implementada: existe caller y lógica de ejecución identificables.
+- Operación probada: una prueba ejecutó la operación bajo condiciones y fixtures documentados; sólo prueba ese alcance.
+- Operación ejercitada en runtime: se invocó el caller real en un entorno identificado con identidad/configuración conocidas y se observó el resultado.
+- Persistencia observada: se comprobó la escritura y lectura del objeto persistido, vinculadas a la ejecución.
+- Operación contrastada externamente: el resultado se comparó con una fuente o resultado independiente identificado.
+- Autonomía demostrada: además de lo anterior, se ejerció el ciclo autorizado sin intervención del fundador, con límites, revocación, manejo de fallos y RETURN verificables.
 
-Un componente sólo pasa a `OPERATIONALLY_EXERCISED` si se ha invocado mediante su caller real, con identidad y permisos conocidos, y se ha observado salida y persistencia. Una prueba estática o regex sólo prueba una propiedad del código.
+No promover una capacidad de un nivel al siguiente por inferencia, documentación o test estático.
+
+## 7. Formato mínimo del hallazgo
+
+Cada hallazgo debe contener:
+- identificador;
+- afirmación atómica;
+- estado epistemológico;
+- evidencia/procedencia exacta;
+- alcance inspeccionado;
+- método de obtención;
+- limitaciones;
+- contradicciones relacionadas;
+- siguiente observación necesaria, sólo si el hecho sigue sin determinarse.
+
+## 8. Regla de integridad
+
+La auditoría describe lo que puede demostrar. No completa nombres, componentes, relaciones, propietarios, variables, persistencia ni autoridad por plausibilidad. No convierte «no localizado» en «inexistente», «declarado» en «implementado», «implementado» en «ejercitado», ni «ejercitado» en «validado».
+
+Cada afirmación debe poder rastrearse a su fuente. Cuando no se pueda, se identifica como desconocida o como interpretación, con el alcance y la razón correspondientes.
