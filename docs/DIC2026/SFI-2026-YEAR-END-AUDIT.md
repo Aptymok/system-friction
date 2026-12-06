@@ -21,9 +21,9 @@ El resultado de esta auditoría de línea base es:
 
 No se asigna puntuación global. No hay evidencia suficiente para puntuar de forma responsable todas las dimensiones.
 
-## 2. Hallazgos puntuales: qué sí existe
+## 2. Localizadores iniciales de inspección (no equivalen a validación operacional)
 
-| ID | Hallazgo observado en el repositorio | Evidencia / ubicación | Qué permite afirmar |
+| ID | Afirmación a verificar | Localizador citado en la línea base | Alcance que debe comprobarse |
 |---|---|---|---|
 | F-01 | Existe una declaración institucional y arquitectura de escenas públicas y ROOT protegido | `README.md` | Arquitectura declarada; rutas deben contrastarse con runtime |
 | F-02 | Se documenta un Cognitive Twin como sistema de reconstrucción y propuesta, no autoridad decisoria automática | `README.md` | Límite de autoridad declarado |
