@@ -121,6 +121,12 @@ for(const token of [
   'returnFabricated:false',
 ]) assert.ok(jr.includes(token),`jr_field_cycle_boundary_missing:${token}`);
 
+assert.ok(jr.includes("async function readJrCooldownState()"), 'jr_cooldown_must_be_enforced_inside_shared_cycle');
+assert.ok(jr.includes(".eq('event_name', 'SFI_JR_FIELD_CYCLE_COMPLETED')"), 'jr_cooldown_must_read_persisted_cycle_receipt');
+assert.ok(jr.includes("status: 'COOLDOWN_SKIPPED' as const"), 'jr_internal_callers_must_skip_inside_cooldown');
+assert.ok(jr.includes("status: 'COOLDOWN_CHECK_FAILED' as const"), 'jr_cooldown_read_failure_must_fail_closed');
+assert.ok(jr.indexOf("if (!cooldown.ok)") < jr.indexOf("const canonical = await readCanonicalGraphState"), 'jr_cooldown_read_failure_must_block_graph_execution');
+assert.ok(jr.indexOf("if (cooldown.active)") < jr.indexOf("const canonical = await readCanonicalGraphState"), 'jr_cooldown_must_precede_all_graph_reads_and_writes');
 assert.ok(jr.includes("const cycleReceiptFailed = cycleReceipt.ok !== true;"), 'jr_cycle_receipt_failure_must_block_complete');
 assert.ok(jr.includes("&& !cycleReceiptFailed"), 'jr_return_requires_persisted_cycle_receipt');
 assert.ok(jr.includes("status: complete ? 'COMPLETE' as const : 'DEGRADED' as const"), 'jr_cannot_report_complete_after_failed_append');
@@ -218,7 +224,7 @@ assert.equal(rejected.status, 2,
 
 console.log(JSON.stringify({
   ok:true,
-  contract:'SFI-JR-FIELD-CYCLE-QA-1.1',
+  contract:'SFI-JR-FIELD-CYCLE-QA-1.2',
   appendOnlyTemporalEpochs:true,
   distributedPhenomenonCandidate:true,
   boundedScientificRuntime:true,
@@ -233,4 +239,6 @@ console.log(JSON.stringify({
   fabricatedReturn:false,
   rootSingleFieldProjection:true,
   worldContinuation:true,
+  jrCooldownEnforcedAtSharedCycleBoundary:true,
+  jrCooldownReadFailureFailsClosed:true,
 },null,2));
