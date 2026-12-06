@@ -67,12 +67,20 @@ async function run() {
     await sql.unsafe(migration.slice(migration.indexOf('-- No execute rights')));
     console.log('MEM002_STAGE: migration applied');
 
+    const historicalId = 'mem002-historical-' + randomUUID();
+    const historicalHash = 'historical-head-' + historicalId;
+    await sql`insert into public.epistemic_events
+      (event_id,event_name,logbook_id,epistemic_class,schema_version,source,confidence,payload,checksum,lineage,occurred_at,hash_prev,hash_self)
+      values (${historicalId}, 'legacy.confidence','MEM002-HISTORICAL','observed','legacy', '{}'::jsonb,0.7,'{}'::jsonb,'legacy','{}'::text[],${now}::timestamptz,null,${historicalHash})`;
     const nullableMigration = readFileSync('supabase/migrations/20261206070000_mem002_nullable_confidence.sql', 'utf8');
     await sql.unsafe(nullableMigration);
     const confidenceSchema = await sql`select is_nullable, column_default from information_schema.columns
       where table_schema='public' and table_name='epistemic_events' and column_name='confidence'`;
     assert.equal(confidenceSchema[0]?.is_nullable, 'YES', 'unassessed confidence column must be nullable');
     assert.equal(confidenceSchema[0]?.column_default, null, 'confidence must not silently default to measured zero');
+    const historicalAfter = await sql`select confidence,hash_self from public.epistemic_events where event_id=${historicalId}`;
+    assert.equal(historicalAfter[0]?.confidence, 0.7, 'migration must preserve historical confidence');
+    assert.equal(historicalAfter[0]?.hash_self, historicalHash, 'migration must preserve historical event hashes');
     const unassessedInput = make('mem002-unassessed-' + randomUUID(), 'MEM002-UNASSESSED', null);
     await append(unassessedInput);
     const unassessedRows = await sql`select confidence from public.epistemic_events where event_id=${unassessedInput.eventId}`;
