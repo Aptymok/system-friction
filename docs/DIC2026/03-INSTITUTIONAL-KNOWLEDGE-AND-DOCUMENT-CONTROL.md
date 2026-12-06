@@ -119,4 +119,36 @@ No borrar un archivo sólo porque parece repetido. Primero:
 
 ## 10. Hallazgo inicial
 
-El repositorio ya contiene mecanismos de perfiles Cognitive Spine, clasificación de referencias, separación entre contexto y autoridad, reconstrucción de procedencia y contraste de tiempo de conocimiento. No se ha auditado el corpus institucional completo ni cada registro persistido. Por tanto, la cobertura real de la memoria permanece `NOT_ASSESSED`.
+El repositorio ya contiene mecanismos de perfiles Cognitive Spine, clasificación de referencias, separación entre contexto y autoridad, reconstrucción de procedencia y contraste de tiempo de conocimiento. No se ha auditado el corpus institucional completo ni cada registro persistido. Por tanto, la cobertura del corpus no fue evaluada en este corte (`NOT_ASSESSED`, estado de evaluación; no estado epistemológico ni afirmación de inexistencia).
+
+
+## 11. Procedencia atómica y estados de las afirmaciones de conocimiento
+
+Los estados epistemológicos corresponden a cada claim, no al corpus, a la memoria ni al componente completo. Una colección puede contener claims con estados distintos.
+
+Para cada claim conservar:
+- texto atómico y alcance;
+- productor/autor y autoridad, separados;
+- fuente primaria y localizador exacto;
+- versión/commit/hash o identificador de objeto;
+- fecha de captura, observación y disponibilidad, sin colapsarlas;
+- método y versión que originan el claim;
+- entradas, transformaciones y cálculo si es DERIVED;
+- estado epistemológico y justificación;
+- incertidumbre, contradicciones y evidencia refutadora;
+- vigencia, condiciones de caducidad y usos permitidos;
+- consumidores y decisiones que dependieron del claim.
+
+OBSERVED describe el hecho directamente presente en la fuente; no convierte automáticamente en verdadero el contenido de una fuente externa. DECLARED conserva lo que una fuente o responsable afirma. DERIVED requiere entradas y transformación reproducibles. INFERRED/HYPOTHESIZED deben conservar el razonamiento y la prueba pendiente. SIMULATED debe permanecer identificable como simulación. CONTRADICTED debe enlazar la afirmación contradicha y la evidencia contraria.
+
+MISSING sólo se admite para un registro/artefacto esperado cuya expectativa y alcance de búsqueda estén documentados. Un corpus no muestreado es NOT_OBSERVED/UNKNOWN, no MISSING ni «incompleto» como conclusión universal.
+
+### Registro de procedencia por claim
+
+| claim_id | claim_text | epistemic_state | source_ref/version/hash | locator | producer | method/version | observed_at | available_at | derived_from | contradiction_refs | validity | consumers | limitations |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| | | UNKNOWN | | | | | | | | | | | |
+
+### Límite del hallazgo inicial
+
+La existencia de perfiles, registries o funciones de proyección sólo permite afirmar hechos sobre esos artefactos inspeccionados. No permite concluir que el corpus institucional esté completo, que cada registro persistido tenga procedencia, ni que cada consumidor respete el estado epistemológico. Esas propiedades requieren muestreo definido, consultas reproducibles y pruebas por consumidor.
