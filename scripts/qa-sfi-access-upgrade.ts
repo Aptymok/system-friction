@@ -10,6 +10,7 @@ const gate=read('src/app/api/account/invitation-session/route.ts');
 const accountPage=read('src/app/root/access/page.tsx');
 const client=read('src/runtime/supabase/client.ts');
 const login=read('src/components/sfi/LoginSurface.tsx');
+const subscription=read('src/app/api/subscription/route.ts');
 
 for(const file of [
   'src/app/auth/callback/page.tsx',
@@ -43,6 +44,12 @@ assert(callback.includes("eligibility.status==='INVITED'"));
 assert(callback.includes("eligibility.status==='ACTIVE'"));
 assert(gate.includes('status: eligible ? grant.data?.status : null'));
 assert(login.includes('<AlternativeSignIn />'));
+assert(subscription.includes('getServerUserContext()'));
+assert(subscription.includes('context.isRoot'));
+const subscriptionPost=subscription.slice(subscription.indexOf('export async function POST'));
+assert(subscriptionPost.includes('await requireFounder()'));
+assert(subscriptionPost.indexOf('await requireFounder()') < subscriptionPost.indexOf('.update('));
+assert(!subscriptionPost.includes("profile?.role !== 'root'"));
 assert(!alternative.includes('service_role'));
 assert(!callback.includes('service_role'));
 console.log('SFI ACCESS upgrade static contract: OK. Requires build and customer-safe E2E tests.');

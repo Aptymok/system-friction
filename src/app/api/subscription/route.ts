@@ -1,17 +1,16 @@
 // src/app/api/subscription/route.ts
 import { NextRequest, NextResponse } from 'next/server';
-import { createServerSupabaseClient } from '@/runtime/supabase/server';
+import { AccessDeniedError, requireFounder } from '@/lib/system/access/server';
+import { getServerUserContext } from '@/lib/server/productionBackend';
 
-export async function GET(req: NextRequest) {
-  const supabase = await createServerSupabaseClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('role, subscription_tier, module_access, subscription_expires_at')
-    .eq('user_id', user.id)
-    .single();
-  if (profile?.role === 'root' || profile?.role === 'system') {
+export async function GET() {
+  const context = await getServerUserContext();
+  if (context.authState === 'unavailable') {
+    return NextResponse.json({ error: 'Authentication unavailable' }, { status: 503 });
+  }
+  if (!context.user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const profile = context.profile;
+  if (context.isRoot) {
     return NextResponse.json({
       tier: 'root_bypass',
       modules: {
@@ -34,18 +33,17 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const supabase = await createServerSupabaseClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  const { userId, tier, modules } = await req.json();
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('role')
-    .eq('user_id', user.id)
-    .single();
-  if (profile?.role !== 'root') {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  let founder: Awaited<ReturnType<typeof requireFounder>>;
+  try {
+    founder = await requireFounder();
+  } catch (error) {
+    if (error instanceof AccessDeniedError) {
+      return NextResponse.json({ error: error.code }, { status: error.status });
+    }
+    throw error;
   }
+  const { supabase, user } = founder;
+  const { userId, tier, modules } = await req.json();
   const targetId = userId || user.id;
   await supabase
     .from('profiles')
