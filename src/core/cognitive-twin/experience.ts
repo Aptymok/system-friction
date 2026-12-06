@@ -51,7 +51,7 @@ export async function recordCognitiveTwinExperience(input: {
     sourceId:input.sourceRef||input.memoryKey,
     sourceType:input.sourceKind,
     actorId:input.createdBy??null,
-    confidence:confidence ?? 0,
+    confidence,
     payload:{
       memoryKey:input.memoryKey,memoryType:input.memoryType,operation:input.operation??'OBSERVE',
       content:{...input.content,cognitiveTwinExperienceContract:'SFI-CT-EXPERIENCE-2.1',founderCognitiveCanonVersion:FOUNDER_COGNITIVE_CANON_VERSION,cognitiveConstraintRefs:canonAssessment.constraintRefs,counterPatternRefs:canonAssessment.counterPatternRefs,canonWarnings:canonAssessment.warnings},
