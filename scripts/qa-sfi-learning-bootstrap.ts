@@ -116,6 +116,7 @@ async function main() {
   const empiricalContinuation = await text('src/lib/sfi/universalEmpiricalContinuation.ts');
   assert(closure.includes('normalizeReturnEvidenceRef'), 'namespaced_event_refs_must_normalize');
   assert(closure.includes('hasReturnEvidenceMaterial'), 'return_evidence_must_have_source_material');
+  assert(closure.includes('hasReturnEvidenceMaterial(eventName, payload)'), 'closure_validator_must_use_event_payload');
   assert(closure.includes('sourceCount > 0'), 'empty_web_evidence_must_not_verify_return');
   assert(closure.includes('source.retrievedAt'), 'web_evidence_must_contain_retrieved_source');
   assert(closure.includes('eventTenant === input.tenantId'), 'return_evidence_must_match_explicit_tenant');
