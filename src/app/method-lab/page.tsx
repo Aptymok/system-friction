@@ -15,7 +15,7 @@ import { readMethodLabEvidenceOptions } from '@/lib/method-lab/readHubEvidence';
 import { readInstitutionalEvidenceInventory } from '@/lib/evidence/readInstitutionalEvidenceInventory';
 import { InstitutionalEvidenceInventory } from '@/components/sfi/InstitutionalEvidenceInventory';
 import { getCognitiveLabSession, listCognitiveLabSessions } from '@/lib/cognitive-lab/service';
-import { canObserveRoot } from '@/lib/server/productionBackend';
+import { canObserveRoot, isRootUser } from '@/lib/server/productionBackend';
 import { hasVerifiedEmail } from '@/lib/system/access/founderAuthority';
 import { AccessDeniedError, requireUserProfile } from '@/lib/system/access/server';
 
@@ -40,6 +40,7 @@ export default async function MethodLabPage() {
 
   const role = String(account.profile.role || '').toLowerCase();
   const institutional = Boolean(account.member) || role === 'root' || role === 'system';
+  const isRoot = isRootUser(role, account.user.email, hasVerifiedEmail(account.user));
 
   // Reuse the identity already verified for this request. A second independent
   // auth-provider resolution here could disagree transiently with the first one
@@ -56,14 +57,14 @@ export default async function MethodLabPage() {
     </>
   );
 
-  const mihmShadow = observer.isRoot
+  const mihmShadow = isRoot
     ? await readMihmOperationalShadow().catch(() => ({
         ok: false as const,
         status: 'SOURCE_UNAVAILABLE' as const,
         observations: [],
       }))
     : null;
-  const mihmRegistries = observer.isRoot
+  const mihmRegistries = isRoot
     ? await readMihmRegistryInventory().catch(() => null)
     : null;
 
