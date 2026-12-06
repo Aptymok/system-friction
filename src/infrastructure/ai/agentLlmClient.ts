@@ -95,9 +95,45 @@ function interventionCandidates(value: unknown): SystemicInterventionCandidate[]
     }];
   });
 }
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === 'string');
+}
+function isNullableString(value: unknown): value is string | null {
+  return value === null || typeof value === 'string';
+}
+function isValidIntervention(value: unknown): boolean {
+  const candidate = record(value);
+  return typeof candidate.title === 'string' && candidate.title.trim().length > 0 &&
+    typeof candidate.rationale === 'string' && candidate.rationale.trim().length > 0 &&
+    isStringArray(candidate.evidenceRefs) &&
+    isStringArray(candidate.hardRules) &&
+    isStringArray(candidate.exceptions) &&
+    isStringArray(candidate.returnContract) &&
+    isStringArray(candidate.falsificationConditions);
+}
 function parseInsight(value: string): Omit<AgentInsight, 'status' | 'agentId' | 'provider' | 'model' | 'warnings' | 'raw' | 'generatedAt' | 'epistemicClass'> | null {
   try {
     const parsed = record(JSON.parse(stripFence(value)));
+    const requiredArrays = [
+      parsed.observations,
+      parsed.hypotheses,
+      parsed.contradictions,
+      parsed.rivalCauses,
+      parsed.missingEvidence,
+      parsed.recommendations,
+    ];
+    if (
+      !isNullableString(parsed.summary) ||
+      !requiredArrays.every(isStringArray) ||
+      !isNullableString(parsed.systemicMechanism) ||
+      !Array.isArray(parsed.interventions) ||
+      !parsed.interventions.every(isValidIntervention) ||
+      typeof parsed.confidence !== 'number' ||
+      !Number.isFinite(parsed.confidence) ||
+      parsed.confidence < 0 ||
+      parsed.confidence > 100
+    ) return null;
+
     return {
       summary: typeof parsed.summary === 'string' && parsed.summary.trim() ? parsed.summary.trim().slice(0, 1_400) : null,
       observations: strings(parsed.observations, 8),
