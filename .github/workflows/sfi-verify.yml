@@ -324,7 +324,7 @@ jobs:
         run: node --import tsx --test src/lib/sfi/readPlaneCache.test.ts && npx tsx scripts/qa-sfi-readplane-efficiency.ts
 
       - name: Verify universal closure RETURN disposition fallback
-        run: node --import tsx --test src/lib/sfi/universalClosure.test.ts && npm run qa:sfi-learning-bootstrap
+        run: node --import tsx --test src/lib/sfi/universalClosure.test.ts && npm run qa:sfi-learning-bootstrap && node --import tsx scripts/qa-sfi-jr-field-cycle.ts
 
       - name: Verify unchanged RETURN contrast idempotency and new-evidence reentry
         run: node --import tsx --test src/lib/sfi/universalReturnContrastIdempotency.test.ts
