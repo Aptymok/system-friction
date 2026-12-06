@@ -93,3 +93,29 @@ Bloquean la declaración de autonomía:
 ## 5. Evidencia requerida por control
 
 Registrar en `06-EVIDENCE-FINDINGS-AND-RETURNS.md`: control, marco y edición, activo, riesgo, prueba, entorno, commit/deployment, principal, resultado esperado, resultado observado, artefacto, fecha, evaluador, limitación y retest.
+
+
+## 6. Procedencia y evaluación atómica de controles
+
+Los estados NOT_ASSESSED, DECLARED, DESIGNED, IMPLEMENTED, TESTED, EFFECTIVE, NOT_APPLICABLE_JUSTIFIED, GAP y BLOCKED son estados de evaluación del control; no sustituyen los estados epistemológicos definidos en README y en el inventario.
+
+Cada control SEC debe desglosarse en afirmaciones atómicas y registrar:
+1. activo, superficie, operación y riesgo concretos;
+2. requisito del estándar, edición, cláusula/control y fuente primaria;
+3. implementación localizada: ruta, commit, blob/hash, símbolo/configuración;
+4. identidad, permiso y frontera afectados;
+5. prueba, comando, entorno, versión, principal y resultado;
+6. evidencia de runtime cuando la afirmación sea operacional;
+7. limitaciones, exclusiones, contradicciones y retest.
+
+No marcar IMPLEMENTED por encontrar un nombre de control, comentario, interfaz o documento. No marcar TESTED por encontrar un archivo de test: debe constar su ejecución y resultado. EFFECTIVE requiere criterio de eficacia y evidencia representativa; un test aislado no basta.
+
+### Registro de afirmaciones por control
+
+| control_id | atomic_claim | epistemic_state | lifecycle_status | asset/surface/operation | source_ref (commit/path/lines/hash) | test_ref/result | runtime_ref | limitations |
+|---|---|---|---|---|---|---|---|---|
+| | | UNKNOWN | NOT_ASSESSED | | | | | |
+
+NOT_APPLICABLE_JUSTIFIED requiere justificar el alcance y la razón de no aplicabilidad con fuente y aprobación competente. La ausencia de evidencia no convierte un control en no aplicable.
+
+Los marcos listados en la sección 1 son referencias candidatas para análisis de aplicabilidad. Su inclusión no demuestra adopción, implementación, certificación ni obligación legal. La aplicabilidad regulatoria requiere análisis del rol, territorio, actividad, sistema y fecha efectiva.
