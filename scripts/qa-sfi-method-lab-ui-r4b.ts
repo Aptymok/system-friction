@@ -22,7 +22,8 @@ const twinStateContract = read('src/core/cognitive-twin/stateContract.ts');
 const twinStatePersistence = read('src/core/cognitive-twin/statePersistence.ts');
 
 assert.match(page, /requireUserProfile\(\)/, 'Method Lab page must require an authenticated user profile.');
-assert.match(page, /requireRootObserverPage\('\/method-lab'\)/, 'Institutional Method Lab must retain the existing ROOT observer gate.');
+assert.match(page, /canObserveRoot\(role, account\.user\.email, hasVerifiedEmail\(account\.user\)\)/, 'Institutional Method Lab must retain the ROOT observer gate using the already verified request identity.');
+assert.doesNotMatch(page, /requireRootObserverPage\(/, 'Method Lab must not perform a second independent authentication resolution.');
 assert.match(page, /MethodLabExperimentWorkbench/, 'Slice E must mount on the existing canonical /method-lab route.');
 assert.match(ui, /if \(!run\) return \{\};/, 'Method Lab workbench must tolerate persisted experiment rows without a run payload.');
 assert.doesNotMatch(page, /createServiceSupabaseClient|\.from\(/, 'Page rendering must not bypass server-owned persistence boundaries.');
