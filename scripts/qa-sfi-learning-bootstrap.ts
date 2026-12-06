@@ -113,6 +113,17 @@ async function main() {
   assert(learning.includes('Number.isFinite(Number(contrast.updatedConfidence))'));
   assert(learning.includes("error: 'LEARNING_CANDIDATE_NOT_ELIGIBLE_FOR_PROMOTION'"));
 
+  const empiricalContinuation = await text('src/lib/sfi/universalEmpiricalContinuation.ts');
+  assert(closure.includes('normalizeReturnEvidenceRef'), 'namespaced_event_refs_must_normalize');
+  assert(closure.includes('hasReturnEvidenceMaterial'), 'return_evidence_must_have_source_material');
+  assert(closure.includes('sourceCount > 0'), 'empty_web_evidence_must_not_verify_return');
+  assert(closure.includes('source.retrievedAt'), 'web_evidence_must_contain_retrieved_source');
+  assert(closure.includes('eventTenant === input.tenantId'), 'return_evidence_must_match_explicit_tenant');
+  assert(empiricalContinuation.includes('normalizeReturnEvidenceRef'), 'empirical_continuation_must_normalize_event_refs');
+  assert(empiricalContinuation.includes('hasReturnEvidenceMaterial'), 'empirical_continuation_must_require_source_material');
+  assert(empiricalContinuation.includes('eventTenant === input.tenantId'), 'empirical_continuation_must_match_explicit_tenant');
+  assert(!empiricalContinuation.includes('!eventTenant || eventTenant === input.tenantId'), 'missing_tenant_must_not_be_accepted');
+
   // Empirical closure cannot be satisfied by request-scoped RETURN/contrast substitutes.
   assert(closure.includes("const empirical = klass !== 'DESCRIPTIVE_DELIMITED'"));
   assert(closure.includes('const observedReturn = empirical ? returnPayload.outcome ?? null'));
@@ -193,12 +204,15 @@ async function main() {
 
   console.log(JSON.stringify({
     ok: true,
-    contract: 'SFI-LEARNING-BOOTSTRAP-QA-1.6',
+    contract: 'SFI-LEARNING-BOOTSTRAP-QA-1.7',
     manifestVersion,
     invariants: {
       calibratedReturnCannotBeForced: true,
       closureRequestCannotForgeCalibration: true,
       returnEvidenceRefsMustResolveInTenantCycle: true,
+      namespacedEventReferencesNormalize: true,
+      emptyWebEvidenceCannotVerifyReturn: true,
+      missingTenantCannotVerifyReturn: true,
       closureNarrativeCannotReplaceCanonicalContrast: true,
       unlinkedReturnEligibleForLearning: false,
       discriminatingSignalsRequired: true,
