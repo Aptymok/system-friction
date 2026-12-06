@@ -33,7 +33,17 @@ async function main() {
     declaredFunction: 'operational decision source',
     context: { dataHandling: 'private-reference-only' },
   });
-  assert(['DECISION', 'INTERVENTION'].includes(decision.caseClass));
+  assert.equal(decision.caseClass, 'INTERVENTION', 'explicitly requested intervention must remain classified as intervention');
+
+  const executionAudit = resolveUniversalCaseIntake({
+    signal: { kind: 'json', name: 'sfi exact-main integration state observation' },
+    question: '¿Qué componentes de SFI se reconocen y conectan de forma operativa?',
+    objective: 'Identificar qué conexiones están implementadas, conectadas, ejecutadas, persistidas y reconstruibles.',
+    declaredFunction: 'auditoría interna de integración',
+    systemType: 'SFI internal software and institutional runtime',
+    context: { sourceBoundary: 'SFI_INTERNAL_FIRST_PARTY' },
+  });
+  assert.equal(executionAudit.caseClass, 'DESCRIPTIVE', 'past/current execution language must not manufacture intervention intent');
   assert.equal(decision.blockingQuestions.length, 0, 'observation must not be blocked by context SFI can infer after inspecting the object');
   assert(decision.questions.some((item) => item.key === 'SYSTEM_BOUNDARY' && item.blocking === false));
   assert(decision.questions.some((item) => item.key === 'OUTCOME_CRITERIA' && item.blocking === false));
