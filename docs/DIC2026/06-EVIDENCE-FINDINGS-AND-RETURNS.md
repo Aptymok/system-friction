@@ -83,3 +83,69 @@ RETURN debe enlazar con el run/action original mediante identificador correlacio
 - aprendizaje candidato y autoridad de promoción.
 
 No completar un RETURN con una respuesta textual del agente sin recibo y fuente de contraste.
+
+
+## 7. Addendum — G-01, F-07 y F-09 (2026-12-06)
+
+### Evidencia primaria incorporada
+
+| evidence_id | afirmación atómica | estado | fuente / versión | blob SHA | localizador y límite |
+|---|---|---|---|---|---|
+| E-G01-01 | El proxy aplica gate de sesión central a prefijos ROOT y Studio; excluye otras rutas y hace bypass temprano para world-vector. | OBSERVED | `src/proxy.ts`, commit `068cd3f` | `cbe27d3c470c6586099d72dccd1e22510389e065` | líneas 196–229, 304. No prueba guards de cada handler. |
+| E-G01-02 | La cookie Neon se emite con HttpOnly, Secure condicionado a producción, SameSite=Lax, Path=/ y Max-Age de siete días; Domain no se configura. | OBSERVED | `src/runtime/supabase/server.ts`, commit `068cd3f` | `048422411e95c0afc7fc347cff0deb15c3c9da76` | líneas 42–87. Al no existir Domain, es host-only. |
+| E-G01-03 | El cliente y servidor Supabase no fijan cookieOptions/Domain propios; los atributos de cookie se delegan a @supabase/ssr. | OBSERVED | `src/runtime/supabase/client.ts`, `server.ts`, commit `068cd3f` | `152de6844a4991443ae3dac50c2df6c85e162e14`; `048422411e95c0afc7fc347cff0deb15c3c9da76` | client línea 12; server líneas 303–324. No atribuir valores concretos de SameSite/Secure/HttpOnly sin inspeccionar la versión de librería en runtime. |
+| E-G01-04 | Los callbacks alternativos conservan `next` y el callback valida destino same-origin antes de redirigir. | OBSERVED | commit `34beb007dfffa6668ccc2be375bd8a5cfc36ed8d` | AlternativeSignIn `b9b5d007e836ab8a11b8d63901df6acf387b0a96`; AuthCallbackSurface `2731e583f02dfc9c80cf9152d2fe1f8254b40716`; LoginSurface `abac33eb8aaddc2aea0b2f0bd805e0b3bc566e49` | AlternativeSignIn líneas 9–29, 56–73; AuthCallbackSurface líneas 6–77. CI run `47718147866`. |
+| E-F07-01 | La ruta antigua de suscripción comprobaba sólo `profile.role === 'root'` antes de actualizar `module_access`. | OBSERVED | `src/app/api/subscription/route.ts`, commit `8eeb091353043d148652b24e6ae1994d6800ef51` | `934ea3ea335957bdef074297bd3abba58e064ace` | Líneas 35–56 en la versión inspeccionada. Permitía que un perfil root heredado intentara asignar `full_access`. |
+| E-F07-02 | La ruta final exige `requireFounder()`, usa escritura de servicio después del gate, verifica resultado y rechaza flags institucionales/soberanos. | OBSERVED | `src/app/api/subscription/route.ts`, commit `068cd3f` | `cce65ef47eaa87e32ddd5b3131b66cccf7eb7aa3` | GET usa `context.isRoot`; POST líneas 39–78. No prueba RLS/DB en producción. |
+| E-F07-03 | La administración institucional exige `requireFounder()`, protege al fundador y fuerza flags soberanos a false para cuentas institucionales. | OBSERVED | `src/lib/auth/institutionalAccountAdministration.ts`, commit `068cd3f` | `752f96969beaee30e4def4de171e6208795ac811` | líneas 23–75, 82–198. |
+| E-F07-04 | La resolución de fundador acepta identidad canónica/configurada o perfil explícitamente soberano (role root/system + full_access true, fuera de miembros registrados). | OBSERVED | `src/lib/system/access/founderAuthority.ts`, commit `068cd3f` | `72f772bb77840cf0c0202e31e21ec489b5866dd1` | líneas 78–108. Este camino explica por qué la ruta antigua era material. |
+| E-F09-01 | El contrato institucional fija epistemicClass SIMULATED y promotionAllowed false; el validador rechaza autopromoción. | OBSERVED | `src/lib/method-lab/contracts.ts`, commit `068cd3f` | `18a04ab04eac902901f879fc83a3d20ae923493b` | líneas 28–56. Validador de aplicación, no trigger DB. |
+| E-F09-02 | Los runners institucionales MIHM y simulation construyen envelopes mediante assertMethodLabRunEnvelope. | OBSERVED | `simulationRun.ts`, `mihmFoundationDiagnosticRun.ts`, commit `068cd3f` | `4e3a093d3bd02ac885c41821a6cf0d9e6fb666f4`; `c5671ab117f91ccc4489722b55c1dad0b96dbe22` | simulationRun línea 124; MIHM runner línea 43. |
+| E-F09-03 | La ruta UI Method Lab persiste el run sólo después de assertMethodLabExperimentRun. | OBSERVED | `experimentContract.ts`, `experimentPersistence.ts`, `uiExecution.ts`, commit `068cd3f` | `6bbd9012b44524e2df03059b865a7d83b726d992`; `d61624e161f39dcec743b0923275ef689ed65168`; `7e5ca7907acc8b40136f2cc7b20ba3af38650f39` | experimentContract líneas 188–218; experimentPersistence líneas 382–425; uiExecution líneas 59–165. |
+| E-F09-04 | Personal Lab escribe registros privados SIMULATED con promotionAllowed false; no se encontró ruta de promoción canónica asociada a ese registro. | OBSERVED | `cognitiveWorkspace.ts`, commit `068cd3f` | `438449b5fbeb8630b007800d14dfaa9a84607a62` | líneas 347–469. No es el MethodLabRunEnvelope institucional. |
+
+### Actualización de hallazgos
+
+| finding_id | estado de gestión | estado epistemológico | resultado / acción pendiente |
+|---|---|---|---|
+| FND-002 / G-01 | OPEN; punto de navegador BLOCKED_EXTERNAL | OBSERVED para código; NOT_OBSERVED para runtime | Se corrigió pérdida de `next` en callbacks. Host-only cookies y ausencia de redirect canónico dejan continuidad apex/www sin resolver. |
+| FND-004 / F-07 | MITIGATED_IN_CODE; no CLOSED | OBSERVED para el gate de código; NOT_OBSERVED para DB adversarial | La ruta de suscripción ya no acepta sólo role=root, requiere fundador y rechaza flags soberanos. Falta probar RLS/DB y todas las rutas de escritura en producción. |
+| FND-009 / F-09 | NO_BYPASS_FOUND_IN_INSPECTED_CALLERS | OBSERVED para callers revisados | No se halló autopromoción de SIMULATED; falta prueba de que ningún trigger/policy o escritura externa a estos callers pueda eludir los contratos. |
+
+### Pruebas CI y límites
+
+| test_id | commit | run / job | resultado observado | limitación |
+|---|---|---|---|---|
+| T-MIHM-L6 | `8eeb091` | `47716736436` / `146294659543` | SUCCESS; QA MIHM, typecheck y build SUCCESS | CI del contrato; no navegador ni runtime. |
+| T-F07-GATE | `567964f` | `47717794515` / `146298076665` | SUCCESS; QA founder-only, typecheck y build SUCCESS | No DB adversarial. |
+| T-G01-CALLBACK | `34beb00` | `47718147866` / `146299216898` | SUCCESS; QA callback, typecheck y build SUCCESS | No proveedor externo/navegador. |
+| T-F07-WRITE | `9608fbe` | `47718561637` / `146300541463` | SUCCESS; QA, typecheck y build SUCCESS | No confirmación de persistencia en DB de producción. |
+| T-F07-NO-SOVEREIGN-FLAGS | `068cd3f` | `47718891961` / `146301595658` | SUCCESS; QA, typecheck y build SUCCESS | No prueba de intento adversarial en producción. |
+| T-G01-BROWSER | `068cd3f` | NOT RUN | BLOCKED_EXTERNAL | Requiere navegador y configuración desplegada real. |
+| T-F07-RLS / T-F09-DB | `068cd3f` | NOT RUN | NOT_OBSERVED | Requiere pruebas de políticas/triggers y datos de DB. |
+
+No se registra RETURN externo para estas pruebas: son recibos de CI, no resultados de proveedor ni persistencia productiva.
+
+
+## Actualización de ejecución — 2026-12-06
+
+**Corte de código:** `068cd3f9b92c26a99377b296339d875d7809b368` (rama `main`). Esta actualización complementa la inspección documental original; no reescribe su corte histórico.
+
+| Tramo | Commit de código | SFI Verify run | Job principal | Job Studio | QA focal | Typecheck | Build | Resultado |
+|---|---|---:|---:|---:|---|---|---|---|
+| Nivel 6 MIHM readback | `8eeb091353043d148652b24e6ae1994d6800ef51` | `47716736436` | `146294659543` | `146294659279` | SUCCESS, paso 13 | SUCCESS | SUCCESS | SUCCESS |
+| Gate de autoridad de suscripción | `567964f4cabfbb143788f12a4d19e25448918172` | `47717794515` | `146298076665` | `146298076323` | SUCCESS, paso 12 | SUCCESS | SUCCESS | SUCCESS |
+| Continuidad del destino en callbacks | `34beb007dfffa6668ccc2be375bd8a5cfc36ed8d` | `47718147866` | `146299216898` | `146299216658` | SUCCESS, paso 12 | SUCCESS | SUCCESS | SUCCESS |
+| Escritura de suscripción verificada | `9608fbe3a624510b2483df269f27b40e94a71702` | `47718561637` | `146300541463` | `146300541231` | SUCCESS, paso 12 | SUCCESS | SUCCESS | SUCCESS |
+| Bloqueo de flags soberanos en suscripción | `068cd3f9b92c26a99377b296339d875d7809b368` | `47718891961` | `146301595658` | `146301595311` | SUCCESS, paso 12 | SUCCESS | SUCCESS | SUCCESS |
+
+Todos los runs anteriores terminaron con conclusión `success`. El paso de diagnóstico de typecheck quedó `skipped` porque typecheck no falló; no se contabiliza como fallo.
+
+### Estado al corte
+
+- **Nivel 6 del incidente MIHM:** cerrado para el alcance CI del commit indicado.
+- **F-07 / autoridad:** el gate basado sólo en `role === 'root'` de la ruta de suscripción fue sustituido por `requireFounder()`. La escritura usa cliente de servicio sólo después de verificar autoridad y confirma error/ausencia de perfil. Los flags soberanos/institucionales no pueden asignarse desde esa ruta. Estado: mitigado en código y verificado por QA/typecheck/build; no equivale a prueba adversarial de RLS/DB en producción.
+- **F-09 / Method Lab:** no se encontró un caller institucional que promueva directamente un run `SIMULATED`. Los dos runners institucionales usan `assertMethodLabRunEnvelope`; el flujo UI usa `assertMethodLabExperimentRun` antes de persistir. El Personal Lab es un flujo privado separado y mantiene `promotionAllowed: false`. No se inspeccionaron triggers/policies DB como control universal.
+- **G-01 / autenticación:** el callback de métodos alternativos ahora conserva y valida el destino interno. La continuidad entre apex y www sigue abierta: la cookie Neon es host-only, Supabase no declara Domain en sus wrappers y no hay redirect canónico en `next.config.js`/`vercel.json`. Requiere definir política de host/cookie y prueba real en navegador/despliegue.
+
+**NOT_OBSERVED / BLOCKED_EXTERNAL:** sesión real en navegador, refresh/expiry/logout entre apex y www, configuración efectiva de Vercel y allowlists del proveedor de identidad, persistencia/RLS de producción, pruebas negativas de asignación de privilegios en DB y restauración/RETURN externo. No se afirma que CI haya observado esos comportamientos.

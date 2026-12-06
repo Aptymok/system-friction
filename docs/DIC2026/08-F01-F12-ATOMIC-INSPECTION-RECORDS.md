@@ -308,3 +308,74 @@ Para el commit inspeccionado se recuperaron los estados de workflow y el job/log
 
 **Interpretación limitada:** hay un fallo CI reproducible en el registro del run. No se concluye todavía si el test es obsoleto o si el código incumple el contrato; requiere inspeccionar la página y el propósito de la aserción. No se modifica ese test ni el flujo de autenticación dentro de esta actualización documental.
 
+
+
+## 7. Addendum de callers, autoridad y autenticación — corte 2026-12-06
+
+Este addendum amplía las fichas originales F-07, F-08 y F-09 sin sobrescribir su historia. El código vigente al cierre de inspección es el commit `068cd3f9b92c26a99377b296339d875d7809b368`.
+
+### G-01 — autenticación y continuidad transversal
+
+**OBSERVED — proxy:** `src/proxy.ts` blob `cbe27d3c470c6586099d72dccd1e22510389e065`. El matcher ejecuta el proxy para rutas no estáticas (línea 304). El control central de sesión aplica sólo a prefijos `/root` y `/studio` (líneas 207–208); `/api/world-vector` retorna antes de ese gate (línea 205). `/field`, `/method-lab`, otras APIs, auth/login y rutas públicas no pasan por ese gate central. Algunas tienen guardas de página/handler propias; esto no equivale a una cobertura central exhaustiva. Method Lab page, por ejemplo, exige `canObserveRoot` en líneas 43–49 del blob `273716872f774564db2893bac808d892a85b54d8`.
+
+**OBSERVED — cookies:** `src/runtime/supabase/server.ts` blob `048422411e95c0afc7fc347cff0deb15c3c9da76`. La cookie propia Neon define `HttpOnly=true`, `Secure=(NODE_ENV === production)`, `SameSite=lax`, `Path=/`, siete días de vida; omite `Domain` (líneas 64–75). La eliminación usa los mismos atributos y Max-Age 0 (líneas 78–87). Por tanto, la cookie es host-only. Los wrappers Supabase no configuran `cookieOptions` de dominio; los atributos restantes se delegan a @supabase/ssr. No se atribuyen valores concretos de sus defaults sin inspección de runtime/dependencia.
+
+**OBSERVED — host/redirect:** `server.ts` declara como orígenes Neon confiables apex y www, pero `appOrigin()` usa `NEXT_PUBLIC_APP_URL` validado y, como fallback, apex. `registerAction` usa como fallback www. `next.config.js` blob `72a9c1005287a762b868c768bb2c829f27b10960` y `vercel.json` blob `b7e31e1fe45f96f1af882803b99db738200ef38f` no definen redirect canónico entre ambos hosts. La ausencia de Domain implica que una cookie creada en uno no se envía automáticamente al otro.
+
+**REPARADO — next de callbacks:** commit `34beb007dfffa6668ccc2be375bd8a5cfc36ed8d`. `LoginSurface` pasa el destino a `AlternativeSignIn`; los callbacks social/OTP lo codifican; el callback valida que sea same-origin y lo conserva tras intercambio/activación. SFI Verify run `47718147866` terminó SUCCESS.
+
+**NOT_OBSERVED / BLOCKED_EXTERNAL:** refresh, expiración, logout y navegación entre apex/www en navegador real; redirect URI allowlists y configuración efectiva del proveedor de identidad; configuración de dominios del deployment. No se modificó Domain ni se impuso canonical host porque ello requiere elegir entre ampliar la confianza a todos los subdominios o fijar host único y coordinar callback/PKCE.
+
+### F-07 — autoridad soberana y administración institucional
+
+**OBSERVED:** `institutionalAccountAdministration.ts` blob `752f96969beaee30e4def4de171e6208795ac811` llama `requireFounder()` en las tres acciones de cambio/suspensión/eliminación (líneas 88, 132, 164), protege la cuenta fundadora (línea 28) y fuerza `root/full_access/executor/root_execution/governance_write/sovereign_actions/canonical_promotion` a false en `restrictedModules` (líneas 53–75). La resolución soberana está en `founderAuthority.ts` blob `72f772bb77840cf0c0202e31e21ec489b5866dd1`, líneas 78–108: identidad canónica/configurada o perfil explícito role root/system + full_access true, fuera de miembros registrados.
+
+**DEFECTO OBSERVADO Y REPARADO:** la versión anterior de `src/app/api/subscription/route.ts` (blob `934ea3ea335957bdef074297bd3abba58e064ace`, commit `8eeb091`) autorizaba POST por `profile.role === 'root'` sin exigir autoridad soberana y aceptaba `module_access` libre. Eso permitía a un root heredado intentar autopromoverse estableciendo `full_access=true`. Se corrigió en commit `567964f4cabfbb143788f12a4d19e25448918172`; luego se endureció y verificó la escritura en `9608fbe3a624510b2483df269f27b40e94a71702`; el estado final `068cd3f` usa `requireFounder()`, escribe mediante cliente de servicio sólo después del gate, comprueba error/filas afectadas y rechaza flags institucionales/soberanos. Blob final: `cce65ef47eaa87e32ddd5b3131b66cccf7eb7aa3`. QA estático incorporado a SFI Verify y ejecutado SUCCESS en runs `47717794515`, `47718561637` y `47718891961`.
+
+**Límite:** no se probó RLS/triggers ni se ejecutó intento adversarial contra DB productiva; F-07 queda mitigado en código, no cerrado empíricamente.
+
+### F-09 — Method Lab y promoción
+
+**OBSERVED:** `contracts.ts` blob `18a04ab04eac902901f879fc83a3d20ae923493b`, líneas 28–56, fija `SIMULATED` y `promotionAllowed:false`; el validador rechaza clase distinta y autopromoción. `simulationRun.ts` blob `4e3a093d3bd02ac885c41821a6cf0d9e6fb666f4`, línea 124, y `mihmFoundationDiagnosticRun.ts` blob `c5671ab117f91ccc4489722b55c1dad0b96dbe22`, línea 43, pasan por ese validador.
+
+El Method Lab UI usa contrato separado: `experimentContract.ts` blob `6bbd9012b44524e2df03059b865a7d83b726d992`, líneas 188–218; `persistMethodLabExperimentRun` vuelve a validar antes de insertar en `experimentPersistence.ts` blob `d61624e161f39dcec743b0923275ef689ed65168`, líneas 382–425. `uiExecution.ts` blob `7e5ca7907acc8b40136f2cc7b20ba3af38650f39` es su caller.
+
+El Personal Lab (`cognitiveWorkspace.ts` blob `438449b5fbeb8630b007800d14dfaa9a84607a62`) produce registros privados SIMULATED con `promotionAllowed:false`; no es el envelope institucional y no se encontró ruta de promoción canónica asociada. Las rutas `root/method-lab/research` y `external/v1/lab` proponen promoción de paquetes editoriales de investigación; no convierten runs SIMULATED en OBSERVED/canon. El flujo general de gobernanza requiere actor ROOT, propuesta aceptada y RETURN registrado.
+
+**Dictamen:** NO_BYPASS_FOUND_IN_INSPECTED_CALLERS. No se afirma garantía universal a nivel DB: no se inspeccionaron exhaustivamente triggers, policies ni escrituras externas al código revisado.
+
+### Recibos CI
+
+| Commit | Run | Job principal | Job Studio | QA focal | Typecheck | Build | Resultado |
+|---|---:|---:|---:|---|---|---|---|
+| `8eeb091` | `47716736436` | `146294659543` | `146294659279` | MIHM readback SUCCESS | SUCCESS | SUCCESS | SUCCESS |
+| `567964f` | `47717794515` | `146298076665` | `146298076323` | founder-only subscription SUCCESS | SUCCESS | SUCCESS | SUCCESS |
+| `34beb00` | `47718147866` | `146299216898` | `146299216658` | callback destination SUCCESS | SUCCESS | SUCCESS | SUCCESS |
+| `9608fbe` | `47718561637` | `146300541463` | `146300541231` | subscription write SUCCESS | SUCCESS | SUCCESS | SUCCESS |
+| `068cd3f` | `47718891961` | `146301595658` | `146301595311` | subscription sovereign flags SUCCESS | SUCCESS | SUCCESS | SUCCESS |
+
+Los runs de CI verifican código y build en GitHub Actions. No prueban sesiones reales, despliegue, RLS productiva, persistencia de producción ni RETURN externo.
+
+
+## Actualización de ejecución — 2026-12-06
+
+**Corte de código:** `068cd3f9b92c26a99377b296339d875d7809b368` (rama `main`). Esta actualización complementa la inspección documental original; no reescribe su corte histórico.
+
+| Tramo | Commit de código | SFI Verify run | Job principal | Job Studio | QA focal | Typecheck | Build | Resultado |
+|---|---|---:|---:|---:|---|---|---|---|
+| Nivel 6 MIHM readback | `8eeb091353043d148652b24e6ae1994d6800ef51` | `47716736436` | `146294659543` | `146294659279` | SUCCESS, paso 13 | SUCCESS | SUCCESS | SUCCESS |
+| Gate de autoridad de suscripción | `567964f4cabfbb143788f12a4d19e25448918172` | `47717794515` | `146298076665` | `146298076323` | SUCCESS, paso 12 | SUCCESS | SUCCESS | SUCCESS |
+| Continuidad del destino en callbacks | `34beb007dfffa6668ccc2be375bd8a5cfc36ed8d` | `47718147866` | `146299216898` | `146299216658` | SUCCESS, paso 12 | SUCCESS | SUCCESS | SUCCESS |
+| Escritura de suscripción verificada | `9608fbe3a624510b2483df269f27b40e94a71702` | `47718561637` | `146300541463` | `146300541231` | SUCCESS, paso 12 | SUCCESS | SUCCESS | SUCCESS |
+| Bloqueo de flags soberanos en suscripción | `068cd3f9b92c26a99377b296339d875d7809b368` | `47718891961` | `146301595658` | `146301595311` | SUCCESS, paso 12 | SUCCESS | SUCCESS | SUCCESS |
+
+Todos los runs anteriores terminaron con conclusión `success`. El paso de diagnóstico de typecheck quedó `skipped` porque typecheck no falló; no se contabiliza como fallo.
+
+### Estado al corte
+
+- **Nivel 6 del incidente MIHM:** cerrado para el alcance CI del commit indicado.
+- **F-07 / autoridad:** el gate basado sólo en `role === 'root'` de la ruta de suscripción fue sustituido por `requireFounder()`. La escritura usa cliente de servicio sólo después de verificar autoridad y confirma error/ausencia de perfil. Los flags soberanos/institucionales no pueden asignarse desde esa ruta. Estado: mitigado en código y verificado por QA/typecheck/build; no equivale a prueba adversarial de RLS/DB en producción.
+- **F-09 / Method Lab:** no se encontró un caller institucional que promueva directamente un run `SIMULATED`. Los dos runners institucionales usan `assertMethodLabRunEnvelope`; el flujo UI usa `assertMethodLabExperimentRun` antes de persistir. El Personal Lab es un flujo privado separado y mantiene `promotionAllowed: false`. No se inspeccionaron triggers/policies DB como control universal.
+- **G-01 / autenticación:** el callback de métodos alternativos ahora conserva y valida el destino interno. La continuidad entre apex y www sigue abierta: la cookie Neon es host-only, Supabase no declara Domain en sus wrappers y no hay redirect canónico en `next.config.js`/`vercel.json`. Requiere definir política de host/cookie y prueba real en navegador/despliegue.
+
+**NOT_OBSERVED / BLOCKED_EXTERNAL:** sesión real en navegador, refresh/expiry/logout entre apex y www, configuración efectiva de Vercel y allowlists del proveedor de identidad, persistencia/RLS de producción, pruebas negativas de asignación de privilegios en DB y restauración/RETURN externo. No se afirma que CI haya observado esos comportamientos.

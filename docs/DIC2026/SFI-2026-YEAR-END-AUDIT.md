@@ -122,3 +122,55 @@ El informe queda como línea base documental corregida, con preguntas abiertas y
 8. El número de intentos se refiere a las recuperaciones documentadas en GitHub para esta inspección. No se realizaron búsquedas recursivas de todos los callers, checkout local, ejecución de tests, pruebas browser/API, consultas de base de datos ni pruebas de producción. Se indican en las fichas como métodos no intentados y con su motivo.
 9. Los hashes de blob identifican el contenido inspeccionado; el commit completo fija el estado de main usado como corte. El informe y los cambios documentales añadidos después no forman parte del commit auditado.
 10. La evidencia de CI se limita a los runs y logs expresamente identificados en la sección 4.
+
+
+## 9. Addendum de ejecución y auditoría de callers — 2026-12-06
+
+**Corte actualizado de código:** `068cd3f9b92c26a99377b296339d875d7809b368` en `main`. Este addendum complementa el informe original inspeccionado en `5e25da82b959fa3142447a32b2f2e7490945f884`; no reemplaza sus hallazgos históricos.
+
+### Resultados nuevos
+
+1. **Nivel 6 MIHM:** la aserción QA obsoleta fue reemplazada por comprobaciones de cálculo de autoridad y lectura MIHM condicional. El commit `8eeb091353043d148652b24e6ae1994d6800ef51` pasó SFI Verify run `47716736436`, jobs `146294659543` y `146294659279`; QA, typecheck y build SUCCESS.
+2. **G-01:** el proxy central exige sesión para `/root` y `/studio`; otras superficies dependen de guards propios. La cookie Neon es host-only; los wrappers Supabase no fijan Domain. No existe redirect canónico entre apex y www en los archivos de configuración inspeccionados. Se corrigió la pérdida de `next` en callbacks sociales/OTP/passkey en commit `34beb007dfffa6668ccc2be375bd8a5cfc36ed8d`; run `47718147866` SUCCESS. La continuidad apex/www sigue NOT_OBSERVED y requiere browser/deployment test.
+3. **F-07:** se encontró un bypass en la antigua ruta `/api/subscription`: POST exigía sólo role=root y aceptaba module_access libre. El perfil root heredado podía intentar asignarse full_access. La ruta ahora exige `requireFounder()`, comprueba la escritura de servicio y rechaza flags soberanos/institucionales. Commits `567964f4`, `9608fbe3` y `068cd3f9`; runs `47717794515`, `47718561637` y `47718891961` SUCCESS. Estado: mitigado en código, no cerrado empíricamente.
+4. **F-09:** no se encontró caller institucional que promueva un run SIMULATED sin validador contractual. Los runners institucionales usan `assertMethodLabRunEnvelope`; Method Lab UI usa `assertMethodLabExperimentRun` antes de persistir. Personal Lab es un flujo privado separado con `promotionAllowed:false`. No se declara garantía DB universal.
+
+### Recibos de CI
+
+| Commit | Run | Job principal | Job Studio | QA focal | Typecheck | Build | Resultado |
+|---|---:|---:|---:|---|---|---|---|
+| `8eeb091` | `47716736436` | `146294659543` | `146294659279` | SUCCESS | SUCCESS | SUCCESS | SUCCESS |
+| `567964f` | `47717794515` | `146298076665` | `146298076323` | SUCCESS | SUCCESS | SUCCESS | SUCCESS |
+| `34beb00` | `47718147866` | `146299216898` | `146299216658` | SUCCESS | SUCCESS | SUCCESS | SUCCESS |
+| `9608fbe` | `47718561637` | `146300541463` | `146300541231` | SUCCESS | SUCCESS | SUCCESS | SUCCESS |
+| `068cd3f` | `47718891961` | `146301595658` | `146301595311` | SUCCESS | SUCCESS | SUCCESS | SUCCESS |
+
+### Límites pendientes
+
+- **BLOCKED_EXTERNAL:** prueba en navegador de login, refresh, expiry, logout y cambio de host apex/www; requiere deployment y allowlists reales de identidad.
+- **NOT_OBSERVED:** RLS/triggers/policies de DB ante intentos de autopromoción y escrituras alternativas; persistencia de producción; runtime de Method Lab; retorno externo.
+- No se asigna puntuación de madurez ni se declara autonomía. CI verde es evidencia de verificación de código para los commits y checks citados, no de operación productiva.
+
+
+## Actualización de ejecución — 2026-12-06
+
+**Corte de código:** `068cd3f9b92c26a99377b296339d875d7809b368` (rama `main`). Esta actualización complementa la inspección documental original; no reescribe su corte histórico.
+
+| Tramo | Commit de código | SFI Verify run | Job principal | Job Studio | QA focal | Typecheck | Build | Resultado |
+|---|---|---:|---:|---:|---|---|---|---|
+| Nivel 6 MIHM readback | `8eeb091353043d148652b24e6ae1994d6800ef51` | `47716736436` | `146294659543` | `146294659279` | SUCCESS, paso 13 | SUCCESS | SUCCESS | SUCCESS |
+| Gate de autoridad de suscripción | `567964f4cabfbb143788f12a4d19e25448918172` | `47717794515` | `146298076665` | `146298076323` | SUCCESS, paso 12 | SUCCESS | SUCCESS | SUCCESS |
+| Continuidad del destino en callbacks | `34beb007dfffa6668ccc2be375bd8a5cfc36ed8d` | `47718147866` | `146299216898` | `146299216658` | SUCCESS, paso 12 | SUCCESS | SUCCESS | SUCCESS |
+| Escritura de suscripción verificada | `9608fbe3a624510b2483df269f27b40e94a71702` | `47718561637` | `146300541463` | `146300541231` | SUCCESS, paso 12 | SUCCESS | SUCCESS | SUCCESS |
+| Bloqueo de flags soberanos en suscripción | `068cd3f9b92c26a99377b296339d875d7809b368` | `47718891961` | `146301595658` | `146301595311` | SUCCESS, paso 12 | SUCCESS | SUCCESS | SUCCESS |
+
+Todos los runs anteriores terminaron con conclusión `success`. El paso de diagnóstico de typecheck quedó `skipped` porque typecheck no falló; no se contabiliza como fallo.
+
+### Estado al corte
+
+- **Nivel 6 del incidente MIHM:** cerrado para el alcance CI del commit indicado.
+- **F-07 / autoridad:** el gate basado sólo en `role === 'root'` de la ruta de suscripción fue sustituido por `requireFounder()`. La escritura usa cliente de servicio sólo después de verificar autoridad y confirma error/ausencia de perfil. Los flags soberanos/institucionales no pueden asignarse desde esa ruta. Estado: mitigado en código y verificado por QA/typecheck/build; no equivale a prueba adversarial de RLS/DB en producción.
+- **F-09 / Method Lab:** no se encontró un caller institucional que promueva directamente un run `SIMULATED`. Los dos runners institucionales usan `assertMethodLabRunEnvelope`; el flujo UI usa `assertMethodLabExperimentRun` antes de persistir. El Personal Lab es un flujo privado separado y mantiene `promotionAllowed: false`. No se inspeccionaron triggers/policies DB como control universal.
+- **G-01 / autenticación:** el callback de métodos alternativos ahora conserva y valida el destino interno. La continuidad entre apex y www sigue abierta: la cookie Neon es host-only, Supabase no declara Domain en sus wrappers y no hay redirect canónico en `next.config.js`/`vercel.json`. Requiere definir política de host/cookie y prueba real en navegador/despliegue.
+
+**NOT_OBSERVED / BLOCKED_EXTERNAL:** sesión real en navegador, refresh/expiry/logout entre apex y www, configuración efectiva de Vercel y allowlists del proveedor de identidad, persistencia/RLS de producción, pruebas negativas de asignación de privilegios en DB y restauración/RETURN externo. No se afirma que CI haya observado esos comportamientos.
