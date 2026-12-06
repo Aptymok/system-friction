@@ -1286,6 +1286,6 @@ export async function POST(req: Request) {
   return NextResponse.json({
     ok: false,
     error: 'unsupported_root_operation',
-    allowed: ['capabilities','capability_map','pending','sfi_state','proposals_record_observed_outcome','predictions_list','predictions_create_p4','reports','reports_run_restricted','accounts_list','account_invite','account_recover','data_plane_status','data_plane_emergency','data_plane_copy_verified'],
+    allowed: ['capabilities','capability_map','pending','sfi_state','proposals_record_observed_outcome','predictions_list','predictions_verify_p4','predictions_create_p4','reports','reports_run_restricted','accounts_list','account_invite','account_recover','data_plane_status','data_plane_emergency','data_plane_copy_verified'],
   }, { status: 400 });
 }
