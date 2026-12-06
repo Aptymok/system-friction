@@ -10,7 +10,8 @@ import type { SfiPredictionEntry, SfiPredictionVerification } from '../sfi/predi
 
 export const MIHM_P4_CONTRACT='SFI-MIHM-FOUNDATION-P4-FORECAST-CONTRAST-0.1' as const;
 const HASH=/^[a-f0-9]{64}$/i;
-const ISO=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
+// Supabase/Postgres emits UTC timestamps as +00:00; accept that exact UTC form as well as Z.
+const ISO=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|\+00:00)$/;
 const stamp=(x:unknown)=>typeof x==='string'&&ISO.test(x)&&
   Number.isFinite(Date.parse(x))&&new Date(Date.parse(x)).toISOString().slice(0,19)===x.slice(0,19)
     ?Date.parse(x):null;

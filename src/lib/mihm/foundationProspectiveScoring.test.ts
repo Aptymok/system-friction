@@ -165,3 +165,15 @@ test('P4 ROOT issue boundary rejects past, stale, nonnumeric, unequal-source and
  assert.equal(validateMihmP4IssuePacket('not json',issued).ok,false);
  assert.equal(validateMihmP4IssuePacket('{}',issued).ok,false);
 });
+
+test('P4 accepts the UTC offset representation emitted by Postgres without weakening T0 ordering',()=>{
+ const dbIssued='2026-10-30T12:00:00.63+00:00';
+ const result=score(prediction(packet(),{prediction_registered_at:dbIssued}),[]);
+ assert.equal(result.status,'NO_PROSPECTIVE_PAIRS');
+ assert.equal(result.pending,1);
+ assert.equal(result.blocked,0);
+ assert.equal(result.evidence[0].status,'PENDING_OUTCOME');
+ assert.deepEqual(result.evidence[0].blockers,['NO_VERIFICATION_RECEIPT']);
+ assert.equal(validateMihmP4IssuePacket(JSON.stringify(packet()),dbIssued).ok,true);
+ assert.equal(validateMihmP4IssuePacket(JSON.stringify(packet()),'2026-10-30T07:00:00.63-05:00').ok,false);
+});
