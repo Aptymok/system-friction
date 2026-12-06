@@ -319,7 +319,7 @@ async function validateReturnEvidenceRefs(input: {
     .select('event_id,event_name,epistemic_class,payload,logbook_id')
     .in('event_id', refs);
   if (result.error) {
-    return { ok: false as const, verified: [] as string[], rejected: refs, warning: result.error.message };
+    return { ok: false as const, verified: [] as string[], rejected: declaredRefs, warning: result.error.message };
   }
 
   const expectedLogbooks = new Set([
@@ -342,7 +342,7 @@ async function validateReturnEvidenceRefs(input: {
       || Boolean(logbookId && expectedLogbooks.has(logbookId))
       || Boolean(eventId && trustedLinkedRefs.has(eventId));
     const evidenceClass = RETURN_EVIDENCE_CLASSES.has(text(event.epistemic_class) ?? '');
-    const evidenceBearing = Boolean(eventName) && evidenceClass && !NON_EVIDENCE_EVENT_NAMES.has(eventName!) && hasReturnEvidenceMaterial(eventName, eventPayload);
+    const evidenceBearing = Boolean(eventName) && evidenceClass && !NON_EVIDENCE_EVENT_NAMES.has(eventName!) && hasReturnEvidenceMaterial(eventName, payload);
     if (eventId && sameTenant && sameCycle && evidenceBearing) verified.push(eventId);
   }
   const verifiedSet = new Set(verified);
