@@ -98,4 +98,25 @@ A formal theory claim requires a demonstrated causal/mechanistic account or clea
 - **G4 — Freeze:** decide one primary endpoint, margin, horizons, inclusion rules and protocol registration before held-out data.
 - **G5 — Contrast:** run blinded holdout and publish results including negative/null outcomes. No implication of external replication.
 
-**Present gate:** G1 + G2 OPEN. **Empirical performance:** NOT_OBSERVED. **Canonical change:** NONE. **Prospective RETURN:** NONE.
+**Present gate (2026-12-06):** G1 diagnostic execution and receipt recovery REPEATED; the controlled null-versus-zero equivalence remains OBSERVED in the reduced kernel, while the research-only abstention gate correctly abstains on missing, synthetic-zero and empty fixtures. G2 DATASET FEASIBILITY remains OPEN. **Empirical performance:** NOT_OBSERVED. **Canonical change:** NONE. **Prospective RETURN:** NONE.
+
+
+## 10. Runtime execution record — 2026-12-06
+
+A new native Method Lab execution was completed through the authenticated SFI gateway and reread from the persisted Method Lab state/report.
+
+- **Analysis receipt:** `33faa934-b98d-48a0-88f7-2927ad3a3512`
+- **Lab run:** `4e003045-e9e0-42d2-979c-c69d28cb05a7`
+- **Operational trace event:** `c699e794-fa12-4a3b-9367-d7b3d7237b62`
+- **Trace sequence:** `7959`
+- **Protocol:** `mihm_foundation_diagnostic`, version `2026-10-28.mihm-g1.v2`
+- **Code commit recorded by runtime:** `a5e934fd1fd52ac17531c983858cff1e0596e3f4`
+- **Persisted evidence anchor:** `d4e72c0d-bf11-4439-afa1-a0fc2d695c4a`, resolved from `sfi_evidence_ledger:operational_state`. This anchor is institutional context/provenance, not a source of the synthetic node values.
+- **Result hash:** `70089efdba70e28a854ec421decd690f1c4a8b38d0e9bb9542fb22308ff775c4`
+- **Dataset hash:** `58134f3330d046e595f290aaaa76cf05faca28ec32b7eea0c10bce71ed507393`
+- **Epistemic class / validation level:** `SIMULATED / SIMULATION`
+- **Decision:** `ABSTAIN_FROM_EMPIRICAL_HOMEOSTASIS_CLAIM`
+
+The 2026-12-06 run reproduces the prior 2026-10-28 core fixture outputs: null and explicit zero remain numerically indistinguishable; the high-value control changes the reduced output; and the empty-node fixture still produces a numeric reduced continuity value. The newer run additionally records the research-only candidate gate abstaining for missing inputs, synthetic zero and empty inputs. This gate does not change deployed kernel callers.
+
+**Disposition:** the requested G1 repeatability/persistence check is CLOSED for this diagnostic version. The underlying null-versus-zero behavior is a documented limitation, not an empirical measurement and not a canonical Phi result. No real-world homeostasis, intervention, external RETURN, causal identification or predictive performance was measured. G2 and all empirical validation gates remain OPEN.
