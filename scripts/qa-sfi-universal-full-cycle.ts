@@ -43,7 +43,16 @@ async function main() {
     systemType: 'SFI internal software and institutional runtime',
     context: { sourceBoundary: 'SFI_INTERNAL_FIRST_PARTY' },
   });
-  assert.equal(executionAudit.caseClass, 'DESCRIPTIVE', 'past/current execution language must not manufacture intervention intent');
+  assert.equal(executionAudit.caseClass, 'DESCRIPTIVE', 'past/current execution and persistence language must not manufacture intervention or longitudinal intent');
+
+  const longitudinal = resolveUniversalCaseIntake({
+    signal: { kind: 'json', name: 'operational-series.json' },
+    question: '¿Cómo evoluciona el sistema a lo largo del tiempo?',
+    objective: 'Seguimiento longitudinal de la trayectoria durante 30 días.',
+    declaredFunction: 'serie temporal de observaciones',
+    systemType: 'operational system',
+  });
+  assert.equal(longitudinal.caseClass, 'LONGITUDINAL', 'explicit longitudinal observation must remain classified as longitudinal');
   assert.equal(decision.blockingQuestions.length, 0, 'observation must not be blocked by context SFI can infer after inspecting the object');
   assert(decision.questions.some((item) => item.key === 'SYSTEM_BOUNDARY' && item.blocking === false));
   assert(decision.questions.some((item) => item.key === 'OUTCOME_CRITERIA' && item.blocking === false));
