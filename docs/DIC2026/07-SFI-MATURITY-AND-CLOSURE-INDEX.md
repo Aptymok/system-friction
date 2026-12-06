@@ -68,8 +68,8 @@ Condición adicional para autonomía controlada: todas las dimensiones críticas
 | A. Identidad y autoridad | — | pruebas transversales no anexadas | NOT_SCORABLE |
 | B. Seguridad y resiliencia | — | evaluación técnica no ejecutada | NOT_SCORABLE |
 | C. Conocimiento institucional | — | corpus no auditado | NOT_SCORABLE |
-| D. Evidencia y epistemología | — | contratos localizados; cobertura incompleta | NOT_SCORABLE |
-| E. Integración | — | algunos registros; mapa completo pendiente | NOT_SCORABLE |
+| D. Evidencia y epistemología | — | No se anexó evaluación por criterio, consumidor y ejecución | NOT_SCORABLE |
+| E. Integración | — | No se anexó un mapa de relaciones verificado de extremo a extremo | NOT_SCORABLE |
 | F. Autonomía | — | ejercicios no ejecutados | NOT_SCORABLE |
 | G. RETURN | — | prueba transversal no anexada | NOT_SCORABLE |
 | H. Gobernanza | — | No se anexaron pruebas de gobernanza ejercitada en este corte | NOT_SCORABLE |
