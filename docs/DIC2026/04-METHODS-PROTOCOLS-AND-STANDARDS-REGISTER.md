@@ -102,3 +102,27 @@ Adoptar sólo si:
 | run_id | method_id/version | component | input refs | cutoff | output class | independent check | RETURN | authority | status |
 |---|---|---|---|---|---|---|---|---|---|
 | | | | | | | | | | NOT_OBSERVED |
+
+
+## 8. Procedencia y estados atómicos de métodos
+
+La presencia de un método en este documento no significa que SFI lo haya adoptado, implementado, ejecutado o validado. Las listas de estándares, métodos y mecanismos son elementos para rastrear y comprobar; el estado de cada uno debe demostrarse por separado.
+
+Para cada método o estándar registrar afirmaciones separadas:
+- la fuente publica/define el método;
+- SFI lo declara como referencia;
+- existe una adopción institucional aprobada;
+- existe implementación en código/configuración;
+- existe caller/consumidor identificado;
+- existe ejecución con inputs y versión determinados;
+- existe resultado reproducible;
+- existe contraste independiente;
+- existe autoridad para promover resultados a conocimiento canónico.
+
+Cada afirmación debe incluir estado epistemológico atómico y procedencia. Para fuentes externas: organismo, título, edición, cláusula, URL/DOI, fecha de publicación/entrada en vigor y fecha de consulta. Para implementación: ruta, commit, símbolo, caller y pruebas. Para ejecución: run id, inputs, entorno, versión, salida y RETURN.
+
+Los mecanismos enumerados en la sección 4 son localizadores de búsqueda heredados. No se declaran como métodos integrados hasta verificar su definición, owner, caller, implementación, persistencia, autoridad, ejecución y retorno. Si un nombre no se encuentra en el alcance documentado, registrar el procedimiento de búsqueda; no inferir que nunca existió.
+
+### Estados de ciclo de vida, separados de epistemología
+
+PROPOSED, REFERENCED, ADOPTED, IMPLEMENTED, EXERCISED, VALIDATED y RETIRED describen ciclo de vida. No son estados epistemológicos. Una fila puede, por ejemplo, tener lifecycle REFERENCED y una afirmación OBSERVED de que la referencia aparece en un documento; eso no prueba adopción.
