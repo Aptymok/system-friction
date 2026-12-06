@@ -45,11 +45,23 @@ export async function POST(req: NextRequest) {
   }
   const { user } = founder;
   const { userId, tier, modules } = await req.json();
+  if (!modules || typeof modules !== 'object' || Array.isArray(modules)) {
+    return NextResponse.json({ error: 'subscription_modules_object_required' }, { status: 400 });
+  }
+  const requestedModules = modules as Record<string, unknown>;
+  const forbiddenAuthorityFlags = [
+    'institutional_account', 'institutional_appointment', 'root', 'root_observe',
+    'full_access', 'executor', 'root_execution', 'governance_write',
+    'sovereign_actions', 'canonical_promotion',
+  ] as const;
+  if (forbiddenAuthorityFlags.some((key) => requestedModules[key] === true)) {
+    return NextResponse.json({ error: 'sovereign_authority_requires_governed_access_flow' }, { status: 403 });
+  }
   const targetId = typeof userId === 'string' && userId.trim() ? userId.trim() : user.id;
   const service = createServiceSupabaseClient();
   const updated = await service
     .from('profiles')
-    .update({ subscription_tier: tier, module_access: modules })
+    .update({ subscription_tier: tier, module_access: requestedModules })
     .eq('user_id', targetId)
     .select('user_id')
     .maybeSingle();

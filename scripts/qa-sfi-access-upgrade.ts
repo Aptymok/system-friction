@@ -58,6 +58,8 @@ assert(!subscriptionPost.includes("profile?.role !== 'root'"));
 assert(subscriptionPost.includes('createServiceSupabaseClient()'));
 assert(subscriptionPost.includes('if (updated.error)'));
 assert(subscriptionPost.includes('if (!updated.data)'));
+assert(subscriptionPost.includes('forbiddenAuthorityFlags'));
+assert(subscriptionPost.includes('sovereign_authority_requires_governed_access_flow'));
 assert(!alternative.includes('service_role'));
 assert(!callback.includes('service_role'));
 console.log('SFI ACCESS upgrade static contract: OK. Requires build and customer-safe E2E tests.');
