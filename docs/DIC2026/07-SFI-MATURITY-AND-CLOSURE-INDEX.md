@@ -20,7 +20,7 @@
 
 | Score | Nivel | Requisito |
 |---:|---|---|
-| 0 | No identificado | No hay objeto o evidencia suficiente |
+| 0 | Sin evidencia admisible | No se obtuvo evidencia para el criterio dentro del alcance y fecha declarados; no prueba inexistencia |
 | 1 | Declarado | Sólo intención/documentación |
 | 2 | Diseñado | Contrato, owner y criterios definidos |
 | 3 | Implementado | Código/configuración presente |
@@ -72,12 +72,31 @@ Condición adicional para autonomía controlada: todas las dimensiones críticas
 | E. Integración | — | algunos registros; mapa completo pendiente | NOT_SCORABLE |
 | F. Autonomía | — | ejercicios no ejecutados | NOT_SCORABLE |
 | G. RETURN | — | prueba transversal no anexada | NOT_SCORABLE |
-| H. Gobernanza | — | código parcial; ejercicio no observado | NOT_SCORABLE |
+| H. Gobernanza | — | No se anexaron pruebas de gobernanza ejercitada en este corte | NOT_SCORABLE |
 | I. Continuidad | — | restore/portability no probados | NOT_SCORABLE |
-| J. Transparencia | — | README y registros parciales | NOT_SCORABLE |
+| J. Transparencia | — | La documentación localizada no basta para puntuar transparencia operativa | NOT_SCORABLE |
 
 **Resultado:** no hay índice global honesto calculable con la evidencia actual.
 
 ## 7. Criterio de cierre anual
 
 La auditoría anual puede cerrar con brechas abiertas si están explícitamente identificadas, priorizadas, aceptadas por autoridad, con owner, tratamiento, fecha y riesgo residual. No puede cerrar declarando autonomía o conformidad si faltan pruebas críticas.
+
+
+## 8. Procedencia de puntuaciones y separación de estados
+
+La escala 0–5 es una escala de madurez de capacidad, no una escala epistemológica. Debe aplicarse a una dimensión sólo después de descomponerla en criterios observables y asociar evidencia a cada criterio.
+
+Aclaraciones obligatorias:
+- Score 0 no significa que el objeto no exista; significa que no se obtuvo evidencia admisible para el criterio dentro del alcance y fecha registrados.
+- Score 1 requiere evidencia de que el requisito está declarado, no sólo ausencia de implementación localizada.
+- Score 2 requiere diseño verificable, owner/autoridad, límites y criterio de aceptación.
+- Score 3 requiere implementación localizada con procedencia y relación con su caller.
+- Score 4 requiere pruebas ejecutadas y resultados reproducibles para el alcance declarado.
+- Score 5 requiere operación sostenida, monitoreo, manejo de fallos y evaluación independiente en más de una ventana temporal.
+
+Cada score debe incluir: dimensión, criterio, peso, evidence_refs, afirmaciones atómicas, estado epistemológico de cada afirmación, alcance, fecha de corte, limitaciones, evaluador y justificación. Si un criterio crítico no puede evaluarse, usar NOT_SCORABLE; no convertir desconocimiento en cero.
+
+Los umbrales de la sección 5 son propuestas de interpretación y deben permanecer identificados como criterios propuestos hasta que exista aprobación institucional y validación de que predicen capacidades reales. Un índice agregado no puede compensar un veto de seguridad o autoridad.
+
+La hoja de puntuación del corte es una declaración de no puntuabilidad con el alcance documental actual; no afirma que las capacidades no existan. Reemplazar expresiones como «código parcial» por la lista exacta de artefactos observados y las afirmaciones que siguen sin observarse.
