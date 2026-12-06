@@ -36,7 +36,7 @@ function inferCaseClass(input: Row): SfiCaseClass {
   const interventionIntent = /\b(?:intervention|intervene|intervening|intervenir|intervenci[oó]n|intervenciones|cambiar|cambia|cambie|change|changes|changing|implement|implementing|implementar|implemente|deploy|deploying|desplegar|despliegue|execute|executing|ejecutar|ejecute|perturb|perturbation|perturbar|modify|modifying|modificar|modifique|alter|altering|alterar|actuar|actuemos|take action|carry out)\b/.test(blob);
   if (interventionIntent) return 'INTERVENTION';
   if (/decidir|decision|elegir|prioriz|recommend|recomendar|seleccionar/.test(blob)) return 'DECISION';
-  if (/longitud|evolu|through time|trayector|seguimiento|monitor|recurr|persist|antes.*después|before.*after/.test(blob)) return 'LONGITUDINAL';
+  if (/\b(?:longitudinal|evoluci[oó]n|evolucionar|through time|over time|time series|trayectoria|trayectorias|seguimiento|monitoring|monitorizar|monitorear|recurrencia|recurrence|antes.{0,40}despu[eé]s|before.{0,40}after)\b/.test(blob)) return 'LONGITUDINAL';
   if (/hipótesis|hipotesis|hypothesis|predict|predic|contrastar|causa|causal|explicar|explain/.test(blob)) return 'EMPIRICAL_CONTRAST';
   return 'DESCRIPTIVE';
 }
