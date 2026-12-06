@@ -82,3 +82,28 @@ No declarar autonomía institucional hasta que:
 - la autonomía se sostenga en más de una ejecución y ventana temporal.
 
 El fundador sigue siendo autoridad de misión y soberanía mientras no exista una delegación formal, delimitada, revocable y auditada.
+
+
+## 7. Evidencia atómica para cada capacidad autónoma
+
+La columna «Sin Juan: objetivo» expresa el resultado institucional deseado, no una capacidad existente ni un permiso concedido. Cada fila del catálogo debe tratarse como una hipótesis de capacidad a evaluar.
+
+Para cada capacidad, descomponer y documentar:
+1. definición y operación exacta;
+2. implementación física y procedencia;
+3. caller/runtime y dependencias;
+4. identidad y autoridad delegada;
+5. límites, condiciones de parada y revocación;
+6. entradas y fuentes autorizadas;
+7. resultado, persistencia y RETURN;
+8. manejo de errores y escalamiento;
+9. ejercicio realizado sin intervención del fundador;
+10. repetición, duración y evidencia independiente.
+
+Los escenarios AUT-01 a AUT-12 son pruebas propuestas, no pruebas ejecutadas. Cada ejecución debe registrar setup, commit/deployment, actor/principal, ausencia efectiva del fundador, permiso, pasos, resultado esperado/observado, persistencia, RETURN, fallos y artefactos. No marcar un test como aprobado por tener un escenario escrito.
+
+### Dependencias humanas: clasificación
+
+Distinguir intervención humana por requisito de autoridad, operación cotidiana, mantenimiento de proveedor, incidente, obligación legal y decisión soberana. Una dependencia externa legítima no invalida autonomía operativa; una autoridad que el sistema no posee no debe ser automatizada.
+
+Los estados epistemológicos de cada afirmación de capacidad se registran individualmente. NOT_ESTABLISHED sólo puede describir la conclusión global de autonomía bajo el criterio de salida, no la inexistencia de capacidades particulares.
