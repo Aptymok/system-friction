@@ -79,7 +79,7 @@ async function run() {
     assert.equal(confidenceSchema[0]?.is_nullable, 'YES', 'unassessed confidence column must be nullable');
     assert.equal(confidenceSchema[0]?.column_default, null, 'confidence must not silently default to measured zero');
     const historicalAfter = await sql`select confidence,hash_self from public.epistemic_events where event_id=${historicalId}`;
-    assert.equal(historicalAfter[0]?.confidence, 0.7, 'migration must preserve historical confidence');
+    assert.equal(String(historicalAfter[0]?.confidence), '0.7', 'migration must preserve historical confidence');
     assert.equal(historicalAfter[0]?.hash_self, historicalHash, 'migration must preserve historical event hashes');
     const unassessedInput = make('mem002-unassessed-' + randomUUID(), 'MEM002-UNASSESSED', null);
     await append(unassessedInput);
