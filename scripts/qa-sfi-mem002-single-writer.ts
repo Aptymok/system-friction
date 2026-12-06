@@ -9,6 +9,7 @@ const hardening = load('scripts/sql/epistemic-event-hardening.sql');
 const schema = load('packages/events/src/schema.ts');
 const policyContract = load('src/core/memory/policy/contract.ts');
 const pipeline = load('src/core/memory/institutionalEventPipeline.ts');
+const cognitiveExperience = load('src/core/cognitive-twin/experience.ts');
 for (const path of ['src/lib/governance/governanceRuntime.ts', 'src/lib/governance/thoughtInhibition.ts']) {
   const code = load(path);
   assert.match(code, /appendEpistemicEvent\(/, path);
@@ -35,6 +36,8 @@ assert.match(writer, /confidence: number \| null/);
 assert.match(policyContract, /confidence\?: number \| null/);
 assert.match(pipeline, /confidence_unassessed_requires_explicit_evaluation/);
 assert.match(pipeline, /confidence: effectiveConfidence/);
+assert.match(cognitiveExperience, /confidence,\\s*payload:/, 'Cognitive Twin experience must pass nullable confidence through without a numeric sentinel.');
+assert.doesNotMatch(cognitiveExperience, /confidence\\s*\\?\\?\\s*0/, 'Unassessed Cognitive Twin confidence must never be converted to zero before memory policy.');
 assert.doesNotMatch(store, /input\\.confidence \\?\\? 0/);
 assert.match(hardening, /ALTER COLUMN confidence DROP DEFAULT/);
 assert.match(hardening, /ALTER COLUMN confidence DROP NOT NULL/);
