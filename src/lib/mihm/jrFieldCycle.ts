@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { appendEpistemicEvent } from '@/lib/events/eventStore';
+import { createServiceSupabaseClient } from '@/runtime/supabase/server';
 import { readCanonicalGraphState } from '@/lib/graph/canonicalGraph';
 import { projectCognitiveGraph } from '@/lib/graph/cognitiveGraphAdmission';
 import { deriveCanonicalFieldMethodSignal, resolveCanonicalFieldMethodology } from './rootCaseMethodology';
@@ -29,8 +30,71 @@ function uniqueStrings(values: Array<string | null | undefined>) {
   return [...new Set(values.filter((value): value is string => typeof value === 'string' && Boolean(value.trim())).map((value) => value.trim()))];
 }
 
+async function readJrCooldownState() {
+  try {
+    const db = createServiceSupabaseClient();
+    const latest = await db.from('epistemic_events')
+      .select('event_id,occurred_at')
+      .eq('event_name', 'SFI_JR_FIELD_CYCLE_COMPLETED')
+      .order('occurred_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (latest.error) return { ok: false as const, error: latest.error.message };
+
+    const latestAt = typeof latest.data?.occurred_at === 'string'
+      ? Date.parse(latest.data.occurred_at)
+      : Number.NaN;
+    const cooldownMinutes = SFI_SUPABASE_READ_BUDGET.worldRunCooldownMinutes;
+    const cooldownMs = cooldownMinutes * 60_000;
+    const elapsedMs = Number.isFinite(latestAt) ? Date.now() - latestAt : Number.POSITIVE_INFINITY;
+    const active = Number.isFinite(latestAt) && elapsedMs < cooldownMs;
+
+    return {
+      ok: true as const,
+      active,
+      cooldownMinutes,
+      latestCycle: latest.data ? {
+        eventId: String(latest.data.event_id),
+        occurredAt: String(latest.data.occurred_at),
+      } : null,
+      retryAfterSeconds: active ? Math.max(1, Math.ceil((cooldownMs - elapsedMs) / 1000)) : 0,
+    };
+  } catch (error) {
+    return { ok: false as const, error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
 export async function runJrFieldCycle(input: JrCycleInput) {
   const startedAt = new Date().toISOString();
+  const cooldown = await readJrCooldownState();
+  if (!cooldown.ok) {
+    return {
+      ok: false as const,
+      status: 'COOLDOWN_CHECK_FAILED' as const,
+      contract: SFI_JR_FIELD_CYCLE_CONTRACT,
+      startedAt,
+      completedAt: new Date().toISOString(),
+      writesPerformed: false,
+      error: cooldown.error,
+      boundary: 'JR fails closed when its persisted cooldown receipt cannot be read. No graph read, method dispatch or persistence occurs.',
+    };
+  }
+  if (cooldown.active) {
+    return {
+      ok: true as const,
+      status: 'COOLDOWN_SKIPPED' as const,
+      contract: SFI_JR_FIELD_CYCLE_CONTRACT,
+      startedAt,
+      completedAt: new Date().toISOString(),
+      latestCycle: cooldown.latestCycle,
+      cooldownMinutes: cooldown.cooldownMinutes,
+      retryAfterSeconds: cooldown.retryAfterSeconds,
+      writesPerformed: false,
+      boundary: 'The JR cooldown is enforced at the shared cycle boundary, including World and cron callers. No graph read, method dispatch or persistence occurs.',
+    };
+  }
+
   const canonical = await readCanonicalGraphState('sfi', { allowContinuity: true });
   const graph = projectCognitiveGraph(canonical);
   const maxMethodRuns = Math.max(0, Math.min(SFI_SUPABASE_READ_BUDGET.jrMethodRuns, input.maxMethodRuns ?? SFI_SUPABASE_READ_BUDGET.jrMethodRuns));
