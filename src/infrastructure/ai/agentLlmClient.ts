@@ -103,13 +103,16 @@ function isNullableString(value: unknown): value is string | null {
 }
 function isValidIntervention(value: unknown): boolean {
   const candidate = record(value);
+  const optionalArrays = [
+    candidate.evidenceRefs,
+    candidate.hardRules,
+    candidate.exceptions,
+    candidate.returnContract,
+    candidate.falsificationConditions,
+  ];
   return typeof candidate.title === 'string' && candidate.title.trim().length > 0 &&
     typeof candidate.rationale === 'string' && candidate.rationale.trim().length > 0 &&
-    isStringArray(candidate.evidenceRefs) &&
-    isStringArray(candidate.hardRules) &&
-    isStringArray(candidate.exceptions) &&
-    isStringArray(candidate.returnContract) &&
-    isStringArray(candidate.falsificationConditions);
+    optionalArrays.every((field) => field === undefined || isStringArray(field));
 }
 function parseInsight(value: string): Omit<AgentInsight, 'status' | 'agentId' | 'provider' | 'model' | 'warnings' | 'raw' | 'generatedAt' | 'epistemicClass'> | null {
   try {
