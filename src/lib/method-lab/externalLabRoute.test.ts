@@ -248,6 +248,42 @@ test('Lab evidence resolver rejects missing persisted evidence instead of accept
   await assert.rejects(exports.resolveMethodLabEvidence([]), /METHOD_LAB_EVIDENCE_IDS_REQUIRED/);
 });
 
+test('Method Lab evidence resolver rejects unassessed confidence instead of converting it to zero', async () => {
+  const loadResolver = (tables: Record<string, Record<string, unknown>[]>) => {
+    const exports: Record<string, any> = {};
+    const code = ts.transpileModule(readFileSync('src/lib/method-lab/persistedEvidenceResolver.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+    const db = { from: (table: string) => {
+      const query = {
+        select: () => query,
+        in: async () => ({ data: tables[table] ?? [], error: null }),
+      };
+      return query;
+    } };
+    vm.runInNewContext(code, { exports, require: (id: string) => id === 'server-only' ? {} : { createServiceSupabaseClient: () => db } });
+    return exports.resolveMethodLabEvidence as (ids: string[]) => Promise<Array<{ confidence: number }>>;
+  };
+
+  const rootResolver = loadResolver({
+    root_evidence_entries: [{ id: 'root-evidence-null', evidence_type: 'test', epistemic_event_id: 'event-null', created_at: '2026-12-05T00:00:00.000Z' }],
+    sfi_evidence_ledger: [],
+    epistemic_events: [{ event_id: 'event-null', confidence: null, epistemic_class: 'observed', occurred_at: '2026-12-05T00:00:00.000Z' }],
+  });
+  await assert.rejects(rootResolver(['root-evidence-null']), /METHOD_LAB_EVIDENCE_CONFIDENCE_UNASSESSED/);
+
+  const ledgerResolver = loadResolver({
+    root_evidence_entries: [],
+    sfi_evidence_ledger: [{ id: 'ledger-evidence-null', evidence_kind: 'test', trust_score: null, created_at: '2026-12-05T00:00:00.000Z' }],
+  });
+  await assert.rejects(ledgerResolver(['ledger-evidence-null']), /METHOD_LAB_EVIDENCE_CONFIDENCE_UNASSESSED/);
+
+  const zeroResolver = loadResolver({
+    root_evidence_entries: [],
+    sfi_evidence_ledger: [{ id: 'ledger-evidence-zero', evidence_kind: 'test', trust_score: 0, created_at: '2026-12-05T00:00:00.000Z' }],
+  });
+  const [zero] = await zeroResolver(['ledger-evidence-zero']);
+  assert.equal(zero.confidence, 0, 'an explicitly assessed zero remains distinct from unassessed null');
+});
+
 test('published research metadata survives MCP, receipt and real object projection without duplicate creation', async () => {
   const h = harness();
   const researchMetadata = { kind: 'METHOD_LAB_RESEARCH_OBJECT', origin: 'outside_sfi_method_lab', conductedAt: '2026-09-21', registration: 'retrospective', canonicalPromotion: false, researchObject: { objectId: 'qa-research', title: 'Bounded research', state: 'EXPERIMENTAL', returnState: 'PENDING', evidenceRefs: ['source-pdf'], limitations: ['Independent reproducibility NOT ESTABLISHED'] } };
