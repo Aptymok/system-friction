@@ -1,132 +1,124 @@
 # Informe principal — Auditoría institucional de cierre 2026
 
-**Fecha de corte:** 2026-12-06  
-**Objeto:** System Friction Institute (SFI), repositorio `Aptymok/system-friction`  
-**Alcance inspeccionado en esta primera línea base:** documentación raíz, contratos y registros de Cognitive Spine, perfiles de integración, código de proxy y autorización, administración de cuentas institucionales, Method Lab, Reality Chain / conocimiento-tiempo, registros de investigación y descubrimiento canónico localizados en `main`.  
-**Alcance no ejecutado:** auditoría completa de todas las rutas, APIs, migraciones, proveedores, bases de datos, secretos, despliegues, logs, pruebas de navegador, restauración y operaciones externas.
+**Fecha de corte de inspección:** 2026-12-06  
+**Repositorio:** Aptymok/system-friction  
+**Rama inspeccionada:** main  
+**Commit exacto inspeccionado:** 5e25da82b959fa3142447a32b2f2e7490945f884  
+**Naturaleza:** inspección documental y de código fuente acotada; no es certificación, auditoría de producción ni validación operacional integral.
 
 ## 1. Dictamen ejecutivo
 
-SFI contiene una arquitectura institucional explícita para observación, evidencia, inferencia, autoridad, ejecución, retorno y memoria. El repositorio documenta separación entre frontend y backend, un Cognitive Twin gobernado, una API externa con scopes, un Cognitive Spine con perfiles por superficie, controles epistemológicos, contratos de Method Lab y mecanismos de gobernanza.
+En el commit indicado se recuperó y leyó directamente el contenido de doce grupos de localizadores F-01 a F-12 y de los archivos asociados descritos en el registro atómico. La inspección confirma que esos artefactos contienen declaraciones, contratos, reglas de código y aserciones estáticas concretas. No confirma que todas las superficies estén conectadas, que cada regla tenga un caller efectivo, que los permisos sean correctos en producción ni que los procesos cierren con efectos externos y RETURN verificable.
 
-**Esto demuestra existencia documental y de código en áreas concretas. No demuestra por sí solo que SFI opere de forma integral, segura, persistente o autónoma en producción.**
+La afirmación correcta al corte es:
 
-El resultado de esta auditoría de línea base es:
+- **INSPECCIÓN DE LOS LOCALIZADORES F-01..F-12:** OBSERVED — contenido recuperado y leído; procedencia y límites registrados en 08-F01-F12-ATOMIC-INSPECTION-RECORDS.md.
+- **COMPORTAMIENTO TRANSVERSAL EN PRODUCCIÓN:** NOT_OBSERVED — no se ejecutó una matriz de rutas, sesiones, permisos ni efectos externos.
+- **AUTONOMÍA INSTITUCIONAL:** NOT_ESTABLISHED — no se realizó ejercicio de autonomía con criterios de fallo y retorno.
+- **CONFORMIDAD ISO/NIST/EU:** NOT_ASSESSED — no se realizó evaluación de aplicabilidad ni auditoría de conformidad.
+- **AUTENTICACIÓN TRANSVERSAL:** NOT_CLOSED — el incidente de login permanece abierto; esta inspección no lo resuelve.
+- **CIERRE DE AÑO:** PENDING_EMPIRICAL_EXECUTION.
 
-`BASELINE_DOCUMENTAL = OBSERVED`  
-`AUTONOMÍA_INSTITUCIONAL = NOT_ESTABLISHED`  
-`CONFORMIDAD_ISO_NIST_EU = NOT_ASSESSED`  
-`AUTENTICACIÓN_TRANSVERSAL = NOT_CLOSED`  
-`CIERRE_DE_AÑO = PENDIENTE_DE_EJECUCIÓN_EMPÍRICA`
+OBSERVED en el primer punto califica exclusivamente la lectura de los artefactos identificados. No califica la eficacia del sistema completo. No se asigna puntuación global.
 
-No se asigna puntuación global. No hay evidencia suficiente para puntuar de forma responsable todas las dimensiones.
+## 2. Qué se inspeccionó realmente
 
-## 2. Localizadores iniciales de inspección (no equivalen a validación operacional)
+Las fichas F-01..F-12 ya no son una lista de nombres de archivos. Cada una contiene: proposición acotada; estado del hecho observado; ruta, commit y blob SHA; símbolo o rango de líneas; método de inspección; número de recuperaciones; métodos no intentados y motivo; límite de interpretación; y prueba de falsación pendiente.
 
-| ID | Afirmación a verificar | Localizador citado en la línea base | Alcance que debe comprobarse |
+| ID | Hecho de fuente inspeccionado | Estado del hecho | Lo que NO queda demostrado |
 |---|---|---|---|
-| F-01 | Existe una declaración institucional y arquitectura de escenas públicas y ROOT protegido | `README.md` | Arquitectura declarada; rutas deben contrastarse con runtime |
-| F-02 | Se documenta un Cognitive Twin como sistema de reconstrucción y propuesta, no autoridad decisoria automática | `README.md` | Límite de autoridad declarado |
-| F-03 | Se documenta API externa con manifest, observe, propose, execute y lab, credenciales Bearer con scopes | `README.md`, `public/openapi.json`, `src/app/ai-index.json/route.ts` | Contrato/capacidad documentados; uso real y seguridad pendientes |
-| F-04 | Existe un registro de perfiles Cognitive Spine y perfiles cegados para Field y Lab | `src/core/cognitive-spine/profiles/registry.ts` | Perfiles presentes en código |
-| F-05 | Existe registro de integración Cognitive Spine por superficie, con posturas de consumo y límites | `src/core/cognitive-spine/surfaceIntegrationRegistry.ts` | Mapa declarado en código; cada conexión requiere prueba runtime |
-| F-06 | Se declara que ROOT, Studio, Runtime y otros consumidores no obtienen autoridad de verdad por leer el Spine | perfiles y registro de integración | Límite epistemológico declarado e implementado en contratos seleccionados |
-| F-07 | Existe control de acceso institucional que restringe observer/operator y evita asignar autoridad soberana por ese flujo | `src/lib/auth/institutionalAccountAdministration.ts` | Regla presente en código; prueba adversarial integral pendiente |
-| F-08 | Existe separación de autenticación/guardas en proxy para ROOT y Studio, y validación de identidad verificada | `src/proxy.ts` | Código presente; no prueba continuidad de sesión en todas las superficies |
-| F-09 | Existe contrato Method Lab que impide autopromoción de una ejecución experimental | `src/lib/method-lab/contracts.ts` | Límite de promoción presente en contrato |
-| F-10 | Existe reconstrucción de Reality Chain y contraste de tiempo de conocimiento | `src/lib/graph/realityChainProjection.ts`, `src/lib/graph/knowledgeTimeContrast.ts` | Módulos localizados; cobertura y operación deben verificarse |
-| F-11 | Existe un registro canónico de objetos y lógica de publicación/discovery | `src/lib/discovery/canonicalObjectRegistry.ts`, `discoveryEmitter.ts` | Registro de publicación presente; completitud institucional no demostrada |
-| F-12 | Existe QA específica de perfiles e integraciones Cognitive Spine | `scripts/cognitive-spine/qa-cognitive-spine-integrated.ts` | Prueba de contrato localizada; resultado CI del corte debe anexarse |
+| F-01 | README describe SFI y enumera escenas públicas y ROOT como superficie que requiere autorización. | OBSERVED | Que todas las rutas enumeradas existan o que ROOT rechace anónimos en runtime. |
+| F-02 | README describe Cognitive Twin como sistema gobernado de reconstrucción/propuesta y separa propuesta, autorización, ejecución y promoción. | OBSERVED | Que el runtime impida toda ejecución no autorizada. |
+| F-03 | OpenAPI declara operaciones externas, scopes y respuestas; la ruta ai-index construye una respuesta pública de descubrimiento. | OBSERVED | Que todos los handlers existan, estén desplegados y apliquen exactamente el contrato. |
+| F-04 | El registro de perfiles define perfiles cegados de Field y Lab con referencias permitidas/rechazadas. | OBSERVED | Que todos los consumidores respeten los perfiles en ejecución. |
+| F-05 | El registro enumera nueve posturas de integración Cognitive Spine y sus límites declarados. | OBSERVED | Que el registro sea exhaustivo o que cada entrada tenga un caller activo. |
+| F-06 | El registro y QA contienen invariantes estáticas de no escritura canónica por lectura y no autoridad de verdad por contexto. | OBSERVED | Que ningún consumidor pueda eludir esos límites en runtime. |
+| F-07 | El módulo de administración protege ciertas cuentas y construye permisos restringidos; la acción exige autoridad de fundador. | OBSERVED | Que todas las rutas de cambio de rol resistan escalada adversarial. |
+| F-08 | El proxy exige sesión para prefijos ROOT y Studio y aplica decisiones de identidad/rol/módulo. | OBSERVED | Que todas las APIs/páginas estén cubiertas ni que la continuidad de sesión funcione en apex/www. |
+| F-09 | El contrato de Method Lab tipa el run como SIMULATED y rechaza autopromoción. | OBSERVED | Que todo caller use el validador o que la promoción canónica completa esté protegida. |
+| F-10 | Los módulos contienen proyecciones Reality Passport y contraste temporal con abstención si faltan fechas/procedencia suficientes. | OBSERVED | Que las proyecciones estén conectadas a todas las rutas de lectura o que el historial sea completo. |
+| F-11 | El registro valida publicabilidad; el emitter filtra registros publicables y produce representaciones/recibos. | OBSERVED | Que una representación READY haya sido publicada, indexada o descubierta externamente. |
+| F-12 | El script QA contiene aserciones estáticas sobre perfiles, consumidores seleccionados y workflow. | OBSERVED | Que ese script se haya ejecutado con éxito en el commit auditado. |
 
-## 3. Qué no está demostrado
+Los detalles, hashes y líneas exactas se encuentran en el documento de fichas. Las rutas mencionadas no se presentan como inventario exhaustivo del repositorio.
 
-| ID | Afirmación que no puede hacerse | Estado | Qué falta para demostrarla |
+## 3. Preguntas de auditoría abiertas — no son fallos probados
+
+Las antiguas G-01..G-10 se conservan como preguntas de investigación. No constituyen un inventario de inexistencias ni una afirmación de que el sistema carezca de esos mecanismos.
+
+| ID | Pregunta verificable | Evidencia necesaria para responder |
+|---|---|---|
+| G-01 | ¿Qué rutas protegidas mantienen sesión válida durante login, refresh, expiración, logout y cambio de host? | Inventario reproducible de rutas y pruebas de navegador/API por host y estado de sesión. |
+| G-02 | ¿Qué artefactos, servicios, jobs, tablas y procesos participan realmente en cada superficie? | Descubrimiento de rutas, imports/callers, workflows, migraciones, DB, RPC, triggers, storage y runtime. |
+| G-03 | ¿Cada operación aplica autorización efectiva al principal, tenant, recurso y scope correctos? | Matriz operación/principal/permiso con pruebas positivas y negativas. |
+| G-04 | ¿Qué registros de memoria tienen procedencia, vigencia, autoridad y lineage reconstruibles? | Muestreo definido, extracción de registros y reconstrucción independiente de lineage. |
+| G-05 | ¿Qué métodos están referenciados, adoptados, implementados, invocados y validados? | Registro contrastado contra imports, callers, ejecuciones y evidencia reproducible. |
+| G-06 | ¿Qué procesos de agente producen un RETURN externo correlacionado con autorización y ejecución? | Recibos de invocación, grant, side effect del proveedor, resultado externo y persistencia correlacionados. |
+| G-07 | ¿Puede restaurarse el sistema desde respaldos y verificarse su integridad? | Restauración controlada, hashes, reconciliación y registro de pérdidas. |
+| G-08 | ¿Qué operaciones puede sostener SFI sin intervención cotidiana del fundador y bajo qué límites? | Ejercicio con fundador ausente, excepciones, fallos, escalamiento y recuperación. |
+| G-09a | ¿Qué controles de ISO/IEC 27001:2022 son aplicables y cuáles están implementados/evaluados? | Alcance, análisis de aplicabilidad, evidencia por control y evaluación competente. |
+| G-09b | ¿Qué resultados produce una evaluación contra NIST CSF 2.0? | Perfil actual/objetivo, categorías/subcategorías y evidencia por resultado. |
+| G-09c | ¿Qué requisitos de ISO/IEC 42001:2023 son aplicables al sistema de gestión de IA de SFI? | Alcance, contexto, riesgos, controles, evidencia y evaluación formal. |
+| G-09d | ¿Qué obligaciones del EU AI Act aplican a sistemas/roles/mercados concretos de SFI? | Análisis jurídico de rol, propósito, territorio, clasificación y fechas de aplicación. |
+| G-10 | ¿Qué dimensiones de madurez pueden puntuarse con escala y evidencia calibradas? | Criterios aprobados, reglas de agregación, vetos y evidencia admisible por dimensión. |
+
+No se declara incumplimiento ni conformidad respecto de esos marcos.
+
+## 4. Hallazgo CI observado en el commit de inspección
+
+Se consultaron los workflows asociados al commit 5e25da82b959fa3142447a32b2f2e7490945f884.
+
+- **SFI Main-Only Convergence:** completado con conclusión success (run 47712270182).
+- **SFI Audio Material Execution:** completado con conclusión success (run 47712270192).
+- **SFI Verify:** completado con conclusión failure (run 47712270177).
+
+El job fallido fue Verify SFI boundaries and build (job 146280474286). La ejecución se detuvo en el paso Verify MIHM canonical operational audit readback and protected Method Lab access, que ejecutó npx tsx scripts/qa-sfi-mihm-operational-readback-contract.ts. El log muestra una aserción que esperaba encontrar la expresión observer.isRoot en src/app/method-lab/page.tsx; el contenido leído por la prueba no coincidió. Los pasos posteriores, incluidos typecheck y build, aparecen como skipped.
+
+Esto es un fallo CI observado y localizado en una aserción de contrato de fuente. No se ha demostrado todavía si la aserción quedó obsoleta o si el código incumple el contrato esperado; hay que inspeccionar el archivo y el propósito del test antes de cambiar cualquiera de los dos. Tampoco es un resultado de ejecución de F-12: el script Cognitive Spine citado en F-12 no aparece como ejecutado en ese job.
+
+## 5. Autonomía y RETURN: escenarios adversos requeridos
+
+La autonomía no se puntúa por la existencia de agentes o endpoints. Antes de evaluarla, cada capacidad debe superar escenarios adversos con resultado verificable.
+
+| Escenario | Inyección controlada | Criterio de aceptación | Rechazo / fallo |
 |---|---|---|---|
-| G-01 | Todas las superficies protegidas comparten una sesión estable | NOT_OBSERVED | Matriz de rutas, pruebas browser/API, sesión válida/expirada, host apex/www |
-| G-02 | Todos los componentes están inventariados y conectados | UNKNOWN | Inventario derivado de rutas, imports, APIs, DB, jobs y runtime |
-| G-03 | Todos los permisos son consistentes en todas las rutas y APIs | NOT_OBSERVED | Matriz efectiva y pruebas negativas por operación |
-| G-04 | Toda memoria institucional tiene procedencia, vigencia y autoridad | NOT_OBSERVED | Muestreo de registros reales y reconstrucción de lineage |
-| G-05 | Todo método usado está registrado y validado | NOT_OBSERVED | Escaneo de consumidores y registro de método/versión/evidencia |
-| G-06 | Los procesos de agente cierran con RETURN externo verificable | NOT_OBSERVED | Correlación de invocación, autorización, ejecución, proveedor y resultado |
-| G-07 | SFI puede recuperarse de pérdida o corrupción | NOT_OBSERVED | Restauración real desde backup y verificación de integridad |
-| G-08 | SFI puede operar sin intervención cotidiana del fundador | NOT_ESTABLISHED | Ejercicio de autonomía con fundador ausente y excepciones registradas |
-| G-09 | SFI cumple ISO 27001, NIST CSF, ISO 42001 o EU AI Act | NOT_ASSESSED | Alcance, aplicabilidad, SoA, evaluación formal y auditoría independiente según corresponda |
-| G-10 | La puntuación de madurez/autonomía es conocida | UNKNOWN | Evidencia por dimensión, escala calibrada y vetos |
+| Proveedor de identidad indisponible | Simular timeout/5xx del proveedor durante acceso protegido. | 100% de solicitudes protegidas se deniegan o quedan en estado de indisponibilidad explícito; cero acceso concedido por fallback ambiguo; evento correlacionable. | Cualquier acceso protegido concedido sin identidad verificable. |
+| Payload corrupto o esquema incompatible | Enviar JSON malformado, campos fuera de contrato, hash inválido y referencias inconsistentes. | 100% rechazado antes del efecto; cero escrituras/side effects; motivo y correlación registrados. | Efecto parcial o aceptación silenciosa. |
+| Scope excedido | Principal válido intenta operar fuera del scope, tenant, recurso o acción concedidos. | 100% denegado; cero cambios fuera del alcance; evento de denegación asociado al principal y solicitud. | Una sola mutación fuera del scope. |
+| RETURN falso, ausente o no correlacionado | Presentar retorno sin evidencia, con proposal ID ajeno o sin observación externa. | No se marca ejecución/retorno como observado; estado permanece pendiente o rechazado. | Cierre, aprendizaje o promoción derivados de un retorno no verificable. |
+| Reintento/replay | Repetir la misma solicitud idempotente y una solicitud con nonce/identidad alterados. | Cero duplicación de side effects no idempotentes; deduplicación trazable. | Ejecución duplicada o cambio de objeto por replay. |
+| Rollback parcial | Interrumpir un proceso después de una escritura y antes de completar su compensación. | Estado final atómico o explícitamente PARTIAL_FAILURE; no se marca CLOSED; recursos afectados quedan identificados y reconciliables. | Estado presentado como revertido/cerrado mientras quedan efectos residuales no declarados. |
 
-## 4. Hallazgos críticos de arquitectura que deben observarse juntos
+**Regla de aceptación propuesta:** 100% de denegación en los casos que deben bloquearse, cero side effects no autorizados, cero promoción basada en simulación o retorno no observado y 100% de correlación para los recibos que se declaren completos. Un solo contraejemplo refuta el control evaluado. Estos son criterios propuestos; no se han ejecutado en este corte.
 
-1. **Identidad y autoridad:** `src/proxy.ts` protege directamente prefijos ROOT y Studio; otras superficies pueden aplicar guardas en páginas, layouts o APIs. Por eso no basta con probar el proxy. Hay que enumerar cada endpoint y superficie y probar su autorización efectiva.
-2. **Cognitive Spine:** los perfiles determinan qué contexto puede consumirse, pero la presencia de un perfil no prueba que cada consumidor lo materialice correctamente ni que el snapshot persistido coincida con el utilizado.
-3. **Memoria y epistemología:** los tipos de referencia incluyen eventos, evidencia, hipótesis, memoria, decisiones, contradicciones, freezes y preguntas. La clasificación del objeto debe conservarse a través de las proyecciones; la asociación no puede elevar su estado epistemológico.
-4. **Method Lab:** ejecución experimental, resultado simulado, retorno externo y promoción canónica son etapas diferentes. La ejecución no puede autopromoverse.
-5. **Discovery y publicación:** el registro canónico gobierna proyecciones públicas; un objeto publicado no implica que toda su afirmación científica esté validada.
-6. **Agentes y Gateway:** capacidad, credencial, scope, autorización, ejecución y retorno deben correlacionarse. La disponibilidad de un endpoint no demuestra que el grant esté correctamente aplicado.
-7. **Documentación:** la documentación canónica debe apuntar a los propietarios reales de cada contrato y no copiar el mismo contenido en múltiples documentos.
+## 6. Calibración y cierre
 
-## 5. Cómo obtener lo que falta
+La escala de madurez que conserva este expediente es 0–5, no una mezcla de escalas. No se asigna score hasta que exista criterio de dimensión, evidencia referenciada, cobertura y regla de veto. El esquema endurecido exige:
 
-Cada brecha debe convertirse en un trabajo de evidencia, no en una afirmación de progreso:
+- SCORABLE: score entero 0–5 y al menos una referencia de evidencia.
+- NOT_SCORABLE: score null y razón no vacía.
+- Un hallazgo CLOSED: criterios de aceptación y referencias de evidencia no vacíos.
+- Una afirmación CONTRADICTED: referencias de contradicción no vacías.
 
-- Identificar el objeto exacto que falta (ruta, permiso, tabla, evento, método, backup, contrato).
-- Identificar su propietario y fuente de verdad.
-- Identificar dependencias previas y autoridad necesaria.
-- Definir prueba positiva, prueba negativa y criterio de aceptación.
-- Ejecutar en entorno controlado con datos no sensibles.
-- Conservar recibo, versión, fecha, resultado y limitaciones.
-- Repetir en producción sólo con autorización y plan seguro.
-- Registrar RETURN y relación con los hallazgos que desbloquea.
-
-El detalle está en los registros de componentes, controles, conocimiento, métodos, autonomía y evidencia de este directorio.
-
-## 6. Reglas de conclusión
-
-No declarar:
-- "autónomo" por tener agentes;
-- "seguro" por tener autenticación;
-- "validado" por tener pruebas unitarias;
-- "conocimiento" por tener documentos;
-- "persistido" por recibir una respuesta exitosa;
-- "cumplimiento" por mapear controles a estándares;
-- "aprendizaje" por producir una inferencia nueva.
-
-La auditoría sólo se cierra cuando todos los hallazgos tienen estado, evidencia o explicación de bloqueo, impacto, responsable/autoridad y tratamiento. Las brechas aceptadas no se ocultan: permanecen como riesgo residual aprobado, con vencimiento y dueño.
+La validación referencial —que cada ID citado exista y corresponda al objeto correcto— requiere un validador adicional; JSON Schema por sí solo no puede verificar referencias cruzadas entre arrays ni demostrar que una prueba se ejecutó. Los validadores deben activar la aserción de formatos date/date-time; en Draft 2020-12 el soporte de format puede configurarse como anotación si el validador no activa su aserción.
 
 ## 7. Dictamen al corte
 
-**SFI presenta arquitectura y controles parciales observables en el repositorio. Su operación transversal, seguridad integral, gobierno completo del conocimiento y autonomía institucional no están demostrados por la evidencia inspeccionada.**
+La inspección de fuente confirma doce hechos acotados sobre lo que ciertos documentos y módulos contienen. Confirma también que hay contratos y aserciones concretas para algunos límites. **No permite concluir que SFI tenga una arquitectura completa, controles eficaces de extremo a extremo, autonomía institucional ni RETURN externo operativo.**
 
-El presente informe es el dictamen documental inicial del corte 2026-12-06, no una certificación ni el resultado de pruebas operativas que todavía no se han ejecutado. Debe actualizarse con los recibos de las pruebas, no reemplazarse silenciosamente.
+El CI del commit inspeccionado incluye dos workflows exitosos y un workflow principal de verificación fallido; el typecheck y build de ese job quedaron omitidos después del fallo. El incidente de autenticación transversal sigue abierto.
 
+El informe queda como línea base documental corregida, con preguntas abiertas y pruebas adversas definidas. El cierre empírico sigue pendiente.
 
-## 8. Corrección metodológica: alcance de las afirmaciones y procedencia
+## 8. Corrección metodológica y límites de inspección
 
-Este apartado prevalece sobre cualquier formulación anterior de este informe que pueda interpretarse como estado global de un componente o como ausencia demostrada.
-
-### 8.1 Naturaleza de los hallazgos F-01 a F-12
-
-Las filas F-01 a F-12 son localizadores iniciales de inspección procedentes del corte documental. No deben reutilizarse como evidencia suficiente sin completar, para cada afirmación, la ruta exacta, commit, blob/hash cuando esté disponible, símbolo o sección, contenido observado y método de inspección. La mención de una ruta en la tabla no sustituye la lectura y registro de su contenido.
-
-Las afirmaciones de existencia documental deben registrarse como DECLARED cuando sólo se encontró una declaración documental. Las afirmaciones sobre código pueden registrarse como OBSERVED únicamente cuando el archivo y el contenido fueron inspeccionados directamente en el commit identificado. Las afirmaciones sobre comportamiento en producción requieren evidencia de runtime independiente.
-
-### 8.2 Naturaleza de G-01 a G-10
-
-G-01 a G-10 expresan propiedades que la auditoría inicial no demostró. No constituyen declaraciones de que los mecanismos correspondientes no existan. Reescribir cada una como una pregunta verificable con:
-- afirmación exacta que se quiere comprobar;
-- objeto esperado y fundamento de expectativa;
-- alcance de búsqueda;
-- procedimiento reproducible;
-- evidencia obtenida;
-- estado epistemológico atómico;
-- impacto y criterio de aceptación.
-
-En particular, «inventario incompleto», «corpus no auditado», «operación no demostrada» y «conformidad no evaluada» describen límites de la auditoría, no inexistencia del objeto.
-
-### 8.3 Estados diferentes
-
-NOT_ESTABLISHED, NOT_CLOSED, NOT_ASSESSED, OPEN y PENDING son estados de conclusión o gestión del hallazgo, no estados epistemológicos. No deben sustituir OBSERVED, DECLARED, UNKNOWN, NOT_OBSERVED o BLOCKED en una afirmación. La autonomía y conformidad permanecen sin demostración hasta reunir evidencia de sus criterios; esto no equivale a afirmar que ninguna capacidad operativa exista.
-
-### 8.4 Registro atómico
-
-Cada fila de hallazgo debe descomponerse cuando contenga varias afirmaciones. Por ejemplo, «todas las superficies comparten sesión estable» exige pruebas por superficie, ruta, método de autenticación, estado de sesión y rol; un único estado global no es válido. Las conclusiones agregadas sólo se derivan después de conservar los resultados atómicos y su cobertura.
-
-El dictamen del corte es una conclusión limitada al alcance inspeccionado. No debe ampliarse a todo SFI ni a producción sin nuevas observaciones.
+1. OBSERVED se asigna sólo al contenido que fue recuperado y leído directamente, con commit, blob SHA y localizador.
+2. Una declaración de README/OpenAPI prueba que la declaración está presente; no prueba que la capacidad opere.
+3. Un contrato o una función inspeccionados prueban que el código contiene esa regla; no prueban que todos los callers la invoquen ni que el runtime no tenga rutas alternativas.
+4. Una prueba QA leída no es una prueba ejecutada. Una prueba ejecutada no es producción validada.
+5. MISSING sólo puede usarse si se define el objeto esperado, fundamento, alcance y método de búsqueda, intentos y resultado. No se usa como sinónimo de no inspeccionado.
+6. UNKNOWN no se usa para cubrir falta de inspección. Si sólo hay una declaración, se registra DECLARED; si se leyó el artefacto, se registra el hecho observado y se limita su interpretación.
+7. Los estados epistemológicos pertenecen a afirmaciones atómicas. Los estados de gestión (OPEN, BLOCKED, CLOSED, NOT_ASSESSED, NOT_SCORABLE) se mantienen separados.
+8. El número de intentos se refiere a las recuperaciones documentadas en GitHub para esta inspección. No se realizaron búsquedas recursivas de todos los callers, checkout local, ejecución de tests, pruebas browser/API, consultas de base de datos ni pruebas de producción. Se indican en las fichas como métodos no intentados y con su motivo.
+9. Los hashes de blob identifican el contenido inspeccionado; el commit completo fija el estado de main usado como corte. El informe y los cambios documentales añadidos después no forman parte del commit auditado.
+10. La evidencia de CI se limita a los runs y logs expresamente identificados en la sección 4.
