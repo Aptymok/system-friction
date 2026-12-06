@@ -290,13 +290,29 @@ export function assessUniversalClosure(input: {
   };
 }
 
+function normalizeReturnEvidenceRef(value: string) {
+  const match = value.match(/^epistemic_events:([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i);
+  return match?.[1] ?? value;
+}
+
+function hasReturnEvidenceMaterial(eventName: string | null, payload: Row) {
+  if (eventName !== 'SFI_UNIVERSAL_WEB_EVIDENCE_ACQUIRED') return true;
+  const sources = Array.isArray(payload.sources) ? payload.sources : [];
+  const sourceCount = Number(payload.sourceCount);
+  return Number.isFinite(sourceCount) && sourceCount > 0 && sources.some((value) => {
+    const source = row(value);
+    return Boolean(text(source.url) && text(source.retrievedAt));
+  });
+}
+
 async function validateReturnEvidenceRefs(input: {
   refs: string[];
   cycleId: string;
   tenantId: string;
   history: History;
 }) {
-  const refs = [...new Set(input.refs)].slice(0, MAX_RETURN_EVIDENCE_REFS);
+  const declaredRefs = [...new Set(input.refs)].slice(0, MAX_RETURN_EVIDENCE_REFS);
+  const refs = [...new Set(declaredRefs.map(normalizeReturnEvidenceRef))];
   if (!refs.length) return { ok: true as const, verified: [] as string[], rejected: [] as string[], warning: null as string | null };
   const db = createServiceSupabaseClient();
   const result = await db.from('epistemic_events')
@@ -326,14 +342,14 @@ async function validateReturnEvidenceRefs(input: {
       || Boolean(logbookId && expectedLogbooks.has(logbookId))
       || Boolean(eventId && trustedLinkedRefs.has(eventId));
     const evidenceClass = RETURN_EVIDENCE_CLASSES.has(text(event.epistemic_class) ?? '');
-    const evidenceBearing = Boolean(eventName) && evidenceClass && !NON_EVIDENCE_EVENT_NAMES.has(eventName!);
+    const evidenceBearing = Boolean(eventName) && evidenceClass && !NON_EVIDENCE_EVENT_NAMES.has(eventName!) && hasReturnEvidenceMaterial(eventName, eventPayload);
     if (eventId && sameTenant && sameCycle && evidenceBearing) verified.push(eventId);
   }
   const verifiedSet = new Set(verified);
   return {
     ok: true as const,
     verified,
-    rejected: refs.filter((ref) => !verifiedSet.has(ref)),
+    rejected: declaredRefs.filter((ref) => !verifiedSet.has(normalizeReturnEvidenceRef(ref))),
     warning: null as string | null,
   };
 }
