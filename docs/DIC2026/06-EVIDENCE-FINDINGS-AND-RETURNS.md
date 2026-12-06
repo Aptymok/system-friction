@@ -51,3 +51,35 @@ Un hallazgo sólo puede cerrarse con:
 - relación con controles y componentes afectados.
 
 Un mensaje de éxito de Action no equivale a persistencia. Una ejecución no equivale a resultado externo. Una respuesta de API no equivale a verificación independiente.
+
+
+## 6. Corrección de procedencia y estados del registro inicial
+
+Las filas E-BASE-001 a E-BASE-008 son referencias de línea base heredadas. La expresión «blob visible en main» no es una versión/hash inmutable suficiente. Antes de usar una fila como evidencia de cierre, completar commit exacto, blob SHA, ruta, símbolo/líneas, método de captura y limitaciones. Si esos datos no se recuperan, la fila funciona como localizador y no como evidencia primaria completa.
+
+Los estados de las filas de evidencia son epistemológicos; los estados de hallazgo (OPEN, IN_PROGRESS, BLOCKED, MITIGATED, CLOSED) son de gestión. Mantenerlos en campos separados. NOT_OBSERVED debe ser un estado válido para registrar pruebas no ejecutadas; no sustituirlo por UNKNOWN cuando se sabe que la prueba no se ejecutó.
+
+Los hallazgos FND-001 a FND-007 son temas de investigación/gestión. Su redacción no prueba ausencia de implementación. En particular, «none» en evidence_refs significa que no se adjuntó evidencia al registro inicial, no que el objeto no exista.
+
+### Campos obligatorios ampliados
+
+| evidence_id | atomic_claim | epistemic_state | source_system | repository/commit | path/object_id | blob/hash | locator | captured_by/method | captured_at | observed_at | available_at | scope | exclusions | integrity_ref | limitations |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| | | UNKNOWN | | | | | | | | | | | | | |
+
+| finding_id | atomic_claim | lifecycle_status | epistemic_state | evidence_refs | search_scope | search_method | impact | owner | authority | acceptance_criteria | residual_risk |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+
+### Reglas para registrar pruebas y RETURN
+
+Una prueba debe identificar el requisito exacto, versión de implementación, entorno, caller, principal, configuración, datos/fixtures, comando o procedimiento, resultado esperado, resultado observado, salida íntegra y limitaciones. Una prueba localizada pero no ejecutada queda NOT_OBSERVED.
+
+RETURN debe enlazar con el run/action original mediante identificador correlacionable y distinguir:
+- recibo de invocación;
+- resultado de ejecución;
+- resultado del proveedor/fuente externa;
+- confirmación de persistencia;
+- contraste independiente;
+- aprendizaje candidato y autoridad de promoción.
+
+No completar un RETURN con una respuesta textual del agente sin recibo y fuente de contraste.
