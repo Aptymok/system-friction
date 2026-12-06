@@ -146,6 +146,9 @@ assert.match(continuityAccess, /Activate continuity/);
 assert.match(continuityAccess, /temporary SFI code/);
 assert.match(continuityAccess, /repeat password/);
 const loginBlock = authActions.match(/export async function loginAction[\s\S]*?export async function activateContinuityPasswordAction/)?.[0] ?? '';
+assert.match(loginBlock, /let neon: Awaited<ReturnType<typeof signInWithNeonAuth>>/, 'Neon login result must remain available to the fallback decision');
+assert.match(loginBlock, /catch \(error\)[\\s\\S]*?error instanceof SfiAuthUnavailableError/, 'Neon transport/session failures must be caught explicitly');
+assert.match(loginBlock, /NEON_AUTH_UNAVAILABLE/, 'Neon transport failures must be classified as provider unavailable');
 assert.match(loginBlock, /signInWithNeonAuth/, 'normal login must try Neon continuity credentials first');
 assert.match(loginBlock, /supabase\.auth\.signInWithPassword/, 'normal login must retain Supabase compatibility for invited institutional accounts');
 assert.ok(

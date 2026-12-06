@@ -5,6 +5,7 @@ import { checkRateLimit, rateLimitKey } from '@/lib/auth/rateLimit'
 import {
   createServerSupabaseClient,
   createServiceSupabaseClient,
+  SfiAuthUnavailableError,
   requestNeonPasswordReset,
   resetNeonPassword,
   signInWithNeonAuth,
@@ -102,7 +103,16 @@ export async function loginAction(formData: FormData) {
   // without touching Supabase Auth. Supabase is a bounded compatibility fallback
   // for institutional accounts whose invitation/password lifecycle still lives
   // in the canonical Supabase Auth registry.
-  const neon = await signInWithNeonAuth(email, parsed.data.password)
+  let neon: Awaited<ReturnType<typeof signInWithNeonAuth>>
+  try {
+    neon = await signInWithNeonAuth(email, parsed.data.password)
+  } catch (error) {
+    // A Neon transport/session-cookie outage must not suppress the existing
+    // Supabase compatibility path for institutional accounts.
+    if (!(error instanceof SfiAuthUnavailableError)) throw error
+    console.warn('SFI_NEON_AUTH_SIGN_IN_UNAVAILABLE', { message: error.message })
+    neon = { ok: false, status: 503, message: 'NEON_AUTH_UNAVAILABLE' }
+  }
   if (neon.ok) {
     const founderUserId = canonicalFounderUserId({ email })
     const profile = founderUserId
