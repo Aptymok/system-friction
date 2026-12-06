@@ -1,6 +1,7 @@
 // src/app/api/subscription/route.ts
 import { NextRequest, NextResponse } from 'next/server';
 import { AccessDeniedError, requireFounder } from '@/lib/system/access/server';
+import { createServiceSupabaseClient } from '@/runtime/supabase/server';
 import { getServerUserContext } from '@/lib/server/productionBackend';
 
 export async function GET() {
@@ -42,12 +43,17 @@ export async function POST(req: NextRequest) {
     }
     throw error;
   }
-  const { supabase, user } = founder;
+  const { user } = founder;
   const { userId, tier, modules } = await req.json();
-  const targetId = userId || user.id;
-  await supabase
+  const targetId = typeof userId === 'string' && userId.trim() ? userId.trim() : user.id;
+  const service = createServiceSupabaseClient();
+  const updated = await service
     .from('profiles')
     .update({ subscription_tier: tier, module_access: modules })
-    .eq('user_id', targetId);
-  return NextResponse.json({ success: true });
+    .eq('user_id', targetId)
+    .select('user_id')
+    .maybeSingle();
+  if (updated.error) return NextResponse.json({ error: 'subscription_update_failed' }, { status: 503 });
+  if (!updated.data) return NextResponse.json({ error: 'profile_not_found' }, { status: 404 });
+  return NextResponse.json({ success: true, userId: updated.data.user_id });
 }

@@ -55,6 +55,9 @@ const subscriptionPost=subscription.slice(subscription.indexOf('export async fun
 assert(subscriptionPost.includes('await requireFounder()'));
 assert(subscriptionPost.indexOf('await requireFounder()') < subscriptionPost.indexOf('.update('));
 assert(!subscriptionPost.includes("profile?.role !== 'root'"));
+assert(subscriptionPost.includes('createServiceSupabaseClient()'));
+assert(subscriptionPost.includes('if (updated.error)'));
+assert(subscriptionPost.includes('if (!updated.data)'));
 assert(!alternative.includes('service_role'));
 assert(!callback.includes('service_role'));
 console.log('SFI ACCESS upgrade static contract: OK. Requires build and customer-safe E2E tests.');
