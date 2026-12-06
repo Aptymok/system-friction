@@ -15,7 +15,8 @@ import { readMethodLabEvidenceOptions } from '@/lib/method-lab/readHubEvidence';
 import { readInstitutionalEvidenceInventory } from '@/lib/evidence/readInstitutionalEvidenceInventory';
 import { InstitutionalEvidenceInventory } from '@/components/sfi/InstitutionalEvidenceInventory';
 import { getCognitiveLabSession, listCognitiveLabSessions } from '@/lib/cognitive-lab/service';
-import { requireRootObserverPage } from '@/lib/root/server';
+import { canObserveRoot } from '@/lib/server/productionBackend';
+import { hasVerifiedEmail } from '@/lib/system/access/founderAuthority';
 import { AccessDeniedError, requireUserProfile } from '@/lib/system/access/server';
 
 export const dynamic = 'force-dynamic';
@@ -40,6 +41,13 @@ export default async function MethodLabPage() {
   const role = String(account.profile.role || '').toLowerCase();
   const institutional = Boolean(account.member) || role === 'root' || role === 'system';
 
+  // Reuse the identity already verified for this request. A second independent
+  // auth-provider resolution here could disagree transiently with the first one
+  // and redirect an authenticated founder/member back to /login mid-navigation.
+  if (!canObserveRoot(role, account.user.email, hasVerifiedEmail(account.user))) {
+    redirect('/unauthorized');
+  }
+
   if (!institutional) return (
     <>
       <header className="sfi-lab-page-head"><small>METHOD LAB · ESPACIO PERSONAL</small><h1>Investigaciones y expedientes</h1><p>Consulta el trabajo registrado. El alta de experimentos es opcional.</p></header>
@@ -48,7 +56,6 @@ export default async function MethodLabPage() {
     </>
   );
 
-  const observer = await requireRootObserverPage('/method-lab');
   const mihmShadow = observer.isRoot
     ? await readMihmOperationalShadow().catch(() => ({
         ok: false as const,
