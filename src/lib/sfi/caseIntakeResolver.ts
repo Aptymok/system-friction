@@ -31,7 +31,10 @@ function inferCaseClass(input: Row): SfiCaseClass {
     .filter(Boolean)
     .join(' ')
     .toLowerCase();
-  if (/interven|cambiar|change|implementar|deploy|execute|ejecut|estrateg|perturb|acción|accion/.test(blob)) return 'INTERVENTION';
+  // Classify requested intervention, not descriptions of past/current execution.
+  // Broad substring matching (e.g. "ejecutadas", "deployment") mislabels audits as interventions.
+  const interventionIntent = /\\b(?:intervention|intervene|intervening|intervenir|intervenci[oó]n|intervenciones|cambiar|cambia|cambie|change|changes|changing|implement|implementing|implementar|implemente|deploy|deploying|desplegar|despliegue|execute|executing|ejecutar|ejecute|perturb|perturbation|perturbar|modify|modifying|modificar|modifique|alter|altering|alterar|actuar|actuemos|take action|carry out)\\b/.test(blob);
+  if (interventionIntent) return 'INTERVENTION';
   if (/decidir|decision|elegir|prioriz|recommend|recomendar|seleccionar/.test(blob)) return 'DECISION';
   if (/longitud|evolu|through time|trayector|seguimiento|monitor|recurr|persist|antes.*después|before.*after/.test(blob)) return 'LONGITUDINAL';
   if (/hipótesis|hipotesis|hypothesis|predict|predic|contrastar|causa|causal|explicar|explain/.test(blob)) return 'EMPIRICAL_CONTRAST';
