@@ -9,6 +9,7 @@ import {
   requestNeonPasswordReset,
   resetNeonPassword,
   signInWithNeonAuth,
+  getVerifiedNeonServerUser,
   signOutNeonAuth,
 } from '@/runtime/supabase/server'
 import { readContinuityProfile, readContinuityProfileByEmail } from '@/lib/sfi/continuityPostgres'
@@ -114,20 +115,24 @@ export async function loginAction(formData: FormData) {
     neon = { ok: false, status: 503, message: 'NEON_AUTH_UNAVAILABLE' }
   }
   if (neon.ok) {
-    const founderUserId = canonicalFounderUserId({ email })
-    const profile = founderUserId
-      ? null
-      : await readContinuityProfileByEmail(email).catch(() => null)
-    const canonicalUserId = founderUserId
-      ?? (typeof profile?.user_id === 'string' ? profile.user_id : null)
+    // Verify the exact HttpOnly cookie just written by the login response before
+    // redirecting into a protected route. This catches cookie parsing/persistence
+    // failures at the authentication boundary instead of creating a login loop.
+    const verifiedNeonUser = await getVerifiedNeonServerUser().catch((error) => {
+      console.warn('SFI_NEON_POST_LOGIN_VERIFICATION_FAILED', {
+        message: error instanceof Error ? error.message : String(error),
+      })
+      return null
+    })
 
-    if (canonicalUserId) {
-      redirect(await resolvePostLoginPath(canonicalUserId, next))
+    if (verifiedNeonUser && verifiedNeonUser.email?.trim().toLowerCase() === email) {
+      redirect(await resolvePostLoginPath(verifiedNeonUser.id, next))
     }
 
-    // Do not keep an unbound Neon session. A primary-bound institutional account
-    // may still authenticate below through Supabase.
+    // Never leave an unverified or unbound Neon cookie behind. Continue through
+    // the established Supabase compatibility path instead.
     await signOutNeonAuth()
+    neon = { ok: false, status: 503, message: 'NEON_POST_LOGIN_SESSION_NOT_VERIFIED' }
   } else if (neon.status === 429) {
     redirect(`/login?error=rate_limit&next=${encodeURIComponent(next)}`)
   }
