@@ -242,7 +242,6 @@ function SupabasePasswordRecovery({ error }: { error?: string }) {
 
 export function PasswordResetSurface({
   mode,
-  token,
   error,
 }: {
   mode: 'invite' | 'recovery';
