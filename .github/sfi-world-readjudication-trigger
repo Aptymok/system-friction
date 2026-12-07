@@ -3,7 +3,10 @@ requested_at=2026-12-07T07:05:00Z
 authority=founder_explicit
 mode=CALIBRATION_ONLY
 batch_id=3d91e901-c930-44d2-a22b-006b99bde66a
-chunk=single-retry-2
-attempt=3
+chunk=two-targets-after-provider-native-json-mode
+attempt=4
+previous_invalid_attempts=3
+provider_fix_commit=ae38916a2133eacb6146285192e2266afd70a5ce
 hypothesis_ids=
+e8058914-224c-4633-9457-c50ae9627b01
 edb4c046-2e0c-4435-bf3c-60c498acdcad

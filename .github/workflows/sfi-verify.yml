@@ -362,6 +362,9 @@ jobs:
       - name: Verify publications hub and visual identity boundary
         run: npx tsx scripts/qa-sfi-publications-hub.ts
 
+      - name: Verify SFI public discovery boundary against production
+        run: node --import tsx scripts/qa-sfi-discovery-public-live.ts
+
       - name: Verify cognitive inactivity admission cannot mistake missing receipts for autonomy
         run: node --import tsx --test src/lib/institution/cognitiveActivityDiagnosis.test.ts
 
