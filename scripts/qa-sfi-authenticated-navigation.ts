@@ -26,6 +26,9 @@ if (!proxy.includes('createServerClient') || !proxy.includes('supabaseCookieOpti
 if (!proxy.includes("request.nextUrl.hostname === 'systemfriction.org'") || !proxy.includes('www.systemfriction.org')) throw new Error('apex requests must canonicalize to www without changing path/query');
 if (proxy.includes('readNeonProxyIdentity') || proxy.includes("request.cookies.get('sfi_neon_auth_session')")) throw new Error('proxy must not read or accept Neon Auth cookies');
 if (!proxy.includes("response.cookies.set('sfi_neon_auth_session', '',") || !proxy.includes('maxAge: 0')) throw new Error('retired Neon Auth cookie must be expired, never reused');
+const apexRedirect = proxy.indexOf("request.nextUrl.hostname === 'systemfriction.org'");
+const apexCleanup = proxy.indexOf('clearRetiredNeonSessionCookie(NextResponse.redirect(canonical, 308))');
+if (apexRedirect < 0 || apexCleanup < apexRedirect) throw new Error('apex canonical redirect must expire the retired host-only Neon Auth cookie before leaving apex');
 if (!actions.includes('supabase.auth.signInWithPassword')) throw new Error('login must use Supabase Auth');
 if (!actions.includes('supabase.auth.resetPasswordForEmail')) throw new Error('password recovery must use Supabase Auth');
 if (!actions.includes('supabase.auth.signOut')) throw new Error('logout must use Supabase Auth');
