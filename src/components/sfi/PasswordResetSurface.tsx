@@ -2,7 +2,6 @@
 
 import { FormEvent, ReactNode, useEffect, useMemo, useState } from 'react';
 import { createBrowserSupabaseClient } from '@/runtime/supabase/client';
-import { resetPasswordAction } from '@/lib/auth/actions';
 
 type ActivationResponse = {
   ok?: boolean;
@@ -124,38 +123,115 @@ function AuthFrame({
   );
 }
 
-function ContinuityRecovery({
-  token,
-  error,
-}: {
-  token?: string;
-  error?: string;
-}) {
-  const readable = readableResetError(error);
-  const state: GateState = token ? 'VERIFIED' : readable ? 'ACTION_REQUIRED' : 'VERIFYING';
+function SupabasePasswordRecovery({ error }: { error?: string }) {
+  const sb = useMemo(() => createBrowserSupabaseClient(), []);
+  const [ready, setReady] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [attention, setAttention] = useState(Boolean(error));
+  const [message, setMessage] = useState(
+    error ? readableResetError(error) : 'Verifying the secure recovery link…',
+  );
 
+  useEffect(() => {
+    if (!sb) {
+      setAttention(true);
+      setMessage('The Supabase identity service is unavailable.');
+      return;
+    }
+    let active = true;
+    const verify = async () => {
+      const query = new URLSearchParams(window.location.search);
+      const fragment = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+      const code = query.get('code');
+      const accessToken = fragment.get('access_token');
+      const refreshToken = fragment.get('refresh_token');
+      const hasCallback = Boolean(code || (accessToken && refreshToken));
+      let { data: { session } } = await sb.auth.getSession();
+
+      if (code) {
+        const exchanged = await sb.auth.exchangeCodeForSession(code);
+        if (exchanged.error) throw exchanged.error;
+        session = exchanged.data.session;
+      } else if (accessToken && refreshToken && session?.access_token !== accessToken) {
+        const exchanged = await sb.auth.setSession({
+          access_token: accessToken,
+          refresh_token: refreshToken,
+        });
+        if (exchanged.error) throw exchanged.error;
+        session = exchanged.data.session;
+      }
+
+      if (hasCallback) window.history.replaceState(window.history.state, '', '/reset?mode=recovery');
+      if (!active) return;
+      if (!session) {
+        setReady(false);
+        setAttention(true);
+        setMessage('The recovery link is invalid or expired. Request a new one.');
+        return;
+      }
+      setReady(true);
+      setAttention(false);
+      setMessage('Identity verified. Define a new password to restore access.');
+    };
+
+    void verify().catch(() => {
+      if (active) {
+        setReady(false);
+        setAttention(true);
+        setMessage('The recovery link could not be verified. Request a new one.');
+      }
+    });
+    return () => { active = false; };
+  }, [sb]);
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!sb || !ready || busy) return;
+    const form = new FormData(event.currentTarget);
+    const password = String(form.get('password') || '');
+    const confirmation = String(form.get('confirmation') || '');
+    if (password.length < 12) {
+      setAttention(true);
+      setMessage('Use a password of at least 12 characters.');
+      return;
+    }
+    if (password !== confirmation) {
+      setAttention(true);
+      setMessage('The two passwords do not match.');
+      return;
+    }
+    setBusy(true);
+    setAttention(false);
+    const updated = await sb.auth.updateUser({ password });
+    if (updated.error) {
+      setAttention(true);
+      setMessage('The password could not be updated. Request a new link.');
+      setBusy(false);
+      return;
+    }
+    window.location.replace('/login?state=password_reset');
+  };
+
+  const state: GateState = attention ? 'ACTION_REQUIRED' : ready ? 'VERIFIED' : 'VERIFYING';
   return (
     <AuthFrame
       eyebrow="IDENTITY RECOVERY"
-      title="Restablecer credencial"
-      lead={token
-        ? 'Identidad verificada mediante enlace seguro. Define una nueva credencial para recuperar continuidad.'
-        : 'Open this surface from the recovery link sent to your email.'}
+      title="Reset password"
+      lead="Open this page from the secure recovery link sent by Supabase Auth."
       state={state}
     >
-      <form action={resetPasswordAction} className="sfiAuthForm">
-        <input type="hidden" name="token" value={token || ''} />
+      <form onSubmit={submit} className="sfiAuthForm">
         <label>
           <span>NEW PASSWORD</span>
-          <input name="password" type="password" autoComplete="new-password" minLength={12} required disabled={!token} />
+          <input name="password" type="password" autoComplete="new-password" minLength={12} required disabled={!ready || busy} />
         </label>
         <label>
           <span>CONFIRM PASSWORD</span>
-          <input name="confirmation" type="password" autoComplete="new-password" minLength={12} required disabled={!token} />
+          <input name="confirmation" type="password" autoComplete="new-password" minLength={12} required disabled={!ready || busy} />
         </label>
-        <button disabled={!token}>SAVE CREDENTIAL</button>
-        {readable ? <div className="sfiAuthMessage" role="alert">{readable}</div> : null}
-        {!token ? <a className="sfiAuthLink" href="/forgot">Solicitar un enlace nuevo</a> : null}
+        <button disabled={!ready || busy}>{busy ? 'SAVING…' : 'SAVE PASSWORD'}</button>
+        <p className="sfiAuthMessage" role={attention ? 'alert' : 'status'}>{message}</p>
+        {!ready ? <a className="sfiAuthLink" href="/forgot">Request a new recovery link</a> : null}
         <p className="sfiAuthPrivacy">
           SFI never needs to send you a temporary password or know the password you choose.
         </p>
@@ -265,7 +341,7 @@ export function PasswordResetSurface({
   }, [inviteMode, sb]);
 
   if (!inviteMode) {
-    return <ContinuityRecovery token={token} error={error} />;
+    return <SupabasePasswordRecovery error={error} />;
   }
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
