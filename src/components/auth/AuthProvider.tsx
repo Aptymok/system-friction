@@ -1,8 +1,7 @@
 'use client';
 
 import type { Session } from '@supabase/supabase-js';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { usePathname } from 'next/navigation';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createBrowserSupabaseClient } from '@/runtime/supabase/client';
 
 type Identity = {
@@ -41,7 +40,7 @@ function accountIdentity(json: any): Identity | null {
 /** Supabase Auth is the sole session authority; profile and SFI permissions are resolved separately. */
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const supabase = useMemo(() => createBrowserSupabaseClient(), []);
-  const pathname = usePathname();
+  const identityCache = useRef<Identity | null>(null);
   const [state, setState] = useState<State>({ session: null, status: 'hydrating', identity: null });
 
   const refreshIdentity = useCallback(async () => {
@@ -52,33 +51,45 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
       const json = await response.json().catch(() => null);
       if (response.status === 401) {
+        identityCache.current = null;
         setState({ session: null, status: 'anonymous', identity: null });
         return;
       }
       if (response.status === 503 || !response.ok) {
-        setState({ session: null, status: 'unavailable', identity: null });
+        setState((current) => current.identity
+          ? { ...current, status: 'authenticated' }
+          : { session: null, status: 'unavailable', identity: null });
         return;
       }
       const identity = accountIdentity(json);
+      identityCache.current = identity;
       setState(identity
         ? { session: null, status: 'authenticated', identity }
         : { session: null, status: 'unavailable', identity: null });
     } catch {
-      setState({ session: null, status: 'unavailable', identity: null });
+      setState((current) => current.identity
+        ? { ...current, status: 'authenticated' }
+        : { session: null, status: 'unavailable', identity: null });
     }
   }, []);
 
-  useEffect(() => { void refreshIdentity(); }, [pathname, refreshIdentity]);
-
   useEffect(() => {
     let live = true;
+    void refreshIdentity();
     const handleFocus = () => { if (live) void refreshIdentity(); };
     const handlePageShow = () => { if (live) void refreshIdentity(); };
     window.addEventListener('focus', handleFocus);
     window.addEventListener('pageshow', handlePageShow);
-    const subscription = supabase?.auth.onAuthStateChange(() => {
-      if (live) void refreshIdentity();
+
+    const subscription = supabase?.auth.onAuthStateChange((event, session) => {
+      if (!live) return;
+      if (event === 'TOKEN_REFRESHED' && session && identityCache.current) {
+        setState({ session, status: 'authenticated', identity: identityCache.current });
+        return;
+      }
+      void refreshIdentity();
     });
+
     return () => {
       live = false;
       window.removeEventListener('focus', handleFocus);
