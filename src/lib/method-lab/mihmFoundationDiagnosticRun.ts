@@ -42,6 +42,7 @@ export async function runMihmFoundationDiagnostic(input: {
   const resultHash = hash({ experiment: result.experiment, observations: result.observations, outputs: result.outputs, evidenceIds });
   const envelope = assertMethodLabRunEnvelope({
     contractVersion: METHOD_LAB_CONTRACT_VERSION,
+    researchLane: { lane: 'SYNTHETIC_TEST', fixtureContract: result.experiment, fixtureHash: resultHash, sourceState: 'CONTROLLED_SYNTHETIC' },
     labRunId: randomUUID(),
     protocolId: 'mihm_foundation_diagnostic',
     protocolVersion: protocol.version,

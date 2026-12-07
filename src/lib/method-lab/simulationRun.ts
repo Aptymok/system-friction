@@ -123,6 +123,7 @@ export async function runMethodLabSimulation(input: {
 
   const envelope: MethodLabRunEnvelope = assertMethodLabRunEnvelope({
     contractVersion: METHOD_LAB_CONTRACT_VERSION,
+    researchLane: { lane: 'SYNTHETIC_TEST', fixtureContract: modelContract.id, fixtureHash: resultHash, sourceState: 'CONTROLLED_SYNTHETIC' },
     labRunId,
     protocolId: input.protocolId,
     protocolVersion: definition.version,

@@ -27,6 +27,7 @@ export type MihmP4FrozenPacket={
 };
 type Outcome={value:number;unit:string;observedAt:string;availableAt:string;capturedAt:string;sha256:string;sourceRef:string};
 export type MihmP4EntryVerdict={
+  researchLane:'LIVE_PROSPECTIVE';
   predictionId:string;caseId:string;status:'SCORED_CANDIDATE'|'BLOCKED'|'PENDING_OUTCOME';
   blockers:string[];targetAt:string|null;unit:string|null;
   targetKey:string|null;scope:string|null;
@@ -34,6 +35,7 @@ export type MihmP4EntryVerdict={
   baselineCovered90:boolean|null;mihmCovered90:boolean|null;
 };
 export type MihmP4Score={
+  researchLane:'LIVE_PROSPECTIVE';
   contract:typeof MIHM_P4_CONTRACT;
   status:'NO_PROSPECTIVE_PAIRS'|'INSUFFICIENT_VERIFIED_PAIRS'|'DESCRIPTIVE_PROSPECTIVE_CANDIDATE'|'INCOMMENSURABLE_COHORT';
   registered:number;scored:number;pending:number;blocked:number;
@@ -163,6 +165,7 @@ export function evaluateMihmP4ExistingRegistry(entries:SfiPredictionEntry[],
   const baselineMAE=common.length?pairs(common.map(e=>e.baselineAbsoluteError!)):null;
   const mihmMAE=common.length?pairs(common.map(e=>e.mihmAbsoluteError!)):null;
   return {
+    researchLane:'LIVE_PROSPECTIVE' as const,
     contract:MIHM_P4_CONTRACT,
     status:incommensurable?'INCOMMENSURABLE_COHORT':!scored.length?'NO_PROSPECTIVE_PAIRS':
       scored.length<30?'INSUFFICIENT_VERIFIED_PAIRS':'DESCRIPTIVE_PROSPECTIVE_CANDIDATE',

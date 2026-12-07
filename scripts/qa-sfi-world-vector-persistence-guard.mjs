@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+const route=readFileSync('src/app/api/world-vector/today/route.ts','utf8');
+const guard=route.indexOf('await requireFounder()');
+const persist=route.indexOf('await persistWorldVectorObservation(');
+assert.ok(route.includes("url.searchParams.get('persist') === 'true'"),'persist switch must remain explicit');
+assert.ok(route.includes("import { AccessDeniedError, requireFounder }"),'founder guard must be imported');
+assert.ok(guard>=0&&persist>guard,'founder authorization must run before persistence');
+assert.ok(route.includes('error instanceof AccessDeniedError'),'authorization failures must return controlled HTTP status');
+assert.ok(route.includes("mode: shouldPersist ? 'read_write' : 'read_only'"),'response must identify read/write behavior');
+console.log('World Vector persistence authority boundary: PASS');
