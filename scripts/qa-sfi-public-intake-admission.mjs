@@ -35,8 +35,8 @@ assert.match(migration, /v_global >= 120/);
 assert.match(migration, /v_ip >= 3/);
 assert.match(migration, /v_email >= 5/);
 assert.match(migration, /updated_at < v_now - interval '3 days'/);
-assert.match(migration, /p_ip_hash !~ '\^\[0-9a-f\]\{64\}\$'/);
-assert.match(migration, /p_email_hash !~ '\^\[0-9a-f\]\{64\}\$'/);
+assert.ok(migration.includes("p_ip_hash !~ '^[0-9a-f]{64}$'"), 'IP admission key must be a SHA-256 hex digest');
+assert.ok(migration.includes("p_email_hash !~ '^[0-9a-f]{64}$'"), 'email admission key must be a SHA-256 hex digest');
 
 console.log(JSON.stringify({
   ok: true,
