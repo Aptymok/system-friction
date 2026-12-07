@@ -186,3 +186,34 @@ Todos los runs anteriores terminaron con conclusión `success`. El paso de diagn
 - Method Lab: seis análisis persistidos, todos SIMULATED; no se hallaron ~40 experimentos. Ocho prospect runs son prospección, no Method Lab. No se borró evidencia.
 - Hipótesis: 38 reconciliadas y auditadas; 9 defectos de falsabilidad, 29 bloqueadas por motor de evaluación. Cero confirmadas/refutadas/parciales y cero Learning Events nuevos.
 - El siguiente bloque debe resolver el deployment `BUILDING`, verificar GEO en vivo y revisar los 79 endpoints con señal estática de escritura sin guarda detectada. No debe repetir la investigación de autenticación ya cerrada ni purgar datos por conteos aproximados.
+
+
+## 10. Addendum de cierre — auditoría FND-004 y readjudicación FND-003 — 2026-12-07
+
+### FND-004 — 79 rutas con señal estática de escritura
+
+El artefacto `sfi-route-api-authority-inventory` (artifact `16033154470`, SHA-256 `ecce28536bfb1f279311384f31d0bf254fa1ae0dcc80b77d98c4bd05b96276e4`) se generó desde el commit `576d535c8a654b9b29ca2e6c6ee39bb89990cd85`.
+
+| Cubeta | Total |
+|---|---:|
+| SAFE_PROTECTED_INDIRECT | 75 |
+| SAFE_INTENTIONAL_PUBLIC_WRITE | 2 |
+| EXPOSED_WRITE_VULNERABILITY | 0 |
+| DEAD_OR_STUB_ROUTE | 2 |
+| **Total auditado** | **79** |
+
+Las escrituras públicas intencionales corresponden a contacto y newsletter y están limitadas por la migración `20261207054409_sfi_public_intake_rate_limit_v1`, que aparece aplicada en Supabase. Commits: `1c2c4dcaebcece88e1005fa9165f11ceb93e46de` (admisión/rate limit), `7091871c46eee7ef26c6f949e878bedab1f49344` (QA del formato/hash) y `576d535c8a654b9b29ca2e6c6ee39bb89990cd85` (alineación de migración). SFI Verify run `47759175936`, job `146429386551`: QA focal, typecheck y build SUCCESS. Deployment `dpl_Bh2EBZVpS1Xk1kTAruyEBJp17p8p`: Production READY sobre commit `6ddfea1c56b235348de83631d423f403433f48da`.
+
+La clasificación es resultado de revisión de handlers y gates indirectos, no una garantía global de todas las políticas de DB o credenciales de servicio. FND-004 queda **MITIGATED / REVIEWED** para este inventario; no se declara certificación adversarial universal.
+
+### FND-003 — 29 hipótesis históricas
+
+La consulta sobre la ventana original identificó observaciones de dominio y lecturas de fricción para las 29 hipótesis: 26,463 observaciones genéricas, 19,787 de dominio y 19,802 lecturas de fricción; 29/29 con observaciones de dominio y 0/29 sin ellas.
+
+27 hipótesis recibieron un nuevo outcome legacy y su evento de auditoría. Distribución: 4 VALIDATED, 3 PARTIALLY_VALIDATED, 8 CONTRADICTED y 12 INCONCLUSIVE con evidencia. Los 27 eventos enlazan 161 source observations y 161 friction readings. No hay Learning Events: el motor legacy no tiene autoridad para crearlos ni para inventar un testContract retroactivo.
+
+Dos hipótesis (`e8058914-224c-4633-9457-c50ae9627b01`, `edb4c046-2e0c-4435-bf3c-60c498acdcad`) no recibieron salida JSON válida tras reintentos individuales y agrupados. Permanecen con el outcome anterior INCONCLUSIVE y `evidence_ids=[]`, no readjudicadas por la versión nueva. Ambas sí tienen observaciones de dominio dentro de su ventana; por tanto, no corresponde clasificarlas como falta de observaciones. El bloqueo es del evaluador, no de la fuente.
+
+Los runs de readjudicación registraron `legacy_assessment_invalid` con `writesPerformed=false` para esos dos casos. La tasa empírica no se calcula sobre 29: sólo 27 tienen nuevo dictamen. No se equipara VALIDATED/CONTRADICTED con CONFIRMED/REFUTED sin una regla de equivalencia aprobada.
+
+**Dictamen:** FND-003 permanece **PARTIALLY CLOSED**: 27/29 readjudicadas, 2 pendientes de evaluación válida, 0 Learning Events conforme a la política legacy. La calibración total del batch no está cerrada.

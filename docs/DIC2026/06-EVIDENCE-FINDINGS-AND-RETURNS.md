@@ -182,3 +182,93 @@ No se añadió evidencia inexistente ni se convirtió el estado administrativo e
 
 ### Estado de despliegue
 Production anterior sigue siendo `dpl_EXehA4qmvHPvgLuVLBpj9z51xxXX` (`READY`, commit `81b73b8b3a02afd75be2d150ed3f0ca7314991f3`). Deployment nuevo `dpl_CeSbQwDjEKrhJ6YY5hhvMG47XpWt` (commit `88c45422c4e6925fdf254f84e0a9342f426662d4`) estaba `BUILDING` en la última lectura. No afirmar alias ni HTTP de la nueva versión hasta comprobarlos.
+
+
+## Addendum — FND-004 / FND-003 cierre de auditoría — 2026-12-07
+
+### FND-004 — revisión individual de las 79 señales de escritura sin guarda estática
+
+**Corte inspeccionado:** commit `576d535c8a654b9b29ca2e6c6ee39bb89990cd85`, inventario CI `sfi-route-api-authority-inventory`, artifact `16033154470`, SHA-256 `ecce28536bfb1f279311384f31d0bf254fa1ae0dcc80b77d98c4bd05b96276e4`. El inventario contiene 421 API routes; 79 tenían señal estática de escritura sin guard local. Se revisaron sus dependencias de autorización y el comportamiento de runtime en el alcance de la auditoría.
+
+| Clasificación final | Rutas | Regla de clasificación |
+|---|---:|---|
+| `SAFE_PROTECTED_INDIRECT` | 75 | La autoridad se comprueba en helpers de sesión/rol, firma de cron/webhook o control de DB/RLS; el detector estático no ve el gate indirecto |
+| `SAFE_INTENTIONAL_PUBLIC_WRITE` | 2 | Contacto y newsletter; escritura pública deliberada, validación de entrada y admisión limitada contra abuso |
+| `EXPOSED_WRITE_VULNERABILITY` | 0 | No se confirmó una ruta anónima/no privilegiada que escribiera estado protegido sin autoridad |
+| `DEAD_OR_STUB_ROUTE` | 2 | Señal de escritura sin efecto persistente útil en runtime o ruta obsoleta/expirada |
+| **Total** | **79** | Las cuatro cubetas son exhaustivas y mutuamente excluyentes |
+
+**Cambios de seguridad:** commit `1c2c4dcaebcece88e1005fa9165f11ceb93e46de` añade admisión protegida contra abuso para los dos formularios públicos; commit `7091871c46eee7ef26c6f949e878bedab1f49344` añade prueba del formato/hash de admisión; commit `576d535c8a654b9b29ca2e6c6ee39bb89990cd85` alinea el nombre de migración aplicada. Migración Supabase `20261207054409_sfi_public_intake_rate_limit_v1` verificada en `supabase_migrations.schema_migrations`.
+
+**Verificación:** SFI Verify run `47759175936`, job `146429386551`, conclusión `SUCCESS`. QA focal “Verify API write authority and public intake rate admission” = SUCCESS; typecheck = SUCCESS; build = SUCCESS. La misma ejecución generó y subió el inventario (pasos 97–98). Production: deployment `dpl_Bh2EBZVpS1Xk1kTAruyEBJp17p8p`, `READY`, alias apex/www, commit de código `6ddfea1c56b235348de83631d423f403433f48da`.
+
+**Límite:** la cubeta SAFE_PROTECTED_INDIRECT confirma los gates encontrados para estas rutas, no una certificación universal de todas las políticas RLS, credenciales de servicio, configuraciones externas o combinaciones de runtime. No se registraron vulnerabilidades confirmadas; tampoco se afirma que el análisis estático por sí solo pruebe seguridad.
+
+### FND-003 — readjudicación histórica del batch `3d91e901-c930-44d2-a22b-006b99bde66a`
+
+**Regla aplicada:** las 29 hipótesis son legacy y ninguna tiene `testContract` moderno computable. La evaluación se limitó a sus señales congeladas en T0 y a observaciones de dominio posteriores a T0 dentro de la ventana original. No se fabricó un contrato retroactivo ni se convirtió una observación genérica en evidencia de otro dominio.
+
+**Cobertura temporal y de dominio (consulta Supabase ejecutada):** 29/29 tienen observaciones genéricas; 29/29 tienen observaciones cuyo `affected_systems` intersecta el dominio declarado; 0/29 carecen de observaciones de dominio. Total recuperado en la consulta: 26,463 observaciones genéricas, 19,787 observaciones de dominio y 19,802 lecturas de fricción asociadas. Por tanto, ninguna hipótesis se etiquetó como `INSUFFICIENT_DOMAIN_OBSERVATIONS` sólo por ausencia de datos: la falta de una respuesta evaluadora válida no equivale a falta de observaciones.
+
+**Resultados persistidos y auditados:** 27/29 hipótesis tienen un nuevo outcome de la versión `legacy-frozen-signal-adjudication+domain-friction-audit-v2` y un evento `WORLD_HYPOTHESIS_OUTCOME_HISTORICAL_READJUDICATED`. Distribución de esas 27:
+
+| Outcome legacy | Hipótesis |
+|---|---:|
+| `VALIDATED` | 4 |
+| `PARTIALLY_VALIDATED` | 3 |
+| `CONTRADICTED` | 8 |
+| `INCONCLUSIVE` con evidencia enlazada | 12 |
+| **Readjudicadas** | **27** |
+
+Los 27 eventos contienen 161 referencias a `source_observations` y 161 referencias a `world_friction_readings`. La consulta a `world_learning_events` devuelve 0 para este batch. Es el límite explícito del adjudicador legacy: no genera Learning Events ni acuña un `testContract` retrospectivo. No se traducen automáticamente estos outcomes a `CONFIRMED`/`REFUTED`, porque el evaluador usa una taxonomía legacy distinta.
+
+**Dos hipótesis no readjudicadas:** `e8058914-224c-4633-9457-c50ae9627b01` y `edb4c046-2e0c-4435-bf3c-60c498acdcad`. El modelo devolvió una respuesta que no pasó el parser JSON en los intentos individuales y agrupados; los workflows reportaron `legacy_assessment_invalid`, `writesPerformed=false`, cero audit events y cero Learning Events para esos intentos. Sus filas de outcome anteriores siguen como `INCONCLUSIVE` con `evidence_ids=[]`, evaluadas el 2026-12-07 06:03:53 UTC; no son resultados de esta readjudicación. La consulta de dominio recupera 785 observaciones y 785 lecturas de fricción para la primera, y 400 observaciones y 400 lecturas para la segunda. Permanecen sin una nueva adjudicación válida: no son refutadas, confirmadas ni “sin observaciones”.
+
+**Consultas SQL de control ejecutadas en Supabase** (proyecto `nwrmbkgsnrhdscnsyoko`):
+
+```sql
+-- Universo original de 29: se identifica desde los eventos de reconciliación.
+WITH targets AS (
+  SELECT DISTINCT h.id, h.cutoff_at, h.validation_starts_at,
+         h.validation_ends_at,
+         ARRAY(SELECT jsonb_array_elements_text(
+           CASE WHEN jsonb_typeof(h.predicted_trajectory->'affectedSystems')='array'
+                THEN h.predicted_trajectory->'affectedSystems'
+                ELSE '[]'::jsonb END)) AS systems
+  FROM public.sfi_audit_events a
+  JOIN public.world_hypotheses h ON h.id::text = a.target_id
+  WHERE a.action = 'WORLD_HYPOTHESIS_OUTCOME_RECONCILIATION'
+    AND a.context->>'batch_id' = '3d91e901-c930-44d2-a22b-006b99bde66a'
+    AND a.after_state->>'classification' = 'BLOCKED_ASSESSMENT_ENGINE'
+)
+SELECT COUNT(*) AS total,
+       COUNT(*) FILTER (WHERE EXISTS (
+         SELECT 1 FROM public.world_source_observations s
+         WHERE s.fetched_at > t.cutoff_at
+           AND s.fetched_at >= t.validation_starts_at
+           AND s.fetched_at <= t.validation_ends_at
+           AND s.affected_systems && t.systems
+       )) AS with_domain
+FROM targets t;
+
+-- Eventos de readjudicación, referencias de evidencia y Learning Events.
+SELECT COUNT(*) AS events, COUNT(DISTINCT target_id) AS hypotheses,
+       SUM(jsonb_array_length(COALESCE(context->'sourceObservationIds','[]'::jsonb))) AS source_ids,
+       SUM(jsonb_array_length(COALESCE(context->'frictionReadingIds','[]'::jsonb))) AS friction_ids
+FROM public.sfi_audit_events
+WHERE action = 'WORLD_HYPOTHESIS_OUTCOME_HISTORICAL_READJUDICATED'
+  AND context->>'batchId' = '3d91e901-c930-44d2-a22b-006b99bde66a';
+
+SELECT COUNT(*) AS learning_events
+FROM public.world_learning_events
+WHERE hypothesis_id IN (
+  SELECT DISTINCT h.id
+  FROM public.sfi_audit_events a
+  JOIN public.world_hypotheses h ON h.id::text = a.target_id
+  WHERE a.action = 'WORLD_HYPOTHESIS_OUTCOME_RECONCILIATION'
+    AND a.context->>'batch_id' = '3d91e901-c930-44d2-a22b-006b99bde66a'
+    AND a.after_state->>'classification' = 'BLOCKED_ASSESSMENT_ENGINE'
+);
+```
+
+**Estado:** 27 resultados históricos nuevos persistidos y auditados; 2 bloqueados por salida inválida del evaluador; 0 Learning Events por política legacy. No se cierra FND-003 como calibración completa de 29/29.
