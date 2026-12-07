@@ -15,3 +15,21 @@ export function normalizeSupabaseUrl(value: string) {
   if (!normalized) throw new Error('Invalid supabaseUrl: Must be a valid HTTP or HTTPS URL.');
   return normalized;
 }
+
+export function supabaseCookieOptions() {
+  const configuredOrigin = process.env.NEXT_PUBLIC_APP_URL || 'https://www.systemfriction.org';
+  let sharedDomain = false;
+  try {
+    const hostname = new URL(configuredOrigin).hostname.toLowerCase();
+    sharedDomain = hostname === 'systemfriction.org' || hostname.endsWith('.systemfriction.org');
+  } catch {
+    sharedDomain = false;
+  }
+
+  return {
+    ...(sharedDomain ? { domain: '.systemfriction.org' } : {}),
+    path: '/',
+    sameSite: 'lax' as const,
+    secure: process.env.NODE_ENV === 'production',
+  };
+}
