@@ -260,7 +260,7 @@ check('live ROOT proof targets current auth surfaces and fails closed when the h
   liveSurfaceProof.includes("'/api/root/state'")
   && liveSurfaceProof.includes("'/api/sfi/operational-state'")
   && liveSurfaceProof.includes("'/login'")
-  && liveSurfaceProof.includes("'/continuity-access'")
+  && !liveSurfaceProof.includes("'/continuity-access'")
   && !liveSurfaceProof.includes("'/sfi-console'")
   && liveSurfaceProof.includes('SFI_ROOT_COOKIE_HEADER')
   && liveSurfaceProof.includes('valid authenticated ROOT SFI session Cookie header')
