@@ -28,6 +28,10 @@ assert.ok(workflow.includes('const ids = Array.isArray(targets.hypothesisIds)'),
 assert.ok(workflow.includes('JSON.stringify({ hypothesisIds: ids, batchId })'), 'workflow must pass batch lineage to the route');
 assert.ok(workflow.includes('auditEventIds.length !== ids.length'), 'workflow must verify one audit event per target');
 assert.ok(workflow.includes('learningEventIds.length !== 0'), 'workflow must reject retrospective Learning Events');
+assert.ok(workflow.includes('const notVisible = []'), 'bounded public World visibility must track targets outside its top-N feed');
+assert.ok(workflow.includes('notVisible.push(id)'), 'targets outside the public feed must be recorded as not observed, not treated as persistence failures');
+assert.ok(workflow.includes("NOT_OBSERVED_WITHIN_BOUNDED_PUBLIC_FEED"), 'public visibility reporting must distinguish bounded non-visibility from failed persistence');
+assert.ok(!workflow.includes("console.error('PUBLIC_WORLD_TARGET_MISSING'"), 'bounded public feed must not fail solely because an older target is outside its top-N window');
 
 console.log(JSON.stringify({
   ok: true,

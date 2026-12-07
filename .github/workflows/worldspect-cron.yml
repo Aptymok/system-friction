@@ -219,7 +219,7 @@ jobs:
           if (auditEventIds.length !== ids.length || learningEventIds.length !== 0) process.exit(6);
           NODE
 
-      - name: Verify public World consumes persisted readjudication
+      - name: Check bounded public World visibility for persisted readjudication
         env:
           VERCEL_APP_URL: ${{ secrets.VERCEL_APP_URL }}
         run: |
@@ -251,11 +251,12 @@ jobs:
           }
           const hypotheses = Array.isArray(body.hypotheses) ? body.hypotheses : [];
           const observed = [];
+          const notVisible = [];
           for (const id of expectedIds) {
             const hypothesis = hypotheses.find((item) => String(item?.id || '') === id);
             if (!hypothesis) {
-              console.error('PUBLIC_WORLD_TARGET_MISSING', id);
-              process.exit(5);
+              notVisible.push(id);
+              continue;
             }
             if (!hypothesis.outcome) {
               console.error('PUBLIC_WORLD_TARGET_OUTCOME_MISSING', id);
@@ -272,9 +273,13 @@ jobs:
             }
             observed.push({ id, status: hypothesis.status, classification: hypothesis.outcome.classification });
           }
-          console.log('SFI_WORLD_READJUDICATION_CONSUMPTION_VERIFIED', JSON.stringify({
+          console.log('SFI_WORLD_READJUDICATION_PUBLIC_VISIBILITY', JSON.stringify({
             readPlane: body.readPlane,
             dataPlaneMode: body.dataPlaneMode,
-            targets: observed,
+            requestedTargetCount: expectedIds.length,
+            publicHypothesisCount: hypotheses.length,
+            observedTargets: observed,
+            notVisibleTargets: notVisible,
+            visibility: notVisible.length === 0 ? 'ALL_TARGETS_VISIBLE' : observed.length > 0 ? 'PARTIAL_TARGET_VISIBILITY' : 'NOT_OBSERVED_WITHIN_BOUNDED_PUBLIC_FEED',
           }));
           NODE
