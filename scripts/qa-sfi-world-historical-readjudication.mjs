@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const read = (path) => readFileSync(path, 'utf8');
+const calibration = read('src/lib/world-observatory/hypothesisCalibration.ts');
+const adjudication = read('src/lib/world-observatory/historicalHypothesisAdjudication.ts');
+const route = read('src/app/api/cron/world-observatory/route.ts');
+const workflow = read('.github/workflows/worldspect-cron.yml');
+
+assert.ok(calibration.includes("from('world_friction_readings')"), 'historical assessment must read persisted friction measurements');
+assert.ok(calibration.includes('filterLegacyDomainObservations'), 'historical evidence must be scoped to declared affected systems');
+assert.ok(calibration.includes('sampleLegacyEvidenceRows'), 'bounded evidence sampling must be explicit');
+assert.ok(calibration.includes('WORLD_HYPOTHESIS_OUTCOME_HISTORICAL_READJUDICATED'), 'successful outcome changes must write a post-state audit event');
+assert.ok(calibration.includes('sourceObservationIds: linked'), 'audit event must preserve exact linked source observation IDs');
+assert.ok(calibration.includes('frictionReadingIds: linkedFrictionReadingIds'), 'audit event must preserve exact linked friction reading IDs');
+assert.ok(calibration.includes('batchId: input.batchId ?? null'), 'audit lineage must carry the triggering batch id');
+assert.ok(calibration.includes('learningEventIds: []'), 'legacy readjudication must return an explicit empty Learning Event list');
+assert.ok(adjudication.includes('unresolvedContradictions'), 'positive legacy classifications must rule out frozen contradiction signals with evidence');
+assert.ok(route.includes('body.batchId'), 'manual readjudication route must accept batch lineage');
+assert.ok(route.includes('auditEventIds.length === hypothesisIds.length'), 'manual route must require one audit event per completed target');
+assert.ok(route.includes('learningEventIds.length === 0'), 'manual legacy route must not create Learning Events');
+assert.ok(workflow.includes('batch_id'), 'trigger file must carry batch lineage');
+assert.ok(workflow.includes('JSON.stringify({ hypothesisIds: ids, batchId })'), 'workflow must pass batch lineage to the route');
+assert.ok(workflow.includes('auditEventIds.length !== ids.length'), 'workflow must verify one audit event per target');
+assert.ok(workflow.includes('learningEventIds.length !== 0'), 'workflow must reject retrospective Learning Events');
+
+console.log(JSON.stringify({
+  ok: true,
+  contract: 'SFI-WORLD-HISTORICAL-READJUDICATION-AUDIT-1.0',
+  domainScopedObservations: true,
+  frictionReadingsIncluded: true,
+  sourceObservationIdsLinked: true,
+  postStateAuditPerTarget: true,
+  batchIdPropagated: true,
+  legacyLearningEvents: 0,
+}, null, 2));

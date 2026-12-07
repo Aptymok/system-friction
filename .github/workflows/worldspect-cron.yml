@@ -192,9 +192,12 @@ jobs:
           payload="$(node - <<'NODE'
           const fs = require('node:fs');
           const source = fs.readFileSync('.github/sfi-world-readjudication-trigger', 'utf8');
-          const ids = [...new Set(source.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi) || [])].slice(0, 20);
-          if (!ids.length) process.exit(2);
-          process.stdout.write(JSON.stringify({ hypothesisIds: ids }));
+          const batchMatch = source.match(/^batch_id[ \\t]*=[ \\t]*([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})[ \\t]*$/im);
+          const batchId = batchMatch?.[1] || '';
+          const ids = [...new Set((source.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi) || [])
+            .filter((id) => id.toLowerCase() !== batchId.toLowerCase()))].slice(0, 20);
+          if (!batchId || !ids.length) process.exit(2);
+          process.stdout.write(JSON.stringify({ hypothesisIds: ids, batchId }));
           NODE
           )"
           body="$(curl --fail-with-body -X POST "$VERCEL_APP_URL/api/cron/world-observatory" \
@@ -207,8 +210,11 @@ jobs:
           const body = JSON.parse(process.env.BODY || '{}');
           if (body.contract !== 'SFI-WORLD-HISTORICAL-READJUDICATION-1.1') process.exit(4);
           if (!body.calibration || typeof body.calibration.calibrated !== 'number') process.exit(5);
-          console.log(`SFI_WORLD_READJUDICATION status=${body.status} calibrated=${body.calibration.calibrated} reopened=${body.calibration.reopened} warnings=${JSON.stringify(body.calibration.warnings)} providers=${JSON.stringify(body.providers)}`);
+          const auditEventIds = Array.isArray(body.auditEventIds) ? body.auditEventIds : [];
+          const learningEventIds = Array.isArray(body.learningEventIds) ? body.learningEventIds : [];
+          console.log(`SFI_WORLD_READJUDICATION status=${body.status} calibrated=${body.calibration.calibrated} reopened=${body.calibration.reopened} auditEvents=${JSON.stringify(auditEventIds)} learningEvents=${JSON.stringify(learningEventIds)} warnings=${JSON.stringify(body.calibration.warnings)} providers=${JSON.stringify(body.providers)}`);
           if (body.ok !== true || body.status !== 'READJUDICATION_EXECUTED') process.exit(2);
+          if (auditEventIds.length !== ids.length || learningEventIds.length !== 0) process.exit(6);
           NODE
 
       - name: Verify public World consumes persisted readjudication
@@ -222,7 +228,11 @@ jobs:
           VERIFY_FILE="$verify_file" node - <<'NODE'
           const fs = require('node:fs');
           const source = fs.readFileSync('.github/sfi-world-readjudication-trigger', 'utf8');
-          const expectedIds = [...new Set(source.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi) || [])].slice(0, 20);
+          const batchMatch = source.match(/^batch_id[ \\t]*=[ \\t]*([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})[ \\t]*$/im);
+          const batchId = batchMatch?.[1] || '';
+          const expectedIds = [...new Set((source.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi) || [])
+            .filter((id) => id.toLowerCase() !== batchId.toLowerCase()))].slice(0, 20);
+          if (!batchId || !expectedIds.length) process.exit(2);
           const body = JSON.parse(fs.readFileSync(process.env.VERIFY_FILE, 'utf8'));
           if (body.ok !== true) {
             console.error('PUBLIC_WORLD_READ_FAILED', body.warnings || body.error || null);

@@ -15,6 +15,8 @@ import {
   buildLegacyFrozenSignals,
   classifyLegacyFrozenSignals,
   filterLegacyCriterionEvidence,
+  filterLegacyDomainObservations,
+  sampleLegacyEvidenceRows,
 } from './historicalHypothesisAdjudication';
 
 type Row = Record<string, unknown>;
@@ -31,6 +33,16 @@ function strings(value: unknown, max = 100): string[] {
 
 function text(value: unknown, max = 6000): string | null {
   return typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : null;
+}
+
+function metricSummary(rows: Row[], key: string) {
+  const values = rows.map((item) => Number(item[key])).filter(Number.isFinite);
+  return {
+    count: values.length,
+    min: values.length ? Math.min(...values) : null,
+    max: values.length ? Math.max(...values) : null,
+    mean: values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null,
+  };
 }
 
 function parseAssessment(value: string) {
@@ -58,6 +70,7 @@ function relevantEvidenceIds(results: HypothesisCriterionResult[], available: Se
 export async function runWorldCalibrationCycle(input: {
   hypothesisIds?: string[];
   allowHistoricalReevaluation?: boolean;
+  batchId?: string | null;
 } = {}) {
   const db = createServiceSupabaseClient();
   const now = new Date().toISOString();
@@ -134,18 +147,29 @@ export async function runWorldCalibrationCycle(input: {
   let reopened = 0;
   let attempted = 0;
   const calibratedIds: string[] = [];
+  const auditEventIds: string[] = [];
   const warnings: string[] = [];
 
   for (const hypothesis of hypotheses) {
     const predictedTrajectory = row(hypothesis.predicted_trajectory);
+    const hypothesisSystems = strings(predictedTrajectory.affectedSystems, 100);
     const testContract = parseHypothesisTestContract(predictedTrajectory.testContract);
     const priorConfidence = clamp01(Number(hypothesis.current_confidence ?? hypothesis.initial_confidence ?? 0.5));
 
-    const { data: later, error: laterError } = await db.from('world_source_observations')
+    if (input.allowHistoricalReevaluation && !hypothesisSystems.length) {
+      warnings.push('legacy_domain_scope_missing:' + String(hypothesis.id));
+      continue;
+    }
+
+    let laterQuery = db.from('world_source_observations')
       .select('id,source_id,source_family,publisher,title,summary,affected_systems,actors,observed_at,released_at,fetched_at,confidence,source_url,payload')
       .gt('fetched_at', hypothesis.cutoff_at)
       .gte('fetched_at', hypothesis.validation_starts_at)
-      .lte('fetched_at', hypothesis.validation_ends_at)
+      .lte('fetched_at', hypothesis.validation_ends_at);
+    if (input.allowHistoricalReevaluation) {
+      laterQuery = laterQuery.overlaps('affected_systems', hypothesisSystems);
+    }
+    const { data: later, error: laterError } = await laterQuery
       .order('fetched_at', { ascending: true })
       .limit(400);
     if (laterError) {
@@ -158,6 +182,48 @@ export async function runWorldCalibrationCycle(input: {
 
     if (!testContract) {
       attempted += 1;
+      const legacyDomainRows = input.allowHistoricalReevaluation
+        ? filterLegacyDomainObservations(evidenceRows, hypothesisSystems)
+        : evidenceRows;
+      if (input.allowHistoricalReevaluation && !legacyDomainRows.length) {
+        warnings.push('legacy_domain_observations_missing:' + String(hypothesis.id));
+        continue;
+      }
+      const promptEvidenceRows = input.allowHistoricalReevaluation
+        ? sampleLegacyEvidenceRows(legacyDomainRows, 80)
+        : legacyDomainRows;
+      const promptEvidenceIds = new Set(promptEvidenceRows.map((item) => String(item.id ?? '')).filter(Boolean));
+      const assessmentEvidenceIds = input.allowHistoricalReevaluation ? promptEvidenceIds : availableEvidenceIds;
+
+      let frictionRows: Row[] = [];
+      if (input.allowHistoricalReevaluation && legacyDomainRows.length) {
+        const domainObservationIds = legacyDomainRows.map((item) => String(item.id ?? '')).filter(Boolean);
+        const { data: frictionData, error: frictionError } = await db.from('world_friction_readings')
+          .select('id,observation_id,methodology_version,systemic_friction,interaction_density,friction_gradient,systemic_coherence,created_at')
+          .in('observation_id', domainObservationIds)
+          .order('created_at', { ascending: false })
+          .limit(400);
+        if (frictionError) {
+          warnings.push('legacy_friction_reading_read:' + String(hypothesis.id) + ':' + frictionError.message);
+          continue;
+        }
+        const latestByObservation = new Map<string, Row>();
+        for (const reading of (frictionData ?? []) as Row[]) {
+          const observationId = String(reading.observation_id ?? '');
+          if (observationId && !latestByObservation.has(observationId)) latestByObservation.set(observationId, reading);
+        }
+        frictionRows = [...latestByObservation.values()];
+      }
+      const promptFrictionRows = frictionRows.filter((reading) =>
+        promptEvidenceIds.has(String(reading.observation_id ?? '')),
+      );
+      const frictionMetricSummary = {
+        systemicFriction: metricSummary(frictionRows, 'systemic_friction'),
+        interactionDensity: metricSummary(frictionRows, 'interaction_density'),
+        frictionGradient: metricSummary(frictionRows, 'friction_gradient'),
+        systemicCoherence: metricSummary(frictionRows, 'systemic_coherence'),
+      };
+
       let priorOutcome: Row | null = null;
       if (input.allowHistoricalReevaluation) {
         const { data: priorOutcomeData, error: priorOutcomeError } = await db
@@ -166,7 +232,7 @@ export async function runWorldCalibrationCycle(input: {
           .eq('hypothesis_id', hypothesis.id)
           .maybeSingle();
         if (priorOutcomeError) {
-          warnings.push(`legacy_prior_outcome_read:${hypothesis.id}:${priorOutcomeError.message}`);
+          warnings.push('legacy_prior_outcome_read:' + String(hypothesis.id) + ':' + priorOutcomeError.message);
           continue;
         }
         priorOutcome = priorOutcomeData ? row(priorOutcomeData) : null;
@@ -186,6 +252,7 @@ export async function runWorldCalibrationCycle(input: {
                 intendedOperation: 'HISTORICAL_READJUDICATION',
               },
               context: {
+                batchId: input.batchId ?? null,
                 source: 'world_hypothesis_outcomes',
                 reason: 'HISTORICAL_READJUDICATION',
                 epistemicClass: 'RECORD',
@@ -193,7 +260,7 @@ export async function runWorldCalibrationCycle(input: {
               },
             });
           } catch (auditError) {
-            warnings.push(`legacy_prior_outcome_audit:${hypothesis.id}:${auditError instanceof Error ? auditError.message : String(auditError)}`);
+            warnings.push('legacy_prior_outcome_audit:' + String(hypothesis.id) + ':' + (auditError instanceof Error ? auditError.message : String(auditError)));
             continue;
           }
         }
@@ -206,9 +273,24 @@ export async function runWorldCalibrationCycle(input: {
           .update({ status: 'INCONCLUSIVE' })
           .eq('id', hypothesis.id)
           .eq('status', 'AWAITING_OUTCOME');
-        if (restoreError) {
-          warnings.push(`legacy_restore_prior_status:${hypothesis.id}:${restoreError.message}`);
+        if (restoreError) warnings.push('legacy_restore_prior_status:' + String(hypothesis.id) + ':' + restoreError.message);
+      };
+      const restorePriorOutcomeState = async () => {
+        if (!input.allowHistoricalReevaluation) return;
+        if (priorOutcome) {
+          const { error: restoreOutcomeError } = await db.from('world_hypothesis_outcomes')
+            .upsert(priorOutcome, { onConflict: 'hypothesis_id' });
+          if (restoreOutcomeError) warnings.push('legacy_restore_prior_outcome:' + String(hypothesis.id) + ':' + restoreOutcomeError.message);
+        } else {
+          const { error: deleteOutcomeError } = await db.from('world_hypothesis_outcomes')
+            .delete()
+            .eq('hypothesis_id', hypothesis.id);
+          if (deleteOutcomeError) warnings.push('legacy_delete_partial_outcome:' + String(hypothesis.id) + ':' + deleteOutcomeError.message);
         }
+        const { error: restoreStatusError } = await db.from('world_hypotheses')
+          .update({ status: hypothesis.status, current_confidence: priorConfidence })
+          .eq('id', hypothesis.id);
+        if (restoreStatusError) warnings.push('legacy_restore_prior_hypothesis:' + String(hypothesis.id) + ':' + restoreStatusError.message);
       };
 
       const frozenSignals = buildLegacyFrozenSignals({
@@ -221,11 +303,15 @@ export async function runWorldCalibrationCycle(input: {
         system: [
           'You are the governed legacy RETURN-assessment engine for the System Friction Institute World Observatory.',
           'The hypothesis text, expected signals, contradiction signals and validation window were frozen before RETURN. Never add, broaden or rewrite them.',
-          'Assess only those frozen signals against observations acquired inside the original validation window. Use only supplied material.',
+          'Assess only those frozen signals against domain-matched observations acquired inside the original validation window. Use only supplied material.',
           'A later observation may satisfy a literal frozen signal. This is a legitimate RETURN comparison, not retrospective hypothesis editing.',
           'Do not infer causality, mechanism, motive, actor influence or hidden linkage from temporal coincidence. Mark such claims NOT_DETERMINABLE unless directly supported by supplied evidence.',
+          'Use frictionReadings as measured values only when their observationId maps to a supplied laterObservation. Never infer missing metric values.',
+          'Friction reading ids are contextual only. evidenceIds must contain source observation ids, never friction reading ids.',
           'For absence claims, SATISFIED requires supplied evidence that directly covers the relevant domain across the original window. Mere lack of a matching row is NOT_DETERMINABLE.',
-          'Every SATISFIED verdict must link at least one supplied evidence id. Otherwise use NOT_DETERMINABLE.',
+          'If only one source family is supplied, do not generalize absence beyond that family unless the frozen criterion is explicitly scoped to it.',
+          'Every SATISFIED verdict must link at least one supplied source observation id. Otherwise use NOT_DETERMINABLE.',
+          'To support VALIDATED or PARTIALLY_VALIDATED, every frozen contradiction signal must be NOT_SATISFIED with at least one supplied source observation id; otherwise use NOT_DETERMINABLE.',
           'You DO NOT choose the final hypothesis classification. Deterministic code owns VALIDATED/PARTIALLY_VALIDATED/CONTRADICTED/INCONCLUSIVE.',
           'Return ONLY JSON: {"criterionResults":[{"criterionId":string,"verdict":"SATISFIED|NOT_SATISFIED|NOT_DETERMINABLE","evidenceIds":string[],"reason":string}],"retainedAssumptions":[],"rejectedAssumptions":[],"missingVariables":string[],"mechanismAssessment":string|null,"confidenceAfter":null}.',
         ].join('\n'),
@@ -233,6 +319,7 @@ export async function runWorldCalibrationCycle(input: {
           hypothesis: {
             id: hypothesis.id,
             statement: hypothesis.statement,
+            affectedSystems: hypothesisSystems,
             cutoffAt: hypothesis.cutoff_at,
             validationStartsAt: hypothesis.validation_starts_at,
             validationEndsAt: hypothesis.validation_ends_at,
@@ -240,22 +327,39 @@ export async function runWorldCalibrationCycle(input: {
             frozenExpectedSignals: frozenSignals.expected,
             frozenContradictionSignals: frozenSignals.contradiction,
           },
-          laterObservations: evidenceRows.map((item) => ({
+          evidenceScope: {
+            retrievedDomainObservationCount: legacyDomainRows.length,
+            suppliedObservationCount: promptEvidenceRows.length,
+            retrievedFrictionReadingCount: frictionRows.length,
+            suppliedFrictionReadingCount: promptFrictionRows.length,
+            samplingMethod: input.allowHistoricalReevaluation ? 'evenly_spaced_across_fetched_at_order' : 'all_returned_rows',
+            retrievalLimit: 400,
+          },
+          laterObservations: promptEvidenceRows.map((item) => ({
             id: item.id,
             sourceId: item.source_id,
             sourceFamily: item.source_family,
             publisher: item.publisher,
-            title: item.title,
-            summary: item.summary,
-            affectedSystems: item.affected_systems,
-            actors: item.actors,
+            title: text(item.title, 120),
+            summary: text(item.summary, 180),
+            affectedSystems: strings(item.affected_systems, 20),
+            actors: strings(item.actors, 12),
             observedAt: item.observed_at,
             fetchedAt: item.fetched_at,
             sourceConfidence: item.confidence,
-            sourceUrl: item.source_url,
-            payload: item.payload,
           })),
-          epistemicBoundary: 'This is legacy frozen-signal adjudication. Frozen T0 claims cannot be changed. Later observations are persisted source records; signal verdicts are DERIVED/INFERRED. Causal claims remain unproven without direct evidence.',
+          frictionMetricSummary,
+          frictionReadings: promptFrictionRows.map((item) => ({
+            id: item.id,
+            observationId: item.observation_id,
+            methodologyVersion: item.methodology_version,
+            systemicFriction: item.systemic_friction,
+            interactionDensity: item.interaction_density,
+            frictionGradient: item.friction_gradient,
+            systemicCoherence: item.systemic_coherence,
+            createdAt: item.created_at,
+          })),
+          epistemicBoundary: 'This is legacy frozen-signal adjudication. Frozen T0 claims cannot be changed. All source observations are matched to declared affected systems and lie inside the original post-T0 validation window. Friction readings are observed measurements linked by observationId. The assessment uses a bounded, evenly spaced sample plus retrieved metric summaries; evidenceIds may cite only supplied source observation ids. Signal verdicts are DERIVED/INFERRED. Causal claims remain unproven without direct evidence. Legacy adjudication does not create a Learning Event or a retrospective testContract.',
         }).slice(0, 50000),
         fallbackResult: '{"criterionResults":[],"retainedAssumptions":[],"rejectedAssumptions":[],"missingVariables":["governed_model_unavailable"],"mechanismAssessment":null,"confidenceAfter":null}',
         requirements: { reasoning: true, structuredOutput: true, priority: 'quality' },
@@ -264,13 +368,13 @@ export async function runWorldCalibrationCycle(input: {
 
       if (!llm.ok) {
         await restorePriorClosedStatus();
-        warnings.push(`legacy_assessment_unavailable:${hypothesis.id}:${llm.warnings.join('|') || 'no_provider'}`);
+        warnings.push('legacy_assessment_unavailable:' + String(hypothesis.id) + ':' + (llm.warnings.join('|') || 'no_provider'));
         continue;
       }
       const assessment = parseAssessment(llm.result);
       if (!assessment) {
         await restorePriorClosedStatus();
-        warnings.push(`legacy_assessment_invalid:${hypothesis.id}`);
+        warnings.push('legacy_assessment_invalid:' + String(hypothesis.id));
         continue;
       }
       const expectedCriterionIds = [
@@ -280,7 +384,7 @@ export async function runWorldCalibrationCycle(input: {
       const returnedCriterionIds = new Set(assessment.criterionResults.map((item) => item.criterionId));
       if (expectedCriterionIds.some((id) => !returnedCriterionIds.has(id))) {
         await restorePriorClosedStatus();
-        warnings.push(`legacy_assessment_incomplete:${hypothesis.id}`);
+        warnings.push('legacy_assessment_incomplete:' + String(hypothesis.id));
         continue;
       }
 
@@ -289,7 +393,7 @@ export async function runWorldCalibrationCycle(input: {
           .update({ status: 'AWAITING_OUTCOME' })
           .eq('id', hypothesis.id);
         if (reopenError) {
-          warnings.push(`legacy_reopen_write:${hypothesis.id}:${reopenError.message}`);
+          warnings.push('legacy_reopen_write:' + String(hypothesis.id) + ':' + reopenError.message);
           continue;
         }
         reopened += 1;
@@ -297,9 +401,9 @@ export async function runWorldCalibrationCycle(input: {
 
       const criterionResults = filterLegacyCriterionEvidence(
         assessment.criterionResults,
-        availableEvidenceIds,
+        assessmentEvidenceIds,
       );
-      const linked = relevantEvidenceIds(criterionResults, availableEvidenceIds);
+      const linked = relevantEvidenceIds(criterionResults, assessmentEvidenceIds);
       const classificationResult = classifyLegacyFrozenSignals({
         expected: frozenSignals.expected,
         contradiction: frozenSignals.contradiction,
@@ -307,28 +411,30 @@ export async function runWorldCalibrationCycle(input: {
       });
       const classification = classificationResult.classification;
       const directionalAccuracy = classification === 'VALIDATED' ? 1 : classification === 'PARTIALLY_VALIDATED' ? 0.6 : classification === 'CONTRADICTED' ? 0 : null;
-      const sourceCoverage = evidenceRows.length ? linked.length / evidenceRows.length : 0;
+      const sourceCoverage = promptEvidenceRows.length ? linked.length / promptEvidenceRows.length : 0;
+      const evaluatorVersion = WORLD_METHODOLOGY_VERSION + '+legacy-frozen-signal-adjudication';
       const observedOutcome = [
-        `LEGACY_FROZEN_SIGNAL_ADJUDICATION: ${classificationResult.reason}`,
-        assessment?.mechanismAssessment ? `Mechanism boundary: ${assessment.mechanismAssessment}` : null,
+        'LEGACY_FROZEN_SIGNAL_ADJUDICATION: ' + classificationResult.reason,
+        'Domain scope: ' + legacyDomainRows.length + ' retrieved observations; ' + promptEvidenceRows.length + ' supplied; ' + frictionRows.length + ' linked friction readings retrieved.',
+        assessment?.mechanismAssessment ? 'Mechanism boundary: ' + assessment.mechanismAssessment : null,
       ].filter(Boolean).join(' ');
 
-      const { error: outcomeError } = await db.from('world_hypothesis_outcomes').upsert({
+      const { data: outcomeRow, error: outcomeError } = await db.from('world_hypothesis_outcomes').upsert({
         hypothesis_id: hypothesis.id,
         classification,
         observed_outcome: observedOutcome,
         directional_accuracy: directionalAccuracy,
-        temporal_accuracy: evidenceRows.length ? 1 : null,
+        temporal_accuracy: promptEvidenceRows.length ? 1 : null,
         actor_accuracy: null,
         mechanism_accuracy: null,
         source_coverage: sourceCoverage,
         evidence_ids: linked,
-        evaluator_version: `${WORLD_METHODOLOGY_VERSION}+legacy-frozen-signal-adjudication`,
+        evaluator_version: evaluatorVersion,
         evaluated_at: now,
-      }, { onConflict: 'hypothesis_id' });
-      if (outcomeError) {
+      }, { onConflict: 'hypothesis_id' }).select('id').single();
+      if (outcomeError || !outcomeRow) {
         await restorePriorClosedStatus();
-        warnings.push(`legacy_outcome_write:${outcomeError.message}`);
+        warnings.push('legacy_outcome_write:' + String(hypothesis.id) + ':' + (outcomeError?.message ?? 'outcome_row_missing'));
         continue;
       }
 
@@ -339,9 +445,70 @@ export async function runWorldCalibrationCycle(input: {
         current_confidence: priorConfidence,
       }).eq('id', hypothesis.id);
       if (statusError) {
-        warnings.push(`legacy_status_write:${hypothesis.id}:${statusError.message}`);
+        await restorePriorOutcomeState();
+        warnings.push('legacy_status_write:' + String(hypothesis.id) + ':' + statusError.message);
         continue;
       }
+
+      if (input.allowHistoricalReevaluation) {
+        const linkedSet = new Set(linked);
+        const linkedFrictionReadingIds = frictionRows
+          .filter((reading) => linkedSet.has(String(reading.observation_id ?? '')))
+          .map((reading) => String(reading.id ?? ''))
+          .filter(Boolean);
+        try {
+          const audit = await recordAuditEvent({
+            actorId: null,
+            action: 'WORLD_HYPOTHESIS_OUTCOME_HISTORICAL_READJUDICATED',
+            targetType: 'world_hypothesis',
+            targetId: String(hypothesis.id),
+            before: {
+              hypothesisStatus: hypothesis.status,
+              outcome: priorOutcome,
+            },
+            after: {
+              hypothesisStatus: classification,
+              outcome: {
+                id: outcomeRow.id,
+                classification,
+                observedOutcome,
+                evidenceIds: linked,
+                evaluatorVersion,
+                evaluatedAt: now,
+                sourceCoverage,
+                temporalAccuracy: promptEvidenceRows.length ? 1 : null,
+                directionalAccuracy,
+              },
+            },
+            context: {
+              batchId: input.batchId ?? null,
+              reason: 'HISTORICAL_READJUDICATION',
+              epistemicClass: 'DERIVED',
+              sourceObservationIds: linked,
+              frictionReadingIds: linkedFrictionReadingIds,
+              affectedSystems: hypothesisSystems,
+              retrievedDomainObservationCount: legacyDomainRows.length,
+              suppliedObservationCount: promptEvidenceRows.length,
+              retrievedFrictionReadingCount: frictionRows.length,
+              suppliedFrictionReadingCount: promptFrictionRows.length,
+              evaluatorVersion,
+              learningEventCreated: false,
+              learningEventPolicy: 'Legacy frozen-signal adjudication cannot create world_learning_events or retroactively mint a testContract.',
+              originalWindow: {
+                cutoffAt: hypothesis.cutoff_at,
+                validationStartsAt: hypothesis.validation_starts_at,
+                validationEndsAt: hypothesis.validation_ends_at,
+              },
+            },
+          });
+          auditEventIds.push(audit.id);
+        } catch (auditError) {
+          await restorePriorOutcomeState();
+          warnings.push('legacy_post_readjudication_audit:' + String(hypothesis.id) + ':' + (auditError instanceof Error ? auditError.message : String(auditError)));
+          continue;
+        }
+      }
+
       calibrated += 1;
       calibratedIds.push(String(hypothesis.id));
       continue;
@@ -470,6 +637,7 @@ export async function runWorldCalibrationCycle(input: {
     calibratedIds,
     warnings: [...new Set(warnings)].slice(0, 20),
     generatedAt: now,
-    rule: 'Current hypotheses use preregistered deterministic test contracts. Legacy hypotheses may be adjudicated only against frozen T0 signals and original-window evidence; legacy adjudication never creates world_learning_events.',
+    rule: 'Current hypotheses use preregistered deterministic test contracts. Legacy hypotheses may be adjudicated only against frozen T0 signals and original-window domain evidence; legacy adjudication never creates world_learning_events.',
+    ...(input.allowHistoricalReevaluation ? { auditEventIds, learningEventIds: [] } : {}),
   };
 }

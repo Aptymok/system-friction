@@ -38,7 +38,11 @@ export async function POST(request: NextRequest) {
   const startedAt = new Date().toISOString();
 
   if (manualReadjudication) {
-    const body = await request.json().catch(() => ({})) as { hypothesisIds?: unknown };
+    const body = await request.json().catch(() => ({})) as { hypothesisIds?: unknown; batchId?: unknown };
+    const batchId = typeof body.batchId === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.batchId) ? body.batchId : null;
+    if (body.batchId !== undefined && !batchId) {
+      return NextResponse.json({ ok: false, error: 'historical_readjudication_batch_id_invalid' }, { status: 400 });
+    }
     const hypothesisIds = Array.isArray(body.hypothesisIds)
       ? [...new Set(body.hypothesisIds.filter((id): id is string => typeof id === 'string' && /^[0-9a-f-]{36}$/i.test(id)))].slice(0, 20)
       : [];
@@ -48,7 +52,14 @@ export async function POST(request: NextRequest) {
     const calibration = await runWorldCalibrationCycle({
       hypothesisIds,
       allowHistoricalReevaluation: true,
+      batchId,
     });
+    const auditEventIds = Array.isArray((calibration as unknown as { auditEventIds?: unknown }).auditEventIds)
+      ? (calibration as unknown as { auditEventIds: string[] }).auditEventIds
+      : [];
+    const learningEventIds = Array.isArray((calibration as unknown as { learningEventIds?: unknown }).learningEventIds)
+      ? (calibration as unknown as { learningEventIds: string[] }).learningEventIds
+      : [];
     const manualClosureReport = calibration.calibratedIds.length
       ? await persistWorldHypothesisClosureReport({ hypothesisIds: calibration.calibratedIds })
           .then((result)=>({
@@ -81,14 +92,19 @@ export async function POST(request: NextRequest) {
     const completed = calibration.ok
       && calibration.calibratedIds.length === hypothesisIds.length
       && calibration.calibratedIds.every((id) => hypothesisIds.includes(id))
-      && hypothesisIds.every((id) => calibratedSet.has(id));
+      && hypothesisIds.every((id) => calibratedSet.has(id))
+      && auditEventIds.length === hypothesisIds.length
+      && learningEventIds.length === 0;
     return NextResponse.json({
       ok: completed,
       status: completed ? 'READJUDICATION_EXECUTED' : 'READJUDICATION_BLOCKED',
       contract: 'SFI-WORLD-HISTORICAL-READJUDICATION-1.1',
       startedAt,
       completedAt: new Date().toISOString(),
+      batchId,
       calibration,
+      auditEventIds,
+      learningEventIds,
       closureReport: manualClosureReport,
       providers,
       writesPerformed: calibration.calibrated > 0 || calibration.reopened > 0,
@@ -96,9 +112,11 @@ export async function POST(request: NextRequest) {
         requested: hypothesisIds,
         matched: calibration.matchedIds,
         calibrated: calibration.calibratedIds,
+        auditEventIds,
+        learningEventIds,
         complete: completed,
       },
-      boundary: 'Authorized manual readjudication executes only the existing World calibration owner. Unavailable or incomplete model assessment leaves targeted historical hypotheses AWAITING_OUTCOME; it does not fabricate INCONCLUSIVE. Closure-report generation is downstream narrative projection only and cannot change classification. It does not collect observations, generate hypotheses, run institutional cycles, or enable scheduled egress globally.',
+      boundary: 'Authorized manual readjudication executes only the existing World calibration owner. It uses domain-matched source observations and linked friction readings from the original window, records before/after audit events, and requires one audit event per completed target. Legacy adjudication creates no Learning Event and no retrospective testContract. Unavailable or incomplete model assessment leaves targeted hypotheses AWAITING_OUTCOME; it does not fabricate INCONCLUSIVE. Closure-report generation is downstream narrative projection only and cannot change classification. It does not collect observations, generate hypotheses, run institutional cycles, or enable scheduled egress globally.',
     }, { status: 200 });
   }
 

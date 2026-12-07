@@ -11,6 +11,27 @@ export type LegacyFrozenSignal = {
   signal: string;
 };
 
+export function filterLegacyDomainObservations<T extends { affected_systems?: unknown }>(
+  observations: T[],
+  affectedSystems: string[],
+): T[] {
+  const expected = new Set(affectedSystems.filter((value) => typeof value === 'string' && value.trim()).map((value) => value.trim()));
+  if (!expected.size) return [];
+  return observations.filter((observation) =>
+    Array.isArray(observation.affected_systems)
+      && observation.affected_systems.some((value) => typeof value === 'string' && expected.has(value)),
+  );
+}
+
+export function sampleLegacyEvidenceRows<T>(rows: T[], maximum = 80): T[] {
+  const limit = Number.isFinite(maximum) ? Math.max(1, Math.floor(maximum)) : 80;
+  if (rows.length <= limit) return rows;
+  if (limit === 1) return [rows[Math.floor((rows.length - 1) / 2)]];
+  return Array.from({ length: limit }, (_, index) =>
+    rows[Math.round(index * (rows.length - 1) / (limit - 1))],
+  );
+}
+
 function strings(value: unknown, max = 24): string[] {
   return Array.isArray(value)
     ? [...new Set(
@@ -76,6 +97,18 @@ export function classifyLegacyFrozenSignals(input: {
       classification: 'CONTRADICTED',
       reason: 'At least one frozen legacy contradiction signal was satisfied by evidence acquired inside the original validation window.',
       decisive: true,
+    };
+  }
+
+  const unresolvedContradictions = input.contradiction.filter((criterion) => {
+    const result = byId.get(criterion.id);
+    return result?.verdict !== 'NOT_SATISFIED' || result.evidenceIds.length === 0;
+  });
+  if (unresolvedContradictions.length) {
+    return {
+      classification: 'INCONCLUSIVE',
+      reason: `${unresolvedContradictions.length}/${input.contradiction.length} frozen contradiction signals were not ruled out with evidence from the original validation window.`,
+      decisive: false,
     };
   }
 

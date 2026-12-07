@@ -4,6 +4,8 @@ import {
   buildLegacyFrozenSignals,
   classifyLegacyFrozenSignals,
   filterLegacyCriterionEvidence,
+  filterLegacyDomainObservations,
+  sampleLegacyEvidenceRows,
 } from './historicalHypothesisAdjudication';
 
 const signals = buildLegacyFrozenSignals({
@@ -17,7 +19,7 @@ test('legacy frozen signals validate only when every expected signal is evidence
     criterionResults: [
       { criterionId: 'legacy-expected-1', verdict: 'SATISFIED', evidenceIds: ['e1'], reason: 'observed' },
       { criterionId: 'legacy-expected-2', verdict: 'SATISFIED', evidenceIds: ['e2'], reason: 'observed' },
-      { criterionId: 'legacy-contradiction-1', verdict: 'NOT_SATISFIED', evidenceIds: [], reason: 'not observed' },
+      { criterionId: 'legacy-contradiction-1', verdict: 'NOT_SATISFIED', evidenceIds: ['e3'], reason: 'direct domain coverage' },
     ],
   });
   assert.equal(result.classification, 'VALIDATED');
@@ -41,6 +43,7 @@ test('legacy frozen signals allow partial validation without inventing criteria'
     criterionResults: [
       { criterionId: 'legacy-expected-1', verdict: 'SATISFIED', evidenceIds: ['e1'], reason: 'observed' },
       { criterionId: 'legacy-expected-2', verdict: 'NOT_DETERMINABLE', evidenceIds: [], reason: 'coverage insufficient' },
+      { criterionId: 'legacy-contradiction-1', verdict: 'NOT_SATISFIED', evidenceIds: ['e3'], reason: 'direct domain coverage' },
     ],
   });
   assert.equal(result.classification, 'PARTIALLY_VALIDATED');
@@ -73,6 +76,38 @@ test('legacy adjudication ignores evidence ids outside the original validation-w
     ...signals,
     criterionResults: filtered,
   });
-  assert.equal(result.classification, 'PARTIALLY_VALIDATED');
+  assert.equal(result.classification, 'INCONCLUSIVE');
   assert.equal(result.decisive, false);
+});
+
+
+test('legacy positive outcomes require evidence-backed non-occurrence of every frozen contradiction signal', () => {
+  const result = classifyLegacyFrozenSignals({
+    ...signals,
+    criterionResults: [
+      { criterionId: 'legacy-expected-1', verdict: 'SATISFIED', evidenceIds: ['e1'], reason: 'observed' },
+      { criterionId: 'legacy-expected-2', verdict: 'SATISFIED', evidenceIds: ['e2'], reason: 'observed' },
+      { criterionId: 'legacy-contradiction-1', verdict: 'NOT_DETERMINABLE', evidenceIds: [], reason: 'domain coverage insufficient' },
+    ],
+  });
+  assert.equal(result.classification, 'INCONCLUSIVE');
+  assert.equal(result.decisive, false);
+});
+
+test('legacy domain evidence excludes observations from unrelated systems', () => {
+  const observations = [
+    { id: 'o1', affected_systems: ['technology', 'attention'] },
+    { id: 'o2', affected_systems: ['health'] },
+    { id: 'o3', affected_systems: ['technology'] },
+  ];
+  assert.deepEqual(
+    filterLegacyDomainObservations(observations, ['technology']),
+    [observations[0], observations[2]],
+  );
+  assert.deepEqual(filterLegacyDomainObservations(observations, []), []);
+});
+
+test('legacy evidence sampling preserves temporal endpoints and spreads samples across the window', () => {
+  const rows = Array.from({ length: 10 }, (_, id) => ({ id }));
+  assert.deepEqual(sampleLegacyEvidenceRows(rows, 3).map((item) => item.id), [0, 5, 9]);
 });
