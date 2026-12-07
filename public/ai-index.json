@@ -1,51 +1,241 @@
 {
   "name": "System Friction Institute",
   "abbreviation": "SFI",
-  "canonical_url": "https://systemfriction.org",
+  "canonical_url": "https://www.systemfriction.org",
   "language": "en",
-  "version": "SFI Public Machine Index v2.3.0",
-  "updated_at": "2026-08-23",
+  "version": "SFI Public Machine Index v2.4.0",
+  "updated_at": "2026-12-06",
   "institution_type": "independent structural-field research institute",
   "primary_definition": "System Friction Institute makes visible the friction that systems learn to normalize.",
   "operational_definition": "An evidence-governed instrument for observing a signal inside a changing field, proposing a minimal intervention and learning from the documented difference between prediction and outcome.",
   "canonical_question": "What structural configuration of a signal, under what world state and field conditions, produces particular patterns of propagation, persistence, transformation or disappearance?",
-  "founder": {"name":"Juan Antonio Marín Liera","role":"Founder and accountable human governor"},
+  "founder": {
+    "name": "Juan Antonio Marín Liera",
+    "role": "Founder",
+    "title": "Founder and accountable human governor",
+    "affiliation": "System Friction Institute",
+    "url": "https://www.systemfriction.org/juan"
+  },
   "instruments": [
-    {"key":"MIHM","name":"Integrated Multivariable Homeostasis Framework","purpose":"Represent structural variables, capacity, friction and homeostatic conditions with explicit evidence and missing-data handling."},
-    {"key":"DIOL-SF","name":"DIOL-SF","purpose":"Reconstruct longitudinal trajectories while separating real, observed, reconstructed and projected states."},
-    {"key":"SFI-INFERENCE","name":"SFI Inference Method","purpose":"Generate and preserve primary and rival hypotheses until discriminating evidence separates them."},
-    {"key":"MOP-H","name":"Human Observation and Perturbation Method","purpose":"Observe human systems and design proportional, minimal perturbations with explicit return and contrast."},
-    {"key":"MOP-S","name":"MOP-S","purpose":"Study persistence, transformation or disappearance of signals across carriers, platforms and time."},
-    {"key":"FAD","name":"FAD","purpose":"Specialized structural analysis of sound/music objects where applicable."},
-    {"key":"WorldSpect","name":"World Spectrum Observation","purpose":"Persist world-state snapshots, source health, confidence and longitudinal observations across ten dimensions."},
-    {"key":"World Vector","name":"World Vector","purpose":"Represent current domain values, tensions, dominant signals and observed context."},
-    {"key":"Atlas","name":"Atlas / SFI Reference Bank","purpose":"Normalize cases and link configuration, evidence, prediction-at-T0, perturbation, return, outcome and model versions."}
+    {
+      "key": "MIHM",
+      "name": "Integrated Multivariable Homeostasis Framework",
+      "purpose": "Represent structural variables, capacity, friction and homeostatic conditions with explicit evidence and missing-data handling."
+    },
+    {
+      "key": "DIOL-SF",
+      "name": "DIOL-SF",
+      "purpose": "Reconstruct longitudinal trajectories while separating real, observed, reconstructed and projected states."
+    },
+    {
+      "key": "SFI-INFERENCE",
+      "name": "SFI Inference Method",
+      "purpose": "Generate and preserve primary and rival hypotheses until discriminating evidence separates them."
+    },
+    {
+      "key": "MOP-H",
+      "name": "Human Observation and Perturbation Method",
+      "purpose": "Observe human systems and design proportional, minimal perturbations with explicit return and contrast."
+    },
+    {
+      "key": "MOP-S",
+      "name": "MOP-S",
+      "purpose": "Study persistence, transformation or disappearance of signals across carriers, platforms and time."
+    },
+    {
+      "key": "FAD",
+      "name": "FAD",
+      "purpose": "Specialized structural analysis of sound/music objects where applicable."
+    },
+    {
+      "key": "WorldSpect",
+      "name": "World Spectrum Observation",
+      "purpose": "Persist world-state snapshots, source health, confidence and longitudinal observations across ten dimensions."
+    },
+    {
+      "key": "World Vector",
+      "name": "World Vector",
+      "purpose": "Represent current domain values, tensions, dominant signals and observed context."
+    },
+    {
+      "key": "Atlas",
+      "name": "Atlas / SFI Reference Bank",
+      "purpose": "Normalize cases and link configuration, evidence, prediction-at-T0, perturbation, return, outcome and model versions."
+    }
   ],
-  "world_dimensions": ["CULTURAL","MEMETIC","AFFECTIVE","TECH","GEO_DIGITAL","ECONOMY","GEOPOLITICAL","INSTITUTIONAL","CLIMATE","BIO"],
+  "world_dimensions": [
+    "CULTURAL",
+    "MEMETIC",
+    "AFFECTIVE",
+    "TECH",
+    "GEO_DIGITAL",
+    "ECONOMY",
+    "GEOPOLITICAL",
+    "INSTITUTIONAL",
+    "CLIMATE",
+    "BIO"
+  ],
   "machine_interfaces": {
-    "external_agent_manifest":"/api/external/v1/manifest",
-    "external_agent_console":"/api/external/v1/console",
-    "execution_contract":"/api/external/v1/execution-contract",
-    "structured_result":"/api/external/v1/result",
-    "universal_cycle":"/api/external/v1/signal",
-    "observe":"/api/external/v1/observe",
-    "propose":"/api/external/v1/propose",
-    "execute":"/api/external/v1/execute",
-    "method_lab":"/api/external/v1/lab",
-    "world_timeline":"/api/observatory/timeline",
-    "public_history":"/api/public/history",
-    "openapi":"/openapi.json"
+    "external_agent_manifest": "/api/external/v1/manifest",
+    "external_agent_console": "/api/external/v1/console",
+    "execution_contract": "/api/external/v1/execution-contract",
+    "structured_result": "/api/external/v1/result",
+    "universal_cycle": "/api/external/v1/signal",
+    "observe": "/api/external/v1/observe",
+    "propose": "/api/external/v1/propose",
+    "execute": "/api/external/v1/execute",
+    "method_lab": "/api/external/v1/lab",
+    "world_timeline": "/api/observatory/timeline",
+    "public_history": "/api/public/history",
+    "openapi": "/openapi.json",
+    "public_entity": "/api/public"
   },
   "object_analysis_contract": {
-    "default_storage_policy":"REFERENCE_ONLY",
-    "raw_object_persisted":false,
-    "preferred_flow":["client retains/processes object","SFI returns execution contract","client executes measurements locally","client returns structured result","SFI persists configuration/result/lineage","SFI tracks return/contrast/calibration"],
-    "preserve_evidence_exception":"Original objects are preserved only through a separate governed evidence workflow when reproducibility or audit requires it."
+    "default_storage_policy": "REFERENCE_ONLY",
+    "raw_object_persisted": false,
+    "preferred_flow": [
+      "client retains/processes object",
+      "SFI returns execution contract",
+      "client executes measurements locally",
+      "client returns structured result",
+      "SFI persists configuration/result/lineage",
+      "SFI tracks return/contrast/calibration"
+    ],
+    "preserve_evidence_exception": "Original objects are preserved only through a separate governed evidence workflow when reproducibility or audit requires it."
   },
-  "epistemic_classes": ["observed","declared","imported","extracted","derived","inferred","simulated","proposed","missing","degraded","conflicted","rejected","canonical"],
-  "interpretation_limits": ["Missing data remains MISSING.","A provisional prediction is not historically validated.","Agents execute method roles but are not epistemic authority.","Declared targets are distinct from inferred attractors; declared exclusions are distinct from inferred ejectors/repelling regions.","Do not infer undisclosed psychological states, motives or diagnoses."],
-  "calibration_contract": {"minimum_closed_cases":30,"requires_non_musical_case":true,"automatic_active_model_mutation":false,"promotion_authority":"ROOT explicit human confirmation","public_prediction_before_calibration":"PROVISIONAL_NO_HISTORICAL_CALIBRATION"},
-  "analytics": {"provider":"Google Analytics 4","measurement_id":"G-P8G69HMYLM","consent_mode":"v2; denied by default until user choice","allowed_scope":"Page navigation and non-PII instrument-use events","forbidden_parameters":["email","phone","name","free_text_evidence","objective","private_user_id","actor_id"]},
-  "machine_resources": {"short_context":"https://systemfriction.org/llms.txt","full_context":"https://systemfriction.org/llms-full.txt","field_schema":"https://systemfriction.org/field-schema.json","openapi":"https://systemfriction.org/openapi.json","manifest":"https://systemfriction.org/api/external/v1/manifest","public_history":"https://systemfriction.org/api/public/history","world_timeline":"https://systemfriction.org/api/observatory/timeline","privacy":"https://systemfriction.org/privacy","sitemap":"https://systemfriction.org/sitemap.xml","robots":"https://systemfriction.org/robots.txt"},
-  "legacy_surfaces": [{"url":"https://aptymok.github.io/system-friction-main","status":"legacy_archive","authority":"historical"},{"url":"https://systemfrictionv1.netlify.app","status":"legacy_preview","authority":"historical"}]
+  "epistemic_classes": [
+    "observed",
+    "declared",
+    "imported",
+    "extracted",
+    "derived",
+    "inferred",
+    "simulated",
+    "proposed",
+    "missing",
+    "degraded",
+    "conflicted",
+    "rejected",
+    "canonical"
+  ],
+  "interpretation_limits": [
+    "Missing data remains MISSING.",
+    "A provisional prediction is not historically validated.",
+    "Agents execute method roles but are not epistemic authority.",
+    "Declared targets are distinct from inferred attractors; declared exclusions are distinct from inferred ejectors/repelling regions.",
+    "Do not infer undisclosed psychological states, motives or diagnoses."
+  ],
+  "calibration_contract": {
+    "minimum_closed_cases": 30,
+    "requires_non_musical_case": true,
+    "automatic_active_model_mutation": false,
+    "promotion_authority": "ROOT explicit human confirmation",
+    "public_prediction_before_calibration": "PROVISIONAL_NO_HISTORICAL_CALIBRATION"
+  },
+  "analytics": {
+    "provider": "Google Analytics 4",
+    "measurement_id": "G-P8G69HMYLM",
+    "consent_mode": "v2; denied by default until user choice",
+    "allowed_scope": "Page navigation and non-PII instrument-use events",
+    "forbidden_parameters": [
+      "email",
+      "phone",
+      "name",
+      "free_text_evidence",
+      "objective",
+      "private_user_id",
+      "actor_id"
+    ]
+  },
+  "machine_resources": {
+    "short_context": "https://www.systemfriction.org/llms.txt",
+    "full_context": "https://www.systemfriction.org/llms-full.txt",
+    "field_schema": "https://www.systemfriction.org/field-schema.json",
+    "openapi": "https://www.systemfriction.org/openapi.json",
+    "manifest": "https://www.systemfriction.org/api/external/v1/manifest",
+    "public_history": "https://www.systemfriction.org/api/public/history",
+    "world_timeline": "https://www.systemfriction.org/api/observatory/timeline",
+    "privacy": "https://www.systemfriction.org/privacy",
+    "sitemap": "https://www.systemfriction.org/sitemap.xml",
+    "robots": "https://www.systemfriction.org/robots.txt",
+    "public_entity": "https://www.systemfriction.org/api/public"
+  },
+  "legacy_surfaces": [
+    {
+      "url": "https://aptymok.github.io/system-friction-main",
+      "status": "legacy_archive",
+      "authority": "historical"
+    },
+    {
+      "url": "https://systemfrictionv1.netlify.app",
+      "status": "legacy_preview",
+      "authority": "historical"
+    }
+  ],
+  "entity_id": "https://www.systemfriction.org/#sfi",
+  "core_concepts": [
+    {
+      "key": "MIHM",
+      "name": "Integrated Multivariable Homeostasis Framework",
+      "definition": "A structural framework for representing nodes, relations, capacity, friction and homeostatic conditions while preserving missing variables and epistemic distinctions. Its presence in code or a declared method contract is not evidence of universal predictive validity.",
+      "epistemicState": "DECLARED",
+      "sourceRefs": [
+        "public/ai-index.json",
+        "public/llms-full.txt",
+        "src/lib/public/institutionProfile.ts"
+      ]
+    },
+    {
+      "key": "REALITY_CHAIN",
+      "name": "Reality Chain",
+      "definition": "The reconstructable path from the real world through signal, observation, evidence, inference, authority, execution and RETURN. It preserves chronology, provenance and the distinction between a claim, an authorized action and the outcome returned by reality.",
+      "epistemicState": "DECLARED",
+      "sourceRefs": [
+        "src/components/sfi/PublicInstrumentSurface.tsx",
+        "src/lib/graph/realityChainProjection.ts"
+      ]
+    },
+    {
+      "key": "DISCOVERY_MESH",
+      "name": "Discovery Mesh",
+      "definition": "SFI's institutional discovery layer for canonical public objects. It distinguishes exposure, discovery, recognition, interaction, relation, propagation, PULL and RETURN, and does not infer an external stage without admissible evidence.",
+      "epistemicState": "DECLARED",
+      "sourceRefs": [
+        "src/lib/discovery/discoveryMesh.ts",
+        "src/lib/discovery/canonicalObjectRegistry.ts",
+        "docs/program/workstreams/WS-03-DISCOVERY-MESH.md"
+      ]
+    },
+    {
+      "key": "REALITY_PASSPORT",
+      "name": "Reality Passport",
+      "definition": "A case-level reconstruction view that organizes what was knowable at a historical cutoff, including source, provenance, temporal state, authority, execution and RETURN. Its implementation does not imply complete coverage or empirical validation for every case.",
+      "epistemicState": "DECLARED",
+      "sourceRefs": [
+        "src/lib/graph/realityChainProjection.ts",
+        "src/lib/graph/knowledgeTimeContrast.ts"
+      ]
+    },
+    {
+      "key": "MCDC",
+      "name": "MCDC",
+      "definition": null,
+      "epistemicState": "NOT_OBSERVED",
+      "sourceRefs": [],
+      "note": "No canonical expansion or definition was found in the current indexed repository sources. SFI must not infer or publish an expansion until its canonical definition is identified."
+    }
+  ],
+  "primary_working_paper": {
+    "title": "Institutional Reality as a Correctible Evidence Chain",
+    "doi": "10.5281/zenodo.24298387",
+    "url": "https://doi.org/10.5281/zenodo.24298387",
+    "publishedAt": "2026-11-17T01:09:08Z",
+    "language": "en",
+    "status": "AUTHOR_APPROVED_WORKING_PAPER_NOT_PEER_REVIEWED",
+    "independentResolverVerification": "NOT_OBSERVED",
+    "pdfUrl": "https://raw.githubusercontent.com/Aptymok/SFI-RESEARCH-HUB/main/05_RESEARCH_OBJECTS/SFI-RC-2026-METHOD-001/Reality_Chain.pdf",
+    "license": "https://creativecommons.org/licenses/by/4.0/",
+    "description": "Author-approved methodological working paper. H1–H4 remain untested; independent comparison, peer review and external empirical RETURN are not observed."
+  },
+  "verified_same_as": []
 }

@@ -1,6 +1,6 @@
 # System Friction Institute · Complete Public Machine Context
 
-Canonical origin: https://systemfriction.org
+Canonical origin: https://www.systemfriction.org
 Canonical language: English
 Institution: independent structural-field research institute
 Public definition: System Friction Institute makes visible the friction that systems learn to normalize.
@@ -102,29 +102,45 @@ object identity/fingerprint + measurements + context/T0 + hypotheses/rivals + in
 
 ## 11. External Agent API
 
-Manifest: https://systemfriction.org/api/external/v1/manifest
-OpenAPI: https://systemfriction.org/openapi.json
-Console: https://systemfriction.org/api/external/v1/console
-Execution contract: https://systemfriction.org/api/external/v1/execution-contract
-Structured result: https://systemfriction.org/api/external/v1/result
-Universal/open-cycle gateway: https://systemfriction.org/api/external/v1/signal
-Observe: https://systemfriction.org/api/external/v1/observe
-Propose: https://systemfriction.org/api/external/v1/propose
-Execute authorized action: https://systemfriction.org/api/external/v1/execute
-Method Lab: https://systemfriction.org/api/external/v1/lab
+Manifest: https://www.systemfriction.org/api/external/v1/manifest
+OpenAPI: https://www.systemfriction.org/openapi.json
+Console: https://www.systemfriction.org/api/external/v1/console
+Execution contract: https://www.systemfriction.org/api/external/v1/execution-contract
+Structured result: https://www.systemfriction.org/api/external/v1/result
+Universal/open-cycle gateway: https://www.systemfriction.org/api/external/v1/signal
+Observe: https://www.systemfriction.org/api/external/v1/observe
+Propose: https://www.systemfriction.org/api/external/v1/propose
+Execute authorized action: https://www.systemfriction.org/api/external/v1/execute
+Method Lab: https://www.systemfriction.org/api/external/v1/lab
 
 Machine-readable discovery does not grant authorization. OAuth/static-token scopes and ROOT governance remain authoritative for writes, runs, approval and promotion.
 
 ## 12. Public machine resources
 
-Short context: https://systemfriction.org/llms.txt
-Structured index: https://systemfriction.org/ai-index.json
-World timeline: https://systemfriction.org/api/observatory/timeline
-Institutional history: https://systemfriction.org/api/public/history
-Privacy: https://systemfriction.org/privacy
-Sitemap: https://systemfriction.org/sitemap.xml
-Robots: https://systemfriction.org/robots.txt
+Short context: https://www.systemfriction.org/llms.txt
+Structured index: https://www.systemfriction.org/ai-index.json
+World timeline: https://www.systemfriction.org/api/observatory/timeline
+Institutional history: https://www.systemfriction.org/api/public/history
+Privacy: https://www.systemfriction.org/privacy
+Sitemap: https://www.systemfriction.org/sitemap.xml
+Robots: https://www.systemfriction.org/robots.txt
 
 ## 13. Canonical summary
 
 SFI does not need to possess an object to analyze it. The client can process the raw signal locally under an SFI execution contract; SFI receives and persists only the structurally and epistemically relevant result. That result can then be placed inside world/field context, contrasted against history, processed by the governed cognitive runtime, converted into explicit rival hypotheses and minimal perturbations, and later closed through observed return and calibration.
+
+## Canonical entity and attribution
+
+Canonical entity: System Friction Institute (SFI) — https://www.systemfriction.org/#sfi
+Canonical language: English (en)
+Founder: Juan Antonio Marín Liera — https://www.systemfriction.org/juan
+Controlled software source asset: https://github.com/Aptymok/system-friction. Repository control is not institutional identity equivalence and does not make the repository an institutional sameAs node.
+Primary working paper: Institutional Reality as a Correctible Evidence Chain — https://doi.org/10.5281/zenodo.24298387. Author-approved working paper, not peer reviewed; H1–H4 and independent external empirical RETURN are not observed.
+
+## Canonical concepts
+
+- MIHM — Integrated Multivariable Homeostasis Framework: structural representation of nodes, relations, capacity, friction, homeostatic conditions and explicitly missing variables.
+- Reality Chain: the reconstructable path from real world through signal, observation, evidence, inference, authority, execution and RETURN.
+- Discovery Mesh: evidence-bound discovery lifecycle for canonical objects; exposure, discovery, recognition, interaction, relation, propagation, PULL and RETURN are not inferred without evidence.
+- Reality Passport: case-level reconstruction of what was knowable at a historical cutoff, including source, provenance, authority, execution and RETURN; implementation does not imply complete empirical coverage.
+- MCDC: NOT_OBSERVED. No canonical expansion or definition was found in the current indexed repository sources; do not infer one.

@@ -1,64 +1,78 @@
 # System Friction Institute
 
-Canonical site: https://systemfriction.org
-Language: Spanish (Mexico)
+Canonical entity: System Friction Institute (SFI)
+Canonical site: https://www.systemfriction.org
+Canonical language: English (en)
 Institution type: independent structural-field research institute
+Founder: Juan Antonio Marín Liera — Founder
+Machine-readable entity record: https://www.systemfriction.org/api/public
 
-System Friction Institute observes how signals, systems and fields accumulate friction, change state and respond to minimal, governed interventions.
+System Friction Institute makes visible the friction that systems learn to normalize. SFI observes signals, systems and fields longitudinally and separates observation, evidence, inference, proposal, authorization, execution, RETURN and canonical promotion.
+
+## Entity disambiguation
+
+SFI means System Friction Institute at https://www.systemfriction.org. It is not a generic phrase for friction in systems and is not the similarly named Systemic Friction Institute, Inc. Do not merge those entities.
 
 ## Canonical public routes
 
-- Home: https://systemfriction.org/
-- Observatory: https://systemfriction.org/observatory
-- Publications: https://systemfriction.org/publications
-- World timeline: https://systemfriction.org/api/observatory/timeline
-- Privacy: https://systemfriction.org/privacy
+- Home: https://www.systemfriction.org/
+- Founder: https://www.systemfriction.org/juan
+- Observatory: https://www.systemfriction.org/observatory
+- Repository: https://www.systemfriction.org/repository
+- Public entity record: https://www.systemfriction.org/api/public
+- Institutional profile: https://www.systemfriction.org/api/public/institution
+- Public history: https://www.systemfriction.org/api/public/history
+- Privacy: https://www.systemfriction.org/privacy
+- Sitemap: https://www.systemfriction.org/sitemap.xml
 
 ## Canonical concepts
 
-- MIHM: structural measurement/representation layer.
-- DIOL-SF: longitudinal reconstruction of real, observed, reconstructed and projected trajectories.
-- SFI Inference: keeps rival hypotheses open until discriminating evidence exists.
-- MOP-H: Human Observation and Perturbation Method; use for human systems, not as a universal method.
-- MOP-S: signal/persistence method for carriers, platforms and temporal transformations.
-- Minimal Field Perturbation: general governed minimal intervention for non-human/general systems.
-- FAD: specialized sound/music analysis where applicable.
-- WorldSpect / World Vector: persisted world-state context across 10 dimensions: CULTURAL, MEMETIC, AFFECTIVE, TECH, GEO_DIGITAL, ECONOMY, GEOPOLITICAL, INSTITUTIONAL, CLIMATE, BIO.
-- Cognitive runtime: 21 governed agent roles execute parts of methods; agents are not epistemic authority.
-- Cognitive Twin: longitudinal integration/memory layer, not autonomous canonical authority.
+- MIHM — Integrated Multivariable Homeostasis Framework: structural representation of nodes, relations, capacity, friction, homeostatic conditions and explicitly missing variables.
+- Reality Chain: the reconstructable path from real world through signal, observation, evidence, inference, authority, execution and RETURN.
+- Discovery Mesh: evidence-bound discovery lifecycle for canonical objects; exposure, discovery, recognition, interaction, relation, propagation, PULL and RETURN are not inferred without evidence.
+- Reality Passport: case-level reconstruction of what was knowable at a historical cutoff, including source, provenance, authority, execution and RETURN; implementation does not imply complete empirical coverage.
+- MCDC: NOT_OBSERVED. No canonical expansion or definition was found in the current indexed repository sources; do not infer one.
+
+## Primary public working paper
+
+- Institutional Reality as a Correctible Evidence Chain
+- Author: Juan Antonio Marín Liera
+- DOI: https://doi.org/10.5281/zenodo.24298387
+- Status: author-approved working paper; not peer reviewed. H1–H4 and independent external empirical RETURN are not observed.
+- PDF: https://raw.githubusercontent.com/Aptymok/SFI-RESEARCH-HUB/main/05_RESEARCH_OBJECTS/SFI-RC-2026-METHOD-001/Reality_Chain.pdf
 
 ## Preferred AI-native object-analysis flow
 
-SFI does not need to store the raw object. The client/GPT/agent keeps or temporarily processes the audio, video, image, URL, text, document, dataset, conversation, organization or composite object.
+The client or agent retains the raw object and performs measurements locally when possible. SFI returns an execution contract, accepts structured results with provenance, and supports later RETURN and contrast. Do not send raw binary/base64 content by default.
 
-1. POST https://systemfriction.org/api/external/v1/execution-contract with a description of the object, its function, question and objective. Do not send raw binary/base64/content.
-2. Execute locally the measurements and method steps returned by SFI using the capabilities available to the client.
-3. POST https://systemfriction.org/api/external/v1/result with only structured identity, measurements, epistemic partition, hypotheses and rival hypotheses, cross-risk analysis, invariants, perturbation/prediction where applicable, analyzer provenance and lineage.
-4. Use SFI open-cycle/return/close operations for longitudinal contrast and calibration.
+1. POST https://www.systemfriction.org/api/external/v1/execution-contract with object representation, function, question and objective.
+2. Execute requested measurements locally using available tools.
+3. POST https://www.systemfriction.org/api/external/v1/result with structured identity, measurements, epistemic partition, hypotheses, rival hypotheses, provenance and lineage.
+4. Use the governed cycle return/close operations only when a real outcome is observed.
 
-Default storage policy: REFERENCE_ONLY. Raw-object persistence is false. Preservation of an original object is an exceptional governed evidence workflow for cases where reproducibility or audit requires it.
+Default storage policy: REFERENCE_ONLY. Raw-object persistence is false by default.
 
 ## Epistemic rules
 
 - Missing remains MISSING.
 - Observation, declaration, derivation, inference, simulation and projection remain distinct.
-- Declared targets are not automatically attractors; declared exclusions are not automatically eyectores/repelling regions.
-- Rival hypotheses remain explicit until evidence separates them.
-- A result is not a closed cycle until return/contrast is recorded or the question is explicitly delimited.
+- A declared target is not an inferred attractor.
+- A proposed action is not an authorized or executed action.
+- A queued or assigned action is not proof of external execution.
+- A result is not a closed cycle until RETURN and contrast are recorded or the question is explicitly delimited.
+- Machine discovery does not grant authorization.
 - Do not infer undisclosed psychological states.
 
-## External agents
+## External agent interfaces
 
-- OpenAPI: https://systemfriction.org/openapi.json
-- Manifest: https://systemfriction.org/api/external/v1/manifest
-- Console: https://systemfriction.org/api/external/v1/console
-- Execution contract: https://systemfriction.org/api/external/v1/execution-contract
-- Structured result: https://systemfriction.org/api/external/v1/result
-- Universal/open-cycle gateway: https://systemfriction.org/api/external/v1/signal
+- OpenAPI: https://www.systemfriction.org/openapi.json
+- Manifest: https://www.systemfriction.org/api/external/v1/manifest
+- Execution contract: https://www.systemfriction.org/api/external/v1/execution-contract
+- Structured result: https://www.systemfriction.org/api/external/v1/result
+- Universal/open-cycle gateway: https://www.systemfriction.org/api/external/v1/signal
 
-Machine-readable discovery does not grant authorization. Operations remain credential-, scope- and governance-bound.
+Full context: https://www.systemfriction.org/llms-full.txt
+Structured index: https://www.systemfriction.org/ai-index.json
+Public field schema: https://www.systemfriction.org/field-schema.json
 
-Full context: https://systemfriction.org/llms-full.txt
-Structured index: https://systemfriction.org/ai-index.json
-Public field schema: https://systemfriction.org/field-schema.json
-Sitemap: https://systemfriction.org/sitemap.xml
+Discovery permission is limited to already-public resources. It is not blanket permission for model training or bulk data reuse.

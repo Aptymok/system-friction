@@ -1,14 +1,70 @@
 User-agent: *
 Allow: /
-
-Disallow: /api/
-Allow: /api/public/
-
+Disallow: /root/
+Disallow: /method-lab/
+Disallow: /login
 Disallow: /admin/
 Disallow: /private/
 Disallow: /terminal/internal/
 Disallow: /sandbox/internal/
 Disallow: /_next/
+Disallow: /api/
+Allow: /api/public$
+Allow: /api/public/institution
+Allow: /api/public/history
+Allow: /api/external/v1/manifest
 
-Sitemap: https://systemfriction.org/sitemap.xml
-Host: https://systemfriction.org
+User-agent: Googlebot
+Allow: /
+Disallow: /root/
+Disallow: /method-lab/
+Disallow: /api/
+Allow: /api/public$
+Allow: /api/public/institution
+Allow: /api/public/history
+Allow: /api/external/v1/manifest
+
+User-agent: Bingbot
+Allow: /
+Disallow: /root/
+Disallow: /method-lab/
+Disallow: /api/
+Allow: /api/public$
+Allow: /api/public/institution
+Allow: /api/public/history
+Allow: /api/external/v1/manifest
+
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /root/
+Disallow: /method-lab/
+Disallow: /api/
+Allow: /api/public$
+Allow: /api/public/institution
+Allow: /api/public/history
+Allow: /api/external/v1/manifest
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /root/
+Disallow: /method-lab/
+Disallow: /api/
+Allow: /api/public$
+Allow: /api/public/institution
+Allow: /api/public/history
+Allow: /api/external/v1/manifest
+
+User-agent: GPTBot
+Disallow: /
+
+User-agent: CCBot
+Disallow: /
+
+User-agent: ClaudeBot
+Disallow: /
+
+User-agent: Google-Extended
+Disallow: /
+
+Sitemap: https://www.systemfriction.org/sitemap.xml
+Host: https://www.systemfriction.org
