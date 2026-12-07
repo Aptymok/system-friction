@@ -12,7 +12,7 @@ assert.match(d[0],/canonicalUrl: 'https:\/\/www\.systemfriction\.org'/);
 assert.match(d[0],/entityId: 'https:\/\/www\.systemfriction\.org\/#sfi'/);
 assert.match(d[0],/Integrated Multivariable Homeostasis Framework/);
 for (const term of ['MIHM','REALITY_CHAIN','DISCOVERY_MESH','REALITY_PASSPORT','MCDC']) assert.ok(d[0].includes(term),'canonical_term_missing:'+term);
-assert.match(d[0],/key: "MCDC"[\s\S]*?definition: null[\s\S]*?epistemicState: "NOT_OBSERVED"/);
+assert.match(d[0],/"key": "MCDC"[\\s\\S]*?"definition": null[\\s\\S]*?"epistemicState": "NOT_OBSERVED"/);
 assert.match(d[1],/SFI-PUBLIC-ENTITY-1\.0/);
 assert.match(d[1],/SFI_PUBLIC_CONCEPTS/);
 assert.match(d[1],/sameAsEligible: false/);
