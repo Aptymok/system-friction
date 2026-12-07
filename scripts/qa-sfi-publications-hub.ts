@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import sitemapProjection from '../src/app/sitemap';
+import { SFI_PUBLIC_PROFILE } from '../src/lib/public/institutionProfile';
 import { projectRepositoryMihmTimeline, repositoryAxisAt } from '../src/lib/repository/repositoryTemporalProjection';
 
 const read=(path:string)=>readFileSync(path,'utf8');
@@ -69,11 +70,12 @@ assert.ok(globals.includes('--sfi-display:"Noto Serif Display"')&&globals.includ
 
 // Compare parsed URL components, not arbitrary URL substrings.
 // A hostile hostname such as systemfriction.org.example must never pass.
+const canonicalOrigin=new URL(SFI_PUBLIC_PROFILE.institution.canonicalUrl).origin;
 const sitemapPaths=sitemapProjection()
   .map((entry)=>{
     try {
       const url=new URL(entry.url);
-      if(url.protocol!=='https:'||url.hostname!=='systemfriction.org'||url.port||url.username||url.password)return null;
+      if(url.origin!==canonicalOrigin||url.port||url.username||url.password)return null;
       return url.pathname;
     } catch {
       return null;
