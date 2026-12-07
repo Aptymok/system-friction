@@ -153,7 +153,7 @@ export async function runWorldCalibrationCycle(input: {
           priorOutcome.classification === 'BLOCKED_ASSESSMENT_ENGINE'
           && Number.isFinite(snapshotTime)
           && Number.isFinite(evaluatedAt)
-          && snapshotTime <= evaluatedAt
+          && snapshotTime <= evaluatedAt + 120_000
         ) {
           supersedableLegacyIds.add(targetId);
         }

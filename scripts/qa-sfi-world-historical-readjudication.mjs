@@ -10,6 +10,7 @@ const workflow = read('.github/workflows/worldspect-cron.yml');
 assert.ok(calibration.includes("from('world_friction_readings')"), 'historical assessment must read persisted friction measurements');
 assert.ok(calibration.includes("value !== null && value !== undefined && value !== ''"), 'missing metric values must never be coerced to zero');
 assert.ok(calibration.includes('legacy-frozen-signal-adjudication+domain-friction-audit-v2'), 'corrected evaluator version must be distinguishable from the earlier incomplete pass');
+assert.ok(calibration.includes('snapshotTime <= evaluatedAt + 120_000'), 'prior blocked snapshots must tolerate the evaluator start-time offset while remaining bounded');
 assert.ok(calibration.includes('filterLegacyDomainObservations'), 'historical evidence must be scoped to declared affected systems');
 assert.ok(calibration.includes('sampleLegacyEvidenceRows'), 'bounded evidence sampling must be explicit');
 assert.ok(calibration.includes('WORLD_HYPOTHESIS_OUTCOME_HISTORICAL_READJUDICATED'), 'successful outcome changes must write a post-state audit event');
