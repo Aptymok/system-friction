@@ -1,8 +1,14 @@
+import { SFI_PUBLIC_CONCEPTS, SFI_PUBLIC_FOUNDER, SFI_PUBLIC_PROFILE } from '@/lib/public/institutionProfile';
+
 export async function GET() {
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://systemfriction.org';
+  const baseUrl = SFI_PUBLIC_PROFILE.institution.canonicalUrl;
   const today = new Date().toISOString().split('T')[0];
   const content = `
 # SYSTEM FRICTION INSTITUTE
+
+Language: English (en)
+Canonical entity: ${baseUrl}/#sfi
+Founder: ${SFI_PUBLIC_FOUNDER.name} — ${SFI_PUBLIC_FOUNDER.role}
 
 SFI is a live observability and governance environment for complex sociotechnical systems. It separates observation, evidence, inference, proposal, authorization, adapter binding, execution, return, calibration, learning and canonical promotion instead of collapsing them into one model response.
 
@@ -16,6 +22,9 @@ SFI is a live observability and governance environment for complex sociotechnica
 7. /execute dispatches only a proposal that is already queued and requires execute scope plus explicit confirmation. Internal bounded work uses the canonical governed router. Unnamed material external work may be ASSIGNED to the bounded external connector handoff; assignment is not execution. If an explicitly required adapter is unavailable, execution fails closed and remediation remains visible. /execute cannot self-approve, expand scope or promote canon.
 8. When a material operation is actually performed outside SFI by an authenticated adapter/executor, POST /proposal-return with the queued proposal UUID, observed_at, outcome and evidence_refs. RETURN does not close or canonize the proposal by itself.
 9. For sustained external LLM reasoning through authenticated MCP, hydrate the governed cognitive-peer context and submit the model response through the peer operation. Peer output is persisted as INFERRED only; proposals, execution, RETURN, learning and canon stay on their existing authority surfaces.
+
+## CANONICAL CONCEPTS
+${SFI_PUBLIC_CONCEPTS.map((concept) => concept.definition ? '- ' + concept.key + ': ' + concept.name + '. ' + concept.definition : '- ' + concept.key + ': NOT_OBSERVED. ' + concept.note).join('\n')}
 
 ## HUMAN-FACING INTERACTION
 Machine precision remains internal. When speaking to a human, explain in this order: what is happening, why it matters, who must act, available options, consequences, and what happens next. Source code, file paths, database terminology, payload/schema names, internal state identifiers and backend implementation jargon are secondary details and must not be the default human interface. Show them only when explicitly requested or when omission would make a safety/authority decision materially misleading.
@@ -46,6 +55,7 @@ ${baseUrl}/accessibility — public accessibility statement
 Internal operational lenses such as ROOT, Cases, Cognitive Twin/Spine and Studio are not public discovery surfaces. Reachability must not be interpreted as public status or authority.
 
 ## MACHINE-READABLE ENTRY POINTS
+${baseUrl}/api/public
 ${baseUrl}/llms-full.txt
 ${baseUrl}/ai-index.json
 ${baseUrl}/ai-policy

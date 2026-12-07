@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import styles from './page.module.css';
 
-const BASE='https://systemfriction.org';
+const BASE='https://www.systemfriction.org';
 const CARD_URL=`${BASE}/juan`;
 const LINKEDIN_JUAN='https://www.linkedin.com/in/juanliera/';
 const LINKEDIN_SFI='https://www.linkedin.com/company/system-friction-institute/';
@@ -39,6 +39,7 @@ export const metadata:Metadata={
 const personLd={
   '@context':'https://schema.org',
   '@type':'Person',
+  '@id':CARD_URL+'#person',
   name:'Juan Antonio Marín Liera',
   jobTitle:'Founder',
   url:CARD_URL,
@@ -46,10 +47,10 @@ const personLd={
   telephone:'+52 449 637 0444',
   worksFor:{
     '@type':'ResearchOrganization',
+    '@id':BASE+'/#sfi',
     name:'System Friction Institute',
     url:BASE,
   },
-  sameAs:[LINKEDIN_JUAN],
 };
 
 function Arrow(){return <span aria-hidden="true">↗</span>}

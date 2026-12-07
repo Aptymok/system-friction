@@ -1,5 +1,5 @@
 import { publicAgentSummary } from '@/lib/agents/finalProductAgents';
-import { SFI_CANONICAL_IDENTITY_FINGERPRINT } from '@/lib/public/institutionProfile';
+import { SFI_CANONICAL_IDENTITY_FINGERPRINT, SFI_PUBLIC_CONCEPTS, SFI_PUBLIC_FOUNDER, SFI_PUBLIC_PROFILE, SFI_PUBLICATION_ARTICLE } from '@/lib/public/institutionProfile';
 import { discoveryMachineResources } from '@/lib/discovery/discoveryEmitter';
 import { discoveryExposurePlan } from '@/lib/discovery/exposureProjection';
 import { SFI_DISCOVERY_CRAWLER_POLICY } from '@/lib/discovery/crawlerPolicy';
@@ -22,6 +22,11 @@ export async function GET() {
     abbreviation: SFI_CANONICAL_IDENTITY_FINGERPRINT.abbreviation,
     canonical_url: SFI_CANONICAL_IDENTITY_FINGERPRINT.canonicalUrl,
     entity_id: SFI_CANONICAL_IDENTITY_FINGERPRINT.entityId,
+    language: 'en',
+    founder: SFI_PUBLIC_FOUNDER,
+    core_concepts: SFI_PUBLIC_CONCEPTS,
+    primary_working_paper: SFI_PUBLICATION_ARTICLE,
+    verified_same_as: SFI_PUBLIC_PROFILE.institution.verifiedSameAs,
     canonical_hub: baseUrl,
     architecture: 'SFI Institutional Surface Runtime v3',
     purpose: 'Longitudinal observation, evidence handling, falsification, governance and governed action across complex sociotechnical systems.',
@@ -71,6 +76,7 @@ export async function GET() {
       frames: scene.frames.map((frame) => frame.label),
     }])),
     machine_interfaces: {
+      public_entity: `${baseUrl}/api/public`,
       llms: `${baseUrl}/llms.txt`,
       llms_full: `${baseUrl}/llms-full.txt`,
       ai_policy: `${baseUrl}/ai-policy`,

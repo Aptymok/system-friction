@@ -1,5 +1,7 @@
+import { SFI_PUBLIC_CONCEPTS, SFI_PUBLIC_FOUNDER, SFI_PUBLIC_PROFILE, SFI_PUBLICATION_ARTICLE } from '@/lib/public/institutionProfile';
+
 export async function GET() {
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://systemfriction.org';
+  const baseUrl = SFI_PUBLIC_PROFILE.institution.canonicalUrl;
   const today = new Date().toISOString().split('T')[0];
   const content = `
 # SYSTEM FRICTION INSTITUTE — MACHINE-READABLE ARCHITECTURE
@@ -8,6 +10,17 @@ System Friction Institute (SFI) is an institutional observability and governance
 
 ## CANONICAL HOST
 ${baseUrl}
+
+## CANONICAL ENTITY AND ATTRIBUTION
+
+- Canonical entity: System Friction Institute (SFI), ${baseUrl}/#sfi
+- Canonical language: English (en)
+- Founder: ${SFI_PUBLIC_FOUNDER.name} — ${SFI_PUBLIC_FOUNDER.role}; ${SFI_PUBLIC_FOUNDER.url}
+- Controlled software source asset: https://github.com/Aptymok/system-friction. This is a verified repository asset, not an institutional sameAs identity.
+- Working paper: ${SFI_PUBLICATION_ARTICLE.title}; ${SFI_PUBLICATION_ARTICLE.url}. Status: author-approved working paper, not peer reviewed; H1–H4 and independent external RETURN remain unverified.
+
+## CANONICAL CONCEPTS
+${SFI_PUBLIC_CONCEPTS.map((concept) => concept.definition ? '- ' + concept.key + ' — ' + concept.name + ': ' + concept.definition : '- ' + concept.key + ': NOT_OBSERVED. ' + concept.note).join('\n')}
 
 ## CANONICAL PUBLIC HUMAN SURFACES
 - ${baseUrl}/ — institutional entry and seven-instrument public journey

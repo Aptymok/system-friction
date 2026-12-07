@@ -12,7 +12,7 @@ import { readContinuityProfile, readContinuityProfileByEmail } from '@/lib/sfi/c
 import { readActorNodeProjection } from '@/lib/server/actorNodeProjection';
 
 export const PRODUCTION_APP_URL =
-  process.env.NEXT_PUBLIC_APP_URL || 'https://systemfriction.org';
+  process.env.NEXT_PUBLIC_APP_URL || 'https://www.systemfriction.org';
 
 export const SFI_FOUNDER_IDENTITY = {
   displayName: 'Juan Antonio Marín Liera',
