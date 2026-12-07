@@ -24,7 +24,6 @@ export default async function ForgotPasswordPage({
 
         <div className="loginSupport">
           <a href="/login">Back to sign in</a>
-          <a className="loginSupportSecondary" href="/continuity-access">I do not have access to the institutional email account</a>
         </div>
       </form>
     </main>
