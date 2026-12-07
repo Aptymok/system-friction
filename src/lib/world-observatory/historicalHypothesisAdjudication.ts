@@ -100,6 +100,26 @@ export function classifyLegacyFrozenSignals(input: {
     };
   }
 
+  if (!input.expected.length) {
+    return {
+      classification: 'INCONCLUSIVE',
+      reason: 'The legacy hypothesis had no frozen expected signal that can be adjudicated without inventing a retrospective criterion.',
+      decisive: false,
+    };
+  }
+
+  // No evidence IDs after original-window filtering means no frozen signal was
+  // actually observed in its domain. Keep this distinct from INCONCLUSIVE,
+  // which requires relevant observations but insufficient discrimination.
+  const hasDomainEvidence = input.criterionResults.some((result) => result.evidenceIds.length > 0);
+  if (!hasDomainEvidence) {
+    return {
+      classification: 'INSUFFICIENT_DOMAIN_OBSERVATIONS',
+      reason: 'No persisted observation from the original validation window was linked to any frozen expected or contradiction signal; observations from other domains cannot substitute for domain-specific evidence.',
+      decisive: false,
+    };
+  }
+
   const unresolvedContradictions = input.contradiction.filter((criterion) => {
     const result = byId.get(criterion.id);
     return result?.verdict !== 'NOT_SATISFIED' || result.evidenceIds.length === 0;
@@ -108,14 +128,6 @@ export function classifyLegacyFrozenSignals(input: {
     return {
       classification: 'INCONCLUSIVE',
       reason: `${unresolvedContradictions.length}/${input.contradiction.length} frozen contradiction signals were not ruled out with evidence from the original validation window.`,
-      decisive: false,
-    };
-  }
-
-  if (!input.expected.length) {
-    return {
-      classification: 'INCONCLUSIVE',
-      reason: 'The legacy hypothesis had no frozen expected signal that can be adjudicated without inventing a retrospective criterion.',
       decisive: false,
     };
   }

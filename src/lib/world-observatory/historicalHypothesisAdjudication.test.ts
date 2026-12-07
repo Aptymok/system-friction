@@ -50,12 +50,26 @@ test('legacy frozen signals allow partial validation without inventing criteria'
   assert.equal(result.decisive, false);
 });
 
-test('a satisfied verdict without evidence cannot decide a legacy hypothesis', () => {
+test('legacy signals without any linked original-window evidence are insufficient domain observations', () => {
   const result = classifyLegacyFrozenSignals({
     ...signals,
     criterionResults: [
-      { criterionId: 'legacy-expected-1', verdict: 'SATISFIED', evidenceIds: [], reason: 'unsupported' },
-      { criterionId: 'legacy-expected-2', verdict: 'SATISFIED', evidenceIds: [], reason: 'unsupported' },
+      { criterionId: 'legacy-expected-1', verdict: 'NOT_DETERMINABLE', evidenceIds: [], reason: 'no domain evidence' },
+      { criterionId: 'legacy-expected-2', verdict: 'NOT_DETERMINABLE', evidenceIds: [], reason: 'no domain evidence' },
+      { criterionId: 'legacy-contradiction-1', verdict: 'NOT_DETERMINABLE', evidenceIds: [], reason: 'no domain evidence' },
+    ],
+  });
+  assert.equal(result.classification, 'INSUFFICIENT_DOMAIN_OBSERVATIONS');
+  assert.equal(result.decisive, false);
+});
+
+test('relevant observations that do not discriminate frozen signals remain inconclusive', () => {
+  const result = classifyLegacyFrozenSignals({
+    ...signals,
+    criterionResults: [
+      { criterionId: 'legacy-expected-1', verdict: 'NOT_SATISFIED', evidenceIds: ['e1'], reason: 'observed but expected signal absent' },
+      { criterionId: 'legacy-expected-2', verdict: 'NOT_SATISFIED', evidenceIds: ['e2'], reason: 'observed but expected signal absent' },
+      { criterionId: 'legacy-contradiction-1', verdict: 'NOT_SATISFIED', evidenceIds: ['e3'], reason: 'contradiction signal absent' },
     ],
   });
   assert.equal(result.classification, 'INCONCLUSIVE');
