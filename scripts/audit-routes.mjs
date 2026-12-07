@@ -5,31 +5,31 @@ const ROOT = process.cwd();
 const SOURCE_ROOT = path.join(ROOT, 'src');
 const OUTPUT_ROOT = path.join(ROOT, 'docs/audit');
 const GUARDS = [
-  ['requireFounder', /\\brequireFounder\\s*\\(/g],
-  ['canObserveRoot', /\\bcanObserveRoot\\s*\\(/g],
-  ['isRootUser', /\\bisRootUser\\s*\\(/g],
-  ['requireAuthenticatedUser', /\\brequireAuthenticatedUser\\s*\\(/g],
-  ['requireCaseOwner', /\\brequireCaseOwner\\s*\\(/g],
-  ['requireFieldUser', /\\brequireFieldUser\\s*\\(/g],
-  ['requireSfiMember', /\\brequireSfiMember\\s*\\(/g],
-  ['requireAccountAccess', /\\brequireAccountAccess\\s*\\(/g],
-  ['getUserFromRequest', /\\bgetUserFromRequest\\s*\\(/g],
-  ['supabase.auth.getUser', /\\.auth\\.getUser\\s*\\(/g],
-  ['verifyCronSecret', /\\bverifyCronSecret\\s*\\(/g],
-  ['authorizeCron', /\\b(?:authorizeCron|isAuthorizedCron|validateCron)\\s*\\(/g],
-  ['AccessDeniedError', /\\bAccessDeniedError\\b/g],
-  ['requireRoot', /\\brequireRoot\\s*\\(/g],
-  ['requireAdmin', /\\brequireAdmin\\s*\\(/g],
+  ['requireFounder', /\brequireFounder\s*\(/g],
+  ['canObserveRoot', /\bcanObserveRoot\s*\(/g],
+  ['isRootUser', /\bisRootUser\s*\(/g],
+  ['requireAuthenticatedUser', /\brequireAuthenticatedUser\s*\(/g],
+  ['requireCaseOwner', /\brequireCaseOwner\s*\(/g],
+  ['requireFieldUser', /\brequireFieldUser\s*\(/g],
+  ['requireSfiMember', /\brequireSfiMember\s*\(/g],
+  ['requireAccountAccess', /\brequireAccountAccess\s*\(/g],
+  ['getUserFromRequest', /\bgetUserFromRequest\s*\(/g],
+  ['supabase.auth.getUser', /\.auth\.getUser\s*\(/g],
+  ['verifyCronSecret', /\bverifyCronSecret\s*\(/g],
+  ['authorizeCron', /\b(?:authorizeCron|isAuthorizedCron|validateCron)\s*\(/g],
+  ['AccessDeniedError', /\bAccessDeniedError\b/g],
+  ['requireRoot', /\brequireRoot\s*\(/g],
+  ['requireAdmin', /\brequireAdmin\s*\(/g],
 ];
 const WRITES = [
-  ['insert', /\\.insert\\s*\\(/g],
-  ['update', /\\.update\\s*\\(/g],
-  ['upsert', /\\.upsert\\s*\\(/g],
-  ['delete', /\\.delete\\s*\\(/g],
-  ['storage.upload', /\\.upload\\s*\\(/g],
-  ['persist', /\\bpersist[A-Z_a-z0-9]*\\s*\\(/g],
-  ['append', /\\bappend[A-Z_a-z0-9]*\\s*\\(/g],
-  ['write', /\\bwrite[A-Z_a-z0-9]*\\s*\\(/g],
+  ['insert', /\.insert\s*\(/g],
+  ['update', /\.update\s*\(/g],
+  ['upsert', /\.upsert\s*\(/g],
+  ['delete', /\.delete\s*\(/g],
+  ['storage.upload', /\.upload\s*\(/g],
+  ['persist', /\bpersist[A-Z_a-z0-9]*\s*\(/g],
+  ['append', /\bappend[A-Z_a-z0-9]*\s*\(/g],
+  ['write', /\bwrite[A-Z_a-z0-9]*\s*\(/g],
 ];
 const RETURNS = [
   ['world_learning_events', /world_learning_events/g],
@@ -53,23 +53,26 @@ function walk(dir, out = []) {
   return out;
 }
 function hits(source, patterns) {
-  return patterns.filter(([, regex]) => regex.test(source)).map(([name]) => name);
+  return patterns.filter(([, regex]) => {
+    regex.lastIndex = 0;
+    return regex.test(source);
+  }).map(([name]) => name);
 }
 function routePath(file, kind) {
   const rel = path.relative(path.join(SOURCE_ROOT, 'app'), file).split(path.sep);
   rel.pop();
-  if (kind === 'page') return '/' + rel.filter((x) => x !== '(site)' && x !== '(auth)').join('/');
+  if (kind === 'page') return '/' + rel.filter((x) => !/^\(.+\)$/.test(x)).join('/');
   return '/api/' + rel.slice(1).join('/');
 }
 function methods(source) {
-  return [...new Set([...source.matchAll(/export\\s+(?:async\\s+)?(?:function|const)\\s+(GET|POST|PUT|PATCH|DELETE|OPTIONS|HEAD)\\b/g)].map((m) => m[1]))].sort();
+  return [...new Set([...source.matchAll(/export\s+(?:async\s+)?(?:function|const)\s+(GET|POST|PUT|PATCH|DELETE|OPTIONS|HEAD)\b/g)].map((m) => m[1]))].sort();
 }
 const files = walk(SOURCE_ROOT);
-const pages = files.filter((f) => /src[\\/]+app[\\/].*page\\.(tsx|ts)$/.test(f));
-const routes = files.filter((f) => /src[\\/]+app[\\/]+api[\\/].*route\\.(ts|tsx)$/.test(f));
+const pages = files.filter((f) => /src[\\/]+app[\\/].*page\.(tsx|ts)$/.test(f));
+const routes = files.filter((f) => /src[\\/]+app[\\/]+api[\\/].*route\.(ts|tsx)$/.test(f));
 const proxyFile = path.join(SOURCE_ROOT, 'proxy.ts');
 const proxySource = fs.existsSync(proxyFile) ? fs.readFileSync(proxyFile, 'utf8') : '';
-const proxyPrefixes = [...proxySource.matchAll(/pathname\\.startsWith\\(['"]([^'"]+)['"]\\)/g)].map((m) => m[1]);
+const proxyPrefixes = [...proxySource.matchAll(/pathname\.startsWith\(['"]([^'"]+)['"]\)/g)].map((m) => m[1]);
 function inspect(file, kind) {
   const source = fs.readFileSync(file, 'utf8');
   const localGuards = hits(source, GUARDS);
@@ -114,29 +117,29 @@ const summary = {
 const md = [
   '# SFI Route and API Authority Inventory',
   '',
-  `Generated: ${summary.generatedAt}`,
-  `Commit: ${summary.commit ?? 'NOT_OBSERVED'}`,
+  'Generated: ' + summary.generatedAt,
+  'Commit: ' + (summary.commit ?? 'NOT_OBSERVED'),
   '',
   '> Static pattern inventory only. This does not prove runtime authorization, database RLS, indirect helper behavior, or production execution.',
   '',
   '## Summary',
   '',
-  `- Pages: ${summary.pageCount}`,
-  `- API routes: ${summary.apiRouteCount}`,
-  `- Route-local guard signals: ${summary.counts.routeLocalGuard}`,
-  `- Proxy-prefix guard signals: ${summary.counts.proxyPrefixGuard}`,
-  `- No static guard detected: ${summary.counts.noStaticGuard}`,
-  `- Writes without static guard: ${summary.counts.writeWithoutStaticGuard}`,
-  `- RETURN signals: ${summary.counts.returnSignalPresent}`,
+  '- Pages: ' + summary.pageCount,
+  '- API routes: ' + summary.apiRouteCount,
+  '- Route-local guard signals: ' + summary.counts.routeLocalGuard,
+  '- Proxy-prefix guard signals: ' + summary.counts.proxyPrefixGuard,
+  '- No static guard detected: ' + summary.counts.noStaticGuard,
+  '- Writes without static guard: ' + summary.counts.writeWithoutStaticGuard,
+  '- RETURN signals: ' + summary.counts.returnSignalPresent,
   '',
   '## Route matrix',
   '',
   '| Kind | Path | Methods | Authority signal | Write signals | RETURN signals | Review state |',
   '|---|---|---|---|---|---|---|',
-  ...inventory.map((x) => `| ${x.kind} | ${x.path} | ${x.methods.join(', ') || 'NOT_DETECTED'} | ${x.authority} ${[...x.localGuards, ...x.proxyPrefixes].join(', ')} | ${x.writeSignals.join(', ') || 'NONE_DETECTED'} | ${x.returnSignals.join(', ') || 'NONE_DETECTED'} | ${x.risk} |`),
+  ...inventory.map((x) => '| ' + x.kind + ' | ' + x.path + ' | ' + (x.methods.join(', ') || 'NOT_DETECTED') + ' | ' + x.authority + ' ' + [...x.localGuards, ...x.proxyPrefixes].join(', ') + ' | ' + (x.writeSignals.join(', ') || 'NONE_DETECTED') + ' | ' + (x.returnSignals.join(', ') || 'NONE_DETECTED') + ' | ' + x.risk + ' |'),
   '',
-].join('\\n');
+].join('\n');
 fs.mkdirSync(OUTPUT_ROOT, { recursive: true });
-fs.writeFileSync(path.join(OUTPUT_ROOT, 'ROUTE_SURFACE_INVENTORY.json'), JSON.stringify(summary, null, 2) + '\\n');
-fs.writeFileSync(path.join(OUTPUT_ROOT, 'ROUTE_SURFACE_INVENTORY.md'), md + '\\n');
+fs.writeFileSync(path.join(OUTPUT_ROOT, 'ROUTE_SURFACE_INVENTORY.json'), JSON.stringify(summary, null, 2) + '\n');
+fs.writeFileSync(path.join(OUTPUT_ROOT, 'ROUTE_SURFACE_INVENTORY.md'), md + '\n');
 console.log(JSON.stringify({ pageCount: summary.pageCount, apiRouteCount: summary.apiRouteCount, ...summary.counts }, null, 2));
