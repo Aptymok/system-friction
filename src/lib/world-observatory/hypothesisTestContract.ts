@@ -45,7 +45,7 @@ export type HypothesisCriterionResult = {
   reason: string;
 };
 
-export type HypothesisClassification = 'VALIDATED' | 'PARTIALLY_VALIDATED' | 'CONTRADICTED' | 'INCONCLUSIVE';
+export type HypothesisClassification = 'VALIDATED' | 'PARTIALLY_VALIDATED' | 'CONTRADICTED' | 'INCONCLUSIVE' | 'UNFALSIFIABLE_DESIGN_FLAW' | 'BLOCKED_ASSESSMENT_ENGINE';
 
 function record(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};

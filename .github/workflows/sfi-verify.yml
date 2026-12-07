@@ -326,6 +326,21 @@ jobs:
       - name: Verify World Vector persistence requires Founder authority
         run: node scripts/qa-sfi-world-vector-persistence-guard.mjs
 
+      - name: Verify Method Lab research-lane contracts
+        run: node --import tsx --test src/lib/method-lab/researchLane.test.ts
+
+      - name: Generate full route and API authority inventory
+        run: node scripts/audit-routes.mjs
+
+      - name: Upload route and API authority inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: sfi-route-api-authority-inventory
+          path: |
+            docs/audit/ROUTE_SURFACE_INVENTORY.md
+            docs/audit/ROUTE_SURFACE_INVENTORY.json
+          if-no-files-found: error
+
       - name: Verify read-plane efficiency and query coalescing
         run: node --import tsx --test src/lib/sfi/readPlaneCache.test.ts && npx tsx scripts/qa-sfi-readplane-efficiency.ts
 
