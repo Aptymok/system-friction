@@ -20,8 +20,8 @@ No second identity owner is introduced.
 ```text
 name: System Friction Institute
 abbreviation: SFI
-canonical URL: https://systemfriction.org
-entity @id: https://systemfriction.org/#sfi
+canonical URL: https://www.systemfriction.org
+entity @id: https://www.systemfriction.org/#sfi
 preferred handle: systemfriction
 secondary handle: systemfrictioninstitute
 avoid name: Systemic Friction Institute

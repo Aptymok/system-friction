@@ -4,7 +4,7 @@
 
 System Friction Institute (SFI) is an experimental institutional observability environment for complex sociotechnical systems. The current frontend is not organized as a conventional dashboard. It is a set of live scenes where the observed object remains central and evidence, provenance, trajectories, authority, temporal state and agent activity are rendered around it.
 
-Canonical host: `https://systemfriction.org`
+Canonical host: `https://www.systemfriction.org`
 
 The operating principle is simple: observation, evidence, inference, authorization, execution, return and memory must remain distinguishable and traceable.
 
@@ -103,7 +103,7 @@ Repository-level citation metadata lives in `CITATION.cff`. Its software version
 Canonical references:
 
 - software repository: `https://github.com/Aptymok/system-friction`;
-- institutional landing page: `https://systemfriction.org`.
+- institutional landing page: `https://www.systemfriction.org`.
 
 No DOI, ORCID or ROR identifier is emitted from repository citation metadata unless it has been independently verified. A GitHub tag, commit or package version is not represented as a Zenodo deposit or DOI-backed release without an external registry receipt.
 

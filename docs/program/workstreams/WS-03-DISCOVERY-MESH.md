@@ -30,8 +30,8 @@ Do not create a second public institution profile, second sitemap owner or dupli
 ```text
 System Friction Institute
 SFI
-https://systemfriction.org
-https://systemfriction.org/#sfi
+https://www.systemfriction.org
+https://www.systemfriction.org/#sfi
 ```
 
 External nodes must not use `SFI` as the only identifier.

@@ -11,8 +11,8 @@
 ```text
 Name: System Friction Institute
 Abbreviation: SFI
-Domain: https://systemfriction.org
-Entity ID: https://systemfriction.org/#sfi
+Domain: https://www.systemfriction.org
+Entity ID: https://www.systemfriction.org/#sfi
 Preferred handle: systemfriction
 Secondary handle: systemfrictioninstitute
 Avoid name: Systemic Friction Institute
@@ -304,7 +304,7 @@ Fresh inspection baseline:
 ```text
 BASE SHA: 1bd890c8a2ec784ad87d73eac6d19a294e050543
 OBSERVATION DATE: 2026-09-04
-CANONICAL ENTITY: https://systemfriction.org/#sfi
+CANONICAL ENTITY: https://www.systemfriction.org/#sfi
 ```
 
 State semantics are strict. Search absence is not proof of nonexistence. Public self-identification without authenticated/domain-coherent control evidence remains `CLAIMED`, not `VERIFIED`. Asset control and entity equivalence are separate relations: a controlled repository can be `VERIFIED` as an owned external asset without being valid institutional `sameAs`.
@@ -313,7 +313,7 @@ State semantics are strict. Search absence is not proof of nonexistence. Public 
 
 | Platform / node | State | Observed identity / URL | Relationship and verification note |
 |---|---|---|---|
-| Canonical web entity | VERIFIED | `https://systemfriction.org` / `https://systemfriction.org/institution` | Canonical domain serves the full `System Friction Institute` identity. Entity ID remains `https://systemfriction.org/#sfi`. |
+| Canonical web entity | VERIFIED | `https://www.systemfriction.org` / `https://www.systemfriction.org/institution` | Canonical domain serves the full `System Friction Institute` identity. Entity ID remains `https://www.systemfriction.org/#sfi`. |
 | GitHub repository asset | VERIFIED | `https://github.com/Aptymok/system-friction` | Authenticated GitHub repository metadata returned explicit `admin=true` and `push=true` permissions for the connected principal; the durable receipt is preserved in §18.2.1. This verifies controlled software/source-asset authority only, not entity equivalence with the `ResearchOrganization`; it is **not institutional `sameAs`-ready**. |
 | Medium profile/publication identity | CLAIMED | `https://medium.com/@systemfriction` | Public profile is named `System Friction Institute` and exposes multiple posts under that identity. No authenticated control receipt or reciprocal domain verification was observed; do not create a second Medium identity. |
 | LinkedIn person → SFI relationship | CLAIMED | public post by Juan Antonio Marín Liera linking `System Friction Institute` and `systemfriction.org` | Real person-to-institution public relationship observed. It does not prove an institutional LinkedIn Page and the person profile is not institutional `sameAs`. |
@@ -337,7 +337,7 @@ State semantics are strict. Search absence is not proof of nonexistence. Public 
 ```text
 platform: systemfriction.org
 node_type: canonical_institution_web_entity
-canonical_account_url: https://systemfriction.org/institution
+canonical_account_url: https://www.systemfriction.org/institution
 handle: null
 identity_name: System Friction Institute
 identity_domain: systemfriction.org
@@ -345,7 +345,7 @@ verification_state: VERIFIED
 relationship: CANONICAL_ENTITY
 verified_at: 2026-09-04
 verification_method: direct public canonical-profile observation corroborated by repository canonical-host metadata
-notes: Entity ID is https://systemfriction.org/#sfi. The observation date is session-level evidence, not a platform-issued verification timestamp.
+notes: Entity ID is https://www.systemfriction.org/#sfi. The observation date is session-level evidence, not a platform-issued verification timestamp.
 ```
 
 ```text
@@ -393,8 +393,8 @@ notes: The person/post is relationship evidence, not institutional sameAs and no
 ### 18.2 Evidence anchors
 
 ```text
-Canonical profile: https://systemfriction.org/institution
-Observed history: https://systemfriction.org/history
+Canonical profile: https://www.systemfriction.org/institution
+Observed history: https://www.systemfriction.org/history
 Controlled repository asset: https://github.com/Aptymok/system-friction
 GitHub control receipt: §18.2.1 in this durable workstream record
 Medium claimed identity: https://medium.com/@systemfriction
@@ -441,7 +441,7 @@ homepage: https://system-friction.vercel.app
 while canonical program/site identity uses:
 
 ```text
-https://systemfriction.org
+https://www.systemfriction.org
 ```
 
 The connected GitHub tool surface does not expose repository Website/Homepage mutation, so this setting remains a manual repository-account action.
@@ -471,8 +471,8 @@ Defensive fingerprint remains:
 
 ```text
 System Friction Institute
-https://systemfriction.org
-https://systemfriction.org/#sfi
+https://www.systemfriction.org
+https://www.systemfriction.org/#sfi
 ```
 
 ### 18.5 Canonical `sameAs` readiness
@@ -503,17 +503,17 @@ An external node enters `sameAs` only when both conditions hold: (1) identity/co
 
 ```text
 PLATFORM: GitHub repository settings
-EXACT ACTION: change Website/Homepage for Aptymok/system-friction from https://system-friction.vercel.app to https://systemfriction.org; do not transfer the repository.
+EXACT ACTION: change Website/Homepage for Aptymok/system-friction from https://system-friction.vercel.app to https://www.systemfriction.org; do not transfer the repository.
 PREFERRED NAME/HANDLE: Aptymok/system-friction unchanged.
 WHY REQUIRED: remove stale canonical-domain metadata; authorized connector cannot mutate this property.
-WHAT TO RETURN TO SFI-07: confirmation that the live Website field resolves to https://systemfriction.org.
+WHAT TO RETURN TO SFI-07: confirmation that the live Website field resolves to https://www.systemfriction.org.
 ```
 
 #### P0 — Medium
 
 ```text
 PLATFORM: Medium
-EXACT ACTION: sign into existing @systemfriction; preserve visible name System Friction Institute; add/confirm https://systemfriction.org as profile/About website where supported; do not create another account.
+EXACT ACTION: sign into existing @systemfriction; preserve visible name System Friction Institute; add/confirm https://www.systemfriction.org as profile/About website where supported; do not create another account.
 PREFERRED NAME/HANDLE: existing @systemfriction.
 WHY REQUIRED: obtain control/domain-coherence evidence.
 WHAT TO RETURN TO SFI-07: live profile URL plus visible canonical-domain result or documented platform limitation.
@@ -523,7 +523,7 @@ WHAT TO RETURN TO SFI-07: live profile URL plus visible canonical-domain result 
 
 ```text
 PLATFORM: LinkedIn
-EXACT ACTION: while authenticated, identify an already-controlled institutional Page; if none exists, create one using full name System Friction Institute and website https://systemfriction.org.
+EXACT ACTION: while authenticated, identify an already-controlled institutional Page; if none exists, create one using full name System Friction Institute and website https://www.systemfriction.org.
 PREFERRED NAME/HANDLE: full institutional name; handle only what LinkedIn actually confirms.
 WHY REQUIRED: institutional Page ownership cannot be inferred from a personal post.
 WHAT TO RETURN TO SFI-07: exact live Page URL and confirmation of administrative control.
@@ -593,7 +593,7 @@ WHAT TO RETURN TO SFI-07: exact organization URL created by Hugging Face and the
 
 ```text
 PLATFORM: YouTube
-EXACT ACTION: create or claim a real institutional channel under the full visible name System Friction Institute and add https://systemfriction.org as canonical external website if channel settings permit it.
+EXACT ACTION: create or claim a real institutional channel under the full visible name System Friction Institute and add https://www.systemfriction.org as canonical external website if channel settings permit it.
 PREFERRED NAME/HANDLE: System Friction Institute; handle only what YouTube actually confirms.
 WHY REQUIRED: channel creation/claim requires Google/YouTube account authority.
 WHAT TO RETURN TO SFI-07: exact channel URL/channel ID after creation or claim.
@@ -613,7 +613,7 @@ WHAT TO RETURN TO SFI-07: exact live profile URL and domain-handle verification 
 
 ```text
 PLATFORM: Mastodon/Fediverse
-EXACT ACTION: select an actual server, create the institutional profile, expose https://systemfriction.org as a verified profile link where supported, then add reciprocal rel=me on SFI only after the real profile URL exists.
+EXACT ACTION: select an actual server, create the institutional profile, expose https://www.systemfriction.org as a verified profile link where supported, then add reciprocal rel=me on SFI only after the real profile URL exists.
 PREFERRED NAME/HANDLE: System Friction Institute; handle/server determined only by the actual platform choice.
 WHY REQUIRED: server/account choice and bidirectional verification require external account control.
 WHAT TO RETURN TO SFI-07: exact profile URL and verification status.
@@ -646,7 +646,7 @@ BASE SHA
 1bd890c8a2ec784ad87d73eac6d19a294e050543
 
 VERIFIED NODES
-- https://systemfriction.org / https://systemfriction.org/#sfi
+- https://www.systemfriction.org / https://www.systemfriction.org/#sfi
 - https://github.com/Aptymok/system-friction — VERIFIED controlled repository asset via durable §18.2.1 permission receipt; NOT institutional sameAs
 
 CLAIMED-NOT-VERIFIED NODES
@@ -695,7 +695,7 @@ PR IF CODE/METADATA CHANGED
 - PR #370 `docs(ws07): record observed external identity inventory` — OPEN; branch `ws07/external-identity-inventory`; docs-only workstream metadata/evidence update; NO MERGE.
 
 KNOWN IDENTITY DEFECTS
-- GitHub repository homepage remains https://system-friction.vercel.app instead of https://systemfriction.org.
+- GitHub repository homepage remains https://system-friction.vercel.app instead of https://www.systemfriction.org.
 - main root ResearchOrganization JSON-LD currently uses the repository URL in sameAs; repository is an owned asset, not entity-equivalent organization identity. WS-03/shared-public-metadata normalization required.
 
 NEXT SAFE ACTION

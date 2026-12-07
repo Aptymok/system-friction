@@ -74,7 +74,7 @@ assert.deepEqual(SFI_CANONICAL_OBJECT_TYPES, [
   'PAPER', 'SOFTWARE', 'RELEASE', 'RETURN', 'PUBLICATION',
 ], 'frozen_canonical_object_taxonomy_drift');
 assert.deepEqual(validateCanonicalObjectRegistry(SFI_CANONICAL_OBJECT_REGISTRY), [], 'canonical_registry_invalid');
-assert.equal(canonicalUrlFor('METHOD', 'mihm'), 'https://systemfriction.org/methods/mihm', 'canonical_url_semantics_drift');
+assert.equal(canonicalUrlFor('METHOD', 'mihm'), 'https://www.systemfriction.org/methods/mihm', 'canonical_url_semantics_drift');
 assert.deepEqual(SFI_PUBLIC_SEMANTIC_OBJECT_TYPES, [
   'CONCEPT', 'METHOD', 'INSTRUMENT', 'REPORT', 'PAPER', 'SOFTWARE', 'RELEASE', 'RETURN',
 ], 'r3_public_semantic_object_taxonomy_drift');
@@ -119,8 +119,8 @@ assert.ok(existsSync(path.join(root, 'public/llms-full.txt')), 'canonical_llms_f
 // Canonical institution identity remains singular and every public metadata surface consumes the same fingerprint.
 assert.equal(SFI_CANONICAL_IDENTITY_FINGERPRINT.name, 'System Friction Institute', 'canonical_name_drift');
 assert.equal(SFI_CANONICAL_IDENTITY_FINGERPRINT.abbreviation, 'SFI', 'canonical_abbreviation_drift');
-assert.equal(SFI_CANONICAL_IDENTITY_FINGERPRINT.canonicalUrl, 'https://systemfriction.org', 'canonical_domain_drift');
-assert.equal(SFI_CANONICAL_IDENTITY_FINGERPRINT.entityId, 'https://systemfriction.org/#sfi', 'canonical_entity_id_drift');
+assert.equal(SFI_CANONICAL_IDENTITY_FINGERPRINT.canonicalUrl, 'https://www.systemfriction.org', 'canonical_domain_drift');
+assert.equal(SFI_CANONICAL_IDENTITY_FINGERPRINT.entityId, 'https://www.systemfriction.org/#sfi', 'canonical_entity_id_drift');
 assert.equal(SFI_PUBLIC_PROFILE.institution.name, SFI_CANONICAL_IDENTITY_FINGERPRINT.name, 'profile_name_not_canonical');
 assert.equal(SFI_PUBLIC_PROFILE.institution.canonicalUrl, SFI_CANONICAL_IDENTITY_FINGERPRINT.canonicalUrl, 'profile_domain_not_canonical');
 assert.equal(SFI_PUBLIC_PROFILE.institution.entityId, SFI_CANONICAL_IDENTITY_FINGERPRINT.entityId, 'profile_entity_id_not_canonical');

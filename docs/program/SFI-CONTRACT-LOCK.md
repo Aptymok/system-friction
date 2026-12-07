@@ -361,8 +361,8 @@ External distribution projects this object; it does not own it.
 ```text
 name: System Friction Institute
 abbreviation: SFI
-domain: https://systemfriction.org
-entity_id: https://systemfriction.org/#sfi
+domain: https://www.systemfriction.org
+entity_id: https://www.systemfriction.org/#sfi
 preferred_handle: systemfriction
 secondary_handle: systemfrictioninstitute
 avoid_name: Systemic Friction Institute

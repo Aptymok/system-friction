@@ -36,7 +36,7 @@ test('query mode projects only source-backed public candidates without fabricati
     assert.equal(candidate.availability, 'AVAILABLE');
     const canonicalUrl = candidate.canonicalUrl;
     assert.ok(canonicalUrl, 'public_candidate_must_expose_canonical_url');
-    assert.ok(canonicalUrl.startsWith('https://systemfriction.org/research/'));
+    assert.ok(canonicalUrl.startsWith('https://www.systemfriction.org/research/'));
     assert.ok(candidate.provenance.includes(canonicalUrl));
   }
   assert.equal(observed.metrics.UDR.value, null, 'public_listing_is_not_external_retrieval_evidence');
@@ -106,12 +106,12 @@ test('UDR EIC IRD ACR ECR MPD ERR are derived only from eligible observed retrie
       retrieved: true,
       reconstructedFields: {
         name: 'System Friction Institute',
-        domain: 'https://systemfriction.org',
-        entityId: 'https://systemfriction.org/#sfi',
+        domain: 'https://www.systemfriction.org',
+        entityId: 'https://www.systemfriction.org/#sfi',
       },
       references: [
         { url: 'https://independent.example/reference', independent: true },
-        { url: 'https://systemfriction.org/institution', independent: false },
+        { url: 'https://www.systemfriction.org/institution', independent: false },
       ],
       collisions: [
         { dimension: 'NAME', observed: false, value: null },
@@ -129,11 +129,11 @@ test('UDR EIC IRD ACR ECR MPD ERR are derived only from eligible observed retrie
       unbranded: true,
       retrieved: true,
       attributedEntityName: 'System Friction Institute',
-      citedCanonicalUrl: 'https://systemfriction.org/concepts/system-friction',
+      citedCanonicalUrl: 'https://www.systemfriction.org/concepts/system-friction',
       reconstructedFields: {
         name: 'System Friction Institute',
-        domain: 'https://systemfriction.org',
-        entityId: 'https://systemfriction.org/#sfi',
+        domain: 'https://www.systemfriction.org',
+        entityId: 'https://www.systemfriction.org/#sfi',
       },
       propagationPlatforms: ['ai', 'search'],
     },
