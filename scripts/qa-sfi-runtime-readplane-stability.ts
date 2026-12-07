@@ -53,7 +53,7 @@ assert.equal(canonicalMemory.includes('count: \'exact\''),false,'canonical memor
 // Navigation and token refresh must not restart account hydration repeatedly.
 assert.equal(auth.includes('usePathname'),false,'auth provider must not re-subscribe on navigation');
 assert.equal(auth.includes('useRouter'),false,'auth provider must not couple session hydration to router navigation');
-assert.match(auth,/event\\s*===\\s*['\"]TOKEN_REFRESHED['\"]/,'token refresh event must be handled explicitly');
+assert.ok(auth.includes("event === 'TOKEN_REFRESHED'"),'token refresh event must be handled explicitly');
 assert.ok(auth.includes('identityCache'),'token refresh must reuse already-resolved identity');
 
 // Pool pressure is not fixed by retrying the same reads faster.
