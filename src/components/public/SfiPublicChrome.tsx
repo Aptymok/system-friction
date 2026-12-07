@@ -113,7 +113,7 @@ export function SfiPublicHeader({global=false,active}:{active?:string;global?:bo
   const title=active||context.title;
   const privateShell=pathname==='/'||pathname==='/root'||pathname==='/governance'||pathname.startsWith('/studio');
   // Credential and account-confirmation screens must not inherit public navigation.
-  const identityGate=['/login','/forgot','/reset','/verify','/signup','/continuity-access','/auth-unavailable']
+  const identityGate=['/login','/forgot','/reset','/verify','/signup','/auth-unavailable']
     .some(route=>pathname===route||pathname.startsWith(route+'/'));
   const reserveSpace=pathname!=='/';
 
