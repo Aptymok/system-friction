@@ -3,7 +3,6 @@ import {
   createServerSupabaseClient,
   createServiceSupabaseClient,
   getVerifiedServerUser,
-  getVerifiedNeonServerUser,
   SfiAuthUnavailableError,
 } from '@/runtime/supabase/server';
 import { findInstitutionalMember } from '@/lib/system/access/institutionalMembers';
@@ -85,26 +84,6 @@ export async function getServerUserContext() {
     if (error instanceof SfiAuthUnavailableError) {
       primaryAuthError = error.message;
     } else {
-      throw error;
-    }
-  }
-
-  if (!user) {
-    try {
-      user = await getVerifiedNeonServerUser();
-    } catch (error) {
-      if (error instanceof SfiAuthUnavailableError) {
-        return {
-          supabase,
-          service,
-          user: null,
-          profile: null,
-          isRoot: false,
-          canObserveRoot: false,
-          authState: 'unavailable' as const,
-          authError: error.message,
-        };
-      }
       throw error;
     }
   }
