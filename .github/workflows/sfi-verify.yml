@@ -329,6 +329,9 @@ jobs:
       - name: Verify Method Lab research-lane contracts
         run: node --import tsx --test src/lib/method-lab/researchLane.test.ts
 
+      - name: Verify API write authority and public intake rate admission
+        run: node scripts/qa-sfi-public-intake-admission.mjs
+
       - name: Generate full route and API authority inventory
         run: node scripts/audit-routes.mjs
 

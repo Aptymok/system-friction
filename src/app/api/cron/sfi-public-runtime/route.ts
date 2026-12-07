@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 
 function authorized(request: Request) {
   const expected = process.env.SFI_PUBLIC_RUNTIME_CRON_SECRET || process.env.CRON_SECRET;
-  if (!expected) return true;
+  if (!expected) return false;
   const header = request.headers.get('authorization') ?? '';
   return header === `Bearer ${expected}`;
 }
