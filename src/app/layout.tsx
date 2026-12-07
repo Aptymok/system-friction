@@ -98,7 +98,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   const structuredData = {
     '@context': 'https://schema.org',
     '@graph': [
-      { '@type': 'ResearchOrganization', '@id': organizationId, name: INSTITUTION_NAME, alternateName: 'SFI', url: BASE, slogan: SLOGAN, description: META_DESCRIPTION, image: BASE + SOCIAL_IMAGE, founder: { '@id': personId }, ...(verifiedSameAs.length ? { sameAs: verifiedSameAs } : {}), privacyPolicy: BASE + '/privacy' },
+      { '@type': 'ResearchOrganization', '@id': SFI_PUBLIC_PROFILE.institution.entityId, name: SFI_PUBLIC_PROFILE.institution.name, alternateName: 'SFI', url: BASE, slogan: SLOGAN, description: META_DESCRIPTION, image: BASE + SOCIAL_IMAGE, founder: { '@id': personId }, ...(verifiedSameAs.length ? { sameAs: verifiedSameAs } : {}), privacyPolicy: BASE + '/privacy' },
       { '@type': 'Person', '@id': personId, name: SFI_PUBLIC_FOUNDER.name, jobTitle: SFI_PUBLIC_FOUNDER.title, url: SFI_PUBLIC_FOUNDER.url, worksFor: { '@id': organizationId } },
       { '@type': 'DefinedTermSet', '@id': conceptSetId, name: 'System Friction Institute Core Concepts', inLanguage: 'en', hasDefinedTerm: SFI_PUBLIC_CONCEPTS.filter((concept) => Boolean(concept.definition)).map((concept) => ({ '@type': 'DefinedTerm', '@id': BASE + '/api/public#' + concept.key, name: concept.name, description: concept.definition, inDefinedTermSet: { '@id': conceptSetId }, url: BASE + '/api/public' })) },
       { '@type': 'SoftwareSourceCode', '@id': 'https://github.com/Aptymok/system-friction', name: 'System Friction Institute source repository', codeRepository: 'https://github.com/Aptymok/system-friction', creator: { '@id': personId }, maintainer: { '@id': organizationId } },
