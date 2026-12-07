@@ -7,6 +7,12 @@ export async function GET() {
     contract: 'SFI-PUBLIC-ENTITY-1.0',
     language: 'en',
     generatedAt: new Date().toISOString(),
+    source: {
+      repository: 'https://github.com/Aptymok/system-friction',
+      branch: process.env.VERCEL_GIT_COMMIT_REF ?? null,
+      commit: process.env.VERCEL_GIT_COMMIT_SHA ?? null,
+      commitState: process.env.VERCEL_GIT_COMMIT_SHA ? 'OBSERVED_RUNTIME_METADATA' : 'NOT_OBSERVED',
+    },
     entity: {
       name: SFI_PUBLIC_PROFILE.institution.name,
       abbreviation: SFI_PUBLIC_PROFILE.institution.abbreviation,

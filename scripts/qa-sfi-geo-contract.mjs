@@ -17,6 +17,8 @@ assert.ok(mcdcIndex >= 0);
 assert.ok(d[0].indexOf('"definition": null', mcdcIndex) > mcdcIndex);
 assert.ok(d[0].indexOf('"epistemicState": "NOT_OBSERVED"', mcdcIndex) > mcdcIndex);
 assert.match(d[1],/SFI-PUBLIC-ENTITY-1\.0/);
+assert.match(d[1],/VERCEL_GIT_COMMIT_SHA/,'public identity must expose runtime source commit when available');
+assert.match(d[1],/commitState/,'public identity must type source-commit availability');
 assert.match(d[1],/SFI_PUBLIC_CONCEPTS/);
 assert.match(d[1],/sameAsEligible: false/);
 assert.doesNotMatch(d[1],/SUPABASE_SERVICE_ROLE_KEY|ROOT_ADMIN_SECRET|VERCEL_TOKEN/);
