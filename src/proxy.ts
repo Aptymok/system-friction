@@ -131,7 +131,7 @@ export async function proxy(request: NextRequest) {
     const canonical = request.nextUrl.clone()
     canonical.protocol = 'https:'
     canonical.host = 'www.systemfriction.org'
-    return NextResponse.redirect(canonical, 308)
+    return clearRetiredNeonSessionCookie(NextResponse.redirect(canonical, 308))
   }
 
   if (pathname === '/field/world-observatory') {
