@@ -14,7 +14,6 @@ export default async function ResetPasswordPage({
   return (
     <PasswordResetSurface
       mode={rawMode === 'invite' ? 'invite' : 'recovery'}
-      token={value(params.token)}
       error={value(params.error)}
     />
   );
