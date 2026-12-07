@@ -1,0 +1,30 @@
+name: SFI GEO Live Benchmark
+
+on:
+  workflow_dispatch:
+  deployment_status:
+    types: [success]
+
+permissions:
+  contents: read
+
+jobs:
+  verify-live-discovery:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.deployment_status.environment, 'Production')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout deployed source
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Verify live public identity, private API and crawler boundaries
+        run: npx tsx scripts/qa-sfi-discovery-public-live.ts
+      - name: Verify live SFI GEO benchmark
+        run: node scripts/qa-sfi-geo-benchmark.mjs --live

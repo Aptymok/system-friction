@@ -176,12 +176,8 @@ jobs:
       - name: Verify authenticated MCP OAuth grants and closed authority boundaries
         run: node --import tsx --test src/lib/mcp/authenticatedGovernedMachineAdapter.test.ts
 
-      - name: Verify live public identity, private API and crawler boundaries
-        run: npx tsx scripts/qa-sfi-discovery-public-live.ts
       - name: Verify SFI GEO public contract
         run: npm run qa:sfi-geo-contract
-      - name: Verify live SFI GEO benchmark
-        run: node scripts/qa-sfi-geo-benchmark.mjs --live
 
       - name: Verify private discovery exposure and canonical identity boundaries
         run: npx tsx scripts/qa-sfi-discovery-exposure.ts
