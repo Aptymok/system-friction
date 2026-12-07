@@ -5,7 +5,6 @@ import {
   createServerSupabaseClient,
   createServiceSupabaseClient,
   getVerifiedServerUser,
-  getVerifiedNeonServerUser,
   SfiAuthUnavailableError,
 } from '@/runtime/supabase/server';
 import { findInstitutionalMember } from './institutionalMembers';
@@ -87,39 +86,18 @@ function defaultAlias(user: { email?: string | null }) {
 
 export async function requireAuthenticatedUser() {
   const supabase = await createServerSupabaseClient();
-  let primaryUnavailable: SfiAuthUnavailableError | null = null;
-
   try {
     const user = await getVerifiedServerUser(supabase);
     if (user) return { supabase, user, authProvider: 'supabase' as const };
   } catch (error) {
     if (error instanceof SfiAuthUnavailableError) {
-      primaryUnavailable = error;
-    } else {
-      throw error;
-    }
-  }
-
-  try {
-    const user = await getVerifiedNeonServerUser();
-    if (user) return { supabase, user, authProvider: 'neon' as const };
-  } catch (error) {
-    if (error instanceof SfiAuthUnavailableError) {
       throw new AccessDeniedError(
         503,
         'AUTH_UNAVAILABLE',
-        `Authentication providers are temporarily unavailable: ${error.message}`,
+        `Supabase authentication is temporarily unavailable: ${error.message}`,
       );
     }
     throw error;
-  }
-
-  if (primaryUnavailable) {
-    throw new AccessDeniedError(
-      503,
-      'AUTH_UNAVAILABLE',
-      'Primary authentication is unavailable and no valid continuity session was found.',
-    );
   }
 
   throw new AccessDeniedError(401, 'AUTH_REQUIRED', 'Authentication is required.');
