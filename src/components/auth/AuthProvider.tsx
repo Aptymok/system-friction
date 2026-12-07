@@ -2,6 +2,7 @@
 
 import type { Session } from '@supabase/supabase-js';
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { createBrowserSupabaseClient } from '@/runtime/supabase/client';
 
 type Identity = {
@@ -48,6 +49,7 @@ function accountIdentity(json: any): Identity | null {
  */
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const supabase = useMemo(() => createBrowserSupabaseClient(), []);
+  const pathname = usePathname();
   const [state, setState] = useState<State>({
     session: null,
     status: 'hydrating',
@@ -110,7 +112,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       window.removeEventListener('pageshow', handlePageShow);
       subscription?.data.subscription.unsubscribe();
     };
-  }, [supabase]);
+  }, [supabase, pathname]);
 
   return <C.Provider value={state}>{children}</C.Provider>;
 }
