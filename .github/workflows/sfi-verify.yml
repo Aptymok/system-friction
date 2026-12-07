@@ -333,7 +333,7 @@ jobs:
         run: node scripts/qa-sfi-public-intake-admission.mjs
 
       - name: Verify governed historical World readjudication evidence and audit
-        run: node --import tsx --test src/lib/world-observatory/historicalHypothesisAdjudication.test.ts && node scripts/qa-sfi-world-historical-readjudication.mjs
+        run: node --import tsx --test src/lib/world-observatory/historicalHypothesisAdjudication.test.ts src/lib/ai/providerRouter.structured-output.test.ts && node scripts/qa-sfi-world-historical-readjudication.mjs
 
       - name: Generate full route and API authority inventory
         run: node scripts/audit-routes.mjs

@@ -628,6 +628,7 @@ async function callProvider(config: ProviderConfig, model: string, input: {
         messages: [{ role: 'system', content: input.system }, { role: 'user', content: input.prompt }],
         temperature: 0.2,
         max_tokens: input.maxTokens,
+        ...(input.structuredOutput ? { response_format: { type: 'json_object' } } : {}),
       }),
     }, 20_000, input.deadlineAtMs);
     const record = json as Record<string, unknown>;
@@ -654,7 +655,10 @@ async function callProvider(config: ProviderConfig, model: string, input: {
 
   if (config.id === 'gemini') {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(String(config.apiKey))}`;
-    const generationConfig: Record<string, unknown> = { maxOutputTokens: input.maxTokens };
+    const generationConfig: Record<string, unknown> = {
+      maxOutputTokens: input.maxTokens,
+      ...(input.structuredOutput ? { responseMimeType: 'application/json' } : {}),
+    };
     const json = await fetchJson(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -682,6 +686,7 @@ async function callProvider(config: ProviderConfig, model: string, input: {
         messages: [{ role: 'system', content: input.system }, { role: 'user', content: input.prompt }],
         ...(!isCompound ? { temperature: 0.2 } : {}),
         max_completion_tokens: Math.min(input.maxTokens, isCompound ? 8192 : 65_536),
+        ...(input.structuredOutput ? { response_format: { type: 'json_object' } } : {}),
         ...(isGptOss ? { include_reasoning: false, reasoning_effort: input.task === 'fast_classification' ? 'low' : 'medium' } : {}),
       }),
     }, isCompound ? 30_000 : 15_000, input.deadlineAtMs);
