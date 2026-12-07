@@ -198,6 +198,9 @@ Production anterior sigue siendo `dpl_EXehA4qmvHPvgLuVLBpj9z51xxXX` (`READY`, co
 | `DEAD_OR_STUB_ROUTE` | 2 | Señal de escritura sin efecto persistente útil en runtime o ruta obsoleta/expirada |
 | **Total** | **79** | Las cuatro cubetas son exhaustivas y mutuamente excluyentes |
 
+Rutas que sustentan la cubeta `DEAD_OR_STUB_ROUTE`: `/api/internal/continuity-closure-once` conserva una autorización temporal con expiración fija en 2026-09-25; `/api/studio/implement` ejecuta una cadena exploratoria y devuelve un handoff de campo, pero no persiste la escritura que el patrón estático había señalado. La ruta distinta `/api/internal/closure-once` no se agrupó aquí: exige nonce hash, scope y expiración comprobables en el ciclo.
+
+
 **Cambios de seguridad:** commit `1c2c4dcaebcece88e1005fa9165f11ceb93e46de` añade admisión protegida contra abuso para los dos formularios públicos; commit `7091871c46eee7ef26c6f949e878bedab1f49344` añade prueba del formato/hash de admisión; commit `576d535c8a654b9b29ca2e6c6ee39bb89990cd85` alinea el nombre de migración aplicada. Migración Supabase `20261207054409_sfi_public_intake_rate_limit_v1` verificada en `supabase_migrations.schema_migrations`.
 
 **Verificación:** SFI Verify run `47759175936`, job `146429386551`, conclusión `SUCCESS`. QA focal “Verify API write authority and public intake rate admission” = SUCCESS; typecheck = SUCCESS; build = SUCCESS. La misma ejecución generó y subió el inventario (pasos 97–98). Production: deployment `dpl_Bh2EBZVpS1Xk1kTAruyEBJp17p8p`, `READY`, alias apex/www, commit de código `6ddfea1c56b235348de83631d423f403433f48da`.
@@ -227,7 +230,7 @@ Los 27 eventos contienen 161 referencias a `source_observations` y 161 referenci
 **Consultas SQL de control ejecutadas en Supabase** (proyecto `nwrmbkgsnrhdscnsyoko`):
 
 ```sql
--- Universo original de 29: se identifica desde los eventos de reconciliación.
+-- Cobertura de observaciones por ventana original y dominio declarado.
 WITH targets AS (
   SELECT DISTINCT h.id, h.cutoff_at, h.validation_starts_at,
          h.validation_ends_at,
@@ -240,16 +243,35 @@ WITH targets AS (
   WHERE a.action = 'WORLD_HYPOTHESIS_OUTCOME_RECONCILIATION'
     AND a.context->>'batch_id' = '3d91e901-c930-44d2-a22b-006b99bde66a'
     AND a.after_state->>'classification' = 'BLOCKED_ASSESSMENT_ENGINE'
+), counts AS (
+  SELECT t.id,
+    (SELECT COUNT(*) FROM public.world_source_observations s
+      WHERE s.fetched_at > t.cutoff_at
+        AND s.fetched_at >= t.validation_starts_at
+        AND s.fetched_at <= t.validation_ends_at) AS generic_n,
+    (SELECT COUNT(*) FROM public.world_source_observations s
+      WHERE s.fetched_at > t.cutoff_at
+        AND s.fetched_at >= t.validation_starts_at
+        AND s.fetched_at <= t.validation_ends_at
+        AND s.affected_systems && t.systems) AS domain_n,
+    (SELECT COUNT(*) FROM public.world_source_observations s
+      JOIN public.world_friction_readings f ON f.observation_id = s.id
+      WHERE s.fetched_at > t.cutoff_at
+        AND s.fetched_at >= t.validation_starts_at
+        AND s.fetched_at <= t.validation_ends_at
+        AND s.affected_systems && t.systems) AS friction_n
+  FROM targets t
 )
 SELECT COUNT(*) AS total,
-       COUNT(*) FILTER (WHERE EXISTS (
-         SELECT 1 FROM public.world_source_observations s
-         WHERE s.fetched_at > t.cutoff_at
-           AND s.fetched_at >= t.validation_starts_at
-           AND s.fetched_at <= t.validation_ends_at
-           AND s.affected_systems && t.systems
-       )) AS with_domain
-FROM targets t;
+       COUNT(*) FILTER (WHERE generic_n > 0) AS with_generic,
+       COUNT(*) FILTER (WHERE domain_n > 0) AS with_domain,
+       COUNT(*) FILTER (WHERE domain_n = 0) AS without_domain,
+       COUNT(*) FILTER (WHERE friction_n > 0) AS with_friction,
+       COUNT(*) FILTER (WHERE friction_n = 0) AS without_friction,
+       SUM(generic_n) AS generic_observations,
+       SUM(domain_n) AS domain_observations,
+       SUM(friction_n) AS friction_readings
+FROM counts;
 
 -- Eventos de readjudicación, referencias de evidencia y Learning Events.
 SELECT COUNT(*) AS events, COUNT(DISTINCT target_id) AS hypotheses,
