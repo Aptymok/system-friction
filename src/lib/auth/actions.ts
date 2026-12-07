@@ -5,15 +5,8 @@ import { checkRateLimit, rateLimitKey } from '@/lib/auth/rateLimit'
 import {
   createServerSupabaseClient,
   createServiceSupabaseClient,
-  SfiAuthUnavailableError,
-  requestNeonPasswordReset,
-  resetNeonPassword,
-  signInWithNeonAuth,
-  getVerifiedNeonServerUser,
-  signOutNeonAuth,
 } from '@/runtime/supabase/server'
-import { readContinuityProfile, readContinuityProfileByEmail } from '@/lib/sfi/continuityPostgres'
-import { activateNeonPasswordWithBootstrap } from '@/lib/auth/neonPasswordBootstrap'
+import { readContinuityProfile } from '@/lib/sfi/continuityPostgres'
 import { authSchema } from '@/lib/validation/schemas'
 import { isConfiguredFounderIdentity } from '@/lib/system/access/founderAuthority'
 
@@ -23,12 +16,12 @@ function formValue(formData: FormData, key: string) {
 
 function safeInternalRedirect(value: string) {
   if (!value) return '/entry'
-  if (!value.startsWith('/')) return '/entry'
-  if (value.startsWith('//')) return '/entry'
+  if (!value.startsWith('/') || value.startsWith('//')) return '/entry'
   if (
     value.startsWith('/login') ||
     value.startsWith('/signup') ||
     value.startsWith('/verify') ||
+    value.startsWith('/auth/callback') ||
     value.startsWith('/auth-unavailable')
   ) return '/entry'
   return value
@@ -38,6 +31,13 @@ function record(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}
 }
 
+function authFailure(error: unknown) {
+  const value = error && typeof error === 'object' ? error as Record<string, unknown> : {};
+  return {
+    status: Number(value.status ?? 0),
+    code: String(value.code ?? value.name ?? 'SUPABASE_AUTH_REQUEST_FAILED'),
+  };
+}
 
 async function resolvePostLoginPath(userId: string, requestedNext: string) {
   if (requestedNext !== '/entry') return requestedNext
@@ -60,8 +60,6 @@ async function resolvePostLoginPath(userId: string, requestedNext: string) {
     ? null
     : await readContinuityProfile(userId).catch(() => null)
   const profile = primaryProfile ?? continuityProfile
-  // A self-registered identity with no governed profile goes through /entry
-  // (public Observatory), never directly into a protected workspace.
   const access = record(profile?.module_access)
   const role = typeof profile?.role === 'string' ? profile.role.toLowerCase() : ''
   if (['operator','observer'].includes(role)
@@ -79,15 +77,23 @@ export async function registerAction(formData: FormData) {
   const limit = checkRateLimit(rateLimitKey('register', input.email), 5, 60_000)
   if (!limit.allowed) redirect(`/signup?error=rate_limit&next=${encodeURIComponent(next)}`)
 
-  const supabase = await createServerSupabaseClient()
-  if (!supabase) redirect(`/signup?error=supabase_no_configurado&next=${encodeURIComponent(next)}`)
-  const origin = (process.env.NEXT_PUBLIC_APP_URL || 'https://www.systemfriction.org').replace(/\/$/, '')
-  const { error } = await supabase.auth.signUp({
-    email: parsed.data.email,
-    password: parsed.data.password,
-    options: { emailRedirectTo: `${origin}/verify?next=${encodeURIComponent(next)}` }
-  })
-  if (error) redirect(`/signup?error=${encodeURIComponent(error.message)}&next=${encodeURIComponent(next)}`)
+  let error: unknown = null
+  try {
+    const supabase = await createServerSupabaseClient()
+    const origin = (process.env.NEXT_PUBLIC_APP_URL || 'https://www.systemfriction.org').replace(/\/$/, '')
+    const result = await supabase.auth.signUp({
+      email: parsed.data.email,
+      password: parsed.data.password,
+      options: { emailRedirectTo: `${origin}/verify?next=${encodeURIComponent(next)}` }
+    })
+    error = result.error
+  } catch (cause) {
+    error = cause
+  }
+  if (error) {
+    console.warn('SFI_SUPABASE_AUTH_SIGN_UP_FAILED', authFailure(error))
+    redirect(`/signup?error=auth_unavailable&next=${encodeURIComponent(next)}`)
+  }
   redirect(`/verify?state=pending&next=${encodeURIComponent(next)}`)
 }
 
@@ -100,159 +106,57 @@ export async function loginAction(formData: FormData) {
   const limit = checkRateLimit(rateLimitKey('login', email), 8, 60_000)
   if (!limit.allowed) redirect(`/login?error=rate_limit&next=${encodeURIComponent(next)}`)
 
-  // Neon is the continuity-first credential provider. A valid Neon session wins
-  // without touching Supabase Auth. Supabase is a bounded compatibility fallback
-  // for institutional accounts whose invitation/password lifecycle still lives
-  // in the canonical Supabase Auth registry.
-  let neon: Awaited<ReturnType<typeof signInWithNeonAuth>>
-  try {
-    neon = await signInWithNeonAuth(email, parsed.data.password)
-  } catch (error) {
-    // A Neon transport/session-cookie outage must not suppress the existing
-    // Supabase compatibility path for institutional accounts.
-    if (!(error instanceof SfiAuthUnavailableError)) throw error
-    console.warn('SFI_NEON_AUTH_SIGN_IN_UNAVAILABLE', { message: error.message })
-    neon = { ok: false, status: 503, message: 'NEON_AUTH_UNAVAILABLE' }
-  }
-  if (neon.ok) {
-    // Verify the exact HttpOnly cookie just written by the login response before
-    // redirecting into a protected route. This catches cookie parsing/persistence
-    // failures at the authentication boundary instead of creating a login loop.
-    const verifiedNeonUser = await getVerifiedNeonServerUser().catch((error) => {
-      console.warn('SFI_NEON_POST_LOGIN_VERIFICATION_FAILED', {
-        message: error instanceof Error ? error.message : String(error),
-      })
-      return null
-    })
-
-    if (verifiedNeonUser && verifiedNeonUser.email?.trim().toLowerCase() === email) {
-      redirect(await resolvePostLoginPath(verifiedNeonUser.id, next))
-    }
-
-    // Never leave an unverified or unbound Neon cookie behind. Continue through
-    // the established Supabase compatibility path instead.
-    await signOutNeonAuth()
-    neon = { ok: false, status: 503, message: 'NEON_POST_LOGIN_SESSION_NOT_VERIFIED' }
-  } else if (neon.status === 429) {
-    redirect(`/login?error=rate_limit&next=${encodeURIComponent(next)}`)
-  }
-
-  let primaryStatus = 503
-  let primaryUserId: string | null = null
+  let userId: string | null = null
+  let failure: { status: number; code: string } | null = null
   try {
     const supabase = await createServerSupabaseClient()
-    const primary = await supabase.auth.signInWithPassword({
-      email,
-      password: parsed.data.password,
-    })
-    primaryStatus = Number(primary.error?.status ?? (primary.data.user ? 200 : 401))
-    primaryUserId = !primary.error && primary.data.user ? primary.data.user.id : null
-  } catch {
-    primaryStatus = 503
+    const result = await supabase.auth.signInWithPassword({ email, password: parsed.data.password })
+    if (result.error) failure = authFailure(result.error)
+    else userId = result.data.user?.id ?? null
+  } catch (error) {
+    failure = authFailure(error)
   }
 
-  // redirect() throws NEXT_REDIRECT internally; keep it outside the provider
-  // try/catch so a successful primary login cannot be misclassified as 503.
-  if (primaryUserId) {
-    redirect(await resolvePostLoginPath(primaryUserId, next))
+  if (failure) {
+    console.warn('SFI_SUPABASE_AUTH_SIGN_IN_FAILED', failure)
+    if (failure.status === 429) redirect(`/login?error=rate_limit&next=${encodeURIComponent(next)}`)
+    if (failure.status === 402 || failure.status >= 500 || failure.status === 0) {
+      redirect(`/login?error=auth_unavailable&next=${encodeURIComponent(next)}`)
+    }
+    redirect(`/login?error=invalid_credentials&next=${encodeURIComponent(next)}`)
   }
 
-  const neonUnavailable = !neon.ok && neon.status >= 500
-  const primaryUnavailable = primaryStatus === 402 || primaryStatus >= 500
-  const errorCode = primaryStatus === 429
-    ? 'rate_limit'
-    : neonUnavailable || primaryUnavailable
-      ? 'auth_unavailable'
-      : 'invalid_credentials'
-  redirect(`/login?error=${errorCode}&next=${encodeURIComponent(next)}`)
-}
-
-export async function activateContinuityPasswordAction(formData: FormData) {
-  const code = formValue(formData, 'code').trim()
-  const password = formValue(formData, 'password')
-  const confirmation = formValue(formData, 'confirmation')
-  const parsedPassword = authSchema.shape.password.safeParse(password)
-  const codeValid = /^SFI-[A-Za-z0-9_-]{24,64}$/.test(code)
-
-  if (!codeValid || !parsedPassword.success || password !== confirmation) {
-    redirect('/continuity-access?error=entrada_invalida')
-  }
-
-  const limit = checkRateLimit(rateLimitKey('continuity-bootstrap', 'founder'), 6, 5 * 60_000)
-  if (!limit.allowed) redirect('/continuity-access?error=rate_limit')
-
-  const result = await activateNeonPasswordWithBootstrap(
-    code,
-    parsedPassword.data,
-  ).catch(() => null)
-
-  if (!result) redirect('/continuity-access?error=auth_unavailable')
-  if (result.status !== 'ACTIVATED') redirect('/continuity-access?error=invalid_or_expired')
-  redirect('/login?state=continuity_activated')
+  if (userId) redirect(await resolvePostLoginPath(userId, next))
+  console.error('SFI_SUPABASE_AUTH_SIGN_IN_RETURNED_NO_USER')
+  redirect(`/login?error=auth_unavailable&next=${encodeURIComponent(next)}`)
 }
 
 export async function forgotPasswordAction(formData: FormData) {
   const email = formValue(formData, 'email').trim().toLowerCase()
   const limit = checkRateLimit(rateLimitKey('forgot', email), 4, 60_000)
   if (!limit.allowed) redirect('/forgot?error=rate_limit')
-  const origin = (process.env.NEXT_PUBLIC_APP_URL || 'https://systemfriction.org').replace(/[/]$/, '')
-
-  // Institutional invitations are owned by Supabase Auth. Neon recovery cannot
-  // issue a usable credential for an invited Supabase-only identity.
-  let institutionalGrant: { status: string; user_id: string | null } | null = null
-  try {
-    const registry = await createServiceSupabaseClient()
-      .from('sfi_account_access_grants')
-      .select('status,user_id')
-      .eq('email', email)
-      .maybeSingle()
-    if (!registry.error) institutionalGrant = registry.data
-  } catch {
-    // Neon recovery remains available to non-institutional identities.
-  }
-
-  if (
-    institutionalGrant?.user_id &&
-    (institutionalGrant.status === 'INVITED' || institutionalGrant.status === 'ACTIVE')
-  ) {
-    let sent = false
-    try {
-      const service = createServiceSupabaseClient()
-      const result = await service.auth.resetPasswordForEmail(email, {
-        redirectTo: `${origin}/reset?mode=invite`,
-      })
-      sent = !result.error
-    } catch {
-      sent = false
-    }
-    if (!sent) redirect('/forgot?error=auth_unavailable')
-    redirect('/forgot?state=sent')
-  }
+  const origin = (process.env.NEXT_PUBLIC_APP_URL || 'https://www.systemfriction.org').replace(/\/$/, '')
 
   try {
-    await requestNeonPasswordReset(email, `${origin}/reset`)
-  } catch {
+    const supabase = await createServerSupabaseClient()
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${origin}/reset?mode=recovery`,
+    })
+    if (error) throw error
+  } catch (error) {
+    console.warn('SFI_SUPABASE_PASSWORD_RECOVERY_FAILED', authFailure(error))
     redirect('/forgot?error=auth_unavailable')
   }
   redirect('/forgot?state=sent')
 }
 
-export async function resetPasswordAction(formData: FormData) {
-  const password = formValue(formData, 'password')
-  const confirmation = formValue(formData, 'confirmation')
-  const token = formValue(formData, 'token')
-  const parsed = authSchema.shape.password.safeParse(password)
-  if (!parsed.success || password !== confirmation || !token) {
-    redirect(`/reset?error=entrada_invalida${token ? `&token=${encodeURIComponent(token)}` : ''}`)
-  }
-  const result = await resetNeonPassword(parsed.data, token)
-  if (!result.ok) redirect(`/reset?error=${encodeURIComponent(result.message)}`)
-  redirect('/login?state=password_reset')
-}
-
 export async function logoutAction() {
-  await signOutNeonAuth().catch(() => null)
-  const supabase = await createServerSupabaseClient()
-  if (supabase) await supabase.auth.signOut().catch(() => null)
+  try {
+    const supabase = await createServerSupabaseClient()
+    const { error } = await supabase.auth.signOut()
+    if (error) console.warn('SFI_SUPABASE_SIGN_OUT_FAILED', authFailure(error))
+  } catch (error) {
+    console.warn('SFI_SUPABASE_SIGN_OUT_FAILED', authFailure(error))
+  }
   redirect('/')
 }
