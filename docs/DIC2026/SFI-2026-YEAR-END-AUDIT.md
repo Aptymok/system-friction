@@ -174,3 +174,15 @@ Todos los runs anteriores terminaron con conclusión `success`. El paso de diagn
 - **G-01 / autenticación:** el callback de métodos alternativos ahora conserva y valida el destino interno. La continuidad entre apex y www sigue abierta: la cookie Neon es host-only, Supabase no declara Domain en sus wrappers y no hay redirect canónico en `next.config.js`/`vercel.json`. Requiere definir política de host/cookie y prueba real en navegador/despliegue.
 
 **NOT_OBSERVED / BLOCKED_EXTERNAL:** sesión real en navegador, refresh/expiry/logout entre apex y www, configuración efectiva de Vercel y allowlists del proveedor de identidad, persistencia/RLS de producción, pruebas negativas de asignación de privilegios en DB y restauración/RETURN externo. No se afirma que CI haya observado esos comportamientos.
+
+## Addendum de ejecución — 2026-12-07
+
+- Código `main`: `88c45422c4e6925fdf254f84e0a9342f426662d4`.
+- SFI Verify run `47753221242`: `SUCCESS` (QA, typecheck, build).
+- Inventario estático adjunto: `sfi-route-api-authority-inventory`, artifact ID `16031246041`; 47 páginas y 421 endpoints API. Las señales de guardas no sustituyen lectura de dependencias indirectas ni RLS.
+- Production anterior `dpl_EXehA4qmvHPvgLuVLBpj9z51xxXX` `READY` en commit `81b73b8b3a02afd75be2d150ed3f0ca7314991f3`. Deployment nuevo `dpl_CeSbQwDjEKrhJ6YY5hhvMG47XpWt` sobre `88c45422c4e6925fdf254f84e0a9342f426662d4` estaba `BUILDING`; no hay aún verificación GEO en producción nueva.
+- Auth: acceso del fundador `OBSERVED`; ciclo completo de sesión `NOT_OBSERVED`.
+- MIHM: la fórmula canónica Φ_SFI está implementada, pero 44/44 snapshots persistidos están marcados `failed`; no existe base empírica admisible para reportar Φ_SFI como medición institucional en este corte. El Atractor declara siete dimensiones; seis carecen de evidencia y ninguna tiene umbral de logro canónico.
+- Method Lab: seis análisis persistidos, todos SIMULATED; no se hallaron ~40 experimentos. Ocho prospect runs son prospección, no Method Lab. No se borró evidencia.
+- Hipótesis: 38 reconciliadas y auditadas; 9 defectos de falsabilidad, 29 bloqueadas por motor de evaluación. Cero confirmadas/refutadas/parciales y cero Learning Events nuevos.
+- El siguiente bloque debe resolver el deployment `BUILDING`, verificar GEO en vivo y revisar los 79 endpoints con señal estática de escritura sin guarda detectada. No debe repetir la investigación de autenticación ya cerrada ni purgar datos por conteos aproximados.

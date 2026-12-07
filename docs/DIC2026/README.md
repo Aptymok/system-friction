@@ -94,3 +94,57 @@ Todos los runs anteriores terminaron con conclusión `success`. El paso de diagn
 - **G-01 / autenticación:** el callback de métodos alternativos ahora conserva y valida el destino interno. La continuidad entre apex y www sigue abierta: la cookie Neon es host-only, Supabase no declara Domain en sus wrappers y no hay redirect canónico en `next.config.js`/`vercel.json`. Requiere definir política de host/cookie y prueba real en navegador/despliegue.
 
 **NOT_OBSERVED / BLOCKED_EXTERNAL:** sesión real en navegador, refresh/expiry/logout entre apex y www, configuración efectiva de Vercel y allowlists del proveedor de identidad, persistencia/RLS de producción, pruebas negativas de asignación de privilegios en DB y restauración/RETURN externo. No se afirma que CI haya observado esos comportamientos.
+
+## Addendum de ejecución — ciclo de cierre 2026-12-07
+
+Este addendum conserva intacto el corte anterior. Su código fuente es `88c45422c4e6925fdf254f84e0a9342f426662d4`; SFI Verify run `47753221242` terminó `SUCCESS`. El inventario generado por CI está adjunto como artefacto `sfi-route-api-authority-inventory` (artifact ID `16031246041`).
+
+### Reconciliación y publicación
+
+- `main`: `88c45422c4e6925fdf254f84e0a9342f426662d4`.
+- Production anterior: `dpl_EXehA4qmvHPvgLuVLBpj9z51xxXX`, `READY`, commit `81b73b8b3a02afd75be2d150ed3f0ca7314991f3`.
+- Nuevo deployment solicitado: `dpl_CeSbQwDjEKrhJ6YY5hhvMG47XpWt`, commit `88c45422c4e6925fdf254f84e0a9342f426662d4`; última lectura `BUILDING`. El alias de producción no se considera actualizado hasta confirmar `READY` y alias.
+- La prueba pública en vivo de todas las superficies GEO del deployment nuevo queda `NOT_OBSERVED` mientras no se encuentre `READY`.
+
+### Autenticación y autoridad
+
+- El fundador confirmó acceso real a SFI: `OBSERVED` por declaración directa del operador. No se repitió el flujo de recuperación.
+- Permanecen abiertas las pruebas reales de refresh, expiración, logout y continuidad apex/www.
+- Se sincronizó en Git la migración ya aplicada en Supabase: `supabase/migrations/20261207035519_revoke_client_access_sfi_proposal_alignment.sql`, blob `96ce918b6c1fe8c428d931185f6b6a799726738a`. No se reejecutó.
+- `/api/world-vector/today?persist=true` ahora exige `requireFounder()` antes de persistir. Commit `d22adb3ce76bd1c7d4a4c8d6f99f34f478d0aca7`; la verificación CI correspondiente fue run `47752402574`, `SUCCESS`. La consulta normal permanece read-only.
+- La revocación directa de permisos de `anon` y `authenticated` sobre `sfi_proposal_alignment` fue verificada en DB. No se alteraron filas.
+
+### GEO y rutas
+
+- Se corrigió la normalización simétrica de host y la comparación del origen del sitemap con el perfil institucional. El primer fallo de normalización quedó superado; la siguiente ejecución detectó una aserción del sitemap y se corrigió.
+- SFI Verify run `47753221242` pasó QA, typecheck y build.
+- El inventario estático real del commit es **47 páginas y 421 endpoints API**, no los conteos previos declarados de 46/435. Señales encontradas: 137 rutas con guard local detectado, 7 con prefijo proxy detectado, 324 sin señal estática detectada, 79 escrituras sin señal estática de guarda, 33 escrituras con señal de guarda y 70 superficies con señales de RETURN.
+- Esas categorías son detectores de texto, no veredictos de autorización. Las 79 escrituras requieren revisión de helpers, middleware, credenciales y políticas DB; las 324 rutas sin señal no se etiquetan automáticamente como vulnerables. Inventario completo: artefacto CI `16031246041`.
+
+### MIHM, indicadores y atractor
+
+- El canon distingue `Φ_H`, `Φ_S`, `Φ_F`, `Φ_W` y `Φ_SFI`; no son promedios intercambiables. `Φ_SFI` se define como `clamp01((IHG × NTI) / (1 + LDI) + ξ)`, con `F_S = clamp01(1 − Φ_SFI)`.
+- El código que deriva los indicadores institucionales usa señales operativas y proxies: confianza de World Vector, cobertura de fuentes, intensidad de nodos, volumen de memoria AMV y disponibilidad del registro predictivo. No es una calibración multivariada empírica de MIHM ni una serie oficial de Manhattan.
+- En producción, `sfi_indicator_snapshots` tiene 44 filas y las 44 están marcadas `source_status=failed` (consulta agregada por `source_status`). En consecuencia, no existe una lectura institucional `Φ_SFI` admisible en ese corpus; el lector canónico debe mantener `DEGRADED/MISSING`, no convertir esos valores almacenados en observaciones válidas.
+- El Atractor institucional declara siete dimensiones. El último snapshot consultado registra soporte sólo para `institutional_continuity`, seis dimensiones sin evidencia, cobertura 0.1429 y ningún umbral canónico de logro. Además, el snapshot consultado tenía `evidence_refs=[]`; los recuentos no sustituyen linaje individual.
+- G1 es un diagnóstico `SYNTHETIC_TEST`. P4 tiene dos predicciones `LIVE_PROSPECTIVE`: Manhattan/NYC311 y una prueba auxiliar USGS de tres horas. La serie histórica NYC311 termina el 2026-09-30, antes del objetivo de noviembre; no hay RETURN de verificación guardado para ninguna de las dos entradas. P4 no valida MIHM multivariado.
+
+### Method Lab y experimentos
+
+- En `sfi_lab_analyses` hay **6** registros, todos `data_mode=SIMULATED`: 3 sociotechnical simulations y 3 MIHM foundation diagnostics, con fechas 2026-09-30, 2026-10-11, 2026-10-22, 2026-10-28 y 2026-12-06.
+- `sfi_institutional_experiments`, `sfi_cognitive_lab_sessions`, `sfi_cognitive_lab_analyses` y `sfi_cognitive_lab_events` tienen 0 filas. `prospect_research_runs` tiene 8 descubrimientos de prospectos; no son Method Lab experiments. `sfi_cognitive_twin_runs` tiene 639 filas y pertenece a otro runtime, no se cuenta como Method Lab.
+- Por tanto, la afirmación de “~40 experimentos” no se reproduce en las tablas examinadas. No se purgó ni archivó ningún registro: no existe una lista de 40 objetos de Method Lab que corresponda a esa descripción, y los seis análisis existentes son evidencia histórica SIMULATED que debe conservarse.
+- Se añadieron contratos de carril a los envelopes de Method Lab institucionales y tipado explícito de P4 como `LIVE_PROSPECTIVE`; sin embargo, el contrato general de preregistro UI aún no integra completamente los tres carriles. La taxonomía queda parcialmente implementada, no cerrada de extremo a extremo.
+
+### Reconciliación de 38 resultados inconclusos
+
+Se conservaron los 38 outcomes y se añadió un registro de auditoría por cada uno en `sfi_audit_events` (acción `WORLD_HYPOTHESIS_OUTCOME_RECONCILIATION`, contrato `SFI-WORLD-HYPOTHESIS-OUTCOME-RECONCILIATION-1.0`).
+
+- 9 quedaron `UNFALSIFIABLE_DESIGN_FLAW`: seis hipótesis legacy sin discriminadores estructurados, una sin contrato preregistrado y dos contratos cuyo criterio no mide la comparación expresada en el enunciado.
+- 29 pasaron a `AWAITING_OUTCOME` con `BLOCKED_ASSESSMENT_ENGINE`: el registro anterior dice explícitamente que el modelo gobernado no estaba disponible. Se preservó el hecho de que sí hay observaciones posteriores a T0 dentro de sus ventanas originales; no se reclasificaron como confirmadas/refutadas sin ejecutar el evaluador.
+- `CONFIRMED/REFUTED/PARTIALLY_CONFIRMED`: 0.
+- Learning Events nuevos: 0. No se fabricó aprendizaje a partir de una reclasificación administrativa.
+
+### Límites abiertos
+
+`BLOCKED_EXTERNAL/NOT_OBSERVED`: deployment nuevo aún no confirmado `READY`; verificación HTTP en producción del GEO; prueba de navegador de sesión completa; RLS adversarial de las 79 escrituras detectadas; recuperación oficial de NYC311 para P4; contraste oficial USGS completo; ejecución gobernada de readjudicación para 29 hipótesis; inventario y ejercicio real de restauración de backup; retornos externos y evaluación de gobernanza.

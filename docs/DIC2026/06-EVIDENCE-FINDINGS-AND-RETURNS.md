@@ -149,3 +149,36 @@ Todos los runs anteriores terminaron con conclusión `success`. El paso de diagn
 - **G-01 / autenticación:** el callback de métodos alternativos ahora conserva y valida el destino interno. La continuidad entre apex y www sigue abierta: la cookie Neon es host-only, Supabase no declara Domain en sus wrappers y no hay redirect canónico en `next.config.js`/`vercel.json`. Requiere definir política de host/cookie y prueba real en navegador/despliegue.
 
 **NOT_OBSERVED / BLOCKED_EXTERNAL:** sesión real en navegador, refresh/expiry/logout entre apex y www, configuración efectiva de Vercel y allowlists del proveedor de identidad, persistencia/RLS de producción, pruebas negativas de asignación de privilegios en DB y restauración/RETURN externo. No se afirma que CI haya observado esos comportamientos.
+
+## Addendum — ciclo único de cierre 2026-12-07
+
+Fuente de código: `88c45422c4e6925fdf254f84e0a9342f426662d4`. SFI Verify: run `47753221242` = `SUCCESS`. Inventario estático: artifact ID `16031246041`.
+
+### E-FND-002 — acceso y ciclo de sesión
+El operador confirmó acceso real: `OBSERVED`. No se repitió recuperación. Refresh, expiración, logout y continuidad apex/www siguen `NOT_OBSERVED`.
+
+### E-FND-004 — permisos
+La migración aplicada en Supabase se sincronizó sin reejecutarla: `20261207035519_revoke_client_access_sfi_proposal_alignment.sql`, blob `96ce918b6c1fe8c428d931185f6b6a799726738a`. La protección de persistencia de `/api/world-vector/today` está en commit `d22adb3ce76bd1c7d4a4c8d6f99f34f478d0aca7`, CI run `47752402574` = `SUCCESS`.
+
+### E-GEO — canonicalización y estado de despliegue
+La normalización simétrica de dominio y la aserción del sitemap están corregidas. Run `47753221242` valida QA/typecheck/build. Deployment `dpl_CeSbQwDjEKrhJ6YY5hhvMG47XpWt` sirve el commit `88c45422c4e6925fdf254f84e0a9342f426662d4), pero su última lectura fue `BUILDING`; producción GEO queda `NOT_OBSERVED` hasta `READY` y lectura HTTP posterior.
+
+### E-FND-001 — inventario de superficies
+Artefacto estático `sfi-route-api-authority-inventory`, ID `16031246041`, commit `88c45422c4e6925fdf254f84e0a9342f426662d4`: 47 páginas, 421 API routes; 137 señales de guard local, 7 prefijos proxy, 324 sin señal estática, 79 escrituras sin señal estática de guarda, 33 escrituras con señal y 70 superficies con señal de RETURN. Es un inventario de patrones, no una certificación de permisos efectivos. Requiere revisar los 79 casos de escritura y las dependencias indirectas.
+
+### E-MIHM / Atractor
+Canon institucional: `Φ_SFI = clamp01((IHG × NTI)/(1+LDI)+ξ)`; no es intercambiable con `Φ_H`, `Φ_S`, `Φ_F` o `Φ_W`. El runtime deriva indicadores desde señales operativas/proxies, no desde una calibración multivariada oficial. Las 44 filas de `sfi_indicator_snapshots` tienen `source_status=failed`; no son base admisible para una lectura empírica Φ_SFI. Atractor: siete dimensiones, una con soporte, seis sin evidencia, cobertura 0.1429, sin umbrales canónicos y snapshot con `evidence_refs=[]`. El soporte de continuidad es un recuento derivado, no una trayectoria individual enlazada en ese snapshot.
+
+### E-MethodLab — modos y poda
+`sfi_lab_analyses`: 6 filas, todas `SIMULATED` (3 sociotechnical, 3 MIHM diagnostic). `sfi_institutional_experiments` y tablas de Cognitive Lab inspeccionadas: 0. `prospect_research_runs`: 8, que son descubrimientos de prospectos y no experimentos. `sfi_cognitive_twin_runs`: 639, fuera de Method Lab. La referencia a ~40 experimentos no se reproduce; no se borró ni archivó nada. El carril `SYNTHETIC_TEST` está identificado; P4 está tipado como `LIVE_PROSPECTIVE`; `CALIBRATION_HISTORICAL` no tiene una ejecución demostrada con train/holdout y procedencia completa. Integración de carriles en el contrato general UI: parcial.
+
+### E-38-HYP — outcomes inconclusos
+38 outcomes reconciliados con 38 registros de auditoría `sfi_audit_events`:
+- 9 `UNFALSIFIABLE_DESIGN_FLAW`.
+- 29 `AWAITING_OUTCOME` / `BLOCKED_ASSESSMENT_ENGINE`, pese a observaciones posteriores a T0 en sus ventanas; no hubo evaluador gobernado disponible.
+- 0 `CONFIRMED`, 0 `REFUTED`, 0 `PARTIALLY_CONFIRMED`.
+- 0 Learning Events nuevos.
+No se añadió evidencia inexistente ni se convirtió el estado administrativo en conclusión empírica.
+
+### Estado de despliegue
+Production anterior sigue siendo `dpl_EXehA4qmvHPvgLuVLBpj9z51xxXX` (`READY`, commit `81b73b8b3a02afd75be2d150ed3f0ca7314991f3`). Deployment nuevo `dpl_CeSbQwDjEKrhJ6YY5hhvMG47XpWt` (commit `88c45422c4e6925fdf254f84e0a9342f426662d4`) estaba `BUILDING` en la última lectura. No afirmar alias ni HTTP de la nueva versión hasta comprobarlos.
