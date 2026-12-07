@@ -160,7 +160,8 @@ assert.match(loginBlock, /primaryStatus === 402 \|\| primaryStatus >= 500/, 'res
 assert.match(loginBlock, /let primaryUserId: string \| null = null[\s\S]*?if \(primaryUserId\) \{[\s\S]*?redirect\(await resolvePostLoginPath/, 'successful primary login must redirect outside the provider try/catch');
 const primaryProviderTry = loginBlock.match(/try \{\s*const supabase = await createServerSupabaseClient\(\)[\s\S]*?supabase\.auth\.signInWithPassword[\s\S]*?\} catch/)?.[0] ?? '';
 assert.doesNotMatch(primaryProviderTry, /redirect\(/, 'NEXT_REDIRECT must never be swallowed by the Supabase compatibility catch');
-assert.match(authActions, /canonicalFounderUserId\(\{ email \}\)/, 'founder Neon login must not require a profile-plane read');
+assert.match(loginBlock, /getVerifiedNeonServerUser\(\)/, 'Neon login must verify the persisted session cookie before routing');
+assert.match(loginBlock, /verifiedNeonUser\.email\?\.trim\(\)\.toLowerCase\(\) === email/, 'post-login session identity must match the submitted account');
 assert.match(authActions, /try \{[\s\S]*?createServiceSupabaseClient\(\)[\s\S]*?\} catch \{[\s\S]*?primaryProfile = null/, 'post-login routing must degrade cleanly when the primary profile plane is unavailable');
 assert.match(authActions, /await readContinuityProfile\(userId\)\.catch\(\(\) => null\)/, 'post-login routing must use the Neon continuity profile when the primary profile plane is unavailable');
 assert.match(authActions, /neon\.status === 429[\s\S]*?'rate_limit'/, 'upstream Neon rate limits must remain explicit');
