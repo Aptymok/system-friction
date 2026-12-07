@@ -1,11 +1,9 @@
 SFI WORLD HISTORICAL READJUDICATION TRIGGER
-requested_at=2026-12-07T06:28:00Z
+requested_at=2026-12-07T06:33:00Z
 authority=founder_explicit
 mode=CALIBRATION_ONLY
 batch_id=3d91e901-c930-44d2-a22b-006b99bde66a
-chunk=2/2-retry
-attempt=2
-retry_of_workflow_run=47763700273
+chunk=single-retry-1
+attempt=3
 hypothesis_ids=
 e8058914-224c-4633-9457-c50ae9627b01
-edb4c046-2e0c-4435-bf3c-60c498acdcad
