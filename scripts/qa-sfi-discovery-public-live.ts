@@ -30,11 +30,25 @@ async function observeUntil(path:string,accept:string,ready:(value:{status:numbe
 async function main() {
 const home=await observeUntil('/','text/html',(value)=>value.status===200&&value.body.includes(SFI_CANONICAL_IDENTITY_FINGERPRINT.entityId));
 assert.equal(home.status,200,'PUBLIC_HOME_NOT_ACCESSIBLE');
-const scripts=[...home.body.matchAll(/<script[^>]+type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/gi)].map(m=>{
-  try{return JSON.parse(m[1]);}catch{return null;}
-}).filter(Boolean);
+const scriptBlocks=[...home.body.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
+const jsonLdBlocks=scriptBlocks.filter(match=>/\btype\s*=\s*["']application\/ld\+json["']/i.test(match[1]));
+const parsedJsonLd=jsonLdBlocks.map((match,index)=>{
+  try{return {index,value:JSON.parse(match[2]),parseError:null};}
+  catch(error){return {index,value:null,parseError:error instanceof Error?error.message:String(error)};}
+});
+const scripts=parsedJsonLd.flatMap(item=>item.value?[item.value]:[]);
 const graphNodes=scripts.flatMap(x=>Array.isArray(x['@graph'])?x['@graph']:[x]);
 const organization=graphNodes.find(x=>x&&typeof x==='object'&&x['@id']===SFI_CANONICAL_IDENTITY_FINGERPRINT.entityId);
+if(!organization) console.error(JSON.stringify({
+  diagnostic:'SFI_PUBLIC_CANONICAL_IDENTITY_PARSE',
+  canonicalEntityId:SFI_CANONICAL_IDENTITY_FINGERPRINT.entityId,
+  bodyContainsExpectedEntityId:home.body.includes(SFI_CANONICAL_IDENTITY_FINGERPRINT.entityId),
+  scriptTagCount:scriptBlocks.length,
+  jsonLdScriptCount:jsonLdBlocks.length,
+  parsedJsonLdCount:scripts.length,
+  parseErrors:parsedJsonLd.filter(item=>item.parseError).map(item=>({index:item.index,error:item.parseError,preview:jsonLdBlocks[item.index]?.[2]?.slice(0,400)})),
+  graphNodeIds:graphNodes.map(node=>({id:node?.['@id']??null,type:node?.['@type']??null})).slice(0,30),
+}));
 assert.ok(organization,'PUBLIC_CANONICAL_IDENTITY_NOT_EXPOSED');
 assert.equal(organization.name,SFI_CANONICAL_IDENTITY_FINGERPRINT.name,'CANONICAL_IDENTITY_NAME_MISMATCH');
 const expected=verifiedInstitutionSameAs().slice().sort();
