@@ -58,6 +58,7 @@ const pairs=(a:number[])=>a.reduce((sum,x)=>sum+x,0)/a.length;
 const result=(entry:SfiPredictionEntry,status:MihmP4EntryVerdict['status'],
   blockers:string[],packet:MihmP4FrozenPacket|null,
   errors?:{a:number;b:number;ac:boolean;bc:boolean}):MihmP4EntryVerdict=>({
+    researchLane:'LIVE_PROSPECTIVE',
     predictionId:entry.id,caseId:entry.case_id,status,blockers,
     targetAt:packet?.targetAt??null,unit:packet?.unit??null,
     targetKey:packet?.targetKey??null,scope:packet?.scope??null,
