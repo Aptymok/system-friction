@@ -83,6 +83,18 @@ function isStudioRouteUser(
   return Boolean(email && allowed.includes(email.toLowerCase()))
 }
 
+function clearRetiredNeonSessionCookie(response: NextResponse) {
+  // Expire the former host-only cookie. It is never read or accepted as identity.
+  response.cookies.set('sfi_neon_auth_session', '', {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/',
+    maxAge: 0,
+  });
+  return response;
+}
+
 function requestedPath(request: NextRequest) {
   return `${request.nextUrl.pathname}${request.nextUrl.search}`
 }
@@ -126,7 +138,7 @@ export async function proxy(request: NextRequest) {
     return NextResponse.rewrite(new URL('/observatory', request.url))
   }
 
-  let response = NextResponse.next()
+  let response = clearRetiredNeonSessionCookie(NextResponse.next())
   response.headers.set('X-Frame-Options', permitsRootInternalFrame(pathname) ? 'SAMEORIGIN' : 'DENY')
   response.headers.set('X-Content-Type-Options', 'nosniff')
   response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin')
