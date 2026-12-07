@@ -18,8 +18,17 @@ async function observe(path: string, accept: string) {
   observations.push({path,status:response.status,finalUrl:response.url,bytes:Buffer.byteLength(body)});
   return {status:response.status,body,response};
 }
+const delay = (ms:number) => new Promise((resolve) => setTimeout(resolve,ms));
+async function observeUntil(path:string,accept:string,ready:(value:{status:number;body:string;response:Response})=>boolean,maxAttempts=12){
+  let latest=await observe(path,accept);
+  for(let attempt=0;attempt<maxAttempts&&!ready(latest);attempt++){
+    await delay(10000);
+    latest=await observe(path,accept);
+  }
+  return latest;
+}
 async function main() {
-const home=await observe('/','text/html');
+const home=await observeUntil('/','text/html',(value)=>value.status===200&&value.body.includes(SFI_CANONICAL_IDENTITY_FINGERPRINT.entityId));
 assert.equal(home.status,200,'PUBLIC_HOME_NOT_ACCESSIBLE');
 const scripts=[...home.body.matchAll(/<script[^>]+type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/gi)].map(m=>{
   try{return JSON.parse(m[1]);}catch{return null;}
@@ -30,7 +39,7 @@ assert.equal(organization.name,SFI_CANONICAL_IDENTITY_FINGERPRINT.name,'CANONICA
 const expected=verifiedInstitutionSameAs().slice().sort();
 const observed=Array.isArray(organization.sameAs)?organization.sameAs.slice().sort():[];
 assert.deepEqual(observed,expected,'PUBLIC_SAMEAS_DOES_NOT_MATCH_CANONICAL_VERIFIED_INSTITUTION_NODES');
-const publicMachineIndex=await observe('/ai-index.json','application/json');
+const publicMachineIndex=await observeUntil('/ai-index.json','application/json',(value)=>{try{return value.status===200&&new URL(JSON.parse(value.body).canonical_url).origin===canonical.origin;}catch{return false;}});
 assert.equal(publicMachineIndex.status,200,'PUBLIC_MACHINE_INDEX_NOT_ACCESSIBLE');
 const machineIdentity=JSON.parse(publicMachineIndex.body);
 assert.equal(machineIdentity.name,SFI_CANONICAL_IDENTITY_FINGERPRINT.name,'PUBLIC_MACHINE_INDEX_IDENTITY_MISMATCH');

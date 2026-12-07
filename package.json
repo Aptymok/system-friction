@@ -79,7 +79,8 @@
     "qa:sfi-hypothesis-possibilities": "node --import tsx --test src/lib/world-observatory/hypothesisConditionalExplore.test.ts",
     "qa:sfi-cognitive-inactivity": "node --import tsx --test src/lib/institution/cognitiveActivityDiagnosis.test.ts && npx tsx scripts/qa-sfi-institutional-evolution.ts",
     "qa:sfi-runtime-model-off": "node --import tsx --test src/lib/sfi/cognitive-runtime/llmAugmentationPolicy.test.ts",
-    "qa:sfi-evidence-inventory": "node --import tsx --test src/lib/evidence/institutionalInventoryProjection.test.ts"
+    "qa:sfi-evidence-inventory": "node --import tsx --test src/lib/evidence/institutionalInventoryProjection.test.ts",
+    "qa:sfi-geo-contract": "node scripts/qa-sfi-geo-contract.mjs"
   },
   "dependencies": {
     "@headlessui/react": "^2.0.0",
