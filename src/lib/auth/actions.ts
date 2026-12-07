@@ -15,7 +15,7 @@ import {
 import { readContinuityProfile, readContinuityProfileByEmail } from '@/lib/sfi/continuityPostgres'
 import { activateNeonPasswordWithBootstrap } from '@/lib/auth/neonPasswordBootstrap'
 import { authSchema } from '@/lib/validation/schemas'
-import { canonicalFounderUserId, isConfiguredFounderIdentity } from '@/lib/system/access/founderAuthority'
+import { isConfiguredFounderIdentity } from '@/lib/system/access/founderAuthority'
 
 function formValue(formData: FormData, key: string) {
   return String(formData.get(key) || '')
