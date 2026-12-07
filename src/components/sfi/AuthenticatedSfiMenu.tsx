@@ -37,7 +37,7 @@ export function AuthenticatedSfiMenu(){
   const [open,setOpen]=useState(false);
   const pathname=usePathname()||'';
   // Authentication gates own the full viewport; no operation nav or timeline.
-  const identityGate=['/login','/forgot','/reset','/verify','/signup','/continuity-access','/auth-unavailable']
+  const identityGate=['/login','/forgot','/reset','/verify','/signup','/auth-unavailable']
     .some(route=>pathname===route||pathname.startsWith(route+'/'));
   if(identityGate) return null;
 
