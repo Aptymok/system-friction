@@ -98,10 +98,10 @@ function neonAuthBaseUrl() {
   return (process.env.NEON_AUTH_BASE_URL || DEFAULT_NEON_AUTH_BASE_URL).replace(/\/$/, '')
 }
 
-function neonRequestOrigin(request: NextRequest) {
-  const origin = request.nextUrl.origin.replace(/\/$/, '')
-  return SFI_NEON_TRUSTED_ORIGINS.has(origin)
-    ? origin
+function neonRequestOrigin() {
+  const configured = (process.env.NEXT_PUBLIC_APP_URL || '').replace(/\/$/, '')
+  return SFI_NEON_TRUSTED_ORIGINS.has(configured)
+    ? configured
     : 'https://systemfriction.org'
 }
 
@@ -124,7 +124,7 @@ async function readNeonProxyIdentity(request: NextRequest): Promise<SessionIdent
     method: 'GET',
     headers: {
       Cookie: sessionCookie,
-      Origin: neonRequestOrigin(request),
+      Origin: neonRequestOrigin(),
     },
     cache: 'no-store',
   })
