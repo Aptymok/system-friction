@@ -213,7 +213,8 @@ assert(methodLabPage.indexOf('<MethodLabResearchReview') < methodLabPage.indexOf
 assert(read('src/components/sfi/LabCreateDialog.tsx').includes('aria-modal="true"'), 'new experiment form must appear as an accessible modal');
 assert(read('src/components/sfi/SfiUnifiedSurfaces.css').includes('overflow-y:auto!important'), 'unified surfaces must allow natural vertical scrolling');
 assert(read('src/app/repository/repository.css').includes('width:100%!important;height:auto!important'), 'repository must use normal-width vertical reading rather than horizontal-only panorama');
-assert(read('src/components/sfi/SfiNeuralNavigation.tsx').includes('sfiInstitutionalQuickNav'), 'unified pages must expose ordinary section navigation');
+assert(!exists('src/components/sfi/SfiNeuralNavigation.tsx'), 'retired SFI neural navigation must remain removed');
+assert(!read('src/app/layout.tsx').includes('SfiNeuralNavigation'), 'retired SFI neural navigation must not be mounted in the root layout');
 assert(researchSource.includes('sourceOfTruth: \'METHOD_LAB_EVENT_LEDGER\''), 'reader must use existing canonical research ledger');
 
 // Studio document reading must reuse transient extraction and never invent MIHM measurements.
