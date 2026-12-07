@@ -16,6 +16,9 @@ if (fs.existsSync(path.join(root, 'src/components/sfi/SfiNeuralNavigation.tsx'))
 if (!auth.includes("fetch('/api/account/me'")) throw new Error('client identity must hydrate from the server account endpoint');
 if (!auth.includes('credentials: \'same-origin\'') || !auth.includes("cache: 'no-store'")) throw new Error('identity fetch must send same-origin cookies and bypass caches');
 if (!auth.includes('void refreshIdentity()')) throw new Error('identity hydration must run independently of Supabase browser configuration');
+if (!auth.includes('usePathname()') || !auth.includes('[supabase, pathname]')) throw new Error('identity must refresh after client-side route transitions');
+if (!auth.includes("response.status === 401") || !auth.includes("status: 'anonymous'")) throw new Error('expected anonymous 401 must not be treated as auth outage');
+if (!auth.includes("response.status === 503") || !auth.includes("status: 'unavailable'")) throw new Error('auth provider outage must remain distinct from anonymous state');
 if (!account.includes('getServerUserContext()') || !account.includes("ctx.authState === 'unavailable'")) throw new Error('account endpoint must resolve server-verified Supabase/Neon identity');
 if (!proxy.includes('if (supabaseUrl && supabaseKey)')) throw new Error('proxy must not require Supabase config before attempting Neon');
 if (!proxy.includes('identity = await readNeonProxyIdentity(request)')) throw new Error('protected route proxy must validate the Neon session cookie');
