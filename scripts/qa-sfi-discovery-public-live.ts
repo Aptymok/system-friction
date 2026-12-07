@@ -33,7 +33,8 @@ assert.equal(home.status,200,'PUBLIC_HOME_NOT_ACCESSIBLE');
 const scripts=[...home.body.matchAll(/<script[^>]+type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/gi)].map(m=>{
   try{return JSON.parse(m[1]);}catch{return null;}
 }).filter(Boolean);
-const organization=scripts.find(x=>x['@id']===SFI_CANONICAL_IDENTITY_FINGERPRINT.entityId);
+const graphNodes=scripts.flatMap(x=>Array.isArray(x['@graph'])?x['@graph']:[x]);
+const organization=graphNodes.find(x=>x&&typeof x==='object'&&x['@id']===SFI_CANONICAL_IDENTITY_FINGERPRINT.entityId);
 assert.ok(organization,'PUBLIC_CANONICAL_IDENTITY_NOT_EXPOSED');
 assert.equal(organization.name,SFI_CANONICAL_IDENTITY_FINGERPRINT.name,'CANONICAL_IDENTITY_NAME_MISMATCH');
 const expected=verifiedInstitutionSameAs().slice().sort();
