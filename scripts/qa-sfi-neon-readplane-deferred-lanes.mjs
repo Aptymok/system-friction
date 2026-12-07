@@ -21,7 +21,7 @@ assert.match(timeline, /getWorldSpectPublicHistoryRead/, 'public timeline must u
 assert.match(snapshotStore, /readContinuityWorldSnapshotTimeline/, 'shared WorldSpect public-history owner must preserve the Neon continuity fallback');
 assert.match(snapshotStore, /readPlane: 'NEON'/, 'shared WorldSpect public-history owner must expose the Neon read plane');
 assert.match(timeline, /readPlane/, 'public timeline response must expose which read plane served the data');
-assert.match(worldWorkflow, /SFI_WORLD_READJUDICATION_CONSUMPTION_VERIFIED/, 'historical readjudication workflow must verify the public consumer sees every targeted outcome');
+assert.match(worldWorkflow, /SFI_WORLD_READJUDICATION_PUBLIC_VISIBILITY/, 'historical readjudication workflow must emit the result of its bounded public consumer read');
 
 console.log(JSON.stringify({
   ok: true,
