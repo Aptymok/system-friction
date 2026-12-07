@@ -212,6 +212,10 @@ export async function proxy(request: NextRequest) {
     return response
   }
 
+  let identity: SessionIdentity | null = null;
+  let primaryAuthUnavailable = false;
+  let continuityAuthUnavailable = false;
+
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   let supabase: ReturnType<typeof createServerClient> | null = null;
@@ -255,6 +259,17 @@ export async function proxy(request: NextRequest) {
       } else {
         primaryAuthUnavailable = true
       }
+    }
+  }
+
+  // Neon continuity authentication must be attempted even when Supabase is
+  // unconfigured or has no active session. Both providers resolve the same
+  // server-side identity contract before a protected route is admitted.
+  if (!identity) {
+    try {
+      identity = await readNeonProxyIdentity(request)
+    } catch {
+      continuityAuthUnavailable = true
     }
   }
 
