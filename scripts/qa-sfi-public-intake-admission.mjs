@@ -5,7 +5,7 @@ const read = (path) => readFileSync(path, 'utf8');
 const cron = read('src/app/api/cron/sfi-public-runtime/route.ts');
 const contact = read('src/app/api/public/contact/route.ts');
 const newsletter = read('src/app/api/public/newsletter/route.ts');
-const migration = read('supabase/migrations/20261207000000_sfi_public_intake_rate_limit.sql');
+const migration = read('supabase/migrations/20261207054409_sfi_public_intake_rate_limit_v1.sql');
 
 assert.match(cron, /if \(!expected\) return false;/, 'public runtime cron must fail closed when no secret is configured');
 assert.doesNotMatch(cron, /if \(!expected\) return true;/, 'missing cron secret must never authorize a write');
