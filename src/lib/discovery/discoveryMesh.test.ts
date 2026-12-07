@@ -62,6 +62,26 @@ test('malformed optional feed metadata degrades the candidate instead of destroy
   assert(candidate.degradationReasons.includes('SUMMARY_MISSING'));
 });
 
+test('domain identity normalization is symmetric across www, apex, scheme, and trailing slash', () => {
+  for (const domain of [
+    'https://www.systemfriction.org',
+    'https://www.systemfriction.org/',
+    'http://systemfriction.org',
+    'https://systemfriction.org/',
+  ]) {
+    const metrics = discoveryMetrics([{
+      observationId: `domain:${domain}`,
+      source: canonicalSource,
+      observedAt: '2026-12-07T00:00:00Z',
+      query: 'canonical identity domain test',
+      unbranded: false,
+      retrieved: true,
+      reconstructedFields: { domain },
+    }]);
+    assert.equal(metrics.EIC.value, 1, `domain must normalize symmetrically: ${domain}`);
+  }
+});
+
 test('all discovery metrics preserve NOT_OBSERVED separately from numeric zero', () => {
   const metrics = discoveryMetrics([]);
   assert.equal(metrics.UDR.availability, 'NOT_OBSERVED');

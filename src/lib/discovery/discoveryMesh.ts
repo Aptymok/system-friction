@@ -159,9 +159,18 @@ function aggregateSourceAvailability(states: readonly SfiDiscoveryAvailability[]
 function validHttpUrl(value: string | null | undefined) {
   try { const url = new URL(clean(value)); return ['http:', 'https:'].includes(url.protocol); } catch { return false; }
 }
+function normalizedHostname(value: string | null | undefined) {
+  try {
+    const hostname = new URL(clean(value)).hostname.toLowerCase().replace(/\.$/, '');
+    return hostname.replace(/^www\./, '');
+  } catch {
+    return null;
+  }
+}
 function sameDomain(value: string | null | undefined) {
-  try { return new URL(clean(value)).hostname.replace(/^www\./, '') === new URL(SFI_CANONICAL_IDENTITY_FINGERPRINT.canonicalUrl).hostname; }
-  catch { return false; }
+  const observed = normalizedHostname(value);
+  const canonical = normalizedHostname(SFI_CANONICAL_IDENTITY_FINGERPRINT.canonicalUrl);
+  return observed !== null && canonical !== null && observed === canonical;
 }
 
 export function normalizeOpenSourceFeedItem(item: SfiOpenSourceFeedItem): SfiDiscoveryCandidate {
