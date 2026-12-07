@@ -6,6 +6,7 @@ const calibration = read('src/lib/world-observatory/hypothesisCalibration.ts');
 const adjudication = read('src/lib/world-observatory/historicalHypothesisAdjudication.ts');
 const route = read('src/app/api/cron/world-observatory/route.ts');
 const workflow = read('.github/workflows/worldspect-cron.yml');
+const providerRouter = read('src/lib/ai/providerRouter.ts');
 
 assert.ok(calibration.includes("from('world_friction_readings')"), 'historical assessment must read persisted friction measurements');
 assert.ok(calibration.includes("value !== null && value !== undefined && value !== ''"), 'missing metric values must never be coerced to zero');
@@ -28,6 +29,10 @@ assert.ok(workflow.includes('const ids = Array.isArray(targets.hypothesisIds)'),
 assert.ok(workflow.includes('JSON.stringify({ hypothesisIds: ids, batchId })'), 'workflow must pass batch lineage to the route');
 assert.ok(workflow.includes('auditEventIds.length !== ids.length'), 'workflow must verify one audit event per target');
 assert.ok(workflow.includes('learningEventIds.length !== 0'), 'workflow must reject retrospective Learning Events');
+const jsonObjectModes = providerRouter.match(/input\.structuredOutput\s*\?\s*\{\s*response_format:\s*\{\s*type:\s*'json_object'/g) ?? [];
+assert.equal(jsonObjectModes.length, 2, 'OpenAI and Groq must activate JSON mode for structuredOutput tasks');
+assert.ok(providerRouter.includes("responseMimeType: 'application/json'"), 'Gemini must activate JSON MIME mode for structuredOutput tasks');
+
 assert.ok(workflow.includes('const notVisible = []'), 'bounded public World visibility must track targets outside its top-N feed');
 assert.ok(workflow.includes('notVisible.push(id)'), 'targets outside the public feed must be recorded as not observed, not treated as persistence failures');
 assert.ok(workflow.includes("NOT_OBSERVED_WITHIN_BOUNDED_PUBLIC_FEED"), 'public visibility reporting must distinguish bounded non-visibility from failed persistence');
@@ -42,4 +47,5 @@ console.log(JSON.stringify({
   postStateAuditPerTarget: true,
   batchIdPropagated: true,
   legacyLearningEvents: 0,
+  structuredOutputProviders: ['openai', 'gemini', 'groq'],
 }, null, 2));
