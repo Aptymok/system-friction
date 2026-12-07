@@ -24,7 +24,8 @@ if (!auth.includes("response.status === 503") || !auth.includes("status: 'unavai
 if (!account.includes('getServerUserContext()') || !account.includes("ctx.authState === 'unavailable'")) throw new Error('account endpoint must resolve the Supabase-backed server identity');
 if (!proxy.includes('createServerClient') || !proxy.includes('supabaseCookieOptions()')) throw new Error('protected routes must validate Supabase SSR sessions');
 if (!proxy.includes("request.nextUrl.hostname === 'systemfriction.org'") || !proxy.includes('www.systemfriction.org')) throw new Error('apex requests must canonicalize to www without changing path/query');
-if (proxy.includes('readNeonProxyIdentity') || proxy.includes('sfi_neon_auth_session')) throw new Error('proxy must not read or accept Neon Auth cookies');
+if (proxy.includes('readNeonProxyIdentity') || proxy.includes("request.cookies.get('sfi_neon_auth_session')")) throw new Error('proxy must not read or accept Neon Auth cookies');
+if (!proxy.includes("response.cookies.set('sfi_neon_auth_session', '',") || !proxy.includes('maxAge: 0')) throw new Error('retired Neon Auth cookie must be expired, never reused');
 if (!actions.includes('supabase.auth.signInWithPassword')) throw new Error('login must use Supabase Auth');
 if (!actions.includes('supabase.auth.resetPasswordForEmail')) throw new Error('password recovery must use Supabase Auth');
 if (!actions.includes('supabase.auth.signOut')) throw new Error('logout must use Supabase Auth');
