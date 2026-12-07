@@ -36,7 +36,11 @@ function text(value: unknown, max = 6000): string | null {
 }
 
 function metricSummary(rows: Row[], key: string) {
-  const values = rows.map((item) => Number(item[key])).filter(Number.isFinite);
+  const values = rows
+    .map((item) => item[key])
+    .filter((value) => value !== null && value !== undefined && value !== '')
+    .map(Number)
+    .filter(Number.isFinite);
   return {
     count: values.length,
     min: values.length ? Math.min(...values) : null,
@@ -105,8 +109,64 @@ export async function runWorldCalibrationCycle(input: {
   if (ids.length && input.allowHistoricalReevaluation) {
     const matched = new Set(matchedIds);
     const missingIds = ids.filter((id) => !matched.has(id));
+    const supersedableLegacyIds = new Set<string>();
+    if (input.allowHistoricalReevaluation) {
+      const [outcomesResult, snapshotsResult] = await Promise.all([
+        db.from('world_hypothesis_outcomes')
+          .select('hypothesis_id,classification,evaluator_version,evaluated_at')
+          .in('hypothesis_id', ids),
+        db.from('sfi_audit_events')
+          .select('target_id,before_state,created_at')
+          .eq('action', 'WORLD_HYPOTHESIS_OUTCOME_PRE_READJUDICATION_SNAPSHOT')
+          .in('target_id', ids)
+          .order('created_at', { ascending: false }),
+      ]);
+      if (outcomesResult.error || snapshotsResult.error) {
+        const reason = outcomesResult.error?.message ?? snapshotsResult.error?.message ?? 'readjudication_lineage_unavailable';
+        return {
+          ok: false,
+          calibrated: 0,
+          reopened: 0,
+          attempted: 0,
+          targeted: ids,
+          matchedIds,
+          calibratedIds: [],
+          warnings: ['historical_readjudication_lineage_read:' + reason],
+          generatedAt: now,
+          rule: 'Historical re-readjudication fails closed unless prior outcome and audit lineage can be inspected.',
+        };
+      }
+      const legacyV1Evaluator = WORLD_METHODOLOGY_VERSION + '+legacy-frozen-signal-adjudication';
+      const outcomeById = new Map<string, Row>();
+      for (const item of (outcomesResult.data ?? []) as Row[]) {
+        outcomeById.set(String(item.hypothesis_id ?? ''), item);
+      }
+      for (const snapshot of (snapshotsResult.data ?? []) as Row[]) {
+        const targetId = String(snapshot.target_id ?? '');
+        const outcome = outcomeById.get(targetId);
+        if (!outcome || String(outcome.evaluator_version ?? '') !== legacyV1Evaluator) continue;
+        const before = row(snapshot.before_state);
+        const priorOutcome = row(before.outcome);
+        const snapshotTime = Date.parse(String(snapshot.created_at ?? ''));
+        const evaluatedAt = Date.parse(String(outcome.evaluated_at ?? ''));
+        if (
+          priorOutcome.classification === 'BLOCKED_ASSESSMENT_ENGINE'
+          && Number.isFinite(snapshotTime)
+          && Number.isFinite(evaluatedAt)
+          && snapshotTime <= evaluatedAt
+        ) {
+          supersedableLegacyIds.add(targetId);
+        }
+      }
+    }
+    const supersedableStatuses = ['VALIDATED', 'PARTIALLY_VALIDATED', 'CONTRADICTED'];
     const ineligibleStatusIds = hypotheses
-      .filter((hypothesis) => !allowedStatuses.includes(String(hypothesis.status ?? '')))
+      .filter((hypothesis) => {
+        const status = String(hypothesis.status ?? '');
+        const id = String(hypothesis.id);
+        return !allowedStatuses.includes(status)
+          && !(input.allowHistoricalReevaluation && supersedableStatuses.includes(status) && supersedableLegacyIds.has(id));
+      })
       .map((hypothesis) => String(hypothesis.id));
     const futureWindowIds = hypotheses
       .filter((hypothesis) => {
@@ -138,7 +198,7 @@ export async function runWorldCalibrationCycle(input: {
         calibratedIds: [],
         warnings: targetWarnings,
         generatedAt: now,
-        rule: 'Historical manual readjudication is legacy-only and fail-closed: every requested target must exist, be eligible, have a closed validation window and have no preregistered test contract.',
+        rule: 'Historical manual readjudication is legacy-only and fail-closed: every requested target must exist, have a closed validation window and have no preregistered test contract. Previously adjudicated VALIDATED/PARTIALLY_VALIDATED/CONTRADICTED targets are eligible only when their legacy evaluator version and prior BLOCKED_ASSESSMENT_ENGINE snapshot are verified.',
       };
     }
   }
@@ -412,7 +472,7 @@ export async function runWorldCalibrationCycle(input: {
       const classification = classificationResult.classification;
       const directionalAccuracy = classification === 'VALIDATED' ? 1 : classification === 'PARTIALLY_VALIDATED' ? 0.6 : classification === 'CONTRADICTED' ? 0 : null;
       const sourceCoverage = promptEvidenceRows.length ? linked.length / promptEvidenceRows.length : 0;
-      const evaluatorVersion = WORLD_METHODOLOGY_VERSION + '+legacy-frozen-signal-adjudication';
+      const evaluatorVersion = WORLD_METHODOLOGY_VERSION + '+legacy-frozen-signal-adjudication+domain-friction-audit-v2';
       const observedOutcome = [
         'LEGACY_FROZEN_SIGNAL_ADJUDICATION: ' + classificationResult.reason,
         'Domain scope: ' + legacyDomainRows.length + ' retrieved observations; ' + promptEvidenceRows.length + ' supplied; ' + frictionRows.length + ' linked friction readings retrieved.',

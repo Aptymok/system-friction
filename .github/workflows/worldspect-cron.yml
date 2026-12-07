@@ -192,7 +192,7 @@ jobs:
           payload="$(node - <<'NODE'
           const fs = require('node:fs');
           const source = fs.readFileSync('.github/sfi-world-readjudication-trigger', 'utf8');
-          const batchMatch = source.match(/^batch_id[ \\t]*=[ \\t]*([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})[ \\t]*$/im);
+          const batchMatch = source.match(/^batch_id=([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/im);
           const batchId = batchMatch?.[1] || '';
           const ids = [...new Set((source.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi) || [])
             .filter((id) => id.toLowerCase() !== batchId.toLowerCase()))].slice(0, 20);
@@ -206,8 +206,10 @@ jobs:
             -H "Content-Type: application/json" \
             --data "$payload")"
           printf '%s\n' "$body"
-          BODY="$body" node - <<'NODE'
+          BODY="$body" TARGETS_JSON="$payload" node - <<'NODE'
           const body = JSON.parse(process.env.BODY || '{}');
+          const targets = JSON.parse(process.env.TARGETS_JSON || '{}');
+          const ids = Array.isArray(targets.hypothesisIds) ? targets.hypothesisIds : [];
           if (body.contract !== 'SFI-WORLD-HISTORICAL-READJUDICATION-1.1') process.exit(4);
           if (!body.calibration || typeof body.calibration.calibrated !== 'number') process.exit(5);
           const auditEventIds = Array.isArray(body.auditEventIds) ? body.auditEventIds : [];
@@ -228,7 +230,7 @@ jobs:
           VERIFY_FILE="$verify_file" node - <<'NODE'
           const fs = require('node:fs');
           const source = fs.readFileSync('.github/sfi-world-readjudication-trigger', 'utf8');
-          const batchMatch = source.match(/^batch_id[ \\t]*=[ \\t]*([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})[ \\t]*$/im);
+          const batchMatch = source.match(/^batch_id=([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/im);
           const batchId = batchMatch?.[1] || '';
           const expectedIds = [...new Set((source.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi) || [])
             .filter((id) => id.toLowerCase() !== batchId.toLowerCase()))].slice(0, 20);
