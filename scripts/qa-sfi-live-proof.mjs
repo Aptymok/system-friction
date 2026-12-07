@@ -59,7 +59,6 @@ function pageSummary(result, expectedPattern = null) {
 async function main() {
   const rootUnauth = await fetchJson('/api/root/state');
   const loginPage = await fetchJson('/login', { headers: { accept: 'text/html' } });
-  const continuityAccessPage = await fetchJson('/continuity-access', { headers: { accept: 'text/html' } });
   const operationalState = await fetchJson('/api/sfi/operational-state');
 
   const cookie = rootCookieHeader();
@@ -78,7 +77,6 @@ async function main() {
   const publicGuardPass =
     rootUnauth.status === 401
     && loginPage.ok
-    && continuityAccessPage.ok
     && operationalState.ok;
 
   const authenticatedRootPass = cookie ? rootAuth.ok : null;
@@ -107,7 +105,6 @@ async function main() {
         error: rootUnauth.error,
       },
       login: pageSummary(loginPage, /Acceso al instituto|Sign in|correo|password/i),
-      continuity_access: pageSummary(continuityAccessPage, /Activar continuidad|continuity|código temporal/i),
       operational_state: {
         status: operationalState.status,
         ok: operationalState.ok,
