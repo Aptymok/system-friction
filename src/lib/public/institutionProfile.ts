@@ -3,8 +3,8 @@ export const SFI_ENTITY_COHERENCE_CONTRACT = 'SFI-ENTITY-COHERENCE-1.0' as const
 export const SFI_CANONICAL_IDENTITY_FINGERPRINT = Object.freeze({
   name: 'System Friction Institute',
   abbreviation: 'SFI',
-  canonicalUrl: 'https://systemfriction.org',
-  entityId: 'https://systemfriction.org/#sfi',
+  canonicalUrl: 'https://www.systemfriction.org',
+  entityId: 'https://www.systemfriction.org/#sfi',
   preferredHandle: 'systemfriction',
   secondaryHandle: 'systemfrictioninstitute',
   avoidName: 'Systemic Friction Institute',
@@ -97,6 +97,78 @@ export function verifiedInstitutionSameAs(
 
 const VERIFIED_INSTITUTION_SAME_AS = verifiedInstitutionSameAs();
 
+export const SFI_PUBLIC_FOUNDER = Object.freeze({
+  "name": "Juan Antonio Marín Liera",
+  "role": "Founder",
+  "title": "Founder and accountable human governor",
+  "affiliation": "System Friction Institute",
+  "url": "https://www.systemfriction.org/juan"
+});
+export const SFI_PUBLICATION_ARTICLE = Object.freeze({
+  "title": "Institutional Reality as a Correctible Evidence Chain",
+  "doi": "10.5281/zenodo.24298387",
+  "url": "https://doi.org/10.5281/zenodo.24298387",
+  "publishedAt": "2026-11-17T01:09:08Z",
+  "language": "en",
+  "status": "AUTHOR_APPROVED_WORKING_PAPER_NOT_PEER_REVIEWED",
+  "independentResolverVerification": "NOT_OBSERVED",
+  "pdfUrl": "https://raw.githubusercontent.com/Aptymok/SFI-RESEARCH-HUB/main/05_RESEARCH_OBJECTS/SFI-RC-2026-METHOD-001/Reality_Chain.pdf",
+  "license": "https://creativecommons.org/licenses/by/4.0/",
+  "description": "Author-approved methodological working paper. H1–H4 remain untested; independent comparison, peer review and external empirical RETURN are not observed."
+});
+export const SFI_PUBLIC_CONCEPTS = Object.freeze([
+  {
+    "key": "MIHM",
+    "name": "Integrated Multivariable Homeostasis Framework",
+    "definition": "A structural framework for representing nodes, relations, capacity, friction and homeostatic conditions while preserving missing variables and epistemic distinctions. Its presence in code or a declared method contract is not evidence of universal predictive validity.",
+    "epistemicState": "DECLARED",
+    "sourceRefs": [
+      "public/ai-index.json",
+      "public/llms-full.txt",
+      "src/lib/public/institutionProfile.ts"
+    ]
+  },
+  {
+    "key": "REALITY_CHAIN",
+    "name": "Reality Chain",
+    "definition": "The reconstructable path from the real world through signal, observation, evidence, inference, authority, execution and RETURN. It preserves chronology, provenance and the distinction between a claim, an authorized action and the outcome returned by reality.",
+    "epistemicState": "DECLARED",
+    "sourceRefs": [
+      "src/components/sfi/PublicInstrumentSurface.tsx",
+      "src/lib/graph/realityChainProjection.ts"
+    ]
+  },
+  {
+    "key": "DISCOVERY_MESH",
+    "name": "Discovery Mesh",
+    "definition": "SFI's institutional discovery layer for canonical public objects. It distinguishes exposure, discovery, recognition, interaction, relation, propagation, PULL and RETURN, and does not infer an external stage without admissible evidence.",
+    "epistemicState": "DECLARED",
+    "sourceRefs": [
+      "src/lib/discovery/discoveryMesh.ts",
+      "src/lib/discovery/canonicalObjectRegistry.ts",
+      "docs/program/workstreams/WS-03-DISCOVERY-MESH.md"
+    ]
+  },
+  {
+    "key": "REALITY_PASSPORT",
+    "name": "Reality Passport",
+    "definition": "A case-level reconstruction view that organizes what was knowable at a historical cutoff, including source, provenance, temporal state, authority, execution and RETURN. Its implementation does not imply complete coverage or empirical validation for every case.",
+    "epistemicState": "DECLARED",
+    "sourceRefs": [
+      "src/lib/graph/realityChainProjection.ts",
+      "src/lib/graph/knowledgeTimeContrast.ts"
+    ]
+  },
+  {
+    "key": "MCDC",
+    "name": "MCDC",
+    "definition": null,
+    "epistemicState": "NOT_OBSERVED",
+    "sourceRefs": [],
+    "note": "No canonical expansion or definition was found in the current indexed repository sources. SFI must not infer or publish an expansion until its canonical definition is identified."
+  }
+] as const);
+
 export const SFI_PUBLIC_PROFILE = {
   contract: 'SFI-PUBLIC-INSTITUTION-PROFILE-1.0',
   generatedFrom: ['README.md', 'public/ai-index.json', 'src/app/api/external/v1/manifest/route.ts', 'public GitHub history'],
@@ -115,7 +187,7 @@ export const SFI_PUBLIC_PROFILE = {
   },
   operatingPrinciple: 'Observation, evidence, inference, authorization, execution, return and memory remain distinguishable and traceable.',
   instruments: [
-    { key: 'MIHM', name: 'Marco Integrado de Homeostasis Multivariable', role: 'Structural measurement and friction/homeostasis conditions with explicit evidence and missing-data handling.' },
+    { key: 'MIHM', name: 'Integrated Multivariable Homeostasis Framework', role: 'Structural measurement and friction/homeostasis conditions with explicit evidence and missing-data handling.' },
     { key: 'MOP-H', name: 'Minimal Observation and Perturbation Protocol', role: 'Governed minimal-intervention hypothesis, return preservation and later comparison against T0.' },
     { key: 'WorldSpect', name: 'World Spectrum Observation', role: 'Persist world-state snapshots, source health, confidence and longitudinal domain observations.' },
     { key: 'World Vector', name: 'World Vector', role: 'Represent current domain values, tensions, dominant signals and observed context.' },
@@ -153,6 +225,7 @@ export const SFI_PUBLIC_PROFILE = {
     { path: '/observatory', role: 'Live field observation, sources, hypotheses, trajectory and contrast' },
     { path: '/repository', role: 'Unified institutional memory: canonical objects, publications, provenance, lineage and discovery state' },
     { path: '/privacy', role: 'Privacy and external-agent data policy' },
+    { path: '/juan', role: 'Founder identity and institutional attribution' },
   ],
   externalAi: {
     discovery: '/api/external/v1/manifest',
@@ -162,7 +235,7 @@ export const SFI_PUBLIC_PROFILE = {
     authentication: 'X-SFI-Token or Bearer token with explicit scopes',
     governance: 'External agents may operate only inside their granted scopes; ROOT approval and canonical promotion remain separate governed decisions.',
   },
-  machineResources: ['/llms.txt', '/llms-full.txt', '/ai-index.json', '/field-schema.json', '/openapi.json', '/api/external/v1/manifest', '/api/public/history'],
+  machineResources: ['/llms.txt', '/llms-full.txt', '/ai-index.json', '/api/public', '/field-schema.json', '/openapi.json', '/api/external/v1/manifest', '/api/public/history'],
   calibration: {
     minimumClosedCasesDeclaredByCurrentPublicIndex: 30,
     automaticActiveModelMutation: false,

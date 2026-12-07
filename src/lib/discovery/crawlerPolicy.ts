@@ -17,11 +17,15 @@ export const SFI_PUBLIC_DISCOVERY_PATHS = Object.freeze([
   '/field-schema.json',
   '/openapi.json',
   '/api/external/v1/manifest',
+  '/api/public',
+  '/api/public/institution',
   '/api/public/history',
 ] as const);
 
 export const SFI_PUBLIC_DISCOVERY_API_PATHS = Object.freeze([
   '/api/external/v1/manifest',
+  '/api/public',
+  '/api/public/institution',
   '/api/public/history',
 ] as const);
 
