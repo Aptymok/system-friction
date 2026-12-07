@@ -1,5 +1,6 @@
 import { publicAgentSummary } from '@/lib/agents/finalProductAgents';
-import { SFI_CANONICAL_IDENTITY_FINGERPRINT, SFI_PUBLIC_CONCEPTS, SFI_PUBLIC_FOUNDER, SFI_PUBLIC_PROFILE, SFI_PUBLICATION_ARTICLE } from '@/lib/public/institutionProfile';
+import { SFI_CANONICAL_IDENTITY_FINGERPRINT } from '@/lib/public/institutionProfile';
+import { SFI_PUBLIC_CONCEPTS, SFI_PUBLIC_FOUNDER, SFI_PUBLIC_PROFILE, SFI_PUBLICATION_ARTICLE } from '@/lib/public/institutionProfile';
 import { discoveryMachineResources } from '@/lib/discovery/discoveryEmitter';
 import { discoveryExposurePlan } from '@/lib/discovery/exposureProjection';
 import { SFI_DISCOVERY_CRAWLER_POLICY } from '@/lib/discovery/crawlerPolicy';
