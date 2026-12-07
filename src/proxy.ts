@@ -212,58 +212,49 @@ export async function proxy(request: NextRequest) {
     return response
   }
 
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
-  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-  if (!supabaseUrl || !supabaseKey) {
-    return redirectToLoginWithNext(request, 'supabase_no_configurado')
-  }
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  let supabase: ReturnType<typeof createServerClient> | null = null;
 
-  const supabase = createServerClient(normalizeSupabaseUrl(supabaseUrl), supabaseKey, {
-    cookies: {
-      getAll() { return request.cookies.getAll() },
-      setAll(cookiesToSet: Array<{ name: string; value: string; options: CookieOptions }>) {
-        cookiesToSet.forEach(({ name, value, options }) => {
-          request.cookies.set(name, value)
-          response.cookies.set(name, value, options)
-        })
+  // Neon is an independent first-class session provider. Missing browser/server
+  // Supabase configuration must not short-circuit Neon cookie verification.
+  if (supabaseUrl && supabaseKey) {
+    supabase = createServerClient(normalizeSupabaseUrl(supabaseUrl), supabaseKey, {
+      cookies: {
+        getAll() { return request.cookies.getAll() },
+        setAll(cookiesToSet: Array<{ name: string; value: string; options: CookieOptions }>) {
+          cookiesToSet.forEach(({ name, value, options }) => {
+            request.cookies.set(name, value)
+            response.cookies.set(name, value, options)
+          })
+        },
       },
-    },
-  })
+    })
 
-  let identity: SessionIdentity | null = null
-  let primaryAuthUnavailable = false
-  let continuityAuthUnavailable = false
-  try {
-    const result = await supabase.auth.getClaims()
-    const claims = result.data?.claims as Record<string, unknown> | undefined
-    const subject = typeof claims?.sub === 'string' ? claims.sub : null
-    const email = typeof claims?.email === 'string' ? claims.email : null
-
-    if (result.error && isMissingSessionError(result.error)) {
-      clearSupabaseAuthCookies(response, request)
-    } else if (result.error) {
-      primaryAuthUnavailable = true
-    } else if (subject) {
-      const verifiedUserResult = await supabase.auth.getUser()
-      const verifiedUser = !verifiedUserResult.error && verifiedUserResult.data.user?.id === subject
-        ? verifiedUserResult.data.user
-        : null
-      if (verifiedUserResult.error && !isMissingSessionError(verifiedUserResult.error)) primaryAuthUnavailable = true
-      if (verifiedUser) identity = { id: subject, email: verifiedUser.email ?? email, emailVerified: hasVerifiedEmail(verifiedUser) }
-    }
-  } catch (error) {
-    if (isMissingSessionError(error)) {
-      clearSupabaseAuthCookies(response, request)
-    } else {
-      primaryAuthUnavailable = true
-    }
-  }
-
-  if (!identity) {
     try {
-      identity = await readNeonProxyIdentity(request)
-    } catch {
-      continuityAuthUnavailable = true
+      const result = await supabase.auth.getClaims()
+      const claims = result.data?.claims as Record<string, unknown> | undefined
+      const subject = typeof claims?.sub === 'string' ? claims.sub : null
+      const email = typeof claims?.email === 'string' ? claims.email : null
+
+      if (result.error && isMissingSessionError(result.error)) {
+        clearSupabaseAuthCookies(response, request)
+      } else if (result.error) {
+        primaryAuthUnavailable = true
+      } else if (subject) {
+        const verifiedUserResult = await supabase.auth.getUser()
+        const verifiedUser = !verifiedUserResult.error && verifiedUserResult.data.user?.id === subject
+          ? verifiedUserResult.data.user
+          : null
+        if (verifiedUserResult.error && !isMissingSessionError(verifiedUserResult.error)) primaryAuthUnavailable = true
+        if (verifiedUser) identity = { id: subject, email: verifiedUser.email ?? email, emailVerified: hasVerifiedEmail(verifiedUser) }
+      }
+    } catch (error) {
+      if (isMissingSessionError(error)) {
+        clearSupabaseAuthCookies(response, request)
+      } else {
+        primaryAuthUnavailable = true
+      }
     }
   }
 
@@ -282,6 +273,7 @@ export async function proxy(request: NextRequest) {
   }
 
   if (pathname.startsWith('/studio')) {
+    if (!supabase) return redirectToAuthUnavailable(request)
     if (!identity.emailVerified) return NextResponse.redirect(new URL('/unauthorized?reason=email_verification_required', request.url))
     const { data: profile, error: profileError } = await supabase
       .from('profiles')
