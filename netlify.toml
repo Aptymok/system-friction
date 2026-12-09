@@ -1,0 +1,8 @@
+[build]
+  command = "next build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "24"
+  NEXT_PUBLIC_SUPABASE_URL = "https://nwrmbkgsnrhdscnsyoko.supabase.co"
+  NEXT_PUBLIC_SUPABASE_ANON_KEY = "sb_publishable_5bmBY6_sN3_X125_DhvW5w_IFvcI3l1"
