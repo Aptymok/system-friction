@@ -131,7 +131,11 @@ export async function readWorldSpectVectorSnapshot(): Promise<{ ok: true; status
     return { ok: true, status: 'BOOTSTRAPPED', snapshot: createBootstrappedWorldSpectSnapshot() };
   }
 
-  const wsi = clamp01(numeric(row.wsi) ?? active.reduce((sum, vector) => sum + vector.value * vector.trust, 0) / Math.max(1, active.length));
+  const wsiWeightTotal = active.reduce((sum, vector) => sum + vector.trust * (1 - vector.degradation), 0);
+  const derivedWsi = wsiWeightTotal > 0
+    ? active.reduce((sum, vector) => sum + vector.value * vector.trust * (1 - vector.degradation), 0) / wsiWeightTotal
+    : 0;
+  const wsi = clamp01(numeric(row.wsi) ?? derivedWsi);
   const nti = clamp01(numeric(row.nti) ?? active.reduce((sum, vector) => sum + vector.volatility + vector.velocity, 0) / Math.max(1, active.length * 2));
   const regime = wsi >= 0.65 || nti >= 0.70 ? 'CRITICAL' : wsi >= 0.38 || nti >= 0.42 ? 'TENSION' : 'LOW';
 
