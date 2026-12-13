@@ -40,11 +40,24 @@ export type SourceAdapterStatus =
   | 'DEGRADED_BLOCKING'
   | 'DISABLED'
 
+export type WorldSpectNormalization = {
+  nativeValue: number | null
+  nativeUnit: string | null
+  normalizedValue: number | null
+  normalizedUnit: '0..1'
+  transformId: string | null
+  transformVersion: string | null
+  referenceBaseline: string | null
+  polarity: 'HIGHER_IS_MORE_PRESSURE' | 'HIGHER_IS_LESS_PRESSURE' | 'NON_DIRECTIONAL' | 'UNSPECIFIED'
+  status: 'VERIFIED' | 'DECLARED' | 'LEGACY_UNSPECIFIED'
+}
+
 export type SourceObservation = {
   sourceId: string
   domain: WorldSpectDomain
   layer: WorldSpectLayer
   meaning: SourceMeaning
+  normalization?: WorldSpectNormalization
   observedAt: string
   accessKind: SourceAccessKind
   status: SourceAdapterStatus
@@ -92,6 +105,7 @@ export type WorldSpectVectorCell = {
   observedAt: string
   status: 'ACTIVE' | 'BOOTSTRAPPED' | 'DEGRADED_BLOCKING'
   sources: string[]
+  selectedLayer?: WorldSpectLayer | null
   layers?: Record<string, {
     value: number | null
     sourceCount: number
