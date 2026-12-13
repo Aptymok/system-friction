@@ -102,8 +102,8 @@ assert.doesNotMatch(controllerWorkflow, /^\s*push:/m, 'controller must not race 
 assert.match(controllerWorkflow, /github\.event\.workflow_run\.head_branch == 'main'/, 'workflow_run controller must be restricted to canonical main');
 assert.match(controllerWorkflow, /ref: \$\{\{ github\.event_name == 'workflow_run' && github\.event\.workflow_run\.head_sha \|\| github\.sha \}\}/, 'controller must checkout certified exact head');
 assert.match(controllerWorkflow, /uses: actions\/download-artifact@v5/, 'controller must use immutable workflow artifact handoff');
-assert.match(controllerWorkflow, /if: \\\$\\{\\{\\s*github\\.event_name == 'workflow_run'\\s*\\}\\}/, 'controller must download SFI-08 RETURN for both passing and failing completed runs');
-assert.doesNotMatch(controllerWorkflow, /workflow_run\\.conclusion == 'success'/, 'failed SFI-08 artifacts must not be discarded');
+assert.ok(controllerWorkflow.includes("if: ${{ github.event_name == 'workflow_run' }}"), 'controller must download SFI-08 RETURN for both passing and failing completed runs');
+assert.equal(controllerWorkflow.includes("workflow_run.conclusion == 'success'"), false, 'failed SFI-08 artifacts must not be discarded');
 assert.match(controllerWorkflow, /run-id: \$\{\{ github\.event\.workflow_run\.id \}\}/, 'artifact must come from triggering SFI-08 run');
 assert.match(controllerWorkflow, /github-token: \$\{\{ github\.token \}\}/, 'cross-run artifact download must use bounded actions-read token');
 assert.match(controllerWorkflow, /SFI08_CERTIFICATION_RETURN_PATH:/, 'controller must pass certification artifact path to reconciler');
