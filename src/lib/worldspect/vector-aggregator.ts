@@ -79,7 +79,7 @@ export function priorityLayers(domain: WorldSpectDomain): WorldSpectLayer[] {
 export function selectPersistedDomainReading(
   domain: WorldSpectDomain,
   sources: Array<Record<string, unknown>>,
-): { value: number; sourceCount: number; trust: number } | null {
+): { value: number; sourceCount: number; trust: number; selectedLayer: WorldSpectLayer; sourceKeys: string[] } | null {
   for (const layer of priorityLayers(domain)) {
     const usable = sources.filter((source) => {
       const sourceDomain = String(source.domain ?? source.mihm_var ?? '').trim().toUpperCase().replace(/[\s-]+/g, '_');
@@ -108,6 +108,8 @@ export function selectPersistedDomainReading(
         value: values.reduce((sum, value) => sum + value, 0) / values.length,
         sourceCount: usable.length,
         trust: trusts.reduce((sum, value) => sum + value, 0) / trusts.length,
+        selectedLayer: layer,
+        sourceKeys: usable.map((source) => String(source.key ?? source.sourceId ?? '')),
       };
     }
   }
