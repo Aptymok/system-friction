@@ -61,7 +61,7 @@ function buildLayerSummary(observations: SourceObservation[]) {
   return result
 }
 
-function priorityLayers(domain: WorldSpectDomain): WorldSpectLayer[] {
+export function priorityLayers(domain: WorldSpectDomain): WorldSpectLayer[] {
   if (domain === 'ECONOMY') return ['MACRO', 'MARKET', 'ATTENTION', 'DIGITAL_ACTIVITY']
   if (domain === 'CLIMATE') return ['PHYSICAL', 'ATTENTION']
   if (domain === 'BIO') return ['BIO_HEALTH', 'INSTITUTIONAL_R_AND_D', 'ATTENTION']
@@ -73,6 +73,45 @@ function priorityLayers(domain: WorldSpectDomain): WorldSpectLayer[] {
   if (domain === 'GEOPOLITICAL') return ['GOVERNANCE', 'ATTENTION']
   if (domain === 'CULTURAL') return ['ATTENTION']
   return ['UNKNOWN', 'ATTENTION']
+}
+
+
+export function selectPersistedDomainReading(
+  domain: WorldSpectDomain,
+  sources: Array<Record<string, unknown>>,
+): { value: number; sourceCount: number; trust: number } | null {
+  for (const layer of priorityLayers(domain)) {
+    const usable = sources.filter((source) => {
+      const sourceDomain = String(source.domain ?? source.mihm_var ?? '').trim().toUpperCase().replace(/[\\s-]+/g, '_');
+      const sourceLayer = String(source.layer ?? '').trim().toUpperCase();
+      const status = String(source.status ?? '').trim().toUpperCase();
+      const value = typeof source.value === 'number' ? source.value : Number(source.value);
+      const trustValue = source.trust ?? source.nti;
+      const trust = typeof trustValue === 'number' ? trustValue : Number(trustValue);
+      const degradation = source.degradation === null || typeof source.degradation === 'undefined'
+        ? null
+        : typeof source.degradation === 'number' ? source.degradation : Number(source.degradation);
+      return sourceDomain === domain
+        && sourceLayer === layer
+        && status === 'ACTIVE'
+        && source.simulated !== true
+        && !source.error
+        && Number.isFinite(value)
+        && Number.isFinite(trust)
+        && trust > 0
+        && (degradation === null || (Number.isFinite(degradation) && degradation < 1));
+    });
+    if (usable.length > 0) {
+      const values = usable.map((source) => Number(source.value));
+      const trusts = usable.map((source) => Number(source.trust ?? source.nti));
+      return {
+        value: values.reduce((sum, value) => sum + value, 0) / values.length,
+        sourceCount: usable.length,
+        trust: trusts.reduce((sum, value) => sum + value, 0) / trusts.length,
+      };
+    }
+  }
+  return null;
 }
 
 function chooseDomainValue(domain: WorldSpectDomain, layers: WorldSpectVectorCell['layers']) {
