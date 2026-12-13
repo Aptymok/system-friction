@@ -5,6 +5,7 @@ import type {
   SourceAdapterStatus,
   SourceMeaning,
   SourceObservation,
+  legacyWorldSpectNormalization,
   WorldSpectDomain,
   WorldSpectLayer,
 } from './source-adapter-contract';
@@ -163,6 +164,7 @@ function observation(input: {
     domain: input.domain,
     layer: input.layer,
     meaning: meaning(input.sourceId, input.domain, input.layer),
+    normalization: legacyWorldSpectNormalization(normalizedValue),
     observedAt: input.observedAt,
     accessKind: input.accessKind ?? 'public-api',
     status,
