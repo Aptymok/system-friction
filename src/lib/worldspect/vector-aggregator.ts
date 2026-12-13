@@ -47,6 +47,10 @@ function buildLayerSummary(observations: SourceObservation[]) {
       sources: usable.map((obs) => obs.sourceId),
       status: usable.length > 0 ? 'ACTIVE' : 'MISSING',
       meaning: layerObs.map((obs) => `${obs.meaning.indicator}: ${obs.meaning.description}`),
+      normalizationStatusCounts: layerObs.reduce((counts, obs) => {
+        counts[obs.normalization.status] += 1
+        return counts
+      }, { VERIFIED: 0, DECLARED: 0, LEGACY_UNSPECIFIED: 0 }),
     }
   }
 
