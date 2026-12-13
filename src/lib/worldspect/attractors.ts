@@ -1,4 +1,5 @@
 import { createServiceSupabaseClient } from '@/runtime/supabase/server';
+import { clamp01 } from './vector-aggregator';
 import {
   type WorldAttractor,
   type WorldSpectDomain,
