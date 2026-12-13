@@ -1,7 +1,7 @@
 import { getLatestWorldSpectSnapshot } from './snapshotStore';
 import { createBootstrappedWorldSpectSnapshot } from './bootstrap';
 import { WORLDSPECT_DOMAINS, type WorldSpectVectorSnapshot } from './vector-contract';
-import { aggregatePersistedWorldSpectSources, derivePersistedWorldSpectIndexes } from './persisted-source-aggregator';
+import { derivePersistedWorldSpectSnapshot } from './persisted-source-aggregator';
 
 function clamp01(value: number) {
   return Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0));
@@ -28,8 +28,9 @@ export async function readWorldSpectVectorSnapshot(): Promise<{ ok: true; status
     error: source.error,
   }));
 
-  const vectors = aggregatePersistedWorldSpectSources(sources, row.observed_at);
-  const indexes = derivePersistedWorldSpectIndexes(vectors);
+  const rawObservations = (row.raw_payload as unknown as Record<string, unknown> | null)?.observations;
+  const derivation = derivePersistedWorldSpectSnapshot({ sources, observedAt: row.observed_at, rawObservations });
+  const { vectors, indexes } = derivation;
   const active = vectors.filter((vector) => vector.source_count > 0);
 
   if (active.length === 0 && row.wsi === null && row.nti === null) {
