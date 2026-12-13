@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { ATLAS_INDICATORS, validateAtlasObservationAdmission } from './atlas/indicator-registry';
 import { aggregateDomain, aggregateWorldSpect } from './vector-aggregator';
 import { legacyWorldSpectNormalization, type SourceObservation } from './source-adapter-contract';
+import { aggregatePersistedWorldSpectSources, derivePersistedWorldSpectIndexes } from './persisted-source-aggregator';
 
 function observation(overrides: Partial<SourceObservation> = {}): SourceObservation {
   return {
@@ -122,4 +123,15 @@ test('NTI divides by the sum of its effective domain weights', () => {
     observation({ sourceId: 'low_weight', layer: 'AFFECTIVE_PROXY', trust: 0.2, degradation: 0, velocity: 0.6, volatility: 0.8 }),
   ]);
   assert.ok(Math.abs(result.nti - 0.38) < 1e-9);
+});
+
+
+test('persisted WorldSpect readers share one aggregation and normalized WSI denominator', () => {
+  const vectors = aggregatePersistedWorldSpectSources([
+    { key: 'culture_signal', mihm_var: 'CULTURAL', value: 0.8, nti: 0.9 },
+    { key: 'economy_signal', mihm_var: 'ECONOMY', value: 0.2, nti: 0.3 },
+  ], '2026-12-13T00:00:00.000Z');
+  const indexes = derivePersistedWorldSpectIndexes(vectors);
+  assert.equal(vectors.filter((vector) => vector.source_count > 0).length, 2);
+  assert.ok(Math.abs(indexes.wsi - 0.74) < 1e-9);
 });
