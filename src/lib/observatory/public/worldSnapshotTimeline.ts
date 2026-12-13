@@ -1,6 +1,7 @@
 import 'server-only';
 import { getWorldSpectPublicHistoryRead } from '@/lib/worldspect/snapshotStore';
 import { selectPersistedDomainReading } from '@/lib/worldspect/vector-aggregator';
+import type { WorldSpectDomain } from '@/lib/worldspect/vector-contract';
 
 type Row = Record<string, unknown>;
 type DomainDefinition = { id: string; label: string; domains: string[] };
@@ -21,8 +22,6 @@ const VECTOR_DEFINITIONS: DomainDefinition[] = [
   { id: 'bio', label: 'Biológico', domains: ['BIO'] },
 ];
 
-const KNOWN_DOMAINS = new Set(VECTOR_DEFINITIONS.flatMap((item) => item.domains));
-
 function rows(value: unknown): Row[] {
   return Array.isArray(value) ? value.filter((item): item is Row => Boolean(item) && typeof item === 'object' && !Array.isArray(item)) : [];
 }
@@ -41,27 +40,6 @@ function normalize(value: unknown): number | null {
   const parsed = numeric(value);
   if (parsed === null) return null;
   return Math.max(0, Math.min(1, parsed > 1 ? parsed / 100 : parsed));
-}
-
-function sourceDomain(source: Row) {
-  const explicit = text(source.domain ?? source.mihm_var).toUpperCase().replace(/[\s-]+/g, '_');
-  if (KNOWN_DOMAINS.has(explicit)) return explicit;
-  const key = text(source.key).toLowerCase();
-  if (key.startsWith('cultural_')) return 'CULTURAL';
-  if (key.startsWith('memetic_')) return 'MEMETIC';
-  if (key.startsWith('affective_')) return 'AFFECTIVE';
-  if (key.startsWith('tech_')) return 'TECH';
-  if (key.startsWith('geo_digital_')) return 'GEO_DIGITAL';
-  if (key.startsWith('economy_')) return 'ECONOMY';
-  if (key.startsWith('geopolitical_')) return 'GEOPOLITICAL';
-  if (key.startsWith('institutional_')) return 'INSTITUTIONAL';
-  if (key.startsWith('climate_')) return 'CLIMATE';
-  if (key.startsWith('bio_')) return 'BIO';
-  return null;
-}
-
-function average(values: number[]) {
-  return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
 }
 
 function vectorAt(snapshotSources: Row[], definition: DomainDefinition) {
