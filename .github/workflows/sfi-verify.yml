@@ -383,6 +383,9 @@ jobs:
       - name: Verify AMV epistemic classification and ROOT reader contracts
         run: node --import tsx --test src/lib/amv/core/amvEpistemicClassification.contract.test.ts
 
+      - name: Verify canonical WorldSpect aggregation and persisted-reader parity
+        run: node --import tsx --test src/lib/worldspect/vector-aggregator.test.ts
+
       - name: Typecheck
         id: typecheck
         shell: bash
