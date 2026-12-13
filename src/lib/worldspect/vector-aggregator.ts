@@ -82,7 +82,7 @@ export function selectPersistedDomainReading(
 ): { value: number; sourceCount: number; trust: number } | null {
   for (const layer of priorityLayers(domain)) {
     const usable = sources.filter((source) => {
-      const sourceDomain = String(source.domain ?? source.mihm_var ?? '').trim().toUpperCase().replace(/[\\s-]+/g, '_');
+      const sourceDomain = String(source.domain ?? source.mihm_var ?? '').trim().toUpperCase().replace(/[\s-]+/g, '_');
       const sourceLayer = String(source.layer ?? '').trim().toUpperCase();
       const status = String(source.status ?? '').trim().toUpperCase();
       const value = typeof source.value === 'number' ? source.value : Number(source.value);
