@@ -48,7 +48,7 @@ assert.match(worldInterfaceState, /getWorldSpectPublicHistoryRead/, 'World Inter
 assert.doesNotMatch(worldInterfaceState, /createServiceSupabaseClient|from\('worldspect_snapshots'\)/, 'World Interface must not own an independent WorldSpect history query');
 assert.match(studioCulturalLens, /getWorldSpectPublicHistory/, 'Studio Cultural Lens must reuse lightweight WorldSpect history');
 assert.doesNotMatch(studioCulturalLens, /getRecentWorldSpectSnapshots|raw_payload|aggregateWorldSpect/, 'Studio Cultural Lens must not pull full snapshot history or raw payload for trend reconstruction');
-assert.match(studioCulturalLens, /source\.domain \?\? source\.mihm_var/, 'Studio Cultural Lens must reconstruct canonical domain identity from lightweight sources');
+assert.match(studioCulturalLens, /selectPersistedDomainReading\(/, 'Studio Cultural Lens must delegate persisted-domain interpretation to the canonical domain reader');
 assert.match(studioCulturalLens, /DOMAIN_LAYER_PRIORITY/, 'Studio Cultural Lens must preserve the canonical layer-priority rule for cultural trend values');
 
 for (const [surface, source] of [
