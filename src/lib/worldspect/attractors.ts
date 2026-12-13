@@ -4,6 +4,7 @@ import {
   type WorldAttractor,
   type WorldSpectDomain,
 } from './vector-contract';
+import { derivePersistedWorldSpectSnapshot, type PersistedWorldSpectSource } from './persisted-source-aggregator';
 
 type Row = Record<string, unknown>;
 
@@ -34,62 +35,11 @@ function rows(value: unknown): Row[] {
   return Array.isArray(value) ? value.filter((item): item is Row => Boolean(item) && typeof item === 'object' && !Array.isArray(item)) : [];
 }
 
-function num(value: unknown, fallback = 0) {
-  const parsed = typeof value === 'number' ? value : Number(value);
-  return Number.isFinite(parsed) ? parsed : fallback;
-}
-
-function clamp01(value: number) {
-  return Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0));
-}
-
-function isDomain(value: unknown): value is WorldSpectDomain {
-  return typeof value === 'string' && (WORLDSPECT_DOMAINS as readonly string[]).includes(value);
-}
-
-function domainForSource(source: Row): WorldSpectDomain {
-  const declared = String(source.mihm_var ?? source.domain ?? source.vector ?? '').toUpperCase();
-  if (isDomain(declared)) return declared;
-  const text = `${source.key ?? ''} ${source.label ?? ''}`.toLowerCase();
-  if (/tech|github|hn|ai|model|compute|software|code/.test(text)) return 'TECH';
-  if (/music|culture|cultural|score|song|artist|media|film|cinema|writing|art/.test(text)) return 'CULTURAL';
-  if (/market|econom|price|inflation|finance|gdp|worldbank/.test(text)) return 'ECONOMY';
-  if (/geo.?digital|platform|network|search|social|traffic/.test(text)) return 'GEO_DIGITAL';
-  if (/war|policy|geopolit|state|border|election|government/.test(text)) return 'GEOPOLITICAL';
-  if (/bio|health|medical|organism|species|clinical/.test(text)) return 'BIO';
-  if (/climate|weather|carbon|temperature|water|meteo/.test(text)) return 'CLIMATE';
-  if (/meme|trend|attention|viral|narrative/.test(text)) return 'MEMETIC';
-  if (/affect|sentiment|emotion|mood|feeling|anger|fear|hope/.test(text)) return 'AFFECTIVE';
-  return 'INSTITUTIONAL';
-}
-
-function vectorFor(domain: WorldSpectDomain, sources: Row[], observedAt: string): SnapshotVector {
-  const usable = sources.filter((source) => domainForSource(source) === domain && source.simulated !== true && !source.error && Number.isFinite(num(source.value, NaN)));
-  const sourceCount = usable.length;
-  if (!sourceCount) {
-    return { domain, value: 0, trust: 0, persistence: 0, degradation: 1, source_count: 0, evidence_refs: [] };
-  }
-  const values = usable.map((source) => clamp01(num(source.value)));
-  const trustValues = usable.map((source) => clamp01(num(source.nti ?? source.weight ?? source.value)));
-  const value = values.reduce((sum, item) => sum + item, 0) / sourceCount;
-  const trust = trustValues.reduce((sum, item) => sum + item, 0) / sourceCount;
-  const volatility = values.reduce((sum, item) => sum + Math.abs(item - value), 0) / sourceCount;
-  return {
-    domain,
-    value: Number(value.toFixed(4)),
-    trust: Number(trust.toFixed(4)),
-    persistence: Number((trust * (1 - volatility)).toFixed(4)),
-    degradation: Number((1 - trust).toFixed(4)),
-    source_count: sourceCount,
-    evidence_refs: usable.map((source) => `worldspect:${observedAt}:${String(source.key ?? source.id ?? domain)}`),
-  };
-}
-
 export async function loadWorldSpectSnapshots(limit = 80): Promise<{ ok: true; snapshots: Snapshot[] } | { ok: false; error: string; snapshots: [] }> {
   const service = createServiceSupabaseClient();
   const { data, error } = await service
     .from('worldspect_snapshots')
-    .select('id, observed_at, created_at, sources')
+    .select('id, observed_at, created_at, sources, raw_payload')
     .order('observed_at', { ascending: false })
     .limit(Math.max(5, Math.min(160, limit)));
 
@@ -97,11 +47,36 @@ export async function loadWorldSpectSnapshots(limit = 80): Promise<{ ok: true; s
 
   const snapshots = rows(data).map((row) => {
     const observedAt = String(row.observed_at ?? row.created_at ?? new Date().toISOString());
-    const sources = rows(row.sources);
+    const sources = rows(row.sources).map((source): PersistedWorldSpectSource => ({
+      key: String(source.key ?? source.id ?? 'unknown_source'),
+      label: typeof source.label === 'string' ? source.label : undefined,
+      value: typeof source.value === 'number' ? source.value : source.value === null ? null : Number(source.value),
+      nti: typeof source.nti === 'number' ? source.nti : source.nti === null ? null : Number(source.nti),
+      weight: typeof source.weight === 'number' ? source.weight : source.weight === null ? null : Number(source.weight),
+      mihm_var: typeof source.mihm_var === 'string' ? source.mihm_var : null,
+      simulated: source.simulated === true,
+      error: typeof source.error === 'string' ? source.error : null,
+    }));
+    const rawPayload = row.raw_payload && typeof row.raw_payload === 'object' && !Array.isArray(row.raw_payload)
+      ? row.raw_payload as Record<string, unknown>
+      : {};
+    const derivation = derivePersistedWorldSpectSnapshot({
+      sources,
+      observedAt,
+      rawObservations: rawPayload.observations,
+    });
     return {
       id: String(row.id ?? observedAt),
       observed_at: observedAt,
-      vectors: WORLDSPECT_DOMAINS.map((domain) => vectorFor(domain, sources, observedAt)),
+      vectors: derivation.vectors.map((vector) => ({
+        domain: vector.domain,
+        value: vector.value,
+        trust: vector.trust,
+        persistence: vector.persistence,
+        degradation: vector.degradation,
+        source_count: vector.source_count,
+        evidence_refs: (vector.sources ?? []).map((source) => `worldspect:${observedAt}:${source}`),
+      })),
     };
   }).reverse();
 
