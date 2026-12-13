@@ -189,7 +189,7 @@ test('persisted domain projections preserve canonical layer priority and AFFECTI
     { key: 'affective_proxy', mihm_var: 'AFFECTIVE', layer: 'AFFECTIVE_PROXY', status: 'ACTIVE', value: 0.35, nti: 0.7 },
   ];
   const affective = selectPersistedDomainReading('AFFECTIVE', sources);
-  assert.deepEqual(affective, { value: 0.35, sourceCount: 1, trust: 0.7 });
+  assert.deepEqual(affective, { value: 0.35, sourceCount: 1, trust: 0.7, selectedLayer: 'AFFECTIVE_PROXY', sourceKeys: ['affective_proxy'] });
   const missing = selectPersistedDomainReading('AFFECTIVE', [sources[0]]);
   assert.equal(missing, null);
 });
