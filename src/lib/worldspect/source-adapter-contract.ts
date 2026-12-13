@@ -52,12 +52,26 @@ export type WorldSpectNormalization = {
   status: 'VERIFIED' | 'DECLARED' | 'LEGACY_UNSPECIFIED'
 }
 
+export function legacyWorldSpectNormalization(normalizedValue: number | null): WorldSpectNormalization {
+  return {
+    nativeValue: null,
+    nativeUnit: null,
+    normalizedValue,
+    normalizedUnit: '0..1',
+    transformId: null,
+    transformVersion: null,
+    referenceBaseline: null,
+    polarity: 'UNSPECIFIED',
+    status: 'LEGACY_UNSPECIFIED',
+  }
+}
+
 export type SourceObservation = {
   sourceId: string
   domain: WorldSpectDomain
   layer: WorldSpectLayer
   meaning: SourceMeaning
-  normalization?: WorldSpectNormalization
+  normalization: WorldSpectNormalization
   observedAt: string
   accessKind: SourceAccessKind
   status: SourceAdapterStatus
@@ -112,6 +126,7 @@ export type WorldSpectVectorCell = {
     sources: string[]
     status: 'ACTIVE' | 'MISSING'
     meaning: string[]
+    normalizationStatusCounts: { VERIFIED: number; DECLARED: number; LEGACY_UNSPECIFIED: number }
   }>
   interpretation?: string
 }
