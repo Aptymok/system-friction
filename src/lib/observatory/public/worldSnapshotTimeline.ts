@@ -44,7 +44,7 @@ function normalize(value: unknown): number | null {
 
 function vectorAt(snapshotSources: Row[], definition: DomainDefinition) {
   const domain = definition.domains[0];
-  const reading = selectPersistedDomainReading(domain as import('@/lib/worldspect/vector-contract').WorldSpectDomain, snapshotSources);
+  const reading = selectPersistedDomainReading(domain as WorldSpectDomain, snapshotSources);
   return {
     id: definition.id,
     label: definition.label,
