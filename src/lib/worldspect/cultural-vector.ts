@@ -1,4 +1,4 @@
-﻿import type { SourceObservation } from './source-adapter-contract'
+﻿import { legacyWorldSpectNormalization, type SourceObservation } from './source-adapter-contract'
 import { clamp01 } from './vector-aggregator'
 
 export type CulturalVectorInput = {
@@ -26,6 +26,7 @@ export function buildCulturalSourceObservation(input: CulturalVectorInput): Sour
       high_means: 'High internal cultural signal density.',
       low_means: 'Low internal cultural signal density.',
     },
+    normalization: legacyWorldSpectNormalization(value),
     accessKind: 'internal-evidence',
     status: input.evidenceCount > 0 ? 'ACTIVE' : 'BOOTSTRAPPED',
     value,
