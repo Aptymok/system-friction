@@ -6,6 +6,7 @@ import { createReadPlaneCoalescer } from '../src/lib/sfi/readPlaneCache';
 const store = fs.readFileSync('src/lib/worldspect/snapshotStore.ts', 'utf8');
 const health = fs.readFileSync('src/app/api/worldspect/health/route.ts', 'utf8');
 const trend = fs.readFileSync('src/app/api/worldspect/trend/route.ts', 'utf8');
+const vectorAggregator = fs.readFileSync('src/lib/worldspect/vector-aggregator.ts', 'utf8');
 const real = fs.readFileSync('src/app/api/worldspect/real/route.ts', 'utf8');
 const gold = fs.readFileSync('src/lib/observatory/gold/observatoryGoldAdapter.ts', 'utf8');
 const publicObservatory = fs.readFileSync('src/lib/observatory/public/readPublicObservatoryState.ts', 'utf8');
@@ -37,7 +38,8 @@ assert.doesNotMatch(health, /getRecentWorldSpectSnapshotsRead/, 'health must not
 assert.match(health, /read_cache: healthRead\.cache/, 'health must expose read-cache diagnostics');
 assert.match(trend, /getWorldSpectPublicHistoryRead/, 'trend must use shared lightweight public history');
 assert.doesNotMatch(trend, /getRecentWorldSpectSnapshotsRead/, 'trend must not pull full snapshot history');
-assert.match(trend, /source\.domain \?\? source\.mihm_var/, 'trend must recover canonical domain identity from persisted lightweight sources');
+assert.match(trend, /selectPersistedDomainReading\(domain, sources\)/, 'trend must delegate persisted-source selection to the canonical domain reader');
+assert.match(vectorAggregator, /source\.domain \?\? source\.mihm_var/, 'canonical persisted-source reader must recover domain identity from lightweight sources');
 assert.match(trend, /read_cache: snapshotRead\.cache/, 'trend must expose read-cache diagnostics');
 assert.match(real, /readCache: latestRead\.cache/, 'real snapshot must expose read-cache diagnostics');
 assert.match(worldVectorReadModel, /getWorldSpectPublicHistoryRead/, 'World Vector sample-count history must use lightweight WorldSpect history');
