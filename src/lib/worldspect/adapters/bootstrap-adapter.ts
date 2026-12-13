@@ -1,4 +1,4 @@
-﻿import type { SourceObservation, WorldSpectAdapter } from '../source-adapter-contract'
+﻿import { legacyWorldSpectNormalization, type SourceObservation, type WorldSpectAdapter } from '../source-adapter-contract'
 import type { WorldSpectSourceDefinition } from '../source-registry'
 
 export function createBootstrapAdapter(definition: WorldSpectSourceDefinition): WorldSpectAdapter {
@@ -17,6 +17,7 @@ export function createBootstrapAdapter(definition: WorldSpectSourceDefinition): 
           high_means: 'No operational meaning until the source is active.',
           low_means: 'No operational meaning until the source is active.',
         },
+        normalization: legacyWorldSpectNormalization(null),
         accessKind: definition.accessKind,
         status: missingEnv.length ? 'AWAITING_CREDENTIALS' : 'BOOTSTRAPPED',
         value: null,
