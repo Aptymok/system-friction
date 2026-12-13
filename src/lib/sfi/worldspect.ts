@@ -73,8 +73,32 @@ export function calculateWorldSpectSnapshot(cells: WorldSpectVectorCell[]): Worl
   ) as Record<WorldSpectVectorKey, WorldSpectVectorCell>;
 
   const values = Object.values(vectors);
-  const wsi = clamp01(values.reduce((sum, cell) => sum + cell.value * cell.trust * (1 - cell.degradation), 0) / Math.max(1, values.length));
-  const nti = clamp01(values.reduce((sum, cell) => sum + (cell.volatility + cell.velocity) / 2, 0) / Math.max(1, values.length));
+  const active = values.filter((cell) => cell.sourceCount > 0);
+  const maxSector = active.length > 0 ? Math.max(...active.map((cell) => cell.value)) : 0;
+  const domainWeights = active.map((cell) => cell.trust * (1 - cell.degradation));
+  const domainWeightTotal = domainWeights.reduce((sum, weight) => sum + weight, 0);
+  const weightedAverage = domainWeightTotal > 0
+    ? active.reduce((sum, cell) => sum + cell.value * cell.trust * (1 - cell.degradation), 0) / domainWeightTotal
+    : 0;
+  const persistenceAverage = active.length > 0
+    ? active.reduce((sum, cell) => sum + cell.persistence, 0) / active.length
+    : 0;
+  const volatilityAverage = active.length > 0
+    ? active.reduce((sum, cell) => sum + cell.volatility, 0) / active.length
+    : 0;
+  const wsi = clamp01(
+    0.35 * maxSector
+    + 0.35 * weightedAverage
+    + 0.15 * persistenceAverage
+    + 0.15 * volatilityAverage,
+  );
+
+  const ntiWeights = active.map((cell) => Math.max(0.2, cell.trust));
+  const ntiWeightTotal = ntiWeights.reduce((sum, weight) => sum + weight, 0);
+  const nti = clamp01(ntiWeightTotal > 0
+    ? active.reduce((sum, cell) => sum + ((cell.volatility + cell.velocity) / 2) * Math.max(0.2, cell.trust), 0) / ntiWeightTotal
+    : 0);
+
   const regime = wsi >= 0.65 || nti >= 0.70 ? 'CRITICAL' : wsi >= 0.38 || nti >= 0.42 ? 'TENSION' : 'LOW';
 
   return {
