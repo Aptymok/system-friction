@@ -1,6 +1,5 @@
 import { createServiceSupabaseClient } from '@/runtime/supabase/server';
 import {
-  WORLDSPECT_DOMAINS,
   type WorldAttractor,
   type WorldSpectDomain,
 } from './vector-contract';
