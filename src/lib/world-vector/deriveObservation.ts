@@ -99,10 +99,10 @@ function isUsableSource(source: SourceRecord): boolean {
   return source.simulated !== true && !source.error && sourceValue(source) !== null;
 }
 
-function rawPayloadObservations(snapshot: WorldSpectSnapshotRow | null): SourceObservation[] {
+function rawPayloadObservations(snapshot: WorldSpectSnapshotRow | null): SourceObservation[] | null {
   const rawPayload = asRecord(snapshot?.raw_payload);
   const observations = rawPayload.observations;
-  return Array.isArray(observations) ? observations as SourceObservation[] : [];
+  return Array.isArray(observations) ? observations as SourceObservation[] : null;
 }
 
 function buildDomainValues(sources: SourceRecord[]): WorldVectorDomainValue[] {
@@ -135,10 +135,10 @@ function buildDomainValues(sources: SourceRecord[]): WorldVectorDomainValue[] {
     .sort((a, b) => b.source_count - a.source_count || String(a.domain).localeCompare(String(b.domain)));
 }
 
-function vectorDomainValues(snapshot: WorldSpectSnapshotRow | null): WorldVectorDomainValue[] {
+function vectorDomainValues(snapshot: WorldSpectSnapshotRow | null): WorldVectorDomainValue[] | null {
   const observations = rawPayloadObservations(snapshot);
 
-  if (!observations.length) return [];
+  if (observations === null) return null;
 
   try {
     const aggregated = aggregateWorldSpect(observations);
@@ -154,15 +154,6 @@ function vectorDomainValues(snapshot: WorldSpectSnapshotRow | null): WorldVector
   } catch {
     return [];
   }
-}
-
-function mergeDomainValues(primary: WorldVectorDomainValue[], fallback: WorldVectorDomainValue[]) {
-  const byDomain = new Map<string, WorldVectorDomainValue>();
-  fallback.forEach((item) => byDomain.set(normalizeDomain(item.domain), { ...item, domain: normalizeDomain(item.domain) }));
-  primary.forEach((item) => byDomain.set(normalizeDomain(item.domain), { ...item, domain: normalizeDomain(item.domain) }));
-  return Array.from(byDomain.values())
-    .filter((item) => item.value !== null)
-    .sort((a, b) => b.source_count - a.source_count || String(a.domain).localeCompare(String(b.domain)));
 }
 
 function buildDominantSources(sources: SourceRecord[]): WorldVectorDominantSource[] {
@@ -232,7 +223,9 @@ export function deriveWorldVectorObservation(
     : [];
   const sourceDomainValues = buildDomainValues(sources);
   const reconstructedDomainValues = vectorDomainValues(snapshot);
-  const domainValues = mergeDomainValues(sourceDomainValues, reconstructedDomainValues);
+  // Canonical raw observations are authoritative when present. Legacy source
+  // reconstruction is used only for snapshots that predate that payload.
+  const domainValues = reconstructedDomainValues ?? sourceDomainValues;
   const dominantSources = buildDominantSources(sources);
   const recentSampleCount = Number.isFinite(context.recentSampleCount) ? Number(context.recentSampleCount) : 0;
   const activeSourceCount = sources.filter(isUsableSource).length;
