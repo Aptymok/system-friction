@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { ATLAS_INDICATORS, validateAtlasObservationAdmission } from './atlas/indicator-registry';
 import { aggregateDomain, aggregateWorldSpect } from './vector-aggregator';
 import { legacyWorldSpectNormalization, type SourceObservation } from './source-adapter-contract';
-import { aggregatePersistedWorldSpectSources, derivePersistedWorldSpectIndexes } from './persisted-source-aggregator';
+import { aggregatePersistedWorldSpectSources, derivePersistedWorldSpectIndexes, derivePersistedWorldSpectSnapshot } from './persisted-source-aggregator';
 
 function observation(overrides: Partial<SourceObservation> = {}): SourceObservation {
   return {
@@ -135,4 +135,37 @@ test('persisted WorldSpect readers share one aggregation and normalized WSI deno
   assert.equal(vectors.filter((vector) => vector.source_count > 0).length, 2);
   assert.ok(Math.abs(indexes.wsi - 0.629) < 1e-9);
   assert.equal(indexes.nti, 0);
+});
+
+
+test('persisted snapshot derivation preserves canonical source-level dynamics', () => {
+  const sourceObservation = observation({
+    sourceId: 'canonical_affect',
+    layer: 'AFFECTIVE_PROXY',
+    velocity: 0.2,
+    volatility: 0.3,
+    persistence: 0.4,
+    trust: 0.8,
+    degradation: 0.2,
+  });
+  const result = derivePersistedWorldSpectSnapshot({
+    sources: [{ key: 'canonical_affect', mihm_var: 'AFFECTIVE', value: 0.8, nti: 0.8 }],
+    observedAt: '2026-12-13T00:00:00.000Z',
+    rawObservations: [sourceObservation],
+  });
+  const affective = result.vectors.find((vector) => vector.domain === 'AFFECTIVE');
+  assert.equal(result.basis, 'CANONICAL_RAW_OBSERVATIONS');
+  assert.equal(affective?.velocity, 0.2);
+  assert.equal(affective?.volatility, 0.3);
+  assert.equal(affective?.persistence, 0.4);
+  assert.equal(affective?.trust, 0.8);
+  assert.equal(affective?.degradation, 0.2);
+});
+
+test('unclassified legacy sources are not silently assigned to INSTITUTIONAL', () => {
+  const vectors = aggregatePersistedWorldSpectSources([
+    { key: 'opaque_unknown_feed_01', value: 0.9, nti: 0.8 },
+  ], '2026-12-13T00:00:00.000Z');
+  const institutional = vectors.find((vector) => vector.domain === 'INSTITUTIONAL');
+  assert.equal(institutional?.source_count, 0);
 });
