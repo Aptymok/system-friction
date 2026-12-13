@@ -37,8 +37,8 @@ export async function readWorldSpectVectorSnapshot(): Promise<{ ok: true; status
     return { ok: true, status: 'BOOTSTRAPPED', snapshot: createBootstrappedWorldSpectSnapshot() };
   }
 
-  const wsi = clamp01(numeric(row.wsi) ?? indexes.wsi);
-  const nti = clamp01(numeric(row.nti) ?? indexes.nti);
+  const wsi = clamp01(derivation.basis === 'CANONICAL_RAW_OBSERVATIONS' ? indexes.wsi : numeric(row.wsi) ?? indexes.wsi);
+  const nti = clamp01(derivation.basis === 'CANONICAL_RAW_OBSERVATIONS' ? indexes.nti : numeric(row.nti) ?? indexes.nti);
   const regime = wsi >= 0.65 || nti >= 0.70 ? 'CRITICAL' : wsi >= 0.38 || nti >= 0.42 ? 'TENSION' : 'LOW';
 
   return {
