@@ -133,5 +133,6 @@ test('persisted WorldSpect readers share one aggregation and normalized WSI deno
   ], '2026-12-13T00:00:00.000Z');
   const indexes = derivePersistedWorldSpectIndexes(vectors);
   assert.equal(vectors.filter((vector) => vector.source_count > 0).length, 2);
-  assert.ok(Math.abs(indexes.wsi - 0.74) < 1e-9);
+  assert.ok(Math.abs(indexes.wsi - 0.629) < 1e-9);
+  assert.equal(indexes.nti, 0);
 });
