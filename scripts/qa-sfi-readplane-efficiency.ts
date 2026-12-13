@@ -49,7 +49,8 @@ assert.doesNotMatch(worldInterfaceState, /createServiceSupabaseClient|from\('wor
 assert.match(studioCulturalLens, /getWorldSpectPublicHistory/, 'Studio Cultural Lens must reuse lightweight WorldSpect history');
 assert.doesNotMatch(studioCulturalLens, /getRecentWorldSpectSnapshots|raw_payload|aggregateWorldSpect/, 'Studio Cultural Lens must not pull full snapshot history or raw payload for trend reconstruction');
 assert.match(studioCulturalLens, /selectPersistedDomainReading\(/, 'Studio Cultural Lens must delegate persisted-domain interpretation to the canonical domain reader');
-assert.match(studioCulturalLens, /DOMAIN_LAYER_PRIORITY/, 'Studio Cultural Lens must preserve the canonical layer-priority rule for cultural trend values');
+assert.match(vectorAggregator, /export function priorityLayers\(/, 'canonical domain reader must expose the single domain layer-priority definition');
+assert.match(vectorAggregator, /for \(const layer of priorityLayers\(domain\)\)/, 'persisted-domain selection must apply the canonical layer-priority definition');
 
 for (const [surface, source] of [
   ['health', health],
