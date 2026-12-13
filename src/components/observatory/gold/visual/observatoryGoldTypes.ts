@@ -43,7 +43,7 @@ export type ObservatoryPublicSourceObservation = {
 export type ObservatoryVectorReconstructibility = {
   vectorId: string;
   state: 'RECONSTRUCTIBLE_TO_NORMALIZED_SOURCE' | 'EVIDENCE_NOT_PUBLICLY_RECONSTRUCTIBLE';
-  derivation: 'ARITHMETIC_MEAN_OF_NORMALIZED_USABLE_SOURCES';
+  derivation: 'CANONICAL_LAYER_PRIORITY_MEAN';
   publishedValue: number;
   reconstructedValue: number | null;
   tolerance: number;
