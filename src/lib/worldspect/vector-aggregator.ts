@@ -20,6 +20,10 @@ function average(values: number[]) {
   return clamp01(values.reduce((sum, value) => sum + value, 0) / values.length)
 }
 
+function effectiveObservationWeight(obs: SourceObservation) {
+  return clamp01(obs.trust) * (1 - clamp01(obs.degradation))
+}
+
 function usableObservation(obs: SourceObservation) {
   return obs.status === 'ACTIVE'
     && typeof obs.value === 'number'
@@ -145,7 +149,7 @@ export function aggregateDomain(domain: WorldSpectDomain, observations: SourceOb
     }
   }
 
-  const denominator = usable.reduce((sum, obs) => sum + obs.trust * (1 - obs.degradation), 0)
+  const denominator = usable.reduce((sum, obs) => sum + effectiveObservationWeight(obs), 0)
   if (!(denominator > 0)) {
     return {
       domain, value: null, velocity: 0, volatility: 0, persistence: 0,
@@ -156,10 +160,10 @@ export function aggregateDomain(domain: WorldSpectDomain, observations: SourceOb
   }
 
   const weighted = (key: 'velocity' | 'volatility' | 'persistence') =>
-    clamp01(usable.reduce((sum, obs) => sum + clamp01(Number(obs[key])) * obs.trust * (1 - obs.degradation), 0) / denominator)
+    clamp01(usable.reduce((sum, obs) => sum + clamp01(Number(obs[key])) * effectiveObservationWeight(obs), 0) / denominator)
 
-  const trust = clamp01(usable.reduce((sum, obs) => sum + obs.trust, 0) / Math.max(1, usable.length))
-  const degradation = clamp01(usable.reduce((sum, obs) => sum + obs.degradation, 0) / Math.max(1, usable.length))
+  const trust = clamp01(usable.reduce((sum, obs) => sum + clamp01(obs.trust), 0) / Math.max(1, usable.length))
+  const degradation = clamp01(usable.reduce((sum, obs) => sum + clamp01(obs.degradation), 0) / Math.max(1, usable.length))
 
   return {
     domain,
