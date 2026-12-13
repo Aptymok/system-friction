@@ -1,4 +1,6 @@
 import { WORLDSPECT_DOMAINS, type WorldSpectDomain, type WorldSpectVector } from './vector-contract';
+import { aggregateWorldSpect } from './vector-aggregator';
+import type { SourceObservation } from './source-adapter-contract';
 
 export type PersistedWorldSpectSource = {
   key: string;
@@ -23,7 +25,7 @@ function normalizeDomain(value: unknown): WorldSpectDomain | null {
     : null;
 }
 
-function domainForSource(source: PersistedWorldSpectSource): WorldSpectDomain {
+function domainForSource(source: PersistedWorldSpectSource): WorldSpectDomain | null {
   const explicit = normalizeDomain(source.mihm_var);
   if (explicit) return explicit;
 
@@ -48,7 +50,7 @@ function domainForSource(source: PersistedWorldSpectSource): WorldSpectDomain {
   if (/meme|trend|attention|viral|narrative/.test(text)) return 'MEMETIC';
   if (/affect|sentiment|emotion|mood|feeling|anger|fear|hope/.test(text)) return 'AFFECTIVE';
   if (/institution|governance|law|regulat/.test(text)) return 'INSTITUTIONAL';
-  return 'INSTITUTIONAL';
+  return null;
 }
 
 function aggregateDomain(
@@ -127,4 +129,53 @@ export function derivePersistedWorldSpectIndexes(vectors: WorldSpectVector[]) {
     : 0;
 
   return { wsi: clamp01(wsi), nti: clamp01(nti), activeCount: active.length };
+}
+
+
+export type PersistedWorldSpectDerivation = {
+  vectors: WorldSpectVector[];
+  indexes: { wsi: number; nti: number; activeCount: number };
+  basis: 'CANONICAL_RAW_OBSERVATIONS' | 'LEGACY_SOURCE_RECONSTRUCTION';
+};
+
+/**
+ * Prefer the exact canonical observations persisted with the snapshot.
+ * Reconstruct from the flattened source list only for legacy snapshots that
+ * do not contain raw observations. This prevents current readers from
+ * substituting cross-source dispersion for source-level velocity/volatility/
+ * persistence.
+ */
+export function derivePersistedWorldSpectSnapshot(input: {
+  sources: PersistedWorldSpectSource[];
+  observedAt: string;
+  rawObservations?: unknown;
+}): PersistedWorldSpectDerivation {
+  if (Array.isArray(input.rawObservations)) {
+    const canonical = aggregateWorldSpect(input.rawObservations as SourceObservation[]);
+    const vectors: WorldSpectVector[] = canonical.vectors.map((vector) => ({
+      domain: vector.domain,
+      value: vector.value ?? 0,
+      velocity: vector.velocity,
+      volatility: vector.volatility,
+      persistence: vector.persistence,
+      source_count: vector.sourceCount,
+      trust: vector.trust,
+      degradation: vector.degradation,
+      observed_at: vector.observedAt || input.observedAt,
+      status: vector.status === 'ACTIVE' ? 'ACTIVE' : 'BOOTSTRAPPED',
+      sources: vector.sources,
+    }));
+    return {
+      vectors,
+      indexes: { wsi: canonical.wsi, nti: canonical.nti, activeCount: vectors.filter((v) => v.source_count > 0).length },
+      basis: 'CANONICAL_RAW_OBSERVATIONS',
+    };
+  }
+
+  const vectors = aggregatePersistedWorldSpectSources(input.sources, input.observedAt);
+  return {
+    vectors,
+    indexes: derivePersistedWorldSpectIndexes(vectors),
+    basis: 'LEGACY_SOURCE_RECONSTRUCTION',
+  };
 }
