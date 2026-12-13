@@ -76,8 +76,8 @@ export async function GET(request: Request) {
     const derivation = derivePersistedWorldSpectSnapshot({ sources, observedAt, rawObservations });
     const { vectors, indexes } = derivation;
     const active = vectors.filter((vector) => vector.source_count > 0);
-    const wsi = clamp01(numeric(row.wsi) ?? indexes.wsi);
-    const nti = clamp01(numeric(row.nti) ?? indexes.nti);
+    const wsi = clamp01(derivation.basis === 'CANONICAL_RAW_OBSERVATIONS' ? indexes.wsi : numeric(row.wsi) ?? indexes.wsi);
+    const nti = clamp01(derivation.basis === 'CANONICAL_RAW_OBSERVATIONS' ? indexes.nti : numeric(row.nti) ?? indexes.nti);
     const dominant = [...active].sort((a, b) => b.persistence - a.persistence)[0] ?? null;
     const opportunities = active
       .map((vector) => ({
