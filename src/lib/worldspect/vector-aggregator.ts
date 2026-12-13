@@ -145,7 +145,15 @@ export function aggregateDomain(domain: WorldSpectDomain, observations: SourceOb
     }
   }
 
-  const denominator = Math.max(1, usable.reduce((sum, obs) => sum + obs.trust * (1 - obs.degradation), 0))
+  const denominator = usable.reduce((sum, obs) => sum + obs.trust * (1 - obs.degradation), 0)
+  if (!(denominator > 0)) {
+    return {
+      domain, value: null, velocity: 0, volatility: 0, persistence: 0,
+      sourceCount: 0, trust: 0, degradation: 1, observedAt: new Date().toISOString(),
+      status: 'BOOTSTRAPPED', sources: [], selectedLayer: null, layers,
+      interpretation: layerInterpretation(domain, null),
+    }
+  }
 
   const weighted = (key: 'velocity' | 'volatility' | 'persistence') =>
     clamp01(usable.reduce((sum, obs) => sum + clamp01(Number(obs[key])) * obs.trust * (1 - obs.degradation), 0) / denominator)
@@ -177,10 +185,14 @@ export function aggregateWorldSpect(observations: SourceObservation[]): WorldSpe
 
   const values = activeVectors.map((vector) => vector.value as number)
   const maxSector = values.length ? Math.max(...values) : 0
-  const weightedAverage = activeVectors.reduce(
-    (sum, vector) => sum + (vector.value as number) * vector.trust * (1 - vector.degradation),
-    0,
-  ) / Math.max(1, activeVectors.length)
+  const domainWeights = activeVectors.map((vector) => vector.trust * (1 - vector.degradation))
+  const domainWeightTotal = domainWeights.reduce((sum, weight) => sum + weight, 0)
+  const weightedAverage = domainWeightTotal > 0
+    ? activeVectors.reduce(
+      (sum, vector) => sum + (vector.value as number) * vector.trust * (1 - vector.degradation),
+      0,
+    ) / domainWeightTotal
+    : 0
 
   const persistenceAverage = activeVectors.reduce((sum, vector) => sum + vector.persistence, 0) / Math.max(1, activeVectors.length)
   const volatilityAverage = activeVectors.reduce((sum, vector) => sum + vector.volatility, 0) / Math.max(1, activeVectors.length)
@@ -192,10 +204,11 @@ export function aggregateWorldSpect(observations: SourceObservation[]): WorldSpe
     + 0.15 * volatilityAverage,
   )
 
-  const nti = clamp01(
-    activeVectors.reduce((sum, vector) => sum + ((vector.velocity + vector.volatility) / 2) * Math.max(0.2, vector.trust), 0)
-    / Math.max(1, activeVectors.length),
-  )
+  const ntiWeights = activeVectors.map((vector) => Math.max(0.2, vector.trust))
+  const ntiWeightTotal = ntiWeights.reduce((sum, weight) => sum + weight, 0)
+  const nti = clamp01(ntiWeightTotal > 0
+    ? activeVectors.reduce((sum, vector) => sum + ((vector.velocity + vector.volatility) / 2) * Math.max(0.2, vector.trust), 0) / ntiWeightTotal
+    : 0)
 
   const degradedSources = observations
     .filter((obs) => obs.status === 'DEGRADED_BLOCKING' || obs.status === 'RATE_LIMITED')
