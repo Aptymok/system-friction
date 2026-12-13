@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getWorldSpectPublicHistoryRead } from '@/lib/worldspect/snapshotStore';
-import { aggregateWorldSpect } from '@/lib/worldspect/vector-aggregator';
+import { aggregateWorldSpect, selectPersistedDomainReading } from '@/lib/worldspect/vector-aggregator';
 import { WORLDSPECT_DOMAINS, type WorldSpectDomain } from '@/lib/worldspect/vector-contract';
 import type { WorldSpectIngestMode } from '../../../../../packages/api-contracts/src';
 
@@ -148,31 +148,19 @@ function samplesFromHistoricalVectors(row: { observed_at: string; raw_payload?: 
 }
 
 function samplesFromPersistedSources(row: { observed_at: string; sources?: unknown[] }): VectorSample[] {
-  const byDomain = new Map<WorldSpectDomain, number[]>();
-
-  for (const source of vectorRows(row.sources)) {
-    const domain = normalizeDomain(source.domain ?? source.mihm_var);
-    if (!domain) continue;
-
-    const signal = record(source.signal);
-    const value = numberValue(source.value ?? source.score ?? source.current_value ?? signal.value);
-    if (value === null) continue;
-
-    const values = byDomain.get(domain) ?? [];
-    values.push(value);
-    byDomain.set(domain, values);
-  }
-
-  return Array.from(byDomain.entries()).map(([domain, values]) => ({
-    domain,
-    observed_at: row.observed_at,
-    value: values.reduce((sum, value) => sum + value, 0) / values.length,
-  }));
+  const sources = vectorRows(row.sources);
+  return WORLDSPECT_DOMAINS.flatMap((domain) => {
+    const reading = selectPersistedDomainReading(domain, sources);
+    return reading
+      ? [{ domain, observed_at: row.observed_at, value: reading.value }]
+      : [];
+  });
 }
 
-function samplesFromSnapshot(row: { observed_at: string; raw_payload?: unknown }): VectorSample[] {
+function samplesFromSnapshot(row: { observed_at: string; raw_payload?: unknown }): VectorSample[] | null {
   const observations = record(row.raw_payload).observations;
-  if (!Array.isArray(observations) || observations.length === 0) return [];
+  if (!Array.isArray(observations)) return null;
+  if (observations.length === 0) return [];
 
   try {
     const snapshot = aggregateWorldSpect(observations as any[]);
@@ -190,7 +178,7 @@ function samplesFromSnapshot(row: { observed_at: string; raw_payload?: unknown }
 
 function compatibleSamplesFromSnapshot(row: { observed_at: string; raw_payload?: unknown; sources?: unknown[] }): ExtractionResult {
   const observationSamples = samplesFromSnapshot(row);
-  if (observationSamples.length > 0) {
+  if (observationSamples !== null) {
     return { method: 'observations', samples: observationSamples };
   }
 
