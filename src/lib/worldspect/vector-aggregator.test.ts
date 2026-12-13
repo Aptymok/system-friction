@@ -1,0 +1,105 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { ATLAS_INDICATORS, validateAtlasObservationAdmission } from './atlas/indicator-registry';
+import { aggregateDomain } from './vector-aggregator';
+import type { SourceObservation } from './source-adapter-contract';
+
+function observation(overrides: Partial<SourceObservation> = {}): SourceObservation {
+  return {
+    sourceId: 'test_source',
+    domain: 'AFFECTIVE',
+    layer: 'ATTENTION',
+    meaning: {
+      indicator: 'test',
+      description: 'Test attention proxy',
+      high_means: 'More attention',
+      low_means: 'Less attention',
+    },
+    observedAt: '2026-12-13T00:00:00.000Z',
+    accessKind: 'public-api',
+    status: 'ACTIVE',
+    value: 0.8,
+    velocity: 0.2,
+    volatility: 0.3,
+    persistence: 0.4,
+    rawCount: 1,
+    sourceCount: 1,
+    trust: 0.8,
+    degradation: 0.2,
+    signal: {},
+    ...overrides,
+  };
+}
+
+test('Atlas registry contains 17 candidate families and does not claim active adapters', () => {
+  assert.equal(ATLAS_INDICATORS.length, 17);
+  assert.ok(ATLAS_INDICATORS.every((item) => item.admission === 'CANDIDATE_ONLY'));
+});
+
+test('Atlas indicators with unresolved ontology gaps cannot be admitted', () => {
+  const input = {
+    indicatorId: 'V17',
+    sourceId: 'atlas_migration_test',
+    sourceVersion: '2026-12',
+    accessBasis: 'public official source',
+    observedAt: '2026-12-13T00:00:00.000Z',
+    publishedAt: '2026-12-13T00:00:00.000Z',
+    ingestedAt: '2026-12-13T00:00:00.000Z',
+    geography: 'country:XX',
+    nativeValue: 10,
+    nativeUnit: 'persons',
+    denominator: 'population',
+    polarity: 'NON_DIRECTIONAL' as const,
+    transformId: 'test-transform',
+    transformVersion: '1',
+    referenceBaseline: 'test baseline',
+    normalizedValue: 0.5,
+    status: 'OBSERVED' as const,
+    evidenceRef: 'test:evidence',
+  };
+  const result = validateAtlasObservationAdmission(input);
+  assert.equal(result.admissible, false);
+  assert.ok(result.errors.includes('ATLAS_PRIMARY_DOMAIN_UNRESOLVED'));
+});
+
+test('Atlas admission requires native semantics, versioned normalization and direct observation', () => {
+  const input = {
+    indicatorId: 'V01',
+    sourceId: 'atlas_precipitation_test',
+    sourceVersion: '2026-12',
+    accessBasis: 'public official source',
+    observedAt: '2026-12-13T00:00:00.000Z',
+    publishedAt: '2026-12-13T00:00:00.000Z',
+    ingestedAt: '2026-12-13T00:00:00.000Z',
+    geography: 'country:XX',
+    nativeValue: 42,
+    nativeUnit: 'mm/month',
+    denominator: null,
+    polarity: 'NON_DIRECTIONAL' as const,
+    transformId: 'precipitation-baseline-deviation',
+    transformVersion: '1',
+    referenceBaseline: '1991-2020 monthly climatology',
+    normalizedValue: 0.5,
+    status: 'OBSERVED' as const,
+    evidenceRef: 'test:evidence',
+  };
+  assert.equal(validateAtlasObservationAdmission(input).admissible, true);
+  assert.equal(validateAtlasObservationAdmission({ ...input, status: 'FORECAST' }).admissible, false);
+});
+
+test('AFFECTIVE does not substitute attention-only observations for affective evidence', () => {
+  const result = aggregateDomain('AFFECTIVE', [observation()]);
+  assert.equal(result.value, null);
+  assert.equal(result.status, 'BOOTSTRAPPED');
+  assert.equal(result.layers?.ATTENTION?.value, 0.8);
+  assert.equal(result.selectedLayer, null);
+});
+
+test('AFFECTIVE uses an explicitly classified affective proxy and exposes selected layer', () => {
+  const result = aggregateDomain('AFFECTIVE', [observation({
+    sourceId: 'test_affective_proxy',
+    layer: 'AFFECTIVE_PROXY',
+  })]);
+  assert.equal(result.value, 0.8);
+  assert.equal(result.selectedLayer, 'AFFECTIVE_PROXY');
+});
