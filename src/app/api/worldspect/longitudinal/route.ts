@@ -27,6 +27,19 @@ function clamp01(value: number) {
   return Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0));
 }
 
+function toSources(value: unknown): SourceLike[] {
+  return rows(value).map((source) => ({
+    key: String(source.key ?? source.id ?? 'unknown_source'),
+    label: typeof source.label === 'string' ? source.label : undefined,
+    value: numeric(source.value),
+    nti: numeric(source.nti),
+    weight: numeric(source.weight),
+    simulated: source.simulated === true,
+    error: typeof source.error === 'string' ? source.error : null,
+    mihm_var: typeof source.mihm_var === 'string' ? source.mihm_var : null,
+  }));
+}
+
 function classifyRegime(wsi: number, nti: number) {
   if (wsi >= 0.65 || nti >= 0.7) return 'CRITICAL';
   if (wsi >= 0.38 || nti >= 0.42) return 'TENSION';
