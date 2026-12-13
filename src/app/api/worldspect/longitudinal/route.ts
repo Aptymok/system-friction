@@ -143,7 +143,11 @@ export async function GET(request: Request) {
     const sources = toSources(row.sources);
     const vectors = WORLDSPECT_DOMAINS.map((domain) => aggregateDomain(domain, sources, observedAt));
     const active = vectors.filter((vector) => vector.source_count > 0);
-    const wsi = clamp01(numeric(row.wsi) ?? active.reduce((sum, vector) => sum + vector.value * vector.trust, 0) / Math.max(1, active.length));
+    const wsiWeightTotal = active.reduce((sum, vector) => sum + vector.trust * (1 - vector.degradation), 0);
+    const derivedWsi = wsiWeightTotal > 0
+      ? active.reduce((sum, vector) => sum + vector.value * vector.trust * (1 - vector.degradation), 0) / wsiWeightTotal
+      : 0;
+    const wsi = clamp01(numeric(row.wsi) ?? derivedWsi);
     const nti = clamp01(numeric(row.nti) ?? active.reduce((sum, vector) => sum + vector.volatility + vector.velocity, 0) / Math.max(1, active.length * 2));
     const dominant = [...active].sort((a, b) => b.persistence - a.persistence)[0] ?? null;
     const opportunities = active
