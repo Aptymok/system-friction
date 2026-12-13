@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createServiceSupabaseClient } from '@/runtime/supabase/server';
 import { WORLDSPECT_DOMAINS, type WorldSpectVector } from '@/lib/worldspect/vector-contract';
-import { aggregatePersistedWorldSpectSources, derivePersistedWorldSpectIndexes, type PersistedWorldSpectSource } from '@/lib/worldspect/persisted-source-aggregator';
+import { derivePersistedWorldSpectSnapshot, type PersistedWorldSpectSource } from '@/lib/worldspect/persisted-source-aggregator';
 
 export const dynamic = 'force-dynamic';
 
@@ -61,7 +61,7 @@ export async function GET(request: Request) {
 
   const { data, error } = await service
     .from('worldspect_snapshots')
-    .select('id, observed_at, created_at, sources, degraded_sources, wsi, nti, source_state, adapter_status, ingest_mode, snapshot_hash')
+    .select('id, observed_at, created_at, sources, raw_payload, degraded_sources, wsi, nti, source_state, adapter_status, ingest_mode, snapshot_hash')
     .order('observed_at', { ascending: false })
     .limit(limit);
 
@@ -72,8 +72,9 @@ export async function GET(request: Request) {
   const timeline = rows(data).map((row) => {
     const observedAt = String(row.observed_at ?? row.created_at ?? new Date().toISOString());
     const sources = toSources(row.sources);
-    const vectors = aggregatePersistedWorldSpectSources(sources, observedAt);
-    const indexes = derivePersistedWorldSpectIndexes(vectors);
+    const rawObservations = record(row.raw_payload).observations;
+    const derivation = derivePersistedWorldSpectSnapshot({ sources, observedAt, rawObservations });
+    const { vectors, indexes } = derivation;
     const active = vectors.filter((vector) => vector.source_count > 0);
     const wsi = clamp01(numeric(row.wsi) ?? indexes.wsi);
     const nti = clamp01(numeric(row.nti) ?? indexes.nti);
@@ -96,6 +97,7 @@ export async function GET(request: Request) {
     return {
       id: String(row.id ?? ''),
       observed_at: observedAt,
+      derivation_basis: derivation.basis,
       regime: classifyRegime(wsi, nti),
       wsi: Number(wsi.toFixed(4)),
       nti: Number(nti.toFixed(4)),
