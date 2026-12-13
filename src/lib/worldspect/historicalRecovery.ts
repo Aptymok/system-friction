@@ -1,11 +1,11 @@
 import 'server-only';
 
+import { legacyWorldSpectNormalization } from './source-adapter-contract';
 import type {
   SourceAccessKind,
   SourceAdapterStatus,
   SourceMeaning,
   SourceObservation,
-  legacyWorldSpectNormalization,
   WorldSpectDomain,
   WorldSpectLayer,
 } from './source-adapter-contract';
