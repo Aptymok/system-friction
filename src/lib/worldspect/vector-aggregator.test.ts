@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ATLAS_INDICATORS, validateAtlasObservationAdmission } from './atlas/indicator-registry';
 import { aggregateDomain, aggregateWorldSpect } from './vector-aggregator';
+import { calculateWorldSpectSnapshot, type WorldSpectVectorCell as LegacyWorldSpectVectorCell } from '../sfi/worldspect';
 import { legacyWorldSpectNormalization, type SourceObservation } from './source-adapter-contract';
 import { aggregatePersistedWorldSpectSources, derivePersistedWorldSpectIndexes, derivePersistedWorldSpectSnapshot } from './persisted-source-aggregator';
 
@@ -168,4 +169,15 @@ test('unclassified legacy sources are not silently assigned to INSTITUTIONAL', (
   ], '2026-12-13T00:00:00.000Z');
   const institutional = vectors.find((vector) => vector.domain === 'INSTITUTIONAL');
   assert.equal(institutional?.source_count, 0);
+});
+
+
+test('legacy WorldSpect snapshot helper matches canonical WSI and NTI formulas', () => {
+  const cells: LegacyWorldSpectVectorCell[] = [
+    { key: 'CULTURAL', value: 0.8, velocity: 0.2, volatility: 0.3, persistence: 0.4, sourceCount: 1, trust: 0.8, degradation: 0.2, lastObservedAt: '2026-12-13T00:00:00.000Z' },
+    { key: 'ECONOMY', value: 0.2, velocity: 0.6, volatility: 0.8, persistence: 0.5, sourceCount: 1, trust: 0.3, degradation: 0.1, lastObservedAt: '2026-12-13T00:00:00.000Z' },
+  ];
+  const result = calculateWorldSpectSnapshot(cells);
+  assert.ok(Math.abs(result.wsi - 0.6476923076923077) < 1e-9);
+  assert.ok(Math.abs(result.nti - 0.37272727272727274) < 1e-9);
 });
