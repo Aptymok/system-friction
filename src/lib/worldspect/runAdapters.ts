@@ -1,5 +1,5 @@
 ﻿import type { WorldSpectSource } from '../../../packages/api-contracts/src'
-import type { SourceObservation } from './source-adapter-contract'
+import { legacyWorldSpectNormalization, type SourceObservation } from './source-adapter-contract'
 import { deriveWorldSpectSourceHealth } from './contract'
 import { recordWorldSpectPostObservationCognitiveSpineContrast } from './cognitiveSpineContrast'
 import { upsertWorldSpectSnapshot } from './snapshotStore'
@@ -163,6 +163,7 @@ function failedObservation(adapter: { sourceId: string } | undefined, index: num
       low_means: 'No operational meaning because the adapter failed.',
     },
     accessKind: 'public-api',
+    normalization: legacyWorldSpectNormalization(null),
     status: 'DEGRADED_BLOCKING',
     value: null,
     velocity: 0,
