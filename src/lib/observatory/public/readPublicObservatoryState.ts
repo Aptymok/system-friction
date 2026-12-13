@@ -3,6 +3,8 @@ import 'server-only';
 import { readObservatoryGoldState } from '@/lib/observatory/gold/observatoryGoldAdapter';
 import type { ObservatoryGoldState, ObservatoryGoldTrend } from '@/lib/observatory/gold/observatoryGoldState';
 import { getWorldSpectPublicHistoryRead } from '@/lib/worldspect/snapshotStore';
+import { selectPersistedDomainReading } from '@/lib/worldspect/vector-aggregator';
+import type { WorldSpectDomain } from '@/lib/worldspect/vector-contract';
 
 const HORIZON_DAYS = 90;
 const HISTORY_LIMIT = 120;
@@ -109,6 +111,10 @@ function publicSourceObservation(snapshotObservedAt: string, source: Row) {
     unit: text(source.unit) || null,
     nti: normalize(source.nti),
     weight: normalize(source.weight),
+    layer: text(source.layer) || null,
+    status: text(source.status) || null,
+    trust: normalize(source.trust ?? source.nti),
+    degradation: normalize(source.degradation),
     observedAt: text(source.ts, snapshotObservedAt),
   };
 }
@@ -120,19 +126,25 @@ function buildPublicWorldReconstructibility(
   const latest = history.at(-1) ?? null;
   const tolerance = 0.0001;
   const vectorResults = vectors.map((vector) => {
+    const readings = latest
+      ? vector.domainKeys
+        .map((domain) => selectPersistedDomainReading(domain as WorldSpectDomain, latest.sources))
+        .filter((reading): reading is NonNullable<typeof reading> => reading !== null)
+      : [];
+    const selectedSourceKeys = new Set(readings.flatMap((reading) => reading.sourceKeys));
     const observations = latest
       ? latest.sources
+        .filter((source) => selectedSourceKeys.has(text(source.key)))
         .map((source) => publicSourceObservation(latest.observedAt, source))
         .filter((item): item is NonNullable<ReturnType<typeof publicSourceObservation>> => item !== null)
-        .filter((item) => vector.domainKeys.includes(item.domain))
       : [];
-    const reconstructedValue = observations.length
-      ? Number((observations.reduce((sum, item) => sum + item.value, 0) / observations.length).toFixed(4))
+    const reconstructedValue = readings.length
+      ? Number((readings.reduce((sum, reading) => sum + reading.value, 0) / readings.length).toFixed(4))
       : null;
     const matchesPublishedValue = reconstructedValue === null
       ? null
       : Math.abs(reconstructedValue - vector.value) <= tolerance;
-    const sourceCountsMatch = observations.length === vector.sourceCount;
+    const sourceCountsMatch = readings.reduce((sum, reading) => sum + reading.sourceCount, 0) === vector.sourceCount;
     const state = vector.active
       && observations.length > 0
       && sourceCountsMatch
@@ -143,7 +155,7 @@ function buildPublicWorldReconstructibility(
     return {
       vectorId: vector.id,
       state,
-      derivation: 'ARITHMETIC_MEAN_OF_NORMALIZED_USABLE_SOURCES' as const,
+      derivation: 'CANONICAL_LAYER_PRIORITY_MEAN' as const,
       publishedValue: vector.value,
       reconstructedValue,
       tolerance,
@@ -174,17 +186,10 @@ function buildPublicWorldReconstructibility(
 }
 
 function domainValue(snapshot: PublicHistoryRow, domains: string[]) {
-  const values = snapshot.sources
-    .filter((source) => source.simulated !== true && !text(source.error))
-    .filter((source) => {
-      const domain = sourceDomain(source);
-      return domain !== null && domains.includes(domain);
-    })
-    .map((source) => normalize(source.value))
+  const values = domains
+    .map((domain) => selectPersistedDomainReading(domain as WorldSpectDomain, snapshot.sources)?.value ?? null)
     .filter((value): value is number => value !== null);
-
-  if (!values.length) return null;
-  return values.reduce((sum, value) => sum + value, 0) / values.length;
+  return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
 }
 
 function firstAndLast(values: Array<number | null>) {
