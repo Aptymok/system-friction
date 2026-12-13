@@ -1,0 +1,116 @@
+import { WORLDSPECT_DOMAINS, type WorldSpectDomain, type WorldSpectVector } from './vector-contract';
+
+export type PersistedWorldSpectSource = {
+  key: string;
+  label?: string;
+  value: number | null;
+  nti?: number | null;
+  weight?: number | null;
+  mihm_var?: string | null;
+  simulated?: boolean;
+  error?: string | null;
+};
+
+function clamp01(value: number): number {
+  return Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
+}
+
+function normalizeDomain(value: unknown): WorldSpectDomain | null {
+  if (typeof value !== 'string') return null;
+  const normalized = value.trim().toUpperCase().replace(/[\\s-]+/g, '_');
+  return (WORLDSPECT_DOMAINS as readonly string[]).includes(normalized)
+    ? normalized as WorldSpectDomain
+    : null;
+}
+
+function domainForSource(source: PersistedWorldSpectSource): WorldSpectDomain {
+  const explicit = normalizeDomain(source.mihm_var);
+  if (explicit) return explicit;
+
+  const key = source.key.toLowerCase();
+  const prefixes: Array<[string, WorldSpectDomain]> = [
+    ['cultural_', 'CULTURAL'], ['economy_', 'ECONOMY'], ['geo_digital_', 'GEO_DIGITAL'],
+    ['geopolitical_', 'GEOPOLITICAL'], ['bio_', 'BIO'], ['climate_', 'CLIMATE'],
+    ['institutional_', 'INSTITUTIONAL'], ['memetic_', 'MEMETIC'],
+    ['tech_', 'TECH'], ['affective_', 'AFFECTIVE'],
+  ];
+  const prefix = prefixes.find(([value]) => key.startsWith(value));
+  if (prefix) return prefix[1];
+
+  const text = `${source.key} ${source.label ?? ''}`.toLowerCase();
+  if (/music|culture|cultural|score|song|artist|media|film|cinema|writing|art/.test(text)) return 'CULTURAL';
+  if (/market|econom|price|inflation|finance|gdp|worldbank/.test(text)) return 'ECONOMY';
+  if (/geo.?digital|platform|network|search|social|traffic/.test(text)) return 'GEO_DIGITAL';
+  if (/tech|github|hn|ai|model|compute|software|code|hacker/.test(text)) return 'TECH';
+  if (/war|policy|geopolit|state|border|election|government/.test(text)) return 'GEOPOLITICAL';
+  if (/bio|health|medical|organism|species|clinical/.test(text)) return 'BIO';
+  if (/climate|weather|carbon|temperature|water|meteo/.test(text)) return 'CLIMATE';
+  if (/meme|trend|attention|viral|narrative/.test(text)) return 'MEMETIC';
+  if (/affect|sentiment|emotion|mood|feeling|anger|fear|hope/.test(text)) return 'AFFECTIVE';
+  if (/institution|governance|law|regulat/.test(text)) return 'INSTITUTIONAL';
+  return 'INSTITUTIONAL';
+}
+
+function aggregateDomain(
+  domain: WorldSpectDomain,
+  sources: PersistedWorldSpectSource[],
+  observedAt: string,
+): WorldSpectVector {
+  const usable = sources.filter((source) =>
+    domainForSource(source) === domain
+    && typeof source.value === 'number'
+    && Number.isFinite(source.value)
+    && source.simulated !== true
+    && !source.error,
+  );
+
+  if (usable.length === 0) {
+    return {
+      domain, value: 0, velocity: 0, volatility: 0, persistence: 0,
+      source_count: 0, trust: 0, degradation: 1, observed_at: observedAt,
+      status: 'BOOTSTRAPPED', sources: [],
+    };
+  }
+
+  const values = usable.map((source) => clamp01(source.value as number));
+  const trustValues = usable.map((source) => clamp01(
+    source.nti ?? source.weight ?? source.value ?? 0,
+  ));
+  const value = values.reduce((sum, item) => sum + item, 0) / values.length;
+  const trust = trustValues.reduce((sum, item) => sum + item, 0) / trustValues.length;
+  const volatility = values.reduce((sum, item) => sum + Math.abs(item - value), 0) / values.length;
+
+  return {
+    domain,
+    value: Number(value.toFixed(4)),
+    velocity: Number(volatility.toFixed(4)),
+    volatility: Number(volatility.toFixed(4)),
+    persistence: Number((trust * (1 - volatility)).toFixed(4)),
+    source_count: usable.length,
+    trust: Number(trust.toFixed(4)),
+    degradation: Number((1 - trust).toFixed(4)),
+    observed_at: observedAt,
+    status: 'ACTIVE',
+    sources: usable.map((source) => source.key),
+  };
+}
+
+export function aggregatePersistedWorldSpectSources(
+  sources: PersistedWorldSpectSource[],
+  observedAt: string,
+): WorldSpectVector[] {
+  return WORLDSPECT_DOMAINS.map((domain) => aggregateDomain(domain, sources, observedAt));
+}
+
+export function derivePersistedWorldSpectIndexes(vectors: WorldSpectVector[]) {
+  const active = vectors.filter((vector) => vector.source_count > 0);
+  const weights = active.map((vector) => vector.trust * (1 - vector.degradation));
+  const weightTotal = weights.reduce((sum, weight) => sum + weight, 0);
+  const wsi = weightTotal > 0
+    ? active.reduce((sum, vector) => sum + vector.value * vector.trust * (1 - vector.degradation), 0) / weightTotal
+    : 0;
+  const nti = active.length > 0
+    ? active.reduce((sum, vector) => sum + vector.volatility + vector.velocity, 0) / (2 * active.length)
+    : 0;
+  return { wsi: clamp01(wsi), nti: clamp01(nti), activeCount: active.length };
+}
