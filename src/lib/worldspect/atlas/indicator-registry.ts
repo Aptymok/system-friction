@@ -1,4 +1,4 @@
-import type { WorldSpectDomain, WorldSpectLayer } from '../source-adapter-contract';
+import type { WorldSpectDomain, WorldSpectLayer, WorldSpectNormalization } from '../source-adapter-contract';
 
 export type AtlasIndicatorDefinition = {
   id: `V${string}`;
@@ -80,10 +80,26 @@ export function validateAtlasObservationAdmission(input: AtlasObservationAdmissi
   if (input.status !== 'OBSERVED') errors.push('ATLAS_NON_OBSERVED_STATUS_NOT_ADMITTED');
   if (!input.evidenceRef.trim()) errors.push('ATLAS_EVIDENCE_REFERENCE_MISSING');
 
+  const normalization: WorldSpectNormalization | null = errors.length === 0
+    ? {
+        nativeValue: input.nativeValue,
+        nativeUnit: input.nativeUnit,
+        normalizedValue: input.normalizedValue,
+        normalizedUnit: '0..1',
+        transformId: input.transformId,
+        transformVersion: input.transformVersion,
+        referenceBaseline: input.referenceBaseline,
+        polarity: input.polarity,
+        status: 'VERIFIED',
+      }
+    : null;
+
   return {
     admissible: errors.length === 0,
     errors,
     indicator: indicator ?? null,
+    primaryDomain: indicator?.primaryDomain ?? null,
+    normalization,
     epistemicStatus: 'CONTRACT_VALIDATION_ONLY' as const,
   };
 }
