@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ATLAS_INDICATORS, validateAtlasObservationAdmission } from './atlas/indicator-registry';
-import { aggregateDomain } from './vector-aggregator';
+import { aggregateDomain, aggregateWorldSpect } from './vector-aggregator';
 import { legacyWorldSpectNormalization, type SourceObservation } from './source-adapter-contract';
 
 function observation(overrides: Partial<SourceObservation> = {}): SourceObservation {
@@ -103,4 +103,23 @@ test('AFFECTIVE uses an explicitly classified affective proxy and exposes select
   })]);
   assert.equal(result.value, 0.8);
   assert.equal(result.selectedLayer, 'AFFECTIVE_PROXY');
+});
+
+
+test('domain weighted metrics divide by total effective source weight', () => {
+  const result = aggregateDomain('AFFECTIVE', [
+    observation({ sourceId: 'high_weight', layer: 'AFFECTIVE_PROXY', trust: 0.9, degradation: 0, velocity: 0.2, volatility: 0.2, persistence: 0.2 }),
+    observation({ sourceId: 'low_weight', layer: 'AFFECTIVE_PROXY', trust: 0.3, degradation: 0, velocity: 0.8, volatility: 0.8, persistence: 0.8 }),
+  ]);
+  assert.equal(result.velocity, 0.35);
+  assert.equal(result.volatility, 0.35);
+  assert.equal(result.persistence, 0.35);
+});
+
+test('NTI divides by the sum of its effective domain weights', () => {
+  const result = aggregateWorldSpect([
+    observation({ sourceId: 'high_weight', layer: 'AFFECTIVE_PROXY', trust: 0.8, degradation: 0, velocity: 0.2, volatility: 0.4 }),
+    observation({ sourceId: 'low_weight', layer: 'AFFECTIVE_PROXY', trust: 0.2, degradation: 0, velocity: 0.6, volatility: 0.8 }),
+  ]);
+  assert.equal(result.nti, 0.38);
 });
