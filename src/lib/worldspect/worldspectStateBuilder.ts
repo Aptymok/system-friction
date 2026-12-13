@@ -1,4 +1,6 @@
 import { getLatestWorldSpectSnapshot } from './snapshotStore'
+import { selectPersistedDomainReading } from './vector-aggregator'
+import { WORLDSPECT_DOMAINS } from './vector-contract'
 
 export type WorldSpectState = {
   observed_at: string | null
@@ -21,60 +23,27 @@ function rawString(value: unknown, fallback: string) {
   return typeof value === 'string' && value.trim() ? value.trim() : fallback
 }
 
-function finite(value: unknown, fallback = 0) {
-  const parsed = typeof value === 'number' ? value : Number(value)
-  return Number.isFinite(parsed) ? parsed : fallback
-}
-
 function sourceRecord(value: unknown): SourceLike | null {
   return value && typeof value === 'object' ? value as SourceLike : null
 }
 
-function sourceDomain(source: SourceLike) {
-  const explicit = rawString(source.mihm_var, '')
-  if (explicit) return explicit.toUpperCase()
-
-  const label = rawString(source.label, '')
-  if (label.includes('·')) return label.split('·')[0].trim().toUpperCase()
-
-  const key = rawString(source.key, '')
-  if (key.includes('_')) return key.split('_')[0].trim().toUpperCase()
-
-  return 'UNKNOWN'
-}
-
 function deriveExternalPressures(sources: unknown[]) {
-  const domains = new Map<string, { total: number; active: number; value: number; weight: number; trust: number; examples: string[] }>()
-
-  for (const source of sources.map(sourceRecord).filter((item): item is SourceLike => Boolean(item))) {
-    const domain = sourceDomain(source)
-    const current = domains.get(domain) ?? { total: 0, active: 0, value: 0, weight: 0, trust: 0, examples: [] }
-    current.total += 1
-    current.examples.push(rawString(source.key, rawString(source.label, domain)))
-
-    const status = rawString(source.status, '').toUpperCase()
-    const isUsable = source.simulated !== true && (status === 'ACTIVE' || status === '') && source.value !== null && typeof source.value !== 'undefined'
-    if (isUsable) {
-      const weight = Math.max(0.01, finite(source.weight, 1))
-      current.active += 1
-      current.value += Math.max(0, Math.min(1, finite(source.value, 0))) * weight
-      current.weight += weight
-      current.trust += Math.max(0, Math.min(1, finite(source.nti, 0)))
-    }
-
-    domains.set(domain, current)
-  }
-
-  return Array.from(domains.entries())
-    .map(([domain, data]) => {
-      const value = data.value / Math.max(0.01, data.weight)
-      const trust = data.trust / Math.max(1, data.active)
-      const level = value >= 0.72 ? 'high' : value >= 0.52 ? 'elevated' : value >= 0.34 ? 'moderate' : 'low'
-      return { domain, value, trust, level, active: data.active, total: data.total, examples: data.examples }
-    })
-    .filter((item) => item.active > 0)
-    .sort((a, b) => b.value - a.value)
-    .map((item) => `${item.domain}:${item.level}:value=${item.value.toFixed(3)}:active=${item.active}/${item.total}:trust=${item.trust.toFixed(2)}:sources=${item.examples.slice(0, 2).join(',')}`)
+  const records = sources.map(sourceRecord).filter((item): item is SourceLike => Boolean(item));
+  return WORLDSPECT_DOMAINS.flatMap((domain) => {
+    const reading = selectPersistedDomainReading(domain, records);
+    if (!reading) return [];
+    const total = records.filter((source) =>
+      String(source.domain ?? source.mihm_var ?? '').trim().toUpperCase().replace(/[\\s-]+/g, '_') === domain,
+    ).length;
+    const level = reading.value >= 0.72 ? 'high' : reading.value >= 0.52 ? 'elevated' : reading.value >= 0.34 ? 'moderate' : 'low';
+    const examples = records
+      .filter((source) => String(source.domain ?? source.mihm_var ?? '').trim().toUpperCase().replace(/[\\s-]+/g, '_') === domain)
+      .map((source) => rawString(source.key, rawString(source.label, domain)))
+      .slice(0, 2);
+    return [
+      `${domain}:${level}:value=${reading.value.toFixed(3)}:active=${reading.sourceCount}/${total}:trust=${reading.trust.toFixed(2)}:sources=${examples.join(',')}`,
+    ];
+  });
 }
 
 export async function buildWorldSpectState(): Promise<WorldSpectState> {
