@@ -1,6 +1,6 @@
 import { getLatestWorldSpectSnapshot } from './snapshotStore';
 import { createBootstrappedWorldSpectSnapshot } from './bootstrap';
-import { WORLDSPECT_DOMAINS, type WorldSpectVectorSnapshot } from './vector-contract';
+import { type WorldSpectVectorSnapshot } from './vector-contract';
 import { derivePersistedWorldSpectSnapshot } from './persisted-source-aggregator';
 
 function clamp01(value: number) {
