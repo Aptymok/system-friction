@@ -111,9 +111,9 @@ test('domain weighted metrics divide by total effective source weight', () => {
     observation({ sourceId: 'high_weight', layer: 'AFFECTIVE_PROXY', trust: 0.9, degradation: 0, velocity: 0.2, volatility: 0.2, persistence: 0.2 }),
     observation({ sourceId: 'low_weight', layer: 'AFFECTIVE_PROXY', trust: 0.3, degradation: 0, velocity: 0.8, volatility: 0.8, persistence: 0.8 }),
   ]);
-  assert.equal(result.velocity, 0.35);
-  assert.equal(result.volatility, 0.35);
-  assert.equal(result.persistence, 0.35);
+  assert.ok(Math.abs(result.velocity - 0.35) < 1e-9);
+  assert.ok(Math.abs(result.volatility - 0.35) < 1e-9);
+  assert.ok(Math.abs(result.persistence - 0.35) < 1e-9);
 });
 
 test('NTI divides by the sum of its effective domain weights', () => {
@@ -121,5 +121,5 @@ test('NTI divides by the sum of its effective domain weights', () => {
     observation({ sourceId: 'high_weight', layer: 'AFFECTIVE_PROXY', trust: 0.8, degradation: 0, velocity: 0.2, volatility: 0.4 }),
     observation({ sourceId: 'low_weight', layer: 'AFFECTIVE_PROXY', trust: 0.2, degradation: 0, velocity: 0.6, volatility: 0.8 }),
   ]);
-  assert.equal(result.nti, 0.38);
+  assert.ok(Math.abs(result.nti - 0.38) < 1e-9);
 });
