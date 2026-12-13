@@ -6,6 +6,8 @@ import { readWorldSpectVectorSnapshot } from '@/lib/worldspect/vector-store';
 import type { ObservatoryGoldState, ObservatoryGoldTrend } from './observatoryGoldState';
 import { buildObservatoryGoldDegradedState } from './observatoryGoldDegradedState';
 import { clamp01 } from '@/components/observatory/gold/visual/worldMapProjection';
+import { selectPersistedDomainReading } from '@/lib/worldspect/vector-aggregator';
+import type { WorldSpectDomain } from '@/lib/worldspect/vector-contract';
 
 type Row = Record<string, unknown>;
 
@@ -116,48 +118,10 @@ async function withSourceTimeout<T>(source: string, promise: Promise<T>, ms = 42
   }
 }
 
-function sourceDomain(source: Row) {
-  const explicit = str(source.mihm_var).toUpperCase().replace(/[\s-]+/g, '_');
-  if (DOMAIN_LABELS[explicit]) return explicit;
-
-  const key = str(source.key).toLowerCase();
-  if (key.startsWith('cultural_')) return 'CULTURAL';
-  if (key.startsWith('memetic_')) return 'MEMETIC';
-  if (key.startsWith('affective_')) return 'AFFECTIVE';
-  if (key.startsWith('tech_')) return 'TECH';
-  if (key.startsWith('geo_digital_')) return 'GEO_DIGITAL';
-  if (key.startsWith('economy_')) return 'ECONOMY';
-  if (key.startsWith('geopolitical_')) return 'GEOPOLITICAL';
-  if (key.startsWith('institutional_')) return 'INSTITUTIONAL';
-  if (key.startsWith('climate_')) return 'CLIMATE';
-  if (key.startsWith('bio_')) return 'BIO';
-
-  const text = `${key} ${str(source.label)}`.toLowerCase();
-  if (/meme|viral|attention|narrative/.test(text)) return 'MEMETIC';
-  if (/affect|sentiment|emotion|mood/.test(text)) return 'AFFECTIVE';
-  if (/music|culture|artist|media/.test(text)) return 'CULTURAL';
-  if (/geo.?digital|platform|network|traffic|search/.test(text)) return 'GEO_DIGITAL';
-  if (/tech|ai|model|compute|software|code/.test(text)) return 'TECH';
-  if (/market|econom|price|inflation|finance|gdp/.test(text)) return 'ECONOMY';
-  if (/war|geopolit|border|election/.test(text)) return 'GEOPOLITICAL';
-  if (/institution|governance|law|regulat/.test(text)) return 'INSTITUTIONAL';
-  if (/climate|weather|carbon|temperature|water/.test(text)) return 'CLIMATE';
-  if (/bio|health|medical|organism|species/.test(text)) return 'BIO';
-  return 'INSTITUTIONAL';
-}
-
-function usableSources(value: unknown) {
-  return rows(value).filter((source) => (
-    normalizeNullable(source.value) !== null
-    && source.simulated !== true
-    && !str(source.error)
-  ));
-}
-
 function snapshotDomainValue(snapshot: Row, domains: string[]) {
-  const values = usableSources(snapshot.sources)
-    .filter((source) => domains.includes(sourceDomain(source)))
-    .map((source) => normalizeNullable(source.value))
+  const sources = rows(snapshot.sources);
+  const values = domains
+    .map((domain) => selectPersistedDomainReading(domain as WorldSpectDomain, sources)?.value ?? null)
     .filter((value): value is number => value !== null);
   return values.length ? round(average(values), 4) : null;
 }
