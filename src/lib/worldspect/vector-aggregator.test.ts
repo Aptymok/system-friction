@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ATLAS_INDICATORS, validateAtlasObservationAdmission } from './atlas/indicator-registry';
-import { aggregateDomain, aggregateWorldSpect } from './vector-aggregator';
+import { aggregateDomain, aggregateWorldSpect, selectPersistedDomainReading } from './vector-aggregator';
 import { calculateWorldSpectSnapshot, type WorldSpectVectorCell as LegacyWorldSpectVectorCell } from '../sfi/worldspect';
 import { legacyWorldSpectNormalization, type SourceObservation } from './source-adapter-contract';
 import { aggregatePersistedWorldSpectSources, derivePersistedWorldSpectIndexes, derivePersistedWorldSpectSnapshot } from './persisted-source-aggregator';
@@ -180,4 +180,16 @@ test('legacy WorldSpect snapshot helper matches canonical WSI and NTI formulas',
   const result = calculateWorldSpectSnapshot(cells);
   assert.ok(Math.abs(result.wsi - 0.6476923076923077) < 1e-9);
   assert.ok(Math.abs(result.nti - 0.37272727272727274) < 1e-9);
+});
+
+
+test('persisted domain projections preserve canonical layer priority and AFFECTIVE abstention', () => {
+  const sources = [
+    { key: 'attention_proxy', mihm_var: 'AFFECTIVE', layer: 'ATTENTION', status: 'ACTIVE', value: 0.95, nti: 0.9 },
+    { key: 'affective_proxy', mihm_var: 'AFFECTIVE', layer: 'AFFECTIVE_PROXY', status: 'ACTIVE', value: 0.35, nti: 0.7 },
+  ];
+  const affective = selectPersistedDomainReading('AFFECTIVE', sources);
+  assert.deepEqual(affective, { value: 0.35, sourceCount: 1, trust: 0.7 });
+  const missing = selectPersistedDomainReading('AFFECTIVE', [sources[0]]);
+  assert.equal(missing, null);
 });
