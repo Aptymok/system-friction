@@ -17,7 +17,7 @@ function clamp01(value: number): number {
 
 function normalizeDomain(value: unknown): WorldSpectDomain | null {
   if (typeof value !== 'string') return null;
-  const normalized = value.trim().toUpperCase().replace(/[\\s-]+/g, '_');
+  const normalized = value.trim().toUpperCase().replace(/[\s-]+/g, '_');
   return (WORLDSPECT_DOMAINS as readonly string[]).includes(normalized)
     ? normalized as WorldSpectDomain
     : null;
