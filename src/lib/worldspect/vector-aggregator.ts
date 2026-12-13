@@ -58,7 +58,7 @@ function priorityLayers(domain: WorldSpectDomain): WorldSpectLayer[] {
   if (domain === 'CLIMATE') return ['PHYSICAL', 'ATTENTION']
   if (domain === 'BIO') return ['BIO_HEALTH', 'INSTITUTIONAL_R_AND_D', 'ATTENTION']
   if (domain === 'TECH') return ['DIGITAL_ACTIVITY', 'ATTENTION']
-  if (domain === 'AFFECTIVE') return ['AFFECTIVE_PROXY', 'ATTENTION', 'DIGITAL_ACTIVITY']
+  if (domain === 'AFFECTIVE') return ['AFFECTIVE_PROXY']
   if (domain === 'INSTITUTIONAL') return ['GOVERNANCE', 'ATTENTION']
   if (domain === 'MEMETIC') return ['ATTENTION', 'DIGITAL_ACTIVITY']
   if (domain === 'GEO_DIGITAL') return ['DIGITAL_ACTIVITY', 'ATTENTION']
@@ -112,6 +112,7 @@ export function aggregateDomain(domain: WorldSpectDomain, observations: SourceOb
       observedAt: new Date().toISOString(),
       status: 'BOOTSTRAPPED',
       sources: [],
+      selectedLayer: null,
       layers: {},
       interpretation: `${domain}: sin fuentes registradas.`,
     }
@@ -134,6 +135,7 @@ export function aggregateDomain(domain: WorldSpectDomain, observations: SourceOb
       observedAt: new Date().toISOString(),
       status: 'BOOTSTRAPPED',
       sources: [],
+      selectedLayer: null,
       layers,
       interpretation: layerInterpretation(domain, null),
     }
@@ -159,6 +161,7 @@ export function aggregateDomain(domain: WorldSpectDomain, observations: SourceOb
     observedAt: new Date().toISOString(),
     status: 'ACTIVE',
     sources: usable.map((obs) => obs.sourceId),
+    selectedLayer: selected.selectedLayer,
     layers,
     interpretation: layerInterpretation(domain, selected.selectedLayer),
   }
