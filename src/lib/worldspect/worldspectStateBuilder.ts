@@ -37,7 +37,7 @@ function deriveExternalPressures(sources: unknown[]) {
     ).length;
     const level = reading.value >= 0.72 ? 'high' : reading.value >= 0.52 ? 'elevated' : reading.value >= 0.34 ? 'moderate' : 'low';
     const examples = records
-      .filter((source) => String(source.domain ?? source.mihm_var ?? '').trim().toUpperCase().replace(/[\\s-]+/g, '_') === domain)
+      .filter((source) => String(source.domain ?? source.mihm_var ?? '').trim().toUpperCase().replace(/[\s-]+/g, '_') === domain)
       .map((source) => rawString(source.key, rawString(source.label, domain)))
       .slice(0, 2);
     return [
