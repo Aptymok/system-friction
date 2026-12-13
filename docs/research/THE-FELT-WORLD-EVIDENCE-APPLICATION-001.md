@@ -1,3 +1,5 @@
+> **Follow-up status (2026-12-13):** DynAMoS v2.0.1 public access and license metadata were subsequently verified; the dataset was selected as the first audiovisual-response candidate. The browser could not expose local file bytes, so the raw data are still not imported and no participant-level reanalysis has been executed. See [THE FELT WORLD — DynAMoS v2.0.1 Admission and Hollywood Music-Video Collaboration Pathway 001](THE-FELT-WORLD-DYNAMOS-V2-ADMISSION-AND-HOLLYWOOD-MUSIC-VIDEO-PITCH-001.md) for the follow-up evidence and institutional pathway.
+
 # THE FELT WORLD — Evidence Application and Instrument Compatibility Audit 001
 
 **Date:** 2026-12-13  
