@@ -1,9 +1,9 @@
-﻿import type {
+﻿import { legacyWorldSpectNormalization } from '../source-adapter-contract';
+import type {
   SourceAccessKind,
   SourceAdapterStatus,
   SourceMeaning,
   SourceObservation,
-  legacyWorldSpectNormalization,
   WorldSpectAdapter,
   WorldSpectDomain,
   WorldSpectLayer,
