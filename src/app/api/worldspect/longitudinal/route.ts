@@ -1,22 +1,13 @@
 import { NextResponse } from 'next/server';
 import { createServiceSupabaseClient } from '@/runtime/supabase/server';
-import { WORLDSPECT_DOMAINS, type WorldSpectDomain } from '@/lib/worldspect/vector-contract';
+import { WORLDSPECT_DOMAINS, type WorldSpectVector } from '@/lib/worldspect/vector-contract';
+import { aggregatePersistedWorldSpectSources, derivePersistedWorldSpectIndexes, type PersistedWorldSpectSource } from '@/lib/worldspect/persisted-source-aggregator';
 
 export const dynamic = 'force-dynamic';
 
 type Row = Record<string, unknown>;
 
-type SourceLike = {
-  key: string;
-  label?: string;
-  value: number | null;
-  nti?: number | null;
-  weight?: number | null;
-  simulated?: boolean;
-  error?: string | null;
-  mihm_var?: string | null;
-  raw?: unknown;
-};
+type SourceLike = PersistedWorldSpectSource;
 
 function record(value: unknown): Row {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Row : {};
@@ -36,86 +27,13 @@ function clamp01(value: number) {
   return Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0));
 }
 
-function isDomain(value: unknown): value is WorldSpectDomain {
-  return typeof value === 'string' && (WORLDSPECT_DOMAINS as readonly string[]).includes(value);
-}
-
-function domainForSource(source: SourceLike): WorldSpectDomain {
-  const declared = String(source.mihm_var ?? '').toUpperCase();
-  if (isDomain(declared)) return declared;
-  const text = `${source.key} ${source.label ?? ''}`.toLowerCase();
-  if (/tech|github|hn|ai|model|compute|software|code/.test(text)) return 'TECH';
-  if (/music|culture|cultural|score|song|artist|media|film|cinema|writing|art/.test(text)) return 'CULTURAL';
-  if (/market|econom|price|inflation|finance|gdp|worldbank/.test(text)) return 'ECONOMY';
-  if (/geo.?digital|platform|network|search|social|traffic/.test(text)) return 'GEO_DIGITAL';
-  if (/war|policy|geopolit|state|border|election|government/.test(text)) return 'GEOPOLITICAL';
-  if (/bio|health|medical|organism|species|clinical/.test(text)) return 'BIO';
-  if (/climate|weather|carbon|temperature|water|meteo/.test(text)) return 'CLIMATE';
-  if (/meme|trend|attention|viral|narrative/.test(text)) return 'MEMETIC';
-  if (/affect|sentiment|emotion|mood|feeling|anger|fear|hope/.test(text)) return 'AFFECTIVE';
-  if (/institution|governance|law|regulat/.test(text)) return 'INSTITUTIONAL';
-  return 'INSTITUTIONAL';
-}
-
-function toSources(value: unknown): SourceLike[] {
-  return rows(value).map((source) => ({
-    key: String(source.key ?? source.id ?? 'unknown_source'),
-    label: typeof source.label === 'string' ? source.label : undefined,
-    value: numeric(source.value),
-    nti: numeric(source.nti),
-    weight: numeric(source.weight),
-    simulated: source.simulated === true,
-    error: typeof source.error === 'string' ? source.error : null,
-    mihm_var: typeof source.mihm_var === 'string' ? source.mihm_var : null,
-    raw: source.raw,
-  }));
-}
-
-function aggregateDomain(domain: WorldSpectDomain, sources: SourceLike[], observedAt: string) {
-  const usable = sources.filter((source) => domainForSource(source) === domain && source.value !== null && source.simulated !== true && !source.error);
-  const sourceCount = usable.length;
-  if (!sourceCount) {
-    return {
-      domain,
-      value: 0,
-      trust: 0,
-      persistence: 0,
-      degradation: 1,
-      volatility: 0,
-      velocity: 0,
-      source_count: 0,
-      status: 'MISSING',
-      observed_at: observedAt,
-      sources: [],
-    };
-  }
-  const values = usable.map((source) => clamp01(numeric(source.value) ?? 0));
-  const trustValues = usable.map((source) => clamp01(numeric(source.nti) ?? numeric(source.weight) ?? numeric(source.value) ?? 0));
-  const value = values.reduce((sum, item) => sum + item, 0) / sourceCount;
-  const trust = trustValues.reduce((sum, item) => sum + item, 0) / sourceCount;
-  const volatility = values.reduce((sum, item) => sum + Math.abs(item - value), 0) / sourceCount;
-  return {
-    domain,
-    value: Number(value.toFixed(4)),
-    trust: Number(trust.toFixed(4)),
-    persistence: Number((trust * (1 - volatility)).toFixed(4)),
-    degradation: Number((1 - trust).toFixed(4)),
-    volatility: Number(volatility.toFixed(4)),
-    velocity: Number(volatility.toFixed(4)),
-    source_count: sourceCount,
-    status: 'ACTIVE',
-    observed_at: observedAt,
-    sources: usable.map((source) => source.key),
-  };
-}
-
 function classifyRegime(wsi: number, nti: number) {
   if (wsi >= 0.65 || nti >= 0.7) return 'CRITICAL';
   if (wsi >= 0.38 || nti >= 0.42) return 'TENSION';
   return 'LOW';
 }
 
-function opportunityFor(vector: ReturnType<typeof aggregateDomain>) {
+function opportunityFor(vector: WorldSpectVector) {
   const trust = clamp01(Number(vector.trust));
   const persistence = clamp01(Number(vector.persistence));
   const degradation = clamp01(Number(vector.degradation));
@@ -141,14 +59,11 @@ export async function GET(request: Request) {
   const timeline = rows(data).map((row) => {
     const observedAt = String(row.observed_at ?? row.created_at ?? new Date().toISOString());
     const sources = toSources(row.sources);
-    const vectors = WORLDSPECT_DOMAINS.map((domain) => aggregateDomain(domain, sources, observedAt));
+    const vectors = aggregatePersistedWorldSpectSources(sources, observedAt);
+    const indexes = derivePersistedWorldSpectIndexes(vectors);
     const active = vectors.filter((vector) => vector.source_count > 0);
-    const wsiWeightTotal = active.reduce((sum, vector) => sum + vector.trust * (1 - vector.degradation), 0);
-    const derivedWsi = wsiWeightTotal > 0
-      ? active.reduce((sum, vector) => sum + vector.value * vector.trust * (1 - vector.degradation), 0) / wsiWeightTotal
-      : 0;
-    const wsi = clamp01(numeric(row.wsi) ?? derivedWsi);
-    const nti = clamp01(numeric(row.nti) ?? active.reduce((sum, vector) => sum + vector.volatility + vector.velocity, 0) / Math.max(1, active.length * 2));
+    const wsi = clamp01(numeric(row.wsi) ?? indexes.wsi);
+    const nti = clamp01(numeric(row.nti) ?? indexes.nti);
     const dominant = [...active].sort((a, b) => b.persistence - a.persistence)[0] ?? null;
     const opportunities = active
       .map((vector) => ({
