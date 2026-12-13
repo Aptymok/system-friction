@@ -1,52 +1,22 @@
 import 'server-only';
 import { getWorldVectorToday } from '@/lib/world-vector/readModel';
 import { getWorldSpectPublicHistory, type WorldSpectPublicHistoryRow } from '@/lib/worldspect/snapshotStore';
+import { selectPersistedDomainReading } from '@/lib/worldspect/vector-aggregator';
+import type { WorldSpectDomain } from '@/lib/worldspect/vector-contract';
 import type { StudioCulturalDomain, StudioCulturalLens, StudioCulturalTrend } from './hypothesisEngine';
 
 const RELEVANT_DOMAINS = ['CULTURAL', 'MEMETIC', 'AFFECTIVE'];
-
-const DOMAIN_LAYER_PRIORITY: Record<string, string[]> = {
-  CULTURAL: ['ATTENTION'],
-  MEMETIC: ['ATTENTION', 'DIGITAL_ACTIVITY'],
-  AFFECTIVE: ['AFFECTIVE_PROXY', 'ATTENTION', 'DIGITAL_ACTIVITY'],
-};
 
 function asRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
 }
 
-function finiteNumber(value: unknown): number | null {
-  const parsed = typeof value === 'number' ? value : Number(value);
-  return Number.isFinite(parsed) ? parsed : null;
-}
-
 function domainValueFromSnapshot(snapshot: WorldSpectPublicHistoryRow, domain: string): number | null {
-  try {
-    const domainSources = snapshot.sources
-      .map(asRecord)
-      .filter((source) => {
-        const sourceDomain = String(source.domain ?? source.mihm_var ?? '').toUpperCase();
-        const status = String(source.status ?? '').toUpperCase();
-        const trust = finiteNumber(source.trust ?? source.nti);
-        const degradation = finiteNumber(source.degradation);
-        return sourceDomain === domain
-          && status === 'ACTIVE'
-          && finiteNumber(source.value) !== null
-          && (trust ?? 0) > 0
-          && (degradation === null || degradation < 1);
-      });
-
-    for (const layer of DOMAIN_LAYER_PRIORITY[domain] ?? []) {
-      const values = domainSources
-        .filter((source) => String(source.layer ?? '').toUpperCase() === layer)
-        .map((source) => finiteNumber(source.value))
-        .filter((value): value is number => value !== null);
-      if (values.length > 0) return values.reduce((sum, value) => sum + value, 0) / values.length;
-    }
-    return null;
-  } catch {
-    return null;
-  }
+  const reading = selectPersistedDomainReading(
+    domain as WorldSpectDomain,
+    snapshot.sources.map(asRecord),
+  );
+  return reading?.value ?? null;
 }
 
 /** Regresión lineal simple sobre puntos reales (t, value). No inventa datos: si hay menos de 3 puntos válidos, no hay tendencia (sampleCount refleja esto y el motor de hipótesis lo respeta). */
