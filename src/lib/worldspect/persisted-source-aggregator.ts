@@ -104,13 +104,27 @@ export function aggregatePersistedWorldSpectSources(
 
 export function derivePersistedWorldSpectIndexes(vectors: WorldSpectVector[]) {
   const active = vectors.filter((vector) => vector.source_count > 0);
-  const weights = active.map((vector) => vector.trust * (1 - vector.degradation));
-  const weightTotal = weights.reduce((sum, weight) => sum + weight, 0);
-  const wsi = weightTotal > 0
-    ? active.reduce((sum, vector) => sum + vector.value * vector.trust * (1 - vector.degradation), 0) / weightTotal
+  const domainWeights = active.map((vector) => vector.trust * (1 - vector.degradation));
+  const domainWeightTotal = domainWeights.reduce((sum, weight) => sum + weight, 0);
+  const weightedAverage = domainWeightTotal > 0
+    ? active.reduce((sum, vector) => sum + vector.value * vector.trust * (1 - vector.degradation), 0) / domainWeightTotal
     : 0;
-  const nti = active.length > 0
-    ? active.reduce((sum, vector) => sum + vector.volatility + vector.velocity, 0) / (2 * active.length)
+  const maxSector = active.length > 0 ? Math.max(...active.map((vector) => vector.value)) : 0;
+  const persistenceAverage = active.length > 0
+    ? active.reduce((sum, vector) => sum + vector.persistence, 0) / active.length
     : 0;
+  const volatilityAverage = active.length > 0
+    ? active.reduce((sum, vector) => sum + vector.volatility, 0) / active.length
+    : 0;
+  const wsi = 0.35 * maxSector + 0.35 * weightedAverage
+    + 0.15 * persistenceAverage + 0.15 * volatilityAverage;
+
+  const ntiWeights = active.map((vector) => Math.max(0.2, vector.trust));
+  const ntiWeightTotal = ntiWeights.reduce((sum, weight) => sum + weight, 0);
+  const nti = ntiWeightTotal > 0
+    ? active.reduce((sum, vector) =>
+      sum + ((vector.velocity + vector.volatility) / 2) * Math.max(0.2, vector.trust), 0) / ntiWeightTotal
+    : 0;
+
   return { wsi: clamp01(wsi), nti: clamp01(nti), activeCount: active.length };
 }
