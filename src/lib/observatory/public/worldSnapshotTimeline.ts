@@ -1,5 +1,6 @@
 import 'server-only';
 import { getWorldSpectPublicHistoryRead } from '@/lib/worldspect/snapshotStore';
+import { selectPersistedDomainReading } from '@/lib/worldspect/vector-aggregator';
 
 type Row = Record<string, unknown>;
 type DomainDefinition = { id: string; label: string; domains: string[] };
@@ -64,18 +65,14 @@ function average(values: number[]) {
 }
 
 function vectorAt(snapshotSources: Row[], definition: DomainDefinition) {
-  const matching = snapshotSources.filter((source) => {
-    const domain = sourceDomain(source);
-    return domain !== null && definition.domains.includes(domain) && source.simulated !== true && !text(source.error);
-  });
-  const values = matching.map((source) => normalize(source.value)).filter((value): value is number => value !== null);
-  const trusts = matching.map((source) => normalize(source.trust ?? source.confidence)).filter((value): value is number => value !== null);
+  const domain = definition.domains[0];
+  const reading = selectPersistedDomainReading(domain as import('@/lib/worldspect/vector-contract').WorldSpectDomain, snapshotSources);
   return {
     id: definition.id,
     label: definition.label,
-    value: average(values),
-    sourceCount: values.length,
-    trust: average(trusts),
+    value: reading?.value ?? null,
+    sourceCount: reading?.sourceCount ?? 0,
+    trust: reading?.trust ?? null,
   };
 }
 
