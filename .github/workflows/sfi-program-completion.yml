@@ -38,7 +38,8 @@ jobs:
         run: npm ci
 
       - name: Download exact-head SFI-08 certification RETURN
-        if: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' }}
+        # SFI-08 uploads its immutable RETURN even when proofs fail; preserve that failure evidence.
+        if: ${{ github.event_name == 'workflow_run' }}
         uses: actions/download-artifact@v5
         with:
           name: sfi08-completion-certification-${{ github.event.workflow_run.id }}
