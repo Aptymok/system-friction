@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ATLAS_INDICATORS, validateAtlasObservationAdmission } from './atlas/indicator-registry';
 import { aggregateDomain } from './vector-aggregator';
-import type { SourceObservation } from './source-adapter-contract';
+import { legacyWorldSpectNormalization, type SourceObservation } from './source-adapter-contract';
 
 function observation(overrides: Partial<SourceObservation> = {}): SourceObservation {
   return {
@@ -15,6 +15,7 @@ function observation(overrides: Partial<SourceObservation> = {}): SourceObservat
       high_means: 'More attention',
       low_means: 'Less attention',
     },
+    normalization: legacyWorldSpectNormalization(0.8),
     observedAt: '2026-12-13T00:00:00.000Z',
     accessKind: 'public-api',
     status: 'ACTIVE',
