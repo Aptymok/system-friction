@@ -167,7 +167,7 @@ function buildOwnerBody(owner, items) {
     'This issue is a durable autonomous completion trajectory generated from canonical program reconstruction. It is not authority expansion and does not imply the listed requirements are unsatisfied solely because code is absent. Each item must be verified through the evidence progression before closure.',
     '',
     'Evidence progression:',
-    '\`DECLARED -> IMPLEMENTED -> WIRED -> EXECUTED -> PERSISTED -> RECONSTRUCTABLE -> RETURN_PASS\`',
+    'DECLARED -> IMPLEMENTED -> WIRED -> EXECUTED -> PERSISTED -> RECONSTRUCTABLE -> RETURN_PASS',
     '',
     '## Current bounded queue',
     ...included.map((item) => [
