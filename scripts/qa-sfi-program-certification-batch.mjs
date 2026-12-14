@@ -111,7 +111,9 @@ const TARGETED_CANONICAL_PROOFS = {
 };
 
 const certificationSource = fs.readFileSync('scripts/sfi-program-certification-batch.mjs', 'utf8');
-const genericProofTerms = certificationSource.match(/const GENERIC_PROOF_TERMS = new Set\\(\\[([\\s\\S]*?)\\]\\);/)?.[1] || '';
+const genericStart = certificationSource.indexOf('const GENERIC_PROOF_TERMS = new Set([');
+const genericEnd = certificationSource.indexOf(']);', genericStart);
+const genericProofTerms = genericStart >= 0 && genericEnd > genericStart ? certificationSource.slice(genericStart, genericEnd) : '';
 assert.ok(genericProofTerms.split(',').some(term => term.trim().replaceAll("'", '') === 'and'), 'conjunctions must not count as semantic proof identifiers');
 
 const root = process.cwd();
