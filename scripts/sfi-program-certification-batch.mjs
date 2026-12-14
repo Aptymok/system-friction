@@ -32,6 +32,9 @@ export const GLOBAL_REGRESSION_SCOPE = Object.freeze([
 // another requirement here requires code review, and the proof must still be present
 // in the SFI Verify execution catalog and pass at the exact certification head.
 export const TARGETED_CANONICAL_PROOFS = Object.freeze({
+  'CTRL405-001': ['scripts/qa-sfi-root-hard-defect-directives.mjs'],
+  'CTRL405-002': ['scripts/qa-sfi-root-hard-defect-directives.mjs'],
+  'CTRL405-003': ['scripts/qa-sfi-root-hard-defect-directives.mjs','src/lib/sfi/cognitive-runtime/adaptiveTaskGraphRuntime.test.ts'],
   'MASTER-03': ['src/lib/sfi/cognitive-runtime/capabilityBroker.test.ts'],
   // Target existing source-invariant tests; no external observation or authority invented.
   'MASTER-04': ['src/lib/sfi/cognitive-runtime/capabilityBroker.test.ts'],
@@ -252,7 +255,7 @@ export function scopedRegressionPaths(requirementId, proofPaths) {
 }
 
 const GENERIC_PROOF_TERMS = new Set([
-  'about','after','again','against','allow','allows','already','always','another','appropriate','architecture','before','being','cannot','canonical','complete','completion','current','demonstrate','evidence','existing','explicit','external','green','implementation','institutional','internal','model','operation','operational','proof','public','required','requires','return','runtime','should','state','system','through','under','where','while','without','would','owner','source','support','supports','verify','verified','verification',
+  'about','after','again','against','allow','and','allows','already','always','another','appropriate','architecture','before','being','cannot','canonical','complete','completion','current','demonstrate','evidence','existing','explicit','external','green','implementation','institutional','internal','model','operation','operational','proof','public','required','requires','return','runtime','should','state','system','through','under','where','while','without','would','owner','source','support','supports','verify','verified','verification',
   'como','cuando','desde','debe','deben','donde','entre','estado','evidencia','para','puede','sistema','sobre','todos',
 ]);
 

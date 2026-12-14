@@ -140,6 +140,7 @@ test('ADMIT creates a bounded child with parent/request lineage and execution st
   assert.equal(executions.value, 1);
   assert.deepEqual(order, ['event:SFI_CAPABILITY_REQUESTED', 'event:SFI_CAPABILITY_ADMITTED', 'execute:risk_agent']);
   assert.ok(child);
+  assert.equal(child.trajectoryId, req.trajectoryId);
   assert.equal(child.state, 'COMPLETED');
   assert.equal(child.parentNodeId, root.nodeId);
   assert.deepEqual(child.ancestorNodeIds, [root.nodeId]);
@@ -173,6 +174,8 @@ test('EVIDENCE_REQUIRED waits, valid new evidence reevaluates, and reentry prese
   const waiting = first.graph.nodes.find((node) => node.requestId === req.requestId);
   assert.equal(executions.value, 0);
   assert.equal(waiting?.state, 'WAITING_EVIDENCE');
+  assert.equal(waiting?.trajectoryId, req.trajectoryId);
+  assert.equal(waiting?.parentNodeId, root.nodeId);
   assert.equal(waiting?.brokerDisposition, 'EVIDENCE_REQUIRED');
   const unchanged = await resumeWaitingAdaptiveCapabilities({ context: first.context, requestCapability: runtimeExecutor({ executions }) });
   assert.equal(unchanged.graph.nodes.find((node) => node.nodeId === waiting?.nodeId)?.state, 'WAITING_EVIDENCE');
@@ -186,6 +189,7 @@ test('EVIDENCE_REQUIRED waits, valid new evidence reevaluates, and reentry prese
   assert.equal(executions.value, 1);
   assert.equal(old?.state, 'SUPERSEDED');
   assert.equal(replacement?.state, 'COMPLETED');
+  assert.equal(replacement?.trajectoryId, req.trajectoryId);
   assert.equal(old?.supersededByNodeId, replacement?.nodeId);
   assert.equal(replacement?.parentNodeId, root.nodeId);
 });
@@ -200,6 +204,8 @@ test('HUMAN_AUTHORITY_REQUIRED waits fail-closed and spoofed synthetic receipts 
   });
   const waiting = first.graph.nodes.find((node) => node.requestId === req.requestId);
   assert.equal(waiting?.state, 'WAITING_AUTHORITY');
+  assert.equal(waiting?.trajectoryId, req.trajectoryId);
+  assert.equal(waiting?.parentNodeId, root.nodeId);
   assert.equal(executions.value, 0);
   const spoof = { requestId: req.requestId, receiptId: 'synthetic-receipt', authorizedBy: 'founder', authorizedAt: '2026-09-06T15:12:00.000Z' };
   const brokerSpoof = evaluateCapabilityRequest({

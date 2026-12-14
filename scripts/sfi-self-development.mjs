@@ -250,7 +250,7 @@ const report = {
 };
 fs.writeFileSync(path.join(outDir, 'report.json'), JSON.stringify(report, null, 2));
 
-const md = `# SFI · Institutional Self-Development Report\n\n**Contract:** SFI-SELF-DEVELOPMENT-1.0  \n**Generated:** ${now}  \n**State:** ${report.health}  \n**Epistemic class:** OBSERVED_REPOSITORY_STATE\n\n## OBSERVATION\n${findings.length ? findings.map(f => `- **${f.severity.toUpperCase()} · ${f.kind} · ${f.id}** — ${f.evidence}`).join('\n') : '- No deterministic defect was observed by this run.'}\n\n## PROGRAM COMPLETION (READ-ONLY)
+const md = `# SFI · Institutional Self-Development Report\n\n**Contract:** SFI-SELF-DEVELOPMENT-1.0  \n**Generated:** ${now}  \n**State:** ${report.health}  \n**Epistemic class:** OBSERVED_REPOSITORY_STATE\n\n## OBSERVATION\n${findings.length ? findings.map(f => `- **${f.severity.toUpperCase()} · ${f.kind} · ${f.id}** — ${f.evidence}\n  - Required action: ${f.requiredAction}`).join('\n') : '- No deterministic defect was observed by this run.'}\n\n## PROGRAM COMPLETION (READ-ONLY)
 - Canonical matrix observed: ${institutionalProgram.observed}
 - Program requirements: ${institutionalProgram.requirementCount}
 - Reconciliation: ${institutionalProgram.reconciliationState}

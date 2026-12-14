@@ -159,6 +159,12 @@ jobs:
       - name: Verify governed adaptive capability and authority gates
         run: node --import tsx --test src/lib/sfi/cognitive-runtime/capabilityBroker.test.ts
 
+      - name: Verify accepted ROOT hard-defect directives
+        run: node scripts/qa-sfi-root-hard-defect-directives.mjs
+
+      - name: Verify adaptive capability generation trajectory lineage
+        run: node --import tsx --test src/lib/sfi/cognitive-runtime/adaptiveTaskGraphRuntime.test.ts
+
       - name: Verify SFI-08 completion handoff
         run: node scripts/qa-sfi-program-completion-receipts.mjs
       - name: Verify P01-P25 and 205 requirement transparency without authority promotion

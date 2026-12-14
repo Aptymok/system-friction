@@ -18,6 +18,9 @@ const GLOBAL_REGRESSION_SCOPE = [
   'docs/ROOT_WORLD_CASE_AND_DISCOVERY_ENGINE.md',
 ];
 const TARGETED_CANONICAL_PROOFS = {
+  'CTRL405-001': ['scripts/qa-sfi-root-hard-defect-directives.mjs'],
+  'CTRL405-002': ['scripts/qa-sfi-root-hard-defect-directives.mjs'],
+  'CTRL405-003': ['scripts/qa-sfi-root-hard-defect-directives.mjs','src/lib/sfi/cognitive-runtime/adaptiveTaskGraphRuntime.test.ts'],
   'MASTER-03': ['src/lib/sfi/cognitive-runtime/capabilityBroker.test.ts'],
   // Target existing source-invariant tests; no external observation or authority invented.
   'MASTER-04': ['src/lib/sfi/cognitive-runtime/capabilityBroker.test.ts'],
@@ -106,6 +109,10 @@ const TARGETED_CANONICAL_PROOFS = {
   // Discovery/read-plane coalescing proven by owner tests and canonical discovery integrity QA.
   'WS-03-007': ['scripts/qa-sfi-discovery-integrity.ts','scripts/qa-sfi-readplane-efficiency.ts'],
 };
+
+const certificationSource = fs.readFileSync('scripts/sfi-program-certification-batch.mjs', 'utf8');
+const genericProofTerms = certificationSource.match(/const GENERIC_PROOF_TERMS = new Set\\(\\[([\\s\\S]*?)\\]\\);/)?.[1] || '';
+assert.ok(genericProofTerms.split(',').some(term => term.trim().replaceAll("'", '') === 'and'), 'conjunctions must not count as semantic proof identifiers');
 
 const root = process.cwd();
 const reportPath = path.join(root, 'artifacts', 'program-completion', 'completion.json');

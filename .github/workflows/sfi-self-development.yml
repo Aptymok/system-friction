@@ -337,8 +337,8 @@ jobs:
             --data-binary "@$payload_file" \
             "$SFI_SELF_DEVELOPMENT_ENDPOINT"
 
-      - name: Persist unresolved defect as institutional work, not silent failure
-        if: ${{ steps.state.outputs.needs_repair == 'true' }}
+      - name: Persist latest self-development return and unresolved findings
+        if: ${{ steps.state.outputs.needs_repair == 'true' || steps.state.outputs.health != 'PASS' }}
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
