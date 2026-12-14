@@ -10,10 +10,8 @@ const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || '';
 if (!token) throw new Error('SFI_PROGRAM_DISPATCH_GITHUB_TOKEN_REQUIRED');
 
 const MAX_ISSUE_BODY_BYTES = 50_000;
-const MAX_ITEMS_PER_ISSUE = 30;
+const MAX_ITEMS_PER_ISSUE = 20;
 
-// Invalid historical or exact-head completion receipts are actionable defects,
-// not a reason to strand the entire completion queue before owner dispatch.
 const invalidReceiptIds = new Set((report.completionReceiptState?.invalidReceipts || []).map((r) => r.requirementId));
 const dispatchable = (report.requirements || []).filter((r) =>
   (['MISSING', 'PARTIAL', 'IN_PROGRESS'].includes(r.status) || invalidReceiptIds.has(r.id))
@@ -30,7 +28,7 @@ for (const item of dispatchable) {
 }
 const ownerEntries = [...byOwner.entries()].sort(([a], [b]) => a.localeCompare(b));
 
-const TRANSIENT_GITHUB_ERROR = /(HTTP\\s+(?:502|503|504)|Bad Gateway|Service Unavailable|Gateway Timeout|temporar(?:y|ily) unavailable|connection reset|ECONNRESET|ETIMEDOUT)/i;
+const TRANSIENT_GITHUB_ERROR = /(HTTP\s+(?:502|503|504)|Bad Gateway|Service Unavailable|Gateway Timeout|temporar(?:y|ily) unavailable|connection reset|ECONNRESET|ETIMEDOUT)/i;
 
 function sleep(milliseconds) {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds);
@@ -40,7 +38,7 @@ function errorText(error) {
   return [error?.message, error?.stdout, error?.stderr]
     .filter(Boolean)
     .map(String)
-    .join('\\n');
+    .join('\n');
 }
 
 function isTransientGithubError(error) {
@@ -130,7 +128,7 @@ function createIssueWithRecovery(title, body, marker) {
 }
 
 function boundedText(value, max = 240) {
-  const text = String(value ?? '').replace(/\\s+/g, ' ').trim();
+  const text = String(value ?? '').replace(/\s+/g, ' ').trim();
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
@@ -169,7 +167,7 @@ function buildOwnerBody(owner, items) {
     'This issue is a durable autonomous completion trajectory generated from canonical program reconstruction. It is not authority expansion and does not imply the listed requirements are unsatisfied solely because code is absent. Each item must be verified through the evidence progression before closure.',
     '',
     'Evidence progression:',
-    '`DECLARED -> IMPLEMENTED -> WIRED -> EXECUTED -> PERSISTED -> RECONSTRUCTABLE -> RETURN_PASS`',
+    '\`DECLARED -> IMPLEMENTED -> WIRED -> EXECUTED -> PERSISTED -> RECONSTRUCTABLE -> RETURN_PASS\`',
     '',
     '## Current bounded queue',
     ...included.map((item) => [
@@ -179,16 +177,16 @@ function buildOwnerBody(owner, items) {
       `  - completion receipt: ${receiptSummary(item.completionReceipt)}`,
       `  - next: ${boundedText(item.nextAction, 220)}`,
       `  - RETURN: ${boundedText(item.returnCondition, 220)}`,
-    ].join('\\n')),
+    ].join('\n')),
     '',
     `Deferred IDs (remain in canonical matrix for the next bounded slice): ${deferred.map((item) => item.id).join(', ') || 'none'}`,
     '',
     '## Closure rule',
     'Do not close from documentation, isolated tests, route existence, or CI green alone. Close only when every queued item is either independently SATISFIED, moved to a more specific active issue/PR, explicitly EXTERNAL_ACTION, or superseded by an authorized decision with lineage.',
     '',
-    '<!-- ' + `SFI-PROGRAM-COMPLETION-OWNER:${owner}` + ' -->',
+    `<!-- SFI-PROGRAM-COMPLETION-OWNER:${owner} -->`,
   ];
-  const body = lines.join('\\n');
+  const body = lines.join('\n');
   const bodyBytes = Buffer.byteLength(body, 'utf8');
   if (bodyBytes > MAX_ISSUE_BODY_BYTES) {
     throw new Error(`SFI_PROGRAM_DISPATCH_BODY_LIMIT_EXCEEDED:${owner}:${bodyBytes}`);
