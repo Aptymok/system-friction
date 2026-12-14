@@ -126,6 +126,9 @@ for (const token of [
   'verificationWorkflow: SFI08_WORKFLOW_NAME',
 ]) assert.ok(reconcileSource.includes(token), `SFI-08 handoff invariant missing: ${token}`);
 assert.equal(reconcileSource.includes('fs.writeFileSync(ledgerPath'), false, 'SFI-08 handoff must not rewrite canonical receipt ledger');
+assert.ok(reconcileSource.includes('effectiveLedger: ledger'), 'a rejected SFI-08 return must fall back to canonical ledger for independent receipt audit');
+assert.ok(reconcileSource.includes('accepted: false'), 'a non-pass SFI-08 return must be recorded as a rejected overlay');
+assert.ok(reconcileSource.includes('if (invalidReceipts.length || certificationOverlay?.accepted === false) process.exitCode = 2'), 'canonical invalid receipts and rejected SFI-08 overlays must both fail the controller after being reported');
 
 console.log(JSON.stringify({ ok: true, contract: 'SFI-PROGRAM-COMPLETION-RECEIPTS-1.3', exactHeadValid: true,
   unrelatedDescendantChangePreservesScopedReceipt: true, scopedRegressionFailsClosed: true, regressionScopeRequired: true,

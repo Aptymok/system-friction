@@ -37,8 +37,12 @@ function loadSfi08CertificationOverlay() {
   if (certification.contract !== SFI08_CERTIFICATION_CONTRACT) throw new Error('SFI08_CERTIFICATION_CONTRACT_INVALID');
   if (certification.verifier !== 'SFI-08') throw new Error('SFI08_CERTIFICATION_VERIFIER_INVALID');
   if (certification.authority !== 'ASSURANCE_ONLY') throw new Error('SFI08_CERTIFICATION_AUTHORITY_EXPANDED');
-  if (certification.returnState !== 'RETURN_PASS') throw new Error('SFI08_CERTIFICATION_RETURN_NOT_PASS');
-  if (certification.failedProofCount !== 0) throw new Error('SFI08_CERTIFICATION_FAILED_PROOFS_PRESENT');
+  if (!['RETURN_PASS', 'RETURN_FAIL'].includes(certification.returnState)) {
+    throw new Error('SFI08_CERTIFICATION_RETURN_STATE_INVALID');
+  }
+  if (!Number.isInteger(certification.failedProofCount) || certification.failedProofCount < 0) {
+    throw new Error('SFI08_CERTIFICATION_FAILED_PROOF_COUNT_INVALID');
+  }
   if (certification.canonicalStatusMutation !== false) throw new Error('SFI08_CERTIFICATION_CANONICAL_MUTATION_FORBIDDEN');
   if (certification.autoReceiptWrite !== false) throw new Error('SFI08_CERTIFICATION_AUTO_RECEIPT_WRITE_FORBIDDEN');
   if (certification.head !== report.head || certification.expectedHead !== report.head) {
@@ -50,6 +54,30 @@ function loadSfi08CertificationOverlay() {
   if (!Array.isArray(certification.requirements)) throw new Error('SFI08_CERTIFICATION_REQUIREMENTS_REQUIRED');
   if (certification.selectedCount !== certification.requirements.length) {
     throw new Error('SFI08_CERTIFICATION_SELECTED_COUNT_MISMATCH');
+  }
+
+  // A failed SFI-08 return rejects its overlay, but must not suppress the
+  // independent audit of the canonical receipt ledger below.
+  if (certification.returnState !== 'RETURN_PASS' || certification.failedProofCount !== 0) {
+    const rejectionReason = certification.returnState !== 'RETURN_PASS'
+      ? 'SFI08_CERTIFICATION_RETURN_NOT_PASS'
+      : 'SFI08_CERTIFICATION_FAILED_PROOFS_PRESENT';
+    return {
+      effectiveLedger: ledger,
+      state: {
+        source: 'IMMUTABLE_EXACT_HEAD_SFI08_ARTIFACT',
+        workflow: SFI08_WORKFLOW_NAME,
+        workflowRunId: runId,
+        head: certification.head,
+        returnState: certification.returnState,
+        overlayReceiptCount: 0,
+        canonicalLedgerMutation: false,
+        verifierAuthority: certification.authority,
+        accepted: false,
+        rejectionReason,
+        failedProofCount: certification.failedProofCount,
+      },
+    };
   }
 
   const reportRequirements = new Map((report.requirements ?? []).map((requirement) => [requirement.id, requirement]));
@@ -100,6 +128,7 @@ function loadSfi08CertificationOverlay() {
       overlayReceiptCount: Object.keys(overlay).length,
       canonicalLedgerMutation: false,
       verifierAuthority: certification.authority,
+      accepted: true,
     },
   };
 }
@@ -223,7 +252,7 @@ for (const invalid of invalidReceipts) {
   report.hardDefects.push({ id: `${invalid.requirementId}:invalid-completion-receipt`, rule: 'INVALID_COMPLETION_RECEIPT', requirementId: invalid.requirementId, receiptError: invalid.error, trajectoryRef: '#405' });
 }
 const incomplete = (report.requirements ?? []).some((r) => !['SATISFIED','EXTERNAL_ACTION','SUPERSEDED_BY_AUTHORIZED_DECISION'].includes(r.status));
-report.nextProgramAction = invalidReceipts.length ? 'REPAIR_INVALID_COMPLETION_RECEIPTS' : incomplete ? 'EXECUTE_COMPLETION_TRAJECTORIES' : 'RUN_FINAL_ASSURANCE_AND_RETURN_GATE';
+report.nextProgramAction = invalidReceipts.length ? 'REPAIR_INVALID_COMPLETION_RECEIPTS' : certificationOverlay?.accepted === false ? 'REPAIR_SFI08_CERTIFICATION_RETURN' : incomplete ? 'EXECUTE_COMPLETION_TRAJECTORIES' : 'RUN_FINAL_ASSURANCE_AND_RETURN_GATE';
 fs.writeFileSync(artifactPath, `${JSON.stringify(report, null, 2)}\n`);
 // Read-only transparency report; invalid receipts remain invalid and fail the canonical controller.
 const transparencyResult = writeTransparency(report);
@@ -232,7 +261,7 @@ const md = [
   '# SFI · Autonomous Program Completion Controller','',`**Contract:** ${report.contract}  `,`**HEAD:** ${report.head}  `,`**Generated:** ${report.generatedAt}  `,`**Receipt contract:** ${ledger.contract}  `,'',
   '## Classification',...Object.entries(report.counts).map(([key,value]) => `- ${key}: ${value}`),'','## Completion receipt assurance',
   `- receipts: ${report.completionReceiptState.receiptCount}`,`- promoted SATISFIED: ${promoted}`,`- invalid receipts: ${invalidReceipts.length}`,
-  `- current HEAD: ${report.head}`,'- verifier: SFI-08 only','- verified head: exact current HEAD or an ancestor whose declared regression scope has not changed',
+  `- current HEAD: ${report.head}`,`- SFI-08 overlay: ${certificationOverlay ? (certificationOverlay.accepted ? 'ACCEPTED' : `REJECTED (${certificationOverlay.rejectionReason})`) : 'NOT_PROVIDED'}`,'- verifier: SFI-08 only','- verified head: exact current HEAD or an ancestor whose declared regression scope has not changed',
   '- rule: a changed path inside receipt.scopePaths invalidates that receipt; unrelated changes do not','- rule: code/file presence and green CI alone never promote SATISFIED',
   '- rule: every evidence reference must resolve to observed immutable state',
   '- rule: exact-head SFI-08 certification may be consumed ephemerally; it never rewrites the canonical receipt ledger',
@@ -244,4 +273,4 @@ const md = [
 fs.writeFileSync(markdownPath, `${md}\n`);
 console.log(JSON.stringify({ ok: invalidReceipts.length === 0, contract: report.contract, receiptCount: report.completionReceiptState.receiptCount,
   promotedSatisfiedCount: promoted, invalidReceiptCount: invalidReceipts.length, counts: report.counts, nextProgramAction: report.nextProgramAction }));
-if (invalidReceipts.length) process.exitCode = 2;
+if (invalidReceipts.length || certificationOverlay?.accepted === false) process.exitCode = 2;
