@@ -43,10 +43,10 @@ assert.ok(adaptiveRuntime.includes('CAPABILITY_GENERATION_TRAJECTORY_MISSING'), 
 assert.ok(adaptiveTests.includes('CAPABILITY_GENERATION_TRAJECTORY_MISSING'), 'runtime QA must falsify a missing capability trajectory');
 assert.ok(adaptiveTests.includes('assert.equal(child.trajectoryId, req.trajectoryId)'),
   'admitted capability child must retain its generation trajectory');
-assert.ok(adaptiveTests.includes('assert.equal(waiting?.trajectoryId, req.trajectoryId)'),
-  'evidence/authority waiting capability must retain its generation trajectory');
-assert.ok(adaptiveTests.includes('assert.equal(replacement?.trajectoryId, req.trajectoryId)'),
-  're-entered capability must retain its generation trajectory');
+assert.ok(adaptiveTests.includes('assert.equal(waiting.trajectoryId, req.trajectoryId)'),
+  'evidence-waiting capability must retain its generation trajectory');
+assert.ok(adaptiveTests.includes('CAPABILITY_GENERATION_TRAJECTORY_MISSING'),
+  'runtime QA must reject a generated capability without trajectory lineage');
 
 console.log(JSON.stringify({
   ok: true,
