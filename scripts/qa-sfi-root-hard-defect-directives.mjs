@@ -9,35 +9,39 @@ const adaptiveRuntime = fs.readFileSync('src/lib/sfi/cognitive-runtime/adaptiveT
 const adaptiveTests = fs.readFileSync('src/lib/sfi/cognitive-runtime/adaptiveTaskGraphRuntime.test.ts', 'utf8');
 
 // CTRL405-001 — known incomplete work without an active completion trajectory is a defect.
-assert.match(completion, /const hardDefects = classified[\\s\\S]*?item\\.status !== 'SATISFIED' && !item\\.trajectoryRef/,
+assert.ok(completion.includes('const hardDefects = classified'), 'completion controller must calculate hard defects');
+assert.ok(completion.includes("item.status !== 'SATISFIED' && !item.trajectoryRef"),
   'completion controller must detect incomplete requirements without an active trajectory');
-assert.match(completion, /allIncompleteHaveTrajectory/,
+assert.ok(completion.includes('allIncompleteHaveTrajectory'),
   'completion controller must expose the all-incomplete-trajectory invariant');
 
 // CTRL405-002 — every observed self-development finding must carry a repair action
 // and the existing workflow must persist the report as institutional work.
-assert.match(selfDevelopment, /requiredAction/,
-  'self-development findings must declare a required repair action');
-assert.match(selfDevelopment, /Required action: \\$\\{f\\.requiredAction\\}/,
+assert.ok(selfDevelopment.includes('requiredAction'), 'self-development findings must declare a required repair action');
+assert.ok(selfDevelopment.includes('Required action: ${f.requiredAction}'),
   'the human-readable return must preserve each finding repair action');
-assert.match(selfDevelopmentWorkflow,
-  /steps\\.state\\.outputs\\.needs_repair == 'true' \\|\\| steps\\.state\\.outputs\\.health != 'PASS'/,
+assert.ok(selfDevelopmentWorkflow.includes("if: ${{ steps.state.outputs.needs_repair == 'true' || steps.state.outputs.health != 'PASS' }}"),
   'observed findings and degraded assurance reports must be persisted');
-assert.match(selfDevelopmentWorkflow, /SFI-SELF-DEVELOPMENT-UNRESOLVED/,
+assert.ok(selfDevelopmentWorkflow.includes('SFI-SELF-DEVELOPMENT-UNRESOLVED'),
   'self-development return must be attached to its existing institutional issue');
-assert.match(selfDevelopmentWorkflow, /gh issue comment[\\s\\S]*?gh issue create/,
-  'the workflow must update or create a repair trajectory issue');
-assert.doesNotMatch(selfDevelopmentWorkflow, /gh pr create|git switch -c|git checkout -b/,
-  'bounded self-development must remain main-only and must not create branches or PRs');
+assert.ok(selfDevelopmentWorkflow.includes('gh issue comment "$existing"'),
+  'the workflow must update an existing repair trajectory issue');
+assert.ok(selfDevelopmentWorkflow.includes('gh issue create --title'),
+  'the workflow must create a repair trajectory issue when none exists');
+assert.equal(selfDevelopmentWorkflow.includes('gh pr create'), false,
+  'bounded self-development must not create pull requests');
+assert.equal(selfDevelopmentWorkflow.includes('git switch -c'), false,
+  'bounded self-development must remain on main');
+assert.equal(selfDevelopmentWorkflow.includes('git checkout -b'), false,
+  'bounded self-development must remain on main');
 
 // CTRL405-003 — a required capability request must always retain generation trajectory lineage.
-assert.match(adaptiveRuntime, /trajectoryId/,
-  'adaptive capability runtime must preserve trajectory identity');
-assert.match(adaptiveTests, /assert\\.equal\\(child\\.trajectoryId, req\\.trajectoryId\\)/,
+assert.ok(adaptiveRuntime.includes('trajectoryId'), 'adaptive capability runtime must preserve trajectory identity');
+assert.ok(adaptiveTests.includes('assert.equal(child.trajectoryId, req.trajectoryId)'),
   'admitted capability child must retain its generation trajectory');
-assert.match(adaptiveTests, /assert\\.equal\\(waiting\\?\\.trajectoryId, req\\.trajectoryId\\)/,
+assert.ok(adaptiveTests.includes('assert.equal(waiting?.trajectoryId, req.trajectoryId)'),
   'evidence/authority waiting capability must retain its generation trajectory');
-assert.match(adaptiveTests, /assert\\.equal\\(replacement\\?\\.trajectoryId, req\\.trajectoryId\\)/,
+assert.ok(adaptiveTests.includes('assert.equal(replacement?.trajectoryId, req.trajectoryId)'),
   're-entered capability must retain its generation trajectory');
 
 console.log(JSON.stringify({
