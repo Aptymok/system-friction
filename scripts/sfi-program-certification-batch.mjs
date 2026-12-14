@@ -34,7 +34,7 @@ export const GLOBAL_REGRESSION_SCOPE = Object.freeze([
 export const TARGETED_CANONICAL_PROOFS = Object.freeze({
   'CTRL405-001': ['scripts/qa-sfi-root-hard-defect-directives.mjs'],
   'CTRL405-002': ['scripts/qa-sfi-root-hard-defect-directives.mjs'],
-  'CTRL405-003': ['scripts/qa-sfi-root-hard-defect-directives.mjs','src/lib/sfi/cognitive-runtime/adaptiveTaskGraphRuntime.test.ts'],
+  'CTRL405-003': ['scripts/qa-sfi-root-hard-defect-directives.mjs','src/lib/sfi/cognitive-runtime/adaptiveTaskGraphTrajectory.test.ts'],
   'MASTER-03': ['src/lib/sfi/cognitive-runtime/capabilityBroker.test.ts'],
   // Target existing source-invariant tests; no external observation or authority invented.
   'MASTER-04': ['src/lib/sfi/cognitive-runtime/capabilityBroker.test.ts'],

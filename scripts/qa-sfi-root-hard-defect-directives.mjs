@@ -6,7 +6,7 @@ const completion = fs.readFileSync('scripts/sfi-program-completion.mjs', 'utf8')
 const selfDevelopment = fs.readFileSync('scripts/sfi-self-development.mjs', 'utf8');
 const selfDevelopmentWorkflow = fs.readFileSync('.github/workflows/sfi-self-development.yml', 'utf8');
 const adaptiveRuntime = fs.readFileSync('src/lib/sfi/cognitive-runtime/adaptiveTaskGraphRuntime.ts', 'utf8');
-const adaptiveTests = fs.readFileSync('src/lib/sfi/cognitive-runtime/adaptiveTaskGraphRuntime.test.ts', 'utf8');
+const adaptiveTests = fs.readFileSync('src/lib/sfi/cognitive-runtime/adaptiveTaskGraphTrajectory.test.ts', 'utf8');
 
 // CTRL405-001 — known incomplete work without an active completion trajectory is a defect.
 assert.ok(completion.includes('const hardDefects = [];'), 'completion controller must maintain an explicit hard-defect register');

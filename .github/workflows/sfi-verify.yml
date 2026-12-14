@@ -163,7 +163,7 @@ jobs:
         run: node scripts/qa-sfi-root-hard-defect-directives.mjs
 
       - name: Verify adaptive capability generation trajectory lineage
-        run: node --import tsx --test src/lib/sfi/cognitive-runtime/adaptiveTaskGraphRuntime.test.ts
+        run: node --import tsx --test src/lib/sfi/cognitive-runtime/adaptiveTaskGraphTrajectory.test.ts
 
       - name: Verify SFI-08 completion handoff
         run: node scripts/qa-sfi-program-completion-receipts.mjs
