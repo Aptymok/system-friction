@@ -100,6 +100,8 @@ assert.match(controllerWorkflow, /workflows:\s*\n\s*- SFI-08 Completion Certific
 assert.doesNotMatch(controllerWorkflow, /^\s*pull_request:/m, 'controller must not race SFI-08 on pull requests');
 assert.doesNotMatch(controllerWorkflow, /^\s*push:/m, 'controller must not race SFI-08 on main pushes');
 assert.match(controllerWorkflow, /github\.event\.workflow_run\.head_branch == 'main'/, 'workflow_run controller must be restricted to canonical main');
+assert.ok(controllerWorkflow.includes("github.event.workflow_run.conclusion != 'cancelled'"), 'cancelled SFI-08 runs must not start the controller');
+assert.ok(controllerWorkflow.includes("github.event.workflow_run.conclusion != 'skipped'"), 'skipped SFI-08 runs must not start the controller');
 assert.match(controllerWorkflow, /ref: \$\{\{ github\.event_name == 'workflow_run' && github\.event\.workflow_run\.head_sha \|\| github\.sha \}\}/, 'controller must checkout certified exact head');
 assert.match(controllerWorkflow, /uses: actions\/download-artifact@v5/, 'controller must use immutable workflow artifact handoff');
 assert.ok(controllerWorkflow.includes("if: ${{ github.event_name == 'workflow_run' }}"), 'controller must download SFI-08 RETURN for both passing and failing completed runs');
