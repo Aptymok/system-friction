@@ -163,6 +163,7 @@ export type SfiTaskGraphNode = {
   /** bounded lineage/runtime extension */
   requestId: string | null;
   requestHash: string | null;
+  trajectoryId: string | null;
   requiredInputs: string[];
   requestedOutputs: string[];
   urgency: 'LOW' | 'NORMAL' | 'HIGH' | 'BLOCKING' | null;

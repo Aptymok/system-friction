@@ -30,6 +30,7 @@ import {
   transitionTaskGraphNode,
   validateTaskGraphInvocationBudget,
   validateTaskGraphTransition,
+  validateTaskGraphStructure,
 } from './adaptiveTaskGraphRuntime';
 import { buildTaskGraph } from './taskGraphBuilder';
 import type { CognitiveTaskPlan } from './agents/metaOrchestrator';
@@ -147,6 +148,22 @@ test('ADMIT creates a bounded child with parent/request lineage and execution st
   assert.equal(child.requestId, req.requestId);
   assert.equal(child.requestHash, capabilityRequestHash(req));
   assert.match(child.executionReceiptRef ?? '', /^SFI_AGENT_EXECUTED:/);
+});
+
+test('generated capability nodes without a generation trajectory are rejected', async () => {
+  const { ctx, root } = graphContext();
+  const req = request({ parentStepId: root.nodeId });
+  const result = await executeAdaptiveCapabilityRequestsForNode({
+    context: { ...ctx, metadata: { ...ctx.metadata, capabilityRequests: [req] } },
+    parentNodeId: root.nodeId,
+    parentCapabilityId: 'meta_orchestrator',
+    requestCapability: runtimeExecutor(),
+  });
+  const child = result.graph.nodes.find((node) => node.requestId === req.requestId);
+  assert.ok(child);
+  assert.equal(child.trajectoryId, req.trajectoryId);
+  child.trajectoryId = null;
+  assert.ok(validateTaskGraphStructure(result.graph).includes(`CAPABILITY_GENERATION_TRAJECTORY_MISSING:${child.nodeId}`));
 });
 
 test('DENY never creates or executes child work', async () => {

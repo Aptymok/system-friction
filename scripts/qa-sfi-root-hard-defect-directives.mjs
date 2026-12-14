@@ -38,7 +38,9 @@ assert.equal(selfDevelopmentWorkflow.includes('git checkout -b'), false,
   'bounded self-development must remain on main');
 
 // CTRL405-003 — a required capability request must always retain generation trajectory lineage.
-assert.ok(adaptiveRuntime.includes('trajectoryId'), 'adaptive capability runtime must preserve trajectory identity');
+assert.ok(adaptiveRuntime.includes('trajectoryId: input.request.trajectoryId'), 'generated capability node must inherit the request trajectory');
+assert.ok(adaptiveRuntime.includes('CAPABILITY_GENERATION_TRAJECTORY_MISSING'), 'runtime must reject generated capability nodes without trajectory lineage');
+assert.ok(adaptiveTests.includes('CAPABILITY_GENERATION_TRAJECTORY_MISSING'), 'runtime QA must falsify a missing capability trajectory');
 assert.ok(adaptiveTests.includes('assert.equal(child.trajectoryId, req.trajectoryId)'),
   'admitted capability child must retain its generation trajectory');
 assert.ok(adaptiveTests.includes('assert.equal(waiting?.trajectoryId, req.trajectoryId)'),

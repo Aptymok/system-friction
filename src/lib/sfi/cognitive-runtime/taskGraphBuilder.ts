@@ -51,6 +51,7 @@ function createNode(
     modelExecutionRef: null,
     requestId: null,
     requestHash: null,
+    trajectoryId: null,
     requiredInputs: [],
     requestedOutputs: [],
     urgency: null,

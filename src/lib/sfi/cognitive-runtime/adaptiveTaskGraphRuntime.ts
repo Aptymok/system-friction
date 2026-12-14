@@ -129,6 +129,9 @@ export function validateTaskGraphStructure(graph: SfiTaskGraph): string[] {
     if (nodeMap.has(node.nodeId)) errors.push(`NODE_ID_DUPLICATE:${node.nodeId}`);
     else nodeMap.set(node.nodeId, node);
     if (node.id !== node.nodeId) errors.push(`NODE_ALIAS_MISMATCH:${node.nodeId}`);
+    if (typeof node.requestId === 'string' && node.requestId.trim() && (typeof node.trajectoryId !== 'string' || !node.trajectoryId.trim())) {
+      errors.push(`CAPABILITY_GENERATION_TRAJECTORY_MISSING:${node.nodeId}`);
+    }
   }
 
   // All six edge relations participate in the canonical global DAG integrity rule.
@@ -500,6 +503,7 @@ function createRequestedNode(input: {
     modelExecutionRef: null,
     requestId: input.request.requestId,
     requestHash: input.decision.requestHash,
+    trajectoryId: input.request.trajectoryId,
     requiredInputs: unique(input.request.requiredInputs),
     requestedOutputs: unique(input.request.requestedOutputs),
     urgency: input.request.urgency,
