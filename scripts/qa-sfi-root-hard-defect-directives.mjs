@@ -9,9 +9,11 @@ const adaptiveRuntime = fs.readFileSync('src/lib/sfi/cognitive-runtime/adaptiveT
 const adaptiveTests = fs.readFileSync('src/lib/sfi/cognitive-runtime/adaptiveTaskGraphRuntime.test.ts', 'utf8');
 
 // CTRL405-001 — known incomplete work without an active completion trajectory is a defect.
-assert.ok(completion.includes('const hardDefects = classified'), 'completion controller must calculate hard defects');
-assert.ok(completion.includes("item.status !== 'SATISFIED' && !item.trajectoryRef"),
-  'completion controller must detect incomplete requirements without an active trajectory');
+assert.ok(completion.includes('const hardDefects = [];'), 'completion controller must maintain an explicit hard-defect register');
+assert.ok(completion.includes("rule: 'KNOWN_INCOMPLETE_AND_NO_ACTIVE_COMPLETION_TRAJECTORY'"),
+  'completion controller must detect known incomplete work without an active trajectory');
+assert.ok(completion.includes('Boolean(r.owner && r.trajectoryRef && r.nextAction)'),
+  'every incomplete requirement must retain an owner, trajectory, and next action');
 assert.ok(completion.includes('allIncompleteHaveTrajectory'),
   'completion controller must expose the all-incomplete-trajectory invariant');
 
@@ -48,7 +50,7 @@ console.log(JSON.stringify({
   ok: true,
   contract: 'SFI-ROOT-HARD-DEFECT-DIRECTIVES-1.0',
   CTRL405_001: 'CONTROLLER_INCOMPLETE_TRAJECTORY_CHECKED',
-  CTRL405_002: 'OBSERVED_FINDINGS_REQUIRE_ACTION_AND_ISSUE_TRAJECTORY',
+  CTRL405_002: 'SELF_DEVELOPMENT_FINDINGS_PERSISTENCE_PATH_CONFIGURED',
   CTRL405_003: 'REQUIRED_CAPABILITY_GENERATION_LINEAGE_TESTED',
   mainOnly: true,
 }));
