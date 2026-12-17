@@ -1,49 +1,22 @@
 'use client';
-
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import {useEffect,useState} from 'react';
 import './PublicEntryGateway.css';
-import { createBrowserSupabaseClient } from '@/runtime/supabase/client';
+import {createBrowserSupabaseClient} from '@/runtime/supabase/client';
 
-const SURFACE_RAIL=[
-  // Public explanatory sequence; access permissions remain governed by backend identity.
-  {label:'OBSERVATORY',number:'01',sceneId:'observatory',href:'/instruments/observatory',line:'Sources · signals · World Vector · trajectories'},
-  {label:'REPOSITORY',number:'02',sceneId:'repository',href:'/repository',line:'Source records · evidence · provenance · versions'},
-  {label:'METHOD LAB',number:'03',sceneId:'method-lab',href:'/instruments/method-lab',line:'Protocols · tests · reproducibility'},
-  {label:'ROOT',number:'04',sceneId:'root',href:'/instruments/root',line:'Governance · authority · cognitive field'},
-  {label:'REALITY CHAIN',number:'05',sceneId:'reality-chain',href:'/instruments/reality-chain',line:'Reconstruction · execution · empirical RETURN'},
-  {label:'TIMELINE',number:'06',sceneId:'timeline',href:'/timeline',line:'Contrast · epistemic time · reentry'},
-  {label:'ACCESS',number:'07',sceneId:'access',href:'/instruments/access',line:'Institutional identity · scope · authority'},
+const nodes=[
+ {label:'Institute',href:'/about',x:55,y:27},
+ {label:'Research',href:'/repository',x:72,y:42},
+ {label:'Observatory',href:'/instruments/observatory',x:47,y:48},
+ {label:'Methods',href:'/instruments/method-lab',x:84,y:58},
+ {label:'Reality Chain',href:'/instruments/reality-chain',x:62,y:65},
+ {label:'Access',href:'/instruments/access',x:87,y:34},
 ] as const;
-
-const CHAIN=['REAL WORLD','SIGNAL','OBSERVATION','EVIDENCE','INFERENCE','AUTHORITY','EXECUTION','RETURN'] as const;
-
 export function PublicEntryGateway(){
-  const scroller=useRef<HTMLDivElement|null>(null);
-  const [progress,setProgress]=useState(0);
-  const video=useRef<HTMLVideoElement|null>(null);
-  const [motionAllowed,setMotionAllowed]=useState(false);
-  const [paused,setPaused]=useState(false);
-  const [videoFailed,setVideoFailed]=useState(false);
-  const videoOffscreen=progress>.98;
-
-  useEffect(()=>{
-    const preference=window.matchMedia('(prefers-reduced-motion: reduce)');
-    const sync=()=>setMotionAllowed(!preference.matches);
-    sync();
-    preference.addEventListener('change',sync);
-    return()=>preference.removeEventListener('change',sync);
-  },[]);
-
-  useEffect(()=>{
-    const clip=video.current;
-    if(!clip)return;
-    if(paused || videoOffscreen){clip.pause();return;}
-    let active=true;
-    void clip.play().catch(()=>{if(active)setPaused(true);});
-    return()=>{active=false;};
-  },[motionAllowed,paused,videoOffscreen,videoFailed]);
-
+ const [open,setOpen]=useState(false);
+ const [motion,setMotion]=useState(false);
+ const [failed,setFailed]=useState(false);
+ useEffect(()=>{const m=window.matchMedia('(prefers-reduced-motion: reduce)');const sync=()=>setMotion(!m.matches);sync();m.addEventListener('change',sync);return()=>m.removeEventListener('change',sync)},[]);
   useEffect(()=>{
     // A misconfigured Supabase redirect allowlist can land an invite callback
     // on Home. Do not carry raw access/refresh tokens to another URL.
@@ -105,94 +78,13 @@ export function PublicEntryGateway(){
     return ()=>{active=false};
   },[]);
 
-  useEffect(()=>{
-    const host=scroller.current;
-    if(!host)return;
-    const onScroll=()=>{
-      const max=Math.max(host.scrollWidth-host.clientWidth,1);
-      setProgress(host.scrollLeft/max);
-    };
-    const onWheel=(event:WheelEvent)=>{
-      const delta=Math.abs(event.deltaX)>Math.abs(event.deltaY)?event.deltaX:event.deltaY;
-      if(Math.abs(delta)<2)return;
-      event.preventDefault();
-      host.scrollBy({left:delta*1.25,behavior:'auto'});
-    };
-    host.addEventListener('scroll',onScroll,{passive:true});
-    window.addEventListener('wheel',onWheel,{passive:false});
-    onScroll();
-    return()=>{
-      host.removeEventListener('scroll',onScroll);
-      window.removeEventListener('wheel',onWheel);
-    };
-  },[]);
 
-  const go=(direction:-1|1)=>{
-    const host=scroller.current;
-    if(!host)return;
-    host.scrollBy({left:host.clientWidth*direction,behavior:'smooth'});
-  };
-
-  return <main className="sfiHomeExperience">
-    <div className="sfiHomePanoramaScroller" ref={scroller} aria-label="SFI horizontal panorama">
-      <div className="sfiHomePanoramaTrack">
-        <img
-          src="/assets/sfi/instruments/SFI_HOME_PANORAMA.png"
-          alt=""
-          draggable={false}
-        />
-        <div className="sfiFounderWalk" aria-hidden="true">
-          {motionAllowed && !videoFailed && <video ref={video} muted loop playsInline preload="metadata" poster="/assets/sfi/instruments/FOUNDERWALK-poster.webp" onError={()=>setVideoFailed(true)}>
-            <source src="/assets/sfi/instruments/FOUNDERWALK-web.mp4" type="video/mp4"/>
-          </video>}
-        </div>
-      </div>
-    </div>
-
-    <div className="sfiHomePanoramaVeil" aria-hidden="true"/>
-
-    <header className="sfiHomeHeader">
-      <Link href="/" className="sfiHomeBrand" aria-label="System Friction Institute home">
-        <img src="/assets/sfi/ui/icons/00_sfi_canonical_mark.png" alt="" aria-hidden="true"/>
-        <strong>SFI</strong><i>—</i><span>SYSTEM FRICTION INSTITUTE</span>
-      </Link>
-      <nav aria-label="SFI public navigation">
-        <Link href="/servicios">SERVICES</Link>
-        {SURFACE_RAIL.map((surface)=><Link key={surface.sceneId} href={surface.href}>{surface.label}</Link>)}
-      </nav>
-      <Link className="sfiHomeAccessDot" href="/instruments/access" aria-label="Access"><span>ACCESS</span></Link>
-    </header>
-
-    {motionAllowed && !videoFailed && progress<.98 && <button type="button" className="sfiFounderWalkControl" onClick={()=>setPaused(value=>!value)} aria-label={paused?"Play background video":"Pause background video"}>{paused?"PLAY MOTION":"PAUSE MOTION"}</button>}
-
-    <aside className="sfiHomeChain" aria-label="Reality Chain">
-      {CHAIN.map((stage)=><span key={stage}>{stage}</span>)}
-    </aside>
-
-    <section className="sfiHomeStatement">
-      <small>OBSERVE · QUESTION · UNDERSTAND</small>
-      <h1>NOTHING ACTS ALONE.<br/><b>REALITY ANSWERS BACK.</b></h1>
-      <p>We investigate decisions, organizations and systems. Explore what SFI can help you understand, then observe the methods behind the work.</p><div className="sfiHomeServiceActions"><Link href="/servicios" className="sfiHomeServicePrimary">EXPLORE SERVICES ↗</Link><Link href="/servicios/case-study/ai-week-nyc-2026" className="sfiHomeServiceSecondary">TRY THE AI WEEK NYC CASE →</Link></div>
-      <em>TRACEABILITY ≠ JUSTIFICATION · EVIDENCE INDEPENDENCE · TEMPORAL STATE · AUTHORITY · RETURN</em>
-    </section>
-
-    <section className="sfiHomeRightNotes" aria-hidden="true">
-      <p>MULTIPLE LAYERS<br/>OF REALITY.<br/><br/>INTERCONNECTED<br/>CONSEQUENCES.</p>
-      <p>UNDERSTAND TODAY.<br/>RECONSTRUCT TOMORROW.</p>
-    </section>
-
-    <nav className="sfiHomeSurfaceRail" aria-label="Explore SFI instruments manually">
-      {SURFACE_RAIL.map((surface)=><Link key={surface.sceneId} href={surface.href}>
-        <small>{surface.number}</small>
-        <strong>{surface.label}</strong>
-        <span>{surface.line}</span>
-        <b>→</b>
-      </Link>)}
-    </nav>
-
-
-
-    <button className="sfiHomePanoramaArrow sfiHomePanoramaArrow--left" type="button" onClick={()=>go(-1)} disabled={progress<.02} aria-label="Pan left">←</button>
-    <button className="sfiHomePanoramaArrow sfiHomePanoramaArrow--right" type="button" onClick={()=>go(1)} disabled={progress>.98} aria-label="Pan right">→</button>
-  </main>;
+ return <main className="sfiCinema">
+  <div className="sfiCinemaFilm" aria-hidden="true">{motion&&!failed&&<video autoPlay muted loop playsInline preload="metadata" poster="/assets/sfi/instruments/FOUNDERWALK-poster.webp" onError={()=>setFailed(true)}><source src="/assets/sfi/instruments/FOUNDERWALK-web.mp4" type="video/mp4"/></video>}</div>
+  <div className="sfiCinemaFrame" aria-hidden="true"/>
+  <h1>System Friction<br/>Institute.</h1>
+  <p className="sfiCinemaMotto">Nothing acts alone.<br/>Reality Answers back.</p>
+  <div className="sfiCinemaMark"><svg viewBox="0 0 120 120" aria-hidden="true"><g fill="none" stroke="#e5c67b" strokeWidth="1.1"><path d="M60 17 96 39 96 81 60 103 24 81 24 39Z M60 17V103 M24 39 96 81 M96 39 24 81 M60 30 86 45 86 75 60 90 34 75 34 45Z M60 36 81 48 81 72 60 84 39 72 39 48Z"/><g fill="#e5c67b">{[[60,36],[81,48],[81,72],[60,84],[39,72],[39,48]].map(([x,y])=><circle key={x+':'+y} cx={x} cy={y} r="2.2"/>)}</g></g></svg><button type="button" aria-label="Reveal SFI constellation" aria-expanded={open} onClick={()=>setOpen(true)} className="sfiCinemaTrigger"/></div>
+  {open&&<div className="sfiCinemaConstellation"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="#e5c67b" strokeWidth=".13" strokeDasharray=".4 .65"><path d="M92 13 L87 34 L72 42 L55 27 L47 48 L62 65 L84 58 L87 34"/></g></svg>{nodes.map((n,i)=><Link key={n.label} href={n.href} className="sfiCinemaNode" style={{left:n.x+'%',top:n.y+'%',animationDelay:i*110+'ms'}}><span/>{n.label}</Link>)}</div>}
+ </main>
 }
