@@ -126,6 +126,12 @@ jobs:
           console.log('SFI_PUBLIC_SUPABASE_BUILD_CONFIG_OK');
           NODE
 
+      - name: Install uv for Python build
+        if: steps.creds.outputs.ready == 'true'
+        run: |
+          python3 -m pip install --user uv==0.9.18
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
       - name: Build production artifact in GitHub Actions
         if: steps.creds.outputs.ready == 'true'
         env:
