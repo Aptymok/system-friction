@@ -180,7 +180,12 @@ export const SFI_PUBLIC_PROFILE = {
     verifiedSameAs: VERIFIED_INSTITUTION_SAME_AS,
     type: 'independent structural-field research institute',
     slogan: 'Nothing acts alone. Reality answers back.',
-    socialImage: '/og/sfi-institutional.jpg',
+    socialImage: '/og/sfi-editorial/reality-answers-back.jpg',
+    socialImages: [
+      { url: '/og/sfi-editorial/reality-answers-back.jpg', title: 'Reality answers back', alt: 'SFI editorial illustration of Manhattan as an interconnected conceptual field; not measured data' },
+      { url: '/og/sfi-editorial/world-we-see.jpg', title: 'The world we see', alt: 'SFI editorial illustration of an ordinary Manhattan avenue at dawn; artistic interpretation' },
+      { url: '/og/sfi-editorial/what-remains-unseen.jpg', title: 'What remains unseen', alt: 'SFI editorial illustration of an urban intersection with conceptual relations; not measured data' },
+    ],
     primaryDefinition: 'System Friction Institute makes visible the friction that systems learn to normalize.',
     operationalDefinition: 'An evidence-governed instrument for observing a signal inside a changing field, proposing a minimal intervention and learning from the documented difference between prediction and outcome.',
     canonicalQuestion: 'What structural configuration of a signal, under what world state and field conditions, produces particular patterns of propagation, persistence, transformation or disappearance?',

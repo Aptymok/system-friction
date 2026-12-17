@@ -14,6 +14,7 @@ const BASE = SFI_PUBLIC_PROFILE.institution.canonicalUrl;
 const INSTITUTION_NAME = SFI_PUBLIC_PROFILE.institution.name;
 const SLOGAN = SFI_PUBLIC_PROFILE.institution.slogan;
 const SOCIAL_IMAGE = SFI_PUBLIC_PROFILE.institution.socialImage;
+const SOCIAL_IMAGES = SFI_PUBLIC_PROFILE.institution.socialImages;
 const META_DESCRIPTION = `${SLOGAN} ${SFI_PUBLIC_PROFILE.institution.primaryDefinition}`;
 const GA_ID = 'G-P8G69HMYLM';
 
@@ -64,14 +65,7 @@ export const metadata: Metadata = {
     siteName: INSTITUTION_NAME,
     title: `${INSTITUTION_NAME} | ${SLOGAN}`,
     description: META_DESCRIPTION,
-    images: [
-      {
-        url: SOCIAL_IMAGE,
-        width: 1200,
-        height: 630,
-        alt: `${INSTITUTION_NAME} — ${SLOGAN}`,
-      },
-    ],
+    images: SOCIAL_IMAGES.map(({url,alt}) => ({url, width: 1200, height: 630, alt})),
   },
   twitter: {
     card: 'summary_large_image',
@@ -98,7 +92,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   const structuredData = {
     '@context': 'https://schema.org',
     '@graph': [
-      { '@type': 'ResearchOrganization', '@id': SFI_PUBLIC_PROFILE.institution.entityId, name: SFI_PUBLIC_PROFILE.institution.name, alternateName: 'SFI', url: BASE, slogan: SLOGAN, description: META_DESCRIPTION, image: BASE + SOCIAL_IMAGE, founder: { '@id': personId }, ...(verifiedSameAs.length ? { sameAs: verifiedSameAs } : {}), privacyPolicy: BASE + '/privacy' },
+      { '@type': 'ResearchOrganization', '@id': SFI_PUBLIC_PROFILE.institution.entityId, name: SFI_PUBLIC_PROFILE.institution.name, alternateName: 'SFI', url: BASE, slogan: SLOGAN, description: META_DESCRIPTION, image: SOCIAL_IMAGES.map(({url}) => BASE + url), founder: { '@id': personId }, ...(verifiedSameAs.length ? { sameAs: verifiedSameAs } : {}), privacyPolicy: BASE + '/privacy' },
       { '@type': 'Person', '@id': personId, name: SFI_PUBLIC_FOUNDER.name, jobTitle: SFI_PUBLIC_FOUNDER.title, url: SFI_PUBLIC_FOUNDER.url, worksFor: { '@id': organizationId } },
       { '@type': 'DefinedTermSet', '@id': conceptSetId, name: 'System Friction Institute Core Concepts', inLanguage: 'en', hasDefinedTerm: SFI_PUBLIC_CONCEPTS.filter((concept) => Boolean(concept.definition)).map((concept) => ({ '@type': 'DefinedTerm', '@id': BASE + '/api/public#' + concept.key, name: concept.name, description: concept.definition, inDefinedTermSet: { '@id': conceptSetId }, url: BASE + '/api/public' })) },
       { '@type': 'SoftwareSourceCode', '@id': 'https://github.com/Aptymok/system-friction', name: 'System Friction Institute source repository', codeRepository: 'https://github.com/Aptymok/system-friction', creator: { '@id': personId }, maintainer: { '@id': organizationId } },
