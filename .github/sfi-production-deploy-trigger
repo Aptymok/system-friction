@@ -477,3 +477,6 @@ reviewed_fix=7af680228cd1051ece181b06778649b15224c33a
 
 retry_reason=vercel_required_uv_0.9.25
 reviewed_fix=b0e75cb954bed60a63a1ca43eb87eb4ac26aab7f
+
+release_reason=cinematic_home_no_darkening
+source_commit=e320de941c9aea83c01119c998c70eea104b270b
