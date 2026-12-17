@@ -471,3 +471,6 @@ no_new_writer=true
 no_new_scheduler=true
 no_fabricated_return=true
 postrelease_verification=REQUIRE_READY_DEPLOYMENT_AND_PUBLIC_VIDEO_READBACK
+
+retry_reason=install_uv_for_production_build
+reviewed_fix=7af680228cd1051ece181b06778649b15224c33a
