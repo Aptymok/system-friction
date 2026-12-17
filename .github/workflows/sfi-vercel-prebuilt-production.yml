@@ -129,7 +129,7 @@ jobs:
       - name: Install uv for Python build
         if: steps.creds.outputs.ready == 'true'
         run: |
-          python3 -m pip install --user uv==0.9.18
+          python3 -m pip install --user uv==0.9.25
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Build production artifact in GitHub Actions
