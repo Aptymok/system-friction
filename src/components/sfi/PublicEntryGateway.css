@@ -605,7 +605,7 @@
 .sfiCinema{position:fixed;inset:0;width:100%;height:100%;overflow:hidden;isolation:isolate;background:#10151b;color:#f4efe4;font-family:Georgia,serif}
 .sfiCinemaFilm,.sfiCinemaFilm video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .sfiCinemaFilm{z-index:-2;background:#10151b url('/assets/sfi/instruments/FOUNDERWALK-poster.webp') center/cover no-repeat}
-.sfiCinemaFilm:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#080c1266,transparent 65%),linear-gradient(0deg,#080c1266,transparent 40%);pointer-events:none}
+
 .sfiCinemaFrame{position:absolute;inset:clamp(12px,2.5vw,36px);border:1px solid #d9b87566;box-shadow:inset 0 0 0 7px #00000022;pointer-events:none}
 .sfiCinemaFrame:before{content:"";position:absolute;inset:8px;border:1px solid #d9b87533}
 .sfiCinema h1{position:absolute;left:7%;top:44%;margin:0;font-size:clamp(32px,5vw,88px);line-height:1.02;font-weight:400;letter-spacing:-.035em;text-shadow:0 2px 20px #000}
