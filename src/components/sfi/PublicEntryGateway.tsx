@@ -21,6 +21,28 @@ const CHAIN=['REAL WORLD','SIGNAL','OBSERVATION','EVIDENCE','INFERENCE','AUTHORI
 export function PublicEntryGateway(){
   const scroller=useRef<HTMLDivElement|null>(null);
   const [progress,setProgress]=useState(0);
+  const video=useRef<HTMLVideoElement|null>(null);
+  const [motionAllowed,setMotionAllowed]=useState(false);
+  const [paused,setPaused]=useState(false);
+  const [videoFailed,setVideoFailed]=useState(false);
+  const videoOffscreen=progress>.98;
+
+  useEffect(()=>{
+    const preference=window.matchMedia('(prefers-reduced-motion: reduce)');
+    const sync=()=>setMotionAllowed(!preference.matches);
+    sync();
+    preference.addEventListener('change',sync);
+    return()=>preference.removeEventListener('change',sync);
+  },[]);
+
+  useEffect(()=>{
+    const clip=video.current;
+    if(!clip)return;
+    if(paused || videoOffscreen){clip.pause();return;}
+    let active=true;
+    void clip.play().catch(()=>{if(active)setPaused(true);});
+    return()=>{active=false;};
+  },[motionAllowed,paused,videoOffscreen,videoFailed]);
 
   useEffect(()=>{
     // A misconfigured Supabase redirect allowlist can land an invite callback
@@ -119,6 +141,11 @@ export function PublicEntryGateway(){
           alt=""
           draggable={false}
         />
+        <div className="sfiFounderWalk" aria-hidden="true">
+          {motionAllowed && !videoFailed && <video ref={video} muted loop playsInline preload="metadata" poster="/assets/sfi/instruments/FOUNDERWALK-poster.webp" onError={()=>setVideoFailed(true)}>
+            <source src="/assets/sfi/instruments/FOUNDERWALK-web.mp4" type="video/mp4"/>
+          </video>}
+        </div>
       </div>
     </div>
 
@@ -135,6 +162,8 @@ export function PublicEntryGateway(){
       </nav>
       <Link className="sfiHomeAccessDot" href="/instruments/access" aria-label="Access"><span>ACCESS</span></Link>
     </header>
+
+    {motionAllowed && !videoFailed && progress<.98 && <button type="button" className="sfiFounderWalkControl" onClick={()=>setPaused(value=>!value)} aria-label={paused?"Play background video":"Pause background video"}>{paused?"PLAY MOTION":"PAUSE MOTION"}</button>}
 
     <aside className="sfiHomeChain" aria-label="Reality Chain">
       {CHAIN.map((stage)=><span key={stage}>{stage}</span>)}

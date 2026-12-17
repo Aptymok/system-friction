@@ -590,3 +590,13 @@
 .sfiHomeSurfaceRail{opacity:.82}
 .sfiHomeSurfaceRail:before{content:"INSTRUMENTS / MANUAL EXPLORATION";position:absolute;bottom:100%;left:0;right:0;padding:7px 10px;font:650 8px var(--mono);letter-spacing:.12em;color:#d4bb8d;background:rgba(6,6,5,.65)}
 @media(max-width:760px){.sfiHomeStatement{top:20%}.sfiHomeStatement h1{font-size:clamp(30px,7.5vw,48px)}.sfiHomeServiceActions{gap:7px;margin-top:14px}.sfiHomeServicePrimary,.sfiHomeServiceSecondary{font-size:9px;padding:10px 12px;min-height:39px}.sfiHomeStatement em{display:none}.sfiHomeSurfaceRail{bottom:15px!important}}
+
+
+/* Founderwalk: original scene on the first panorama viewport; existing panorama remains behind it. */
+.sfiHomePanoramaTrack{position:relative}
+.sfiFounderWalk{position:absolute;top:0;left:0;width:100vw;height:100%;overflow:hidden;background:#101419 url('/assets/sfi/instruments/FOUNDERWALK-poster.webp') center center/cover no-repeat;pointer-events:none}
+.sfiFounderWalk video{display:block;width:100%;height:100%;object-fit:cover;object-position:center center;pointer-events:none}
+.sfiFounderWalk:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(6,6,5,.58),rgba(6,6,5,.53) 50%,rgba(6,6,5,.16)),linear-gradient(180deg,rgba(6,6,5,.26),transparent 35%,rgba(6,6,5,.45));pointer-events:none}
+.sfiFounderWalkControl{position:absolute;top:76px;right:3.2vw;z-index:22;padding:10px 12px;border:1px solid rgba(200,169,81,.65);background:rgba(6,6,5,.72);color:#f0e6d0;font:650 9px/1 var(--mono);letter-spacing:.08em;cursor:pointer}
+.sfiFounderWalkControl:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+@media(max-width:760px){.sfiFounderWalk{background-position:55% center}.sfiFounderWalk video{object-position:55% center}.sfiFounderWalkControl{top:66px;right:12px}}
