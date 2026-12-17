@@ -13,6 +13,9 @@ const nodes=[
  {label:'Access',href:'/instruments/access',x:87,y:34},
 ] as const;
 export function PublicEntryGateway(){
+ const [now,setNow]=useState<Date|null>(null);
+ useEffect(()=>{const tick=()=>setNow(new Date());tick();const id=window.setInterval(tick,1000);return()=>window.clearInterval(id)},[]);
+ const clocks=[{label:'MANHATTAN',zone:'America/New_York'},{label:'UTC',zone:'UTC'},{label:'OBSERVER',zone:undefined}];
  const [open,setOpen]=useState(false);
  const [motion,setMotion]=useState(false);
  const [failed,setFailed]=useState(false);
@@ -81,7 +84,10 @@ export function PublicEntryGateway(){
 
  return <main className="sfiCinema">
   <div className="sfiCinemaFilm" aria-hidden="true">{motion&&!failed&&<video autoPlay muted loop playsInline preload="metadata" poster="/assets/sfi/instruments/FOUNDERWALK-poster.webp" onError={()=>setFailed(true)}><source src="/assets/sfi/instruments/FOUNDERWALK-web.mp4" type="video/mp4"/></video>}</div>
-  <div className="sfiCinemaFrame" aria-hidden="true"/>
+  <div className="sfiCinemaFrame" aria-hidden="true">{['tl','tr','bl','br'].map(c=><i key={c} className={'sfiRegistration '+c}/>)}</div>
+  <header className="sfiCinemaMeta"><span>SFI / INSTITUTIONAL FIELD</span><span>PUBLIC INTERFACE / 01</span></header>
+  <section className="sfiCinemaTime" aria-label="Temporal reference field"><small>THREE REFERENCES / ONE PRESENT</small><div>{clocks.map(c=><div key={c.label}><small>{c.label}</small><time>{now?new Intl.DateTimeFormat('en-GB',{timeZone:c.zone,hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(now):'--:--:--'}</time><small>{now?new Intl.DateTimeFormat('en-US',{timeZone:c.zone,timeZoneName:'shortOffset'}).formatToParts(now).find(p=>p.type==='timeZoneName')?.value?.replace('GMT','UTC'):'—'}</small></div>)}</div><i aria-hidden="true"/></section>
+  <Link className="sfiCinemaAccess" href="/login">ACCESS</Link>
   <h1>System Friction<br/>Institute.</h1>
   <p className="sfiCinemaMotto">Nothing acts alone.<br/>Reality Answers back.</p>
   <div className="sfiCinemaMark"><svg viewBox="0 0 120 120" aria-hidden="true"><g fill="none" stroke="#e5c67b" strokeWidth="1.1"><path d="M60 17 96 39 96 81 60 103 24 81 24 39Z M60 17V103 M24 39 96 81 M96 39 24 81 M60 30 86 45 86 75 60 90 34 75 34 45Z M60 36 81 48 81 72 60 84 39 72 39 48Z"/><g fill="#e5c67b">{[[60,36],[81,48],[81,72],[60,84],[39,72],[39,48]].map(([x,y])=><circle key={x+':'+y} cx={x} cy={y} r="2.2"/>)}</g></g></svg><button type="button" aria-label="Reveal SFI constellation" aria-expanded={open} onClick={()=>setOpen(true)} className="sfiCinemaTrigger"/></div>
