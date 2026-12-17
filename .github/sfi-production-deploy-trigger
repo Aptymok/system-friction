@@ -474,3 +474,6 @@ postrelease_verification=REQUIRE_READY_DEPLOYMENT_AND_PUBLIC_VIDEO_READBACK
 
 retry_reason=install_uv_for_production_build
 reviewed_fix=7af680228cd1051ece181b06778649b15224c33a
+
+retry_reason=vercel_required_uv_0.9.25
+reviewed_fix=b0e75cb954bed60a63a1ca43eb87eb4ac26aab7f
