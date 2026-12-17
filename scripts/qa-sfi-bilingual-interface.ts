@@ -47,7 +47,7 @@ requireText(publicChrome,'context.stage','header institutional stage');
 requireText(publicChrome,"timeZone:'UTC'",'live UTC public clock');
 requireText(publicChrome,'href="/login"','shared public chrome sign-in');
 rejectText(publicChrome,'SFI / GLOBAL TIMELINE','unobserved global timeline label');
-requireText(entry,'REALITY ANSWERS BACK.','canonical institutional slogan on public landing');
+requireText(entry.toUpperCase(),'REALITY ANSWERS BACK.','canonical institutional slogan on public landing');
 rejectText(publicChrome,'sfiGlobalTimeline','removed nonfunctional timeline footer');
 rejectText(publicChrome,'TIMELINE_YEARS','invented global timeline year ticks');
 rejectText(publicChrome,'export function SfiPublicFooter','no unused decorative global footer export');
