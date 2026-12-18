@@ -26,7 +26,7 @@ El medidor «DISTANCE TO MANHATTAN» cuenta huellas, no porcentajes. Estado base
 
 ## Video
 
-`founderwalk.mp4` (junto al `index.html` del prototipo) es el loop FOUNDERWALK a 9 fps, técnica de animación con puras fotos aprobada por el director: el fundador caminando sin dejar de moverse, nubes en movimiento y paso del sol de amanecer a crepúsculo. Versión web optimizada (1920×1080, sin audio); el máster vive en Drive, carpeta SFI_INTRO / FOUNDERWALK.
+`founderwalk-web.mp4` (junto al `index.html` del prototipo) es el loop FOUNDERWALK a 9 fps, técnica de animación con puras fotos aprobada por el director: el fundador caminando sin dejar de moverse, nubes en movimiento y paso del sol de amanecer a crepúsculo. Versión web optimizada (1920×1080, sin audio); el máster vive en Drive, carpeta SFI_INTRO / FOUNDERWALK.
 
 ## Estado
 
