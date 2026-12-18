@@ -605,3 +605,7 @@ html:has(.repositoryShell),body:has(.repositoryShell){height:auto!important;min-
   .repoLiveV2 .repoObjectCards{grid-template-columns:minmax(0,1fr)!important}
   .repoLiveV2 .repoMihmTimeline.repoTimeline{display:block!important}
 }
+
+/* The archive has its own photographic plate, not a duplicate entrance. */
+.repoLiveV2 .repoHero{background:linear-gradient(90deg,rgba(3,7,11,.94),rgba(3,7,11,.56)),url('/assets/sfi/instruments/FELT-repository.webp') center/cover no-repeat}
+.repoLiveV2 .repoHero::after{display:none}

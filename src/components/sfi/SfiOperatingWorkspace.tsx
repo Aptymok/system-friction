@@ -39,7 +39,7 @@ function readableCase(item:Row){
   const generic=/^(SYSTEM|AI_SYSTEM|CASE|UNKNOWN|UNTITLED|SIN T[IÍ]TULO|N\/A)$/i.test(subject);
   const narrative=[item.title,item.description,item.scope,item.summary,item.objective,item.name]
     .map(value=>txt(value,'')).find(value=>value.length>0&&!/^(SYSTEM|AI_SYSTEM|CASE|UNKNOWN)$/i.test(value));
-  const label=generic?(narrative||'Expediente sin descripción registrada'):(subject||narrative||'Expediente sin descripción registrada');
+  const label=generic?(narrative||'Case without a recorded description'):(subject||narrative||'Case without a recorded description');
   return short(label,110);
 }
 function caseReference(item:Row){return txt(item.id??item.caseId??item.case_id,'Identificador no disponible')}

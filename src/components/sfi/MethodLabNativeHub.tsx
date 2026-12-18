@@ -157,7 +157,7 @@ export function MethodLabNativeHub({ initialState, initialSessions, evidenceOpti
         <span className="mlh-brand">SFI.</span>
         <div><span>METHOD LAB</span><b>{initialState.status}</b></div>
         <div><span>CONTRACT</span><b>{initialState.contractVersion}</b></div>
-        <span className="mlh-return">Métodos · Evidencia · Resultados</span>
+        <span className="mlh-return">Methods · Evidence · Results</span>
       </header>
 
       <div className="mlh-horizontalTrack" aria-label="Method Lab horizontal operational workspaces">
@@ -170,10 +170,10 @@ export function MethodLabNativeHub({ initialState, initialSessions, evidenceOpti
           <p>{initialState.epistemicRule}</p>
         </div>
         <div className="mlh-metrics">
-          <details className="mlh-tile mlh-metric-tile" data-tone="gold"><summary className="mlh-tile-trigger"><span><small>PROTOCOLOS</small><strong>{initialState.protocols.length}</strong></span><span className="mlh-tile-chevron" aria-hidden="true">⌄</span></summary><p>{operational} operativos. Despliega el registro para conocer el estado de cada método.</p></details>
+          <details className="mlh-tile mlh-metric-tile" data-tone="gold"><summary className="mlh-tile-trigger"><span><small>Protocols</small><strong>{initialState.protocols.length}</strong></span><span className="mlh-tile-chevron" aria-hidden="true">⌄</span></summary><p>{operational} operational. Expand the record to conocer el estado de cada método.</p></details>
           <details className="mlh-tile mlh-metric-tile" data-tone="red"><summary className="mlh-tile-trigger"><span><small>DEPENDENCIAS</small><strong>{gated} gated</strong></span><span className="mlh-tile-chevron" aria-hidden="true">⌄</span></summary><p>{degraded} degradados. Verifica las dependencias antes de ejecutar.</p></details>
           <details className="mlh-tile mlh-metric-tile" data-tone="teal"><summary className="mlh-tile-trigger"><span><small>SESIONES CRL</small><strong>{initialSessions.length}</strong></span><span className="mlh-tile-chevron" aria-hidden="true">⌄</span></summary><p>{initialSessions.filter((item) => item.status === 'CLOSED').length} cerradas. Revisa BLIND y contraste en sus registros.</p></details>
-          <details className="mlh-tile mlh-metric-tile" data-tone="blue"><summary className="mlh-tile-trigger"><span><small>DECISION TRANSFER · COMPRUEBA LA TRANSFERENCIA</small><strong>{initialState.decisionTransfer.status}</strong></span><span className="mlh-tile-chevron" aria-hidden="true">⌄</span></summary><p>{initialState.decisionTransfer.totalEvaluations} evaluaciones. Inspecciona las reglas de transferencia y autoridad.</p></details>
+          <details className="mlh-tile mlh-metric-tile" data-tone="blue"><summary className="mlh-tile-trigger"><span><small>Decision transfer · Check transfer</small><strong>{initialState.decisionTransfer.status}</strong></span><span className="mlh-tile-chevron" aria-hidden="true">⌄</span></summary><p>{initialState.decisionTransfer.totalEvaluations} evaluaciones. Inspecciona las reglas de transferencia y autoridad.</p></details>
         </div>
       </section>
 
@@ -197,9 +197,9 @@ export function MethodLabNativeHub({ initialState, initialSessions, evidenceOpti
       </section>
 
       <section id="mlh-simulation" className="mlh-section">
-        <div className="mlh-section-head"><div><span>02 / SIMULATION</span><p className="mlh-section-instruction">Formula una hipótesis, vincula evidencia y ejecuta una simulación gobernada.</p></div><p>Sociotechnical, Economic, and MIHM Foundation G1 diagnostics run with persisted evidence. MIHM G1 uses controlled synthetic fixtures and does not measure real-world homeostasis; all outputs remain SIMULATED.</p></div>
+        <div className="mlh-section-head"><div><span>02 / SIMULATION</span><p className="mlh-section-instruction">Form a hypothesis, link evidence and run a governed simulation.</p></div><p>Sociotechnical, Economic, and MIHM Foundation G1 diagnostics run with persisted evidence. MIHM G1 uses controlled synthetic fixtures and does not measure real-world homeostasis; all outputs remain SIMULATED.</p></div>
         <details className="mlh-panel mlh-auto-experiment mlh-tile" data-tone="gold" open>
-          <summary className="mlh-tile-trigger"><span><strong>Define qué deseas comprobar.</strong><small>OBJETIVO → PROTOCOLO → EVIDENCIA → RUN</small></span><span className="mlh-tile-chevron" aria-hidden="true">⌄</span></summary>
+          <summary className="mlh-tile-trigger"><span><strong>Define what you want to test.</strong><small>Objective → protocol → evidence → run</small></span><span className="mlh-tile-chevron" aria-hidden="true">⌄</span></summary>
           <label>WHAT DO YOU WANT TO TEST?<textarea value={automaticObjective} onChange={event=>setAutomaticObjective(event.target.value)} placeholder="Describe the question, hypothesis or systemic friction…" /></label>
           <div className="mlh-auto-reading"><span>AUTO PROTOCOL · {automaticProtocol.replaceAll('_',' ')}</span><span>EVIDENCE · {preparedEvidence.length} persisted references</span><span>MODEL ACCESS · MCP · {initialState.modelAccess?.status ?? 'UNKNOWN'}</span></div>
           <button type="button" className="mlh-action" disabled={Boolean(busy)||!automaticObjective.trim()||preparedEvidence.length===0} onClick={()=>void execute('AUTO METHOD LAB RUN',()=>postJson('/api/root/method-lab/simulate',{
@@ -210,7 +210,7 @@ export function MethodLabNativeHub({ initialState, initialSessions, evidenceOpti
         </details>
         <div className="mlh-two-col">
           <details className="mlh-panel mlh-tile" data-tone="teal">
-            <summary className="mlh-tile-trigger"><span><strong>Elige el protocolo y las fuentes.</strong><small>SELECCIÓN MANUAL · EVIDENCIA PERSISTIDA</small></span><span className="mlh-tile-chevron" aria-hidden="true">⌄</span></summary>
+            <summary className="mlh-tile-trigger"><span><strong>Choose a protocol and sources.</strong><small>Manual selection · Recorded evidence</small></span><span className="mlh-tile-chevron" aria-hidden="true">⌄</span></summary>
             <label>PROTOCOL
               <select value={simulationProtocol} onChange={(event) => setSimulationProtocol(event.target.value as typeof simulationProtocol)}>
                 <option value="sociotechnical_simulation">Sociotechnical Simulation</option>
@@ -236,9 +236,9 @@ export function MethodLabNativeHub({ initialState, initialSessions, evidenceOpti
             {simulationProtocol === 'mihm_foundation_diagnostic' ? <p className="mlh-boundary">MIHM G1 runs fixed synthetic null-versus-zero variants. Selected persisted evidence anchors the research trace only; its values are NOT used as real-world MIHM measurements. No observed RETURN or canonical promotion.</p> : null}
           </details>
           <details className="mlh-panel mlh-readout mlh-tile" data-tone="red" open>
-            <summary className="mlh-tile-trigger"><span><strong>Comprueba los límites del resultado.</strong><small>SIMULADO ≠ OBSERVADO</small></span><span className="mlh-tile-chevron" aria-hidden="true">⌄</span></summary>
+            <summary className="mlh-tile-trigger"><span><strong>Check the limits of the result.</strong><small>Simulated ≠ observed</small></span><span className="mlh-tile-chevron" aria-hidden="true">⌄</span></summary>
             <span>BOUNDARY</span>
-            <p>Una simulación no demuestra un cambio del mundo real.</p>
+            <p>A simulation does not establish a real-world change.</p>
             <p>A run tests the instrument and leaves a reproducible result. Only a later RETURN can raise validation.</p>
             <dl>
               <div><dt>SELECTED EVIDENCE</dt><dd>{selectedEvidence.length}</dd></div>
@@ -250,13 +250,13 @@ export function MethodLabNativeHub({ initialState, initialSessions, evidenceOpti
       </section>
 
       <section id="mlh-sessions" className="mlh-section">
-        <div className="mlh-section-head"><div><span>03 / COGNITIVE RELATIONAL LAB</span><p className="mlh-section-instruction">Abre una sesión → registra hechos → realiza BLIND → contrasta.</p></div><p>BLIND always runs before receiving the founder reading.</p></div>
+        <div className="mlh-section-head"><div><span>03 / COGNITIVE RELATIONAL LAB</span><p className="mlh-section-instruction">Open a session → record facts → perform a blind reading → compare.</p></div><p>BLIND always runs before receiving the founder reading.</p></div>
 
         <div className="mlh-three-col">
           <details className="mlh-tile mlh-form-tile" data-tone="gold" open>
-          <summary className="mlh-tile-trigger"><span><strong>Activa una sesión.</strong><small>INDICA OBJETIVO Y CONDICIÓN</small></span><span className="mlh-tile-chevron" aria-hidden="true">⌄</span></summary>
+          <summary className="mlh-tile-trigger"><span><strong>Activate a session.</strong><small>Set objective and condition</small></span><span className="mlh-tile-chevron" aria-hidden="true">⌄</span></summary>
           <form className="mlh-panel" onSubmit={(event) => { event.preventDefault(); void execute('CREATE CRL SESSION', () => postJson('/api/root/cognitive-lab/sessions', newSession)); }}>
-            <p className="mlh-form-instruction">Indica el objetivo, establece la condición y activa la sesión.</p>
+            <p className="mlh-form-instruction">Set the objective and condition, then activate the session.</p>
             <label>TITLE<input value={newSession.title} onChange={(event) => setNewSession({ ...newSession, title: event.target.value })} /></label>
             <label>OBJECTIVE<textarea value={newSession.objective} onChange={(event) => setNewSession({ ...newSession, objective: event.target.value })} /></label>
             <label>CONDITION<select value={newSession.condition} onChange={(event) => setNewSession({ ...newSession, condition: event.target.value })}>
@@ -273,7 +273,7 @@ export function MethodLabNativeHub({ initialState, initialSessions, evidenceOpti
           <details className="mlh-tile mlh-form-tile" data-tone="teal">
           <summary className="mlh-tile-trigger"><span><strong>Registra un evento verificable.</strong><small>ACTOR · PROVENIENCIA · EVIDENCIA</small></span><span className="mlh-tile-chevron" aria-hidden="true">⌄</span></summary>
           <form className="mlh-panel" onSubmit={(event) => { event.preventDefault(); if (!eventDraft.sessionId) return; void execute('RECORD CRL EVENT', () => postJson(`/api/root/cognitive-lab/sessions/${eventDraft.sessionId}/events`, { eventKind: eventDraft.eventKind, provenance: eventDraft.provenance, actorKey: eventDraft.actorKey, payload: { content: eventDraft.content }, evidenceRefs: selectedEvidence })); }}>
-            <p className="mlh-form-instruction">Asocia un evento a su sesión, actor y proveniencia.</p>
+            <p className="mlh-form-instruction">Link an event to its session, actor and source.</p>
             <label>SESSION<select value={eventDraft.sessionId} onChange={(event) => setEventDraft({ ...eventDraft, sessionId: event.target.value })}><option value="">SELECT…</option>{initialSessions.filter((item) => !['CLOSED', 'REJECTED'].includes(item.status)).map((item) => <option value={item.id} key={item.id}>{item.sessionKey} · {item.status}</option>)}</select></label>
             <label>EVENT<select value={eventDraft.eventKind} onChange={(event) => setEventDraft({ ...eventDraft, eventKind: event.target.value })}>{['OBSERVATION','FOUNDER_DECISION','TOOL_EXECUTION','ARTIFACT','OUTCOME','FRICTION','OMISSION','OTHER'].map((value) => <option key={value}>{value}</option>)}</select></label>
             <label>PROVENANCE<select value={eventDraft.provenance} onChange={(event) => setEventDraft({ ...eventDraft, provenance: event.target.value })}>{['FOUNDER_ORIGINATED','MODEL_PROPOSED','CO_DEVELOPED','SYSTEM_EMERGENT','EXTERNAL','FOUNDER_AUTHORIZATION','UNKNOWN'].map((value) => <option key={value}>{value}</option>)}</select></label>
@@ -308,7 +308,7 @@ export function MethodLabNativeHub({ initialState, initialSessions, evidenceOpti
 
       <section className="mlh-section mlh-status-section">
         <details className="mlh-tile" data-tone="blue"><summary className="mlh-tile-trigger"><span><strong>Comprueba la transferencia.</strong><small>{initialState.decisionTransfer.status}</small></span><span className="mlh-tile-chevron" aria-hidden="true">⌄</span></summary><p>{initialState.decisionTransfer.validationRule}</p></details>
-        <details className="mlh-tile" data-tone="red"><summary className="mlh-tile-trigger"><span><strong>Verifica la autoridad antes de actuar.</strong><small>ROOT · DECISIÓN GOBERNADA</small></span><span className="mlh-tile-chevron" aria-hidden="true">⌄</span></summary><p>{initialState.decisionTransfer.authorityRule}</p></details>
+        <details className="mlh-tile" data-tone="red"><summary className="mlh-tile-trigger"><span><strong>Verify authority before acting.</strong><small>ROOT · Governed decision</small></span><span className="mlh-tile-chevron" aria-hidden="true">⌄</span></summary><p>{initialState.decisionTransfer.authorityRule}</p></details>
       </section>
 
       {[...initialState.warnings, ...evidenceWarnings].length ? <section className="mlh-section"><div className="mlh-warning-box"><span>WARNINGS</span>{[...initialState.warnings, ...evidenceWarnings].map((warning) => <p key={warning}>{warning}</p>)}</div></section> : null}

@@ -492,15 +492,15 @@ export function RealityChainWorkbench(){
               {chainReview.gaps.length>8?<p>Additional gaps remain in the complete read model / Passport.</p>:null}
               <p>NEXT OBSERVATION: {chainReview.nextObservation}</p>
               {chainReview.inactivity?<p>Inactividad: {chainReview.inactivity.inactiveCycles}/{chainReview.inactivity.threshold} ciclos efectivos.
-                {chainReview.inactivity.verifiedReviewCount===0?' Aún no hay revisiones de fuentes registradas para este expediente.':''}
+                {chainReview.inactivity.verifiedReviewCount===0?' No source reviews are recorded for this case yet.':''}
               </p>:null}
 
             </div>:null}
             {caseData&&['OPEN','OBSERVING','ANALYZING','AWAITING_GOVERNANCE','AWAITING_RETURN','AWAITING_USER_CLOSE'].includes(caseData.caseRecord.status)?<>
               <p>{chainReview?.caseId===caseId
                 ? 'El cierre administrativo conserva estas brechas y permite consultar el expediente.'
-                : 'Puedes revisar las brechas antes de cerrar. Si la revisión no está disponible, el cierre registrará ese límite.'}</p>
-              <button type="button" disabled={working} onClick={closeAdministrative}>CERRAR ADMINISTRATIVAMENTE</button>
+                : 'Review gaps before closure. If the review is unavailable, closure will record that limitation.'}</p>
+              <button type="button" disabled={working} onClick={closeAdministrative}>Close administratively</button>
             </>:null}
             {chainReview?.caseId===caseId?<><RealityChainAuditPanel audit={chainAudit} section="trajectory" cutoff={cutoff}/><RealityChainAuditPanel audit={chainAudit} section="clocks" cutoff={cutoff}/></>:null}
             <button type="button" disabled={!caseData||working} onClick={makeReport}>EXPORT TRACE · JSON + PRINTABLE HTML</button>

@@ -42,7 +42,7 @@ export function PasskeyEnrollment() {
     setBusy(false);
   }
   return <section>
-    <p>Tu rostro, huella o PIN desbloquea una clave privada en tu dispositivo. SFI no recibe datos biométricos.</p>
+    <p>Your face, fingerprint or PIN unlocks a private key on your device. SFI receives no biometric data.</p>
     <button onClick={enroll} disabled={busy} type="button">{busy?'Verificando…':'ACTIVAR ROSTRO / HUELLA'}</button>
     {message ? <p role="status">{message}</p> : null}
     <div>{passkeys.map(k => <article key={k.id}>

@@ -66,9 +66,9 @@ assert.match(primary,/method: 'GET'/);
 assert.match(executor,/refs\.caseSourceInventory =/);
 assert.match(executor,/refs\.evidenceHunterSummary =/);
 assert.match(executor,/REFERENCE_ONLY_UNVERIFIED/);
-assert.match(workspace,/Leer resultado y evidencia/);
+assert.match(workspace,/Read result and evidence/);
 assert.match(workspace,/missionDetail\.outcome\?\.verification/);
-assert.match(workspace,/NO MEDIDO/);
+assert.match(workspace,/Not measured/);
 // Primary-only implementation: Neon may remain as unreferenced legacy code,
 // but NO ordinary SFI service request may be silently redirected there.
 assert.doesNotMatch(supabaseServer,/fetch: createSfiDataPlaneFetch\(/);

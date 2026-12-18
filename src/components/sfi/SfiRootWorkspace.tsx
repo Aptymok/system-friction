@@ -169,12 +169,12 @@ export function SfiRootWorkspace({ enabled, decisionOnly = false, missionOnly = 
   const runMissionAction=useCallback(async (operation:'queue_mission'|'run_queue_once')=>{
     if(!enabled||missionBusy||!missionQueueEnabled)return;
     if(operation==='queue_mission'&&(!authorizedCanaryCaseId||selectedMissionCaseId!==authorizedCanaryCaseId)){
-      setMissionActionError('Selecciona únicamente el caso autorizado para la prueba C07.');
+      setMissionActionError('Choose only the case authorized for the C07 trial.');
       return;
     }
     const mission=missionDefinitions.find(m=>m.missionId===selectedMissionId);
     if(operation==='queue_mission'&&(!mission||!selectedMissionCaseId)) {
-      setMissionActionError('Selecciona una misión y un caso autorizado.');
+      setMissionActionError('Choose a mission and an authorized case.');
       return;
     }
     setMissionBusy(true);setMissionActionError(null);setMissionActionResult(null);
@@ -347,56 +347,56 @@ export function SfiRootWorkspace({ enabled, decisionOnly = false, missionOnly = 
       onToggle={(event) => { if (event.currentTarget.open && !missionQueue && !missionQueueLoading) void loadMissionQueue(); }}>
       <summary>MISSIONS · GOVERNED QUEUE · RECEIPTS</summary>
       <div className="rootReportList">
-        <p>Esta cola conserva autoridad, idempotencia, leases y recibos reales. Encolar no equivale a ejecutar.
-          El operador ROOT puede iniciar un canario autorizado, y el trabajador C08 debe proseguir la cola bajo la política desplegada.</p>
+        <p>This queue preserves authority and genuine receipts. Placing a mission in the queue does not mean it has run.
+          ROOT can initiate an authorized trial. The C08 worker continues the queue under the deployed policy.</p>
         <button type="button" disabled={missionQueueLoading}
-          onClick={() => void loadMissionQueue()}>Actualizar estado de misiones</button>
+          onClick={() => void loadMissionQueue()}>Refresh mission status</button>
         <section className="rootReportItem" data-sfi-cost-meter="PRIMARY_ON_DEMAND_NO_SYNC">
-          <strong>COSTE Y LÍMITES · SFI</strong>
-          <p>Medición bajo demanda, sin sincronización con Neon. Los gastos externos no medidos nunca equivalen a cero.</p>
+          <strong>SFI costs and limits</strong>
+          <p>On-demand measurement without Neon synchronization. Unmeasured external spending is not zero.</p>
           <button type="button" disabled={costMeterBusy} onClick={()=>void loadCostMeter()}>
-            {costMeterBusy?'Consultando…':'Consultar coste y presupuesto'}
+            {costMeterBusy?'Checking…':'Check costs and budget'}
           </button>
-          {costMeterError&&<p role="alert">Lectura no disponible: {costMeterError}</p>}
+          {costMeterError&&<p role="alert">Read unavailable: {costMeterError}</p>}
           {costMeter&&<div className="rootReportHealth" role="status">
-            <article><span>Misiones hoy</span><strong>{String(costMeter.quota?.admittedToday??'NO MEDIDO')} / {String(costMeter.quota?.limits?.perDay??'NO MEDIDO')}</strong></article>
-            <article><span>Misiones mes</span><strong>{String(costMeter.quota?.admittedMonth??'NO MEDIDO')} / {String(costMeter.quota?.limits?.perMonth??'NO MEDIDO')}</strong></article>
-            <article><span>Cupo restante hoy / mes</span><strong>{String(costMeter.quota?.remainingToday??'NO MEDIDO')} / {String(costMeter.quota?.remainingMonth??'NO MEDIDO')}</strong></article>
-            <article><span>Nuevas misiones</span><strong>{costMeter.quota?.admissionAllowed===true?'DISPONIBLES':'LIMITADAS'}</strong></article>
-            <article><span>Llamadas a modelos observadas</span><strong>{String(costMeter.providerSpending?.modelCalls??'NO MEDIDO')}</strong></article>
-            <article><span>Coste de modelos, USD</span><strong>{costMeter.providerSpending?.observedUsd===null||costMeter.providerSpending?.observedUsd===undefined?'NO MEDIDO':String(costMeter.providerSpending.observedUsd)+' USD (solo C07)'}</strong></article>
-            <article><span>Costes facturados de Supabase y Vercel</span><strong>NO CONECTADOS</strong></article>
-            <small>Consulta {when(costMeter.snapshotAt)}. Este contador mide el trabajo C07 y el gasto de modelos reportado, no la factura total de infraestructura.</small>
+            <article><span>Missions today</span><strong>{String(costMeter.quota?.admittedToday??'Not measured')} / {String(costMeter.quota?.limits?.perDay??'Not measured')}</strong></article>
+            <article><span>Missions this month</span><strong>{String(costMeter.quota?.admittedMonth??'Not measured')} / {String(costMeter.quota?.limits?.perMonth??'Not measured')}</strong></article>
+            <article><span>Remaining allowance today / this month</span><strong>{String(costMeter.quota?.remainingToday??'Not measured')} / {String(costMeter.quota?.remainingMonth??'Not measured')}</strong></article>
+            <article><span>New missions</span><strong>{costMeter.quota?.admissionAllowed===true?'Available':'Limited'}</strong></article>
+            <article><span>Observed model calls</span><strong>{String(costMeter.providerSpending?.modelCalls??'Not measured')}</strong></article>
+            <article><span>Model costs, USD</span><strong>{costMeter.providerSpending?.observedUsd===null||costMeter.providerSpending?.observedUsd===undefined?'Not measured':String(costMeter.providerSpending.observedUsd)+' USD (C07 only)'}</strong></article>
+            <article><span>Supabase and Vercel billed costs</span><strong>Not connected</strong></article>
+            <small>Read at {when(costMeter.snapshotAt)}. This measures C07 work and reported model spending, not the total infrastructure bill.</small>
           </div>}
         </section>
         <div className="rootReportItem" data-c07-authorized-canary-control="SFI-C07-OPERATOR-CANARY-1.0">
-          <strong>CANARIO GOBERNADO · AGENTES C06/C07</strong>
-          <p>Agentes disponibles por contrato: {missionDefinitions.length || 'SIN LECTURA'} de 21. Seleccionar un agente no acredita una ejecución. La API comprueba pertenencia, WRITE, revisión exacta,
-            identidad del canario, alcance, lease y recibo. Esta interfaz no activa permisos ni elimina GATED.</p>
-          <label htmlFor="sfi-c07-case-choice">Caso autorizado</label>
+          <strong>Governed trial · Agents C06/C07</strong>
+          <p>Agents available under contract: {missionDefinitions.length || 'Not read'} of 21. Selecting an agent does not establish execution. The API verifies membership, write authority, exact revision,
+            trial identity, scope, lease and receipt. This interface does not grant permissions or bypass restrictions.</p>
+          <label htmlFor="sfi-c07-case-choice">Authorized case</label>
           <select id="sfi-c07-case-choice" value={selectedMissionCaseId}
             onChange={(event)=>setSelectedMissionCaseId(event.target.value)}>
-            <option value="">Selecciona un caso</option>
+            <option value="">Choose a case</option>
             {activeCases.map(item=><option key={String(item.id)} value={String(item.id)} disabled={item.id!==authorizedCanaryCaseId}>
-              {projectCaseLabel({id:String(item.id),subject:txt(item.subject,''),scope:item.scope,projectName:txt(projects.find(p=>p.id===item.projectId)?.name,''),boundary:txt(item.systemBoundaryRef?.id,'')}).title} · {txt(item.status,'SIN ESTADO')} · {String(item.id).slice(0,8)} {item.id===authorizedCanaryCaseId?'· CANARIO AUTORIZADO':'· NO HABILITADO'}
+              {projectCaseLabel({id:String(item.id),subject:txt(item.subject,''),scope:item.scope,projectName:txt(projects.find(p=>p.id===item.projectId)?.name,''),boundary:txt(item.systemBoundaryRef?.id,'')}).title} · {txt(item.status,'Status unknown')} · {String(item.id).slice(0,8)} {item.id===authorizedCanaryCaseId?'· Authorized trial':'· Not enabled'}
             </option>)}
           </select>
-          {caseDirectory===null&&!caseDirectoryError&&<p role="status">Cargando descripciones de los casos…</p>}
-          {caseDirectoryError&&<p role="alert">No se pudieron leer los nombres de los casos: {caseDirectoryError}. No selecciones un código desconocido.</p>}
+          {caseDirectory===null&&!caseDirectoryError&&<p role="status">Loading case descriptions…</p>}
+          {caseDirectoryError&&<p role="alert">Case names could not be read: {caseDirectoryError}. Do not select an unknown reference.</p>}
           {missionQueueEnabled&&!authorizedCanaryCaseId&&<p role="alert">
-            No hay ningún caso de prueba C07 asignado a esta cuenta. Las misiones permanecen bloqueadas.
+            No C07 trial case is assigned to this account. Missions remain blocked.
           </p>}
           {selectedCaseRecord&&<div className="rootReportHealth" data-c07-case-confirmation="READABLE_CASE_BEFORE_ENQUEUE">
-            <article><span>Expediente seleccionado</span><strong>{
+            <article><span>Selected case</span><strong>{
               projectCaseLabel({id:String(selectedCaseRecord.id),subject:txt(selectedCaseRecord.subject,''),
                 scope:selectedCaseRecord.scope,
                 projectName:txt(projects.find(p=>p.id===selectedCaseRecord.projectId)?.name,''),
                 boundary:txt(selectedCaseRecord.systemBoundaryRef?.id,'')}).title
             }</strong></article>
-            <article><span>Estado / referencia secundaria</span><strong>{txt(selectedCaseRecord.status)} · {String(selectedCaseRecord.id).slice(0,8)}</strong></article>
-            <article><span>Alcance registrado</span><strong>{txt(selectedCaseRecord.scope,'ALCANCE NO DISPONIBLE')}</strong></article>
+            <article><span>Status / reference</span><strong>{txt(selectedCaseRecord.status)} · {String(selectedCaseRecord.id).slice(0,8)}</strong></article>
+            <article><span>Recorded scope</span><strong>{txt(selectedCaseRecord.scope,'Scope unavailable')}</strong></article>
           </div>}
-          <label htmlFor="sfi-c07-mission-choice">Misión</label>
+          <label htmlFor="sfi-c07-mission-choice">Mission</label>
           <select id="sfi-c07-mission-choice" value={selectedMissionId}
             onChange={(event)=>setSelectedMissionId(event.target.value)}>
             {eligibleCaseMissions.map(m=><option key={String(m.missionId)} value={String(m.missionId)}>
@@ -404,27 +404,27 @@ export function SfiRootWorkspace({ enabled, decisionOnly = false, missionOnly = 
             </option>)}
           </select>
           {selectedMissionRecord&&<div className="rootReportHealth" data-c07-agent-confirmation="EXPLAIN_AGENT_BEFORE_ENQUEUE">
-            <article><span>Agente / misión</span><strong>{txt(selectedMissionRecord.agentName,txt(selectedMissionRecord.agentId))} · {txt(selectedMissionRecord.title)}</strong></article>
-            <article><span>Qué realizará</span><strong>{txt(selectedMissionRecord.objective)}</strong></article>
-            <article><span>Requisito previo</span><strong>{txt(selectedMissionRecord.prerequisite)}</strong></article>
+            <article><span>Agent / mission</span><strong>{txt(selectedMissionRecord.agentName,txt(selectedMissionRecord.agentId))} · {txt(selectedMissionRecord.title)}</strong></article>
+            <article><span>What it will do</span><strong>{txt(selectedMissionRecord.objective)}</strong></article>
+            <article><span>Prerequisite</span><strong>{txt(selectedMissionRecord.prerequisite)}</strong></article>
           </div>}
           <button type="button" disabled={!missionQueueEnabled||missionBusy||!selectedMissionCaseId||
             !eligibleCaseMissions.some(m=>m.missionId===selectedMissionId)}
             onClick={()=>void runMissionAction('queue_mission')}>
-            {missionBusy?'Procesando…':'Encolar misión autorizada'}
+            {missionBusy?'Working…':'Queue authorized mission'}
           </button>
           <button type="button" disabled={!missionQueueEnabled||missionBusy} onClick={()=>void runMissionAction('run_queue_once')}>
-            Ejecutar una misión pendiente (prueba gobernada)
+            Run one pending mission (governed trial)
           </button>
-          {missionActionError&&<p role="alert">Canario no ejecutado: {missionActionError}</p>}
+          {missionActionError&&<p role="alert">Trial not executed: {missionActionError}</p>}
           {missionActionResult&&<div className="rootReportHealth">
-            <article><span>Operación</span><strong>{txt(missionActionResult.operation)}</strong></article>
-            <article><span>Estado observado</span><State value={missionActionResult.state||missionActionResult.result?.state}/></article>
-            <article><span>Recibo</span><strong>{txt(missionActionResult.jobId||missionActionResult.result?.executionId,'NO CONFIRMADO')}</strong></article>
+            <article><span>Operation</span><strong>{txt(missionActionResult.operation)}</strong></article>
+            <article><span>Observed status</span><State value={missionActionResult.state||missionActionResult.result?.state}/></article>
+            <article><span>Receipt</span><strong>{txt(missionActionResult.jobId||missionActionResult.result?.executionId,'Not confirmed')}</strong></article>
           </div>}
         </div>
         {!missionQueueEnabled&&missionQueue&&<p role="alert">
-          C07 está deshabilitado o no liberado en este entorno. Puedes inspeccionar agentes y contratos, pero no iniciar ejecuciones; las acciones permanecen bloqueadas.
+          C07 is disabled or unreleased in this environment. Agent and contract inspection remains available, but execution is blocked.
         </p>}
         {missionQueueLoading && <div className="rootEmpty">Checking governed mission queue…</div>}
         {missionQueueError && <div className="rootEmpty" role="alert">Queue read unavailable: {missionQueueError}. No zero count is inferred.</div>}
@@ -447,29 +447,29 @@ export function SfiRootWorkspace({ enabled, decisionOnly = false, missionOnly = 
             <small>Return observation: {txt(job.return_observation, 'NOT OBSERVED')}</small>
             <button type="button" disabled={missionDetailLoading}
               onClick={()=>void readMissionDetail(String(job.id))}>
-              {missionDetailJobId===String(job.id)?'Cerrar comprobación':'Leer resultado y evidencia'}
+              {missionDetailJobId===String(job.id)?'Close result':'Read result and evidence'}
             </button>
             {missionDetailJobId===String(job.id)&&<div className="rootReportHealth" role="status">
-              {missionDetailLoading&&<p>Consultando recibo principal…</p>}
-              {missionDetailError&&<p role="alert">No se pudo comprobar el resultado: {missionDetailError}</p>}
+              {missionDetailLoading&&<p>Reading primary receipt…</p>}
+              {missionDetailError&&<p role="alert">The result could not be verified: {missionDetailError}</p>}
               {missionDetail&&<>
-                <article><span>Recibo independiente</span><strong>{txt(missionDetail.outcome?.verification)}</strong></article>
-                <article><span>Resultado científico</span><strong>{txt(missionDetail.outcome?.scientificResult,'NO OBSERVADO')}</strong></article>
-                <article><span>Fuentes registradas / leídas</span><strong>{
-                  String(missionDetail.outcome?.caseSourceInventory?.references??'NO MEDIDO')+' / '+
-                  String(missionDetail.outcome?.caseSourceInventory?.retrievedContents??'NO MEDIDO')
+                <article><span>Independent receipt</span><strong>{txt(missionDetail.outcome?.verification)}</strong></article>
+                <article><span>Scientific result</span><strong>{txt(missionDetail.outcome?.scientificResult,'Not observed')}</strong></article>
+                <article><span>Sources recorded / read</span><strong>{
+                  String(missionDetail.outcome?.caseSourceInventory?.references??'Not measured')+' / '+
+                  String(missionDetail.outcome?.caseSourceInventory?.retrievedContents??'Not measured')
                 }</strong></article>
-                <article><span>Hipótesis del caso</span><strong>{
-                  String(missionDetail.outcome?.caseSourceInventory?.hypotheses??'NO MEDIDO')
+                <article><span>Case hypotheses</span><strong>{
+                  String(missionDetail.outcome?.caseSourceInventory?.hypotheses??'Not measured')
                 }</strong></article>
-                <article><span>Faltantes identificados</span><strong>{
-                  String(missionDetail.outcome?.evidenceHunter?.missingDetected??'NO MEDIDO')
+                <article><span>Missing evidence identified</span><strong>{
+                  String(missionDetail.outcome?.evidenceHunter?.missingDetected??'Not measured')
                 }</strong></article>
-                <article><span>Modelo externo / RETURN</span><strong>{
-                  txt(missionDetail.outcome?.modelExecution,'NO OBSERVADO')+' / '+
-                  txt(missionDetail.outcome?.externalReturn,'NO OBSERVADO')
+                <article><span>External model / observed outcome</span><strong>{
+                  txt(missionDetail.outcome?.modelExecution,'Not observed')+' / '+
+                  txt(missionDetail.outcome?.externalReturn,'Not observed')
                 }</strong></article>
-                <p>Un recibo COMPLETED no acredita fuente leída, contraste, adopción ni aprendizaje. Los valores NO MEDIDO no equivalen a cero.</p>
+                <p>A completed receipt does not establish that sources were read, outcomes compared, adoption occurred or learning was integrated. Unmeasured values are not zero.</p>
               </>}
             </div>}
           </article>)}
@@ -507,39 +507,39 @@ export function SfiRootWorkspace({ enabled, decisionOnly = false, missionOnly = 
     {decisionSurface}
 
     <details className="rootReports" data-sfi-pilot-light-economics="SFI-PILOT-LIGHT-ECONOMICS-OBSERVE-1.0">
-      <summary>CONTINUIDAD ECONÓMICA · COSTOS Y CAPACIDAD</summary>
+      <summary>Continuity · Costs and capacity</summary>
       <div className="rootReportList">
-        <p>Supabase y Neon son proveedores independientes. La replicación automática está retirada por decisión del fundador.
-          Medición sólo bajo solicitud explícita: actividad real, espacio ocupado y unidades registradas. Sin cobros inferidos.</p>
+        <p>Supabase and Neon are independent providers. Automatic replication was withdrawn by the founder.
+          Measurement only on explicit request: actual activity, storage and recorded units. No inferred charges.</p>
         <button type="button" disabled={pilotEconomicsLoading} onClick={() => void loadPilotEconomics()}>
-          {pilotEconomicsLoading ? 'Midiendo…' : 'Medir ahora'}
+          {pilotEconomicsLoading ? 'Measuring…' : 'Measure now'}
         </button>
-        {pilotEconomicsError && <p role="alert">Medición no disponible: {pilotEconomicsError}</p>}
+        {pilotEconomicsError && <p role="alert">Measurement unavailable: {pilotEconomicsError}</p>}
         {pilotEconomics && <div className="rootReportHealth">
-          <article><span>Plano actual</span><strong>{txt(pilotEconomics.neonMode,'NO OBSERVADO')}</strong></article>
+          <article><span>Current source</span><strong>{txt(pilotEconomics.neonMode,'Not observed')}</strong></article>
           <article><span>Neon PostgreSQL</span><strong>
             {typeof pilotEconomics.neonStorage?.databaseBytes === 'number'
               ? (pilotEconomics.neonStorage.databaseBytes / 1_000_000).toFixed(1) + ' MB'
-              : 'NO OBSERVADO'}
+              : 'Not observed'}
           </strong></article>
-          <article><span>Histórico de diario Neon (sin obligación de réplica)</span><strong>
+          <article><span>Neon journal history (replication not required)</span><strong>
             {typeof pilotEconomics.neonStorage?.journalBytes === 'number'
               ? (pilotEconomics.neonStorage.journalBytes / 1_000_000).toFixed(1) + ' MB'
-              : 'NO OBSERVADO'}
+              : 'Not observed'}
           </strong></article>
-          <article><span>Outbox histórico PRIMARY (no requiere vaciado)</span><strong>
+          <article><span>Historical primary outbox (no drain required)</span><strong>
             {typeof pilotEconomics.primaryOutbox?.pending === 'number'
               ? pilotEconomics.primaryOutbox.pending
-              : 'NO OBSERVADO'}
+              : 'Not observed'}
           </strong></article>
-          <article><span>Ejecuciones institucionales registradas (30 días, máximo 250)</span>
+          <article><span>Recorded institutional executions (30 days, maximum 250)</span>
             <strong>{typeof pilotEconomics.operationalConsumption?.observedRuns==='number'
               ? pilotEconomics.operationalConsumption.observedRuns.toLocaleString()
               : 'NO OBSERVADAS'}</strong></article>
           <article><span>Tiempo transcurrido de ejecuciones observadas</span>
             <strong>{typeof pilotEconomics.operationalConsumption?.observedDurationMs==='number'
               ? (pilotEconomics.operationalConsumption.observedDurationMs/60000).toFixed(1)+' min'
-              : 'NO OBSERVADO'}</strong></article>
+              : 'Not observed'}</strong></article>
           <article><span>Operaciones de capacidades registradas</span>
             <strong>{typeof pilotEconomics.operationalConsumption?.executedCapabilityChecks==='number'
               ? pilotEconomics.operationalConsumption.executedCapabilityChecks.toLocaleString()
@@ -547,7 +547,7 @@ export function SfiRootWorkspace({ enabled, decisionOnly = false, missionOnly = 
           <article><span>Contabilidad de consumo</span><strong>
             {pilotEconomics.measuredUsage?.status==='OBSERVED'
               ? String(pilotEconomics.measuredUsage.eventCount)+' eventos medidos (últimos 30 días)'
-              : 'SIN LECTURA'}
+              : 'Not read'}
           </strong></article>
           <article><span>Coste monetario y cuota restante</span><strong>DESCONOCIDOS · FALTA FACTURACIÓN DEL PROVEEDOR</strong></article>
           <article><span>Política de bases</span><strong>SIN REPLICACIÓN · PROVEEDORES INDEPENDIENTES</strong></article>
@@ -571,7 +571,7 @@ export function SfiRootWorkspace({ enabled, decisionOnly = false, missionOnly = 
         <button type="button" disabled={worldSpectClocksLoading} onClick={()=>void loadWorldSpectClocks()}>
           {worldSpectClocksLoading?'Comparando…':'Comparar ahora'}
         </button>
-        {worldSpectClocksError && <p role="alert">Lectura no disponible: {worldSpectClocksError}</p>}
+        {worldSpectClocksError && <p role="alert">Read unavailable: {worldSpectClocksError}</p>}
         {worldSpectClocks && <div className="rootReportHealth">
           <article><span>Diagnóstico de relojes</span><State value={worldSpectClocks.status}/></article>
           <article><span>Supabase PRIMARY · última observación</span><strong>{when(worldSpectClocks.primary?.observedAt)}</strong></article>

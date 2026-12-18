@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { SfiRootWorkspace } from './SfiRootWorkspace';
@@ -481,6 +481,28 @@ function short(value: string, max = 34) {
   return value.length > max ? `${value.slice(0, max - 1)}…` : value;
 }
 
+const READING_LABELS = {
+  CURRENT_STATE:'Current connections', HIERARCHY:'By record type', TRAJECTORY:'Change over time',
+  RETROLONGITUDINAL:'Reconstruct the past', PROJECTION:'Explore modeled futures',
+  FRICTION_REGIME:'Tensions and missing evidence', REALITY_CHAIN:'Follow the Reality Chain',
+  RETURN_CONTRAST:'Compare outcomes and learning',
+} as const;
+
+// Translate interface codes, never the stored source record itself.
+function displayLabel(value:string){
+  const key=value.trim().toUpperCase().replaceAll(' ','_');
+  const labels:Record<string,string>={
+    OBSERVED:'Observed', DECLARED:'Declared', DERIVED:'Derived', INFERRED:'Inferred',
+    HYPOTHESIZED:'Hypothesis', SIMULATED:'Simulated', UNKNOWN:'Unknown',
+    NOT_OBSERVED:'Not observed', NOT_REPRESENTED:'Not recorded', BLOCKED:'Blocked',
+    NOT_APPLICABLE:'Not applicable', PENDING:'Pending',
+    AUTHORITY_BOUNDARY:'Limits of authority', PROJECTIONS:'Projections',
+    INSTITUTIONAL_ATTRACTOR:'Institutional goals and patterns', 'CASES_&_PROJECTS':'Cases and projects',
+    GOVERNANCE:'Governance', EXTERNAL_REALITY:'External events and sources', UNCLASSIFIED:'Not classified',
+  };
+  return labels[key] ?? (/^[A-Z0-9_ /&-]+$/.test(value) ? value.toLowerCase().replaceAll('_',' ').replace(/^./,c=>c.toUpperCase()) : value);
+}
+
 function humanize(value:string){
   return value
     .replaceAll('_',' ')
@@ -715,6 +737,11 @@ export function RootNeuralGraphView({
     return requestedNode&&graph.nodes.some(node=>node.id===requestedNode)?requestedNode:null;
   });
   const [reading, setReading] = useState<'CURRENT_STATE'|'HIERARCHY'|'TRAJECTORY'|'RETROLONGITUDINAL'|'PROJECTION'|'FRICTION_REGIME'|'REALITY_CHAIN'|'RETURN_CONTRAST'>(initialReading);
+  useEffect(()=>{setReading(initialReading);},[initialReading]);
+  useEffect(()=>{
+    if(requestedNode){setSelectedId(graph.nodes.some(node=>node.id===requestedNode)?requestedNode:null);setPassportOpen(true);}
+    if(searchParams.get('decision'))setPassportOpen(true);
+  },[requestedNode,graph.nodes,searchParams]);
   const [temporalResolution, setTemporalResolution] = useState('ALL');
   const [focusId,setFocusId]=useState<string|null>(null);
 
@@ -822,41 +849,49 @@ export function RootNeuralGraphView({
   const graphObserved = graph.sourceState === 'observed';
   const typeCount = allTypes.length;
 
-  const fieldNodes=visibleNodes.map((node)=>{const p=topology.positions.get(node.id)??{x:topology.width/2,y:topology.height/2};const qualified=qualifiedRelationCount(node,graph.edges);const evidence=Number(node.methodSignal?.evidenceBoundRelationCount??0);return {id:node.id,label:node.label,type:node.type,tone:nodeColorTone(node,colorEncoding),shape:nodeShape(node),x:p.x,y:p.y,radius:selectedId===node.id?10:5.2+Math.min(4.6,qualified*.32+evidence*.24),selected:selectedId===node.id};});
-  const fieldEdges=visibleEdges.map((edge)=>({id:edge.id,source:edge.source,target:edge.target,weight:edge.weight,selected:selectedId===edge.source||selectedId===edge.target}));
+  const fieldNodes=useMemo(()=>visibleNodes.map((node)=>{const p=topology.positions.get(node.id)??{x:topology.width/2,y:topology.height/2};const qualified=qualifiedRelationCount(node,graph.edges);const evidence=Number(node.methodSignal?.evidenceBoundRelationCount??0);return {id:node.id,label:node.label,type:node.type,tone:nodeColorTone(node,colorEncoding),shape:nodeShape(node),x:p.x,y:p.y,radius:selectedId===node.id?10:5.2+Math.min(4.6,qualified*.32+evidence*.24),selected:selectedId===node.id};}),[visibleNodes,topology,graph.edges,colorEncoding,selectedId]);
+  const fieldEdges=useMemo(()=>visibleEdges.map((edge)=>({id:edge.id,source:edge.source,target:edge.target,weight:edge.weight,selected:selectedId===edge.source||selectedId===edge.target})),[visibleEdges,selectedId]);
+  const selectFieldRecord=useCallback((id:string)=>{setSelectedId(id);setPassportOpen(true);},[]);
 
 
   return (
-    <main className="neuralGraphShell rootFieldMode rootReferenceCockpit" ref={shellRef} data-root-layout="FIELD-AND-READING" data-root-reader={passportOpen?'OPEN':'CLOSED'} data-root-visual="SFI-ROOT-PANORAMIC-FIELD-2.0" data-color-encoding={colorEncoding} data-neural-graph-contract="SFI-ROOT-NEURAL-GRAPH-1.1">
-      <nav className="rootOperationalChambers" aria-label="SFI · herramientas institucionales existentes">
-        <div className="rootOperationalChambersIdentity"><span>SFI / UN SOLO TERRITORIO</span><strong>El Taller · instrumentos reales</strong><small>Lectura y operación bajo permisos existentes. Ningún enlace concede autoridad.</small></div>
-        <div className="rootOperationalChambersLinks">
-          <Link href="/root?reading=REALITY_CHAIN">RECONSTRUIR DECISIÓN</Link>
-          <Link href="/root?reading=CURRENT_STATE">PASAPORTE / GRAFO</Link>
-          <Link href="/root/discovery">BITÁCORA / DISCOVERY</Link>
-          <Link href="/cases/new">CASO NUEVO</Link>
-          <Link href="/root/evidence-review">REVISIÓN DE EVIDENCIA</Link>
-          <Link href="/studio">STUDIO</Link>
-          <Link href="/method-lab">METHOD LAB</Link>
-          <Link href="/root/access">ACCESOS</Link>
-        </div>
-        <p>OBSERVADO ≠ SIMULADO · PROPUESTA ≠ APROBACIÓN · EJECUCIÓN ≠ RETURN</p>
-      </nav>
-      <div className="rootHorizontalRail" aria-label="Campo ROOT y lector independiente de Pasaporte">
+    <main className="neuralGraphShell rootFieldMode rootReferenceCockpit rootEditorialField" ref={shellRef} data-root-layout="FIELD-AND-READING" data-root-reader={passportOpen?'OPEN':'CLOSED'} data-root-visual="SFI-ROOT-PANORAMIC-FIELD-2.0" data-color-encoding={colorEncoding} data-neural-graph-contract="SFI-ROOT-NEURAL-GRAPH-1.1">
+      <div className="rootHorizontalRail" aria-label="Institutional field and Reality Passport">
         <aside className="rootReferenceSidebar" aria-label="Field explorer">
-          <div className="rootReferenceSidebarTitle"><strong>ROOT</strong><span>FIELD EXPLORER</span></div>
+          <div className="rootReferenceSidebarTitle"><strong>Explore</strong><span>FIELD EXPLORER</span></div>
+          <details className="rootOperationalChambers">
+            <summary>Institutional workspaces</summary>
+            <nav className="rootOperationalChambersLinks" aria-label="Institutional workspaces">
+              <button type="button" onClick={()=>setReading('REALITY_CHAIN')}>Reconstruct a decision</button>
+              <button type="button" onClick={()=>{setReading('CURRENT_STATE');openPassport();}}>Reality Passport</button>
+              <Link href="/root/discovery">Agent logbook &amp; discovery</Link>
+              <Link href="/cases/new">Start a case</Link>
+              <Link href="/root/evidence-review">Review evidence</Link>
+              <Link href="/studio">Studio</Link>
+              <Link href="/method-lab">Method Lab</Link>
+              <Link href="/root/access">Manage access</Link>
+            </nav>
+          </details>
           <div className="rootReferenceSource" data-state={graph.sourceState}>
-            <i/><span>{graph.sourceState.toUpperCase()} · {graph.readPlane}<small>{visibleNodes.length} / {graph.nodes.length} objects · {visibleEdges.length} relations</small></span>
+            <i/><span>{graph.sourceState==='observed'?'Recorded field available':graph.sourceState==='degraded'?'Limited source data':'Source unavailable'}<small>{visibleNodes.length} of {graph.nodes.length} records in view</small></span>
           </div>
-          <label className="rootReferenceSearchLabel" htmlFor="root-reference-search">SEARCH THE FIELD</label>
-          <input className="rootReferenceSearch" id="root-reference-search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="Objects, cases, actors, evidence, dates" />
-          <div className="rootReferenceSidebarKicker">COGNITIVE GROUPS · DERIVED FROM TYPES</div>
+          <label className="rootReferenceSearchLabel" htmlFor="root-reference-search">Search records</label>
+          <input className="rootReferenceSearch" id="root-reference-search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="Cases, people, evidence…" />
+          <div className="rootReferenceSidebarKicker">Browse by subject</div>
           <div className="rootReferenceFilters" role="group" aria-label="Cognitive groups">
-            <button type="button" aria-pressed={activeCategory==='ALL'} onClick={()=>setActiveCategory('ALL')}><span>ALL COGNITIVE OBJECTS</span><b>{graph.nodes.length}</b></button>
-            {FIELD_CATEGORIES.map(category=><button key={category} type="button" aria-pressed={activeCategory===category} onClick={()=>setActiveCategory(activeCategory===category?'ALL':category)}><span>{category}</span><b>{graph.nodes.filter(node=>fieldCategory(node)===category).length}</b></button>)}
-            {graph.nodes.some(node=>fieldCategory(node)==='UNCLASSIFIED')?<button type="button" aria-pressed={activeCategory==='UNCLASSIFIED'} onClick={()=>setActiveCategory(activeCategory==='UNCLASSIFIED'?'ALL':'UNCLASSIFIED')}><span>UNCLASSIFIED</span><b>{graph.nodes.filter(node=>fieldCategory(node)==='UNCLASSIFIED').length}</b></button>:null}
+            <button type="button" aria-pressed={activeCategory==='ALL'} onClick={()=>setActiveCategory('ALL')}><span>All records</span><b>{graph.nodes.length}</b></button>
+            {FIELD_CATEGORIES.map(category=><button key={category} type="button" aria-pressed={activeCategory===category} onClick={()=>setActiveCategory(activeCategory===category?'ALL':category)}><span>{displayLabel(category)}</span><b>{graph.nodes.filter(node=>fieldCategory(node)===category).length}</b></button>)}
+            {graph.nodes.some(node=>fieldCategory(node)==='UNCLASSIFIED')?<button type="button" aria-pressed={activeCategory==='UNCLASSIFIED'} onClick={()=>setActiveCategory(activeCategory==='UNCLASSIFIED'?'ALL':'UNCLASSIFIED')}><span>Not classified</span><b>{graph.nodes.filter(node=>fieldCategory(node)==='UNCLASSIFIED').length}</b></button>:null}
           </div>
-          <div className="rootReferenceSidebarKicker">ADDITIONAL FILTERS</div>
+          <details className="rootOperationalChambers">
+            <summary>Open a record by name</summary>
+            <div className="rootOperationalChambersLinks">
+              {visibleNodes.slice(0,30).map(node=><button type="button" key={node.id} onClick={()=>selectFieldRecord(node.id)}>{node.label}</button>)}
+              {!visibleNodes.length?<p>No records match.</p>:null}
+              {visibleNodes.length>30?<small>Showing 30 of {visibleNodes.length}. Search to narrow the list.</small>:null}
+            </div>
+          </details>
+          <details className="rootTechnicalDisclosure rootAdvancedFilters"><summary>More filters</summary>
           <label className="rootExplorerLabel">REALITY STAGE
             <select aria-label="Reality stage" value={activeStage} onChange={event=>setActiveStage(event.target.value as 'ALL'|RealityPassportStage)}>
               <option value="ALL">ALL STAGES ({graph.nodes.length})</option>
@@ -896,17 +931,23 @@ export function RootNeuralGraphView({
             <select value={returnFilter} onChange={event=>setReturnFilter(event.target.value)}><option value="ALL">ALL RETURN STATES</option>{['OBSERVED','PENDING','NOT_APPLICABLE','UNKNOWN'].map(state=><option key={state} value={state}>{state.replaceAll('_',' ')}</option>)}</select>
           </label>
           <p className="rootReferenceSidebarNote">SOURCE INDEPENDENCE: NOT ESTABLISHED UNLESS PROVENANCE IDENTIFIES DISTINCT ORIGINAL SOURCES. Reference count is not independence.</p>
-          <button className="rootExplorerReset" type="button" onClick={()=>{setQuery('');setActiveType('ALL');setActiveCategory('ALL');setAuthorityFilter('ALL');setEvidenceFilter('ALL');setRelationFilter('ALL');setReturnFilter('ALL');setDomainFilter('ALL');setTemporalResolution('ALL');setColorEncoding('EPISTEMIC');setFocusId(null);setSelectedId(null);}}>SHOW COMPLETE FIELD</button>
+          </details>
+          <button className="rootExplorerReset" type="button" onClick={()=>{setQuery('');setActiveType('ALL');setActiveStage('ALL');setActiveCategory('ALL');setAuthorityFilter('ALL');setEvidenceFilter('ALL');setRelationFilter('ALL');setReturnFilter('ALL');setDomainFilter('ALL');setTemporalResolution('ALL');setColorEncoding('EPISTEMIC');setFocusId(null);setSelectedId(null);}}>Reset filters</button>
         </aside>
 
-        <section className="rootFieldStage rootHorizontalGraph" ref={graphRef} tabIndex={-1} aria-label="Grafo cognitivo canónico">
-          <div className="rootFieldQuickAccess" aria-label="Lecturas y operaciones de ROOT">
-            <button type="button" className="rootOpenPassport" onClick={openPassport} aria-label="Abrir el Pasaporte de Realidad">ABRIR PASAPORTE <span aria-hidden="true">→</span></button>
+        <section className="rootFieldStage rootHorizontalGraph" ref={graphRef} tabIndex={-1} aria-label="Canonical cognitive graph">
+          <div className="rootEditorialHeading">
+            <div><h1>The field beneath the ice.</h1><p>Trace what is known, what was decided, and what reality returned.</p></div>
+            <div className="rootFieldQuickAccess" aria-label="Record reading and institutional work">
+            <button type="button" className="rootOpenPassport" onClick={openPassport} aria-label="Open Reality Passport">Reality Passport <span aria-hidden="true">→</span></button>
             <button type="button" className="rootOpenMissions" onClick={openMissions}
-              aria-label="Abrir misiones y agentes en ROOT">AGENTES · MISIONES <span aria-hidden="true">→</span></button>
+              aria-label="Open agent missions">Agent missions <span aria-hidden="true">→</span></button>
+            </div>
           </div>
+          <div className="rootFieldViewControls">
           <details className="rootSemanticLegend">
-            <summary>FIELD LEGEND · {reading.replaceAll('_',' ')}</summary>
+            <summary>How to read the field</summary>
+            {/* FIELD LEGEND: documented color and shape semantics. */}
             <p>FIELD STATUS · {graph.sourceState.toUpperCase()} · {graph.readPlane} · {visibleNodes.length} OBJECTS · {visibleEdges.length} RELATIONS · {date(graph.loadedAt)}</p>
             <p className="rootSemanticLegendReading">{readingMeaning(reading)}</p>
             <p><strong>COLOR ENCODING · {colorEncoding}</strong> · Reversible presentation only. It does not alter epistemic state, authority, persistence or graph relations.</p>
@@ -920,10 +961,24 @@ export function RootNeuralGraphView({
             <p><strong>LINES</strong> · Thin line = admitted graph relation. Brighter = touches selected object. Thickness uses represented edge weight; geometric distance is not confidence.</p>
           </details>
           <div className="rootReferenceModes" aria-label="Field perspective">
-            {([['FIELD','CURRENT_STATE'],['TRAJECTORIES','TRAJECTORY'],['HIERARCHY','HIERARCHY'],['CONTRAST','RETURN_CONTRAST']] as const).map(([label,mode])=><button type="button" key={mode} aria-pressed={reading===mode} onClick={()=>setReading(mode)}>{label}</button>)}
-            {selectedId?<button type="button" onClick={()=>setFocusId(focusId===selectedId?null:selectedId)}>{focusId===selectedId?'SHOW ALL RELATIONS':'ISOLATE RELATIONS'}</button>:null}
+            <label className="rootReadingSelect">View as
+              <select value={reading} onChange={event=>setReading(event.target.value as typeof reading)}>
+                {allowedReadings.map(mode=><option value={mode} key={mode}>{READING_LABELS[mode]}</option>)}
+              </select>
+            </label>
+            {selectedId?<button type="button" onClick={()=>setFocusId(focusId===selectedId?null:selectedId)}>{focusId===selectedId?'Show all connections':'Follow this record'}</button>:null}
           </div>
-          <RootCognitiveFieldPixi nodes={fieldNodes} edges={fieldEdges} width={topology.width} height={topology.height} onSelect={id=>{setSelectedId(id);openPassport();}} />
+          </div>
+          <div className="rootFieldCanvas">
+          <RootCognitiveFieldPixi nodes={fieldNodes} edges={fieldEdges} width={topology.width} height={topology.height} onSelect={selectFieldRecord} />
+          {!visibleNodes.length ? <div className="rootFieldEmpty">{graph.sourceState==='missing'?'The source is unavailable. No records can be displayed.':'No records match these filters.'}</div> : null}
+          </div>
+          <div className="rootFieldHumanSummary" aria-live="polite">
+            <span><strong>{visibleNodes.length}</strong> records</span><span><strong>{visibleEdges.length}</strong> connections</span>
+            <span className="rootFieldSelected">{selected?selected.label:'Choose a record to open its story.'}</span>
+          </div>
+          <details className="rootFieldMetrics rootTechnicalDisclosure">
+          <summary>Technical view details</summary>
           <div className="rootFieldLiveDeck" aria-label="Live ROOT field summaries">
             <section>
               <header><span>FIELD SUMMARY</span><b>CURRENT VIEW</b></header>
@@ -958,32 +1013,34 @@ export function RootNeuralGraphView({
               <p>SCOPE · cognitive agent registry. Subsystems and execution traces are not counted as agents.</p>
             </section>
           </div>
-          {!visibleNodes.length ? <div className="rootFieldEmpty">NO COGNITIVE OBJECTS MATCH THE SELECTED FILTERS.</div> : null}
-
+          </details>
         </section>
 
-        {passportOpen&&<button type="button" className="rootPassportScrim" aria-label="Cerrar el Pasaporte y volver al grafo" onClick={closePassport}/>}
+        {passportOpen&&<button type="button" className="rootPassportScrim" aria-label="Close Reality Passport and return to the field" onClick={closePassport}/>}
         <section className="rootGovernanceConsole" ref={passportRef} hidden={!passportOpen} role="dialog" aria-modal={passportOpen} tabIndex={-1}
           onKeyDown={event=>{if(event.key==='Escape'){event.stopPropagation();closePassport();}}}
-          aria-label="Pasaporte de realidad y consola de gobierno">
+          aria-label="Reality Passport and governed work">
           <header className="rootGovernanceHead">
-            <span>ROOT / GOVERNANCE CONSOLE</span>
+            <span>Institutional record</span>
             <h1>Reality Passport</h1>
-            <button type="button" className="rootBackToGraph" onClick={closePassport}>← VOLVER AL GRAFO</button>
-            <p>Evidence, inference, authority, execution and RETURN remain distinct.</p>
+            <button type="button" className="rootBackToGraph" onClick={closePassport}>← Back to the field</button>
+            <p>Read what is known, what is uncertain, and what actually happened.</p>
           </header>
           <details className="rootPassportMissions" ref={missionsRef}
             onToggle={event=>setMissionsOpen(event.currentTarget.open)}
             data-root-field-missions="SFI-C07-VISIBLE-IN-ACTUAL-ROOT-1.0">
-            <summary>AGENTES · MISIONES C07 · EJECUCIONES Y RECIBOS</summary>
+            <summary>Agent missions, actions and receipts</summary>
             {missionsOpen&&<SfiRootWorkspace enabled missionOnly/>}
           </details>
           <div className="rootGovernanceSingleReading">
             {selected ? (
               <>
                 <header className="rootPassportIdentity">
-                  <span>SELECTED COGNITIVE OBJECT · {fieldCategory(selected)}</span>
+                  <span>{displayLabel(fieldCategory(selected))}</span>
                   <h2>{selected.label}</h2>
+                  <p className="rootPassportPlainState">{displayLabel(selected.realityPassport?.epistemicState ?? selected.reality?.state ?? representedText(selected.attributes.epistemicClass,'UNKNOWN'))}</p>
+                  <details className="rootTechnicalDisclosure">
+                    <summary>Record identifiers and source</summary>
                   <dl>
                     <div><dt>OBJECT ID</dt><dd>{selected.id}</dd></div>
                     <div><dt>TYPE</dt><dd>{selected.type}</dd></div>
@@ -992,7 +1049,10 @@ export function RootNeuralGraphView({
                     <div><dt>LAST OBSERVED</dt><dd>{selected.realityPassport?.temporal.captureTime ?? selected.fieldHistory?.lastObservedAt ?? 'NOT OBSERVED'}</dd></div>
                     <div><dt>EPISTEMIC STATE</dt><dd>{selected.reality?.state ?? representedText(selected.attributes.epistemicClass,'UNKNOWN')}</dd></div>
                   </dl>
+                  </details>
                 </header>
+                <details className="rootTechnicalDisclosure rootPassportTechnical">
+                  <summary>Technical evidence, method and temporal analysis</summary>
                 <section className="rootPassportQuestion rootPassportDecoding" aria-label="Visual decoding for selected object">
                   <h3>VISUAL DECODING</h3>
                   <dl className="rootPassportCompactGrid">
@@ -1135,40 +1195,44 @@ export function RootNeuralGraphView({
                   </> : <p>TEMPORAL CONTRAST NOT AVAILABLE.</p>}
                 </section>
 
+                </details>
                 <section className="rootPassportQuestion">
-                  <h3>01 · WHAT DO WE KNOW?</h3>
+                  <h3>What do we know?</h3>
                   <p>{representedText(selected.attributes.observedOutcome ?? selected.attributes.statement ?? selected.attributes.evidenceKind,'No observation statement represented for this object.')}</p>
-                  <p>Documented provenance: {selected.provenance || 'NOT REPRESENTED'}. {selected.lineage.length} lineage references; {qualifiedRelationCount(selected,graph.edges)} evidence-qualified relations. These counts are not evidence of independent confirmation.</p>
+                  <p>{selected.lineage.length} source references and {qualifiedRelationCount(selected,graph.edges)} evidence-linked connections. These counts do not establish independent confirmation.</p>
+                  <details className="rootTechnicalDisclosure"><summary>Source record</summary><p>{selected.provenance || 'Not recorded'}</p></details>
                 </section>
                 <section className="rootPassportQuestion">
-                  <h3>02 · WHAT DO WE INFER?</h3>
+                  <h3>What do we infer?</h3>
                   <p>{representedText(selected.attributes.hypothesis ?? selected.attributes.inference ?? selected.attributes.model ?? selected.attributes.objective,'No testable hypothesis or inference represented in this object.')}</p>
-                  <p>METHOD · {selected.methodResult?.methodId ?? 'NOT REPRESENTED'} · {selected.methodResult?.epistemicClass ?? 'UNKNOWN'}.</p>
+                  <details className="rootTechnicalDisclosure"><summary>Method reference</summary><p>{selected.methodResult?.methodId ?? 'Not recorded'} · {selected.methodResult?.epistemicClass ?? 'UNKNOWN'}</p></details>
                 </section>
                 <section className="rootPassportQuestion">
-                  <h3>03 · WHAT WAS AUTHORIZED?</h3>
-                  <p>Authority: {selected.realityPassport?.authority.state ?? selected.reality?.authority ?? 'UNKNOWN'}.</p>
-                  <p>Authority expansion: {representedText(selected.realityPassport?.authority.authorityExpanded,'NOT REPRESENTED')}. Permissions to mint RETURN or promote canon remain governed by their actual contracts.</p>
+                  <h3>What was authorized?</h3>
+                  <p>Authority: {displayLabel(selected.realityPassport?.authority.state ?? selected.reality?.authority ?? 'UNKNOWN')}.</p>
+                  <details className="rootTechnicalDisclosure"><summary>Authority record</summary><p>Authority expansion: {representedText(selected.realityPassport?.authority.authorityExpanded,'NOT REPRESENTED')}. Permissions to mint RETURN or promote canon remain governed by their actual contracts.</p></details>
                 </section>
                 <section className="rootPassportQuestion">
-                  <h3>04 · WHAT WAS EXECUTED?</h3>
-                  <p>Recorded execution state: {selected.realityPassport?.authority.executionState ?? selected.reality?.executionState ?? 'NOT OBSERVED'}.</p>
+                  <h3>What was done?</h3>
+                  <p>Recorded action: {displayLabel(selected.realityPassport?.authority.executionState ?? selected.reality?.executionState ?? 'NOT OBSERVED')}.</p>
                   <p>An authorized decision or proposed action does not prove execution.</p>
                 </section>
                 <section className="rootPassportQuestion">
-                  <h3>05 · WHAT DID REALITY RETURN?</h3>
-                  <p>RETURN status: {selected.realityPassport?.returnState.status ?? 'UNKNOWN'}.</p>
+                  <h3>How did reality respond?</h3>
+                  <p>Outcome: {displayLabel(selected.realityPassport?.returnState.status ?? 'UNKNOWN')}.</p>
+                  <details className="rootTechnicalDisclosure"><summary>Recorded changes over time</summary>
                   <p>Method contrast: {selected.methodResult?.contrastStatus ?? 'NOT REPRESENTED'} · Epochs: {selected.fieldHistory?.epochCount ?? 'NOT OBSERVED'}.</p>
                   <h4>FIELD HISTORY</h4>
-                  {selected.fieldHistory?.recentEpochs?.length?<ol className="rootPassportHistory">{selected.fieldHistory.recentEpochs.slice(-5).reverse().map(epoch=><li key={epoch.eventId}><time>{date(epoch.occurredAt)}</time><span>{humanize(epoch.previousState ?? 'UNKNOWN')} → {humanize(epoch.state ?? 'UNKNOWN')}</span></li>)}</ol>:<p>T0 / T1 comparison: NOT ESTABLISHED BY THE AVAILABLE RECORD.</p>}
+                  {selected.fieldHistory?.recentEpochs?.length?<ol className="rootPassportHistory">{selected.fieldHistory.recentEpochs.slice(-5).reverse().map(epoch=><li key={epoch.eventId}><time>{date(epoch.occurredAt)}</time><span>{humanize(epoch.previousState ?? 'UNKNOWN')} → {humanize(epoch.state ?? 'UNKNOWN')}</span></li>)}</ol>:<p>The available record cannot establish a before-and-after comparison.</p>}
+                  </details>
                 </section>
                 <section className="rootPassportQuestion">
-                  <h3>06 · WHAT WAS LEARNED AND INTEGRATED?</h3>
-                  <p>LEARNING · {selected.learningState?.state ?? 'NOT REPRESENTED'}.</p>
+                  <h3>What did we learn?</h3>
+                  <p>Learning: {displayLabel(selected.learningState?.state ?? 'NOT REPRESENTED')}.</p>
                   <p>{selected.learningState?.boundary ?? 'Learning cannot be asserted as integrated without a recorded governed decision.'}</p>
                 </section>
                 <section className="rootPassportQuestion rootPassportContrast">
-                  <h3>HYPOTHESIS / EVIDENCE CONTRAST</h3>
+                  <h3>Does the evidence support the claim?</h3>
                   <dl>
                     <div><dt>SUPPORTING RELATIONS</dt><dd>{selected.realityPassport?.provenance.supportingRelationCount ?? 'NOT REPRESENTED'}</dd></div>
                     <div><dt>CONTRADICTING RELATIONS</dt><dd>{selected.realityPassport?.provenance.contradictionCount ?? 'NOT REPRESENTED'}</dd></div>
@@ -1180,20 +1244,23 @@ export function RootNeuralGraphView({
                   <p>No confidence percentage is inferred from graph degree, citations, agents or relation counts.</p>
                 </section>
                 <section className="rootPassportQuestion">
-                  <h3>RELATIONS · {selectedEdges.length}</h3>
+                  <h3>Connected records · {selectedEdges.length}</h3>
                   <div className="rootPassportRelations">
-                    {selectedEdges.length?selectedEdges.slice(0,30).map(edge=>{const outgoing=edge.source===selected.id;const other=nodeById.get(outgoing?edge.target:edge.source);return <button type="button" key={edge.id} onClick={()=>setSelectedId(other?.id??null)}><span>{outgoing?'→':'←'} {humanize(edge.relation)}</span><strong>{other?.label ?? (outgoing?edge.target:edge.source)}</strong><small>{edge.provenance || 'PROVENANCE NOT REPRESENTED'}</small></button>}):<p>NO ADMITTED RELATIONS</p>}
+                    {selectedEdges.length?selectedEdges.slice(0,30).map(edge=>{const outgoing=edge.source===selected.id;const other=nodeById.get(outgoing?edge.target:edge.source);return <button type="button" key={edge.id} onClick={()=>setSelectedId(other?.id??null)}><span>{outgoing?'→':'←'} {humanize(edge.relation)}</span><strong>{other?.label ?? (outgoing?edge.target:edge.source)}</strong><small>{edge.provenance?'Source available in technical details':'Source not recorded'}</small></button>}):<p>NO ADMITTED RELATIONS</p>}
                   </div>
                 </section>
+                <details className="rootTechnicalDisclosure"><summary>Connection source records</summary>
+                  <ul>{selectedEdges.map(edge=><li key={edge.id}>{humanize(edge.relation)} · {edge.provenance || 'Source not recorded'}</li>)}</ul>
+                </details>
                 <section className="rootPassportQuestion">
-                  <h3>GOVERNED ACTIONS</h3>
+                  <h3>Continue the work</h3>
                   <p>Actions open existing workspaces. Selecting an object does not authorize execution or change its canonical record.</p>
-                  <p className="rootReferenceActionLinks">Abre la conexión correspondiente en el mapa neuronal único: Evidencia, Method Lab o Reality Chain. El pasaporte no concede permisos adicionales.</p>
+                  <p className="rootReferenceActionLinks">Open Evidence Review, Method Lab or Reality Chain to continue within your existing permissions.</p>
                 </section>
               </>
-            ) : <div className="rootPassportWaiting">{requestedNode?<><h2>THIS CASE IS NOT ADMITTED AS A CANONICAL GRAPH NODE</h2><p>This reference does not identify an admitted canonical node. No Reality Passport is fabricated.</p><p><a href={'/reality-chain?case='+encodeURIComponent(requestedNode)}>Inspect the authorized Case Platform record in Reality Chain ↗</a></p></>:<><h2>SELECT AN OBJECT IN THE GRAPH</h2><p>The Reality Passport will appear here. Structural orientation does not manufacture observations or relations.</p></>}<p>{graph.nodes.length} admitted nodes · {graph.edges.length} admitted edges.</p></div>}
-            <section className="rootPassportQuestion rootPassportAgents">
-              <h3>INSTITUTIONAL COGNITIVE AGENTS</h3>
+            ) : <div className="rootPassportWaiting">{requestedNode?<><h2>This case is not in the admitted graph</h2><p>This reference does not identify an admitted canonical node. No Reality Passport is fabricated.</p><p><a href={'/reality-chain?case='+encodeURIComponent(requestedNode)}>Inspect the authorized Case Platform record in Reality Chain ↗</a></p></>:<><h2>Select a record in the field</h2><p>The Reality Passport will appear here. Structural orientation does not manufacture observations or relations.</p></>}<p>{graph.nodes.length} admitted nodes · {graph.edges.length} admitted edges.</p></div>}
+            <details className="rootPassportQuestion rootPassportAgents rootTechnicalDisclosure">
+              <summary>Agent registry and execution records</summary>
               <p>Registry projection: {agentRegistryState}. Canonical registration, runtime telemetry and observed execution are deliberately separate.</p>
               <dl className="rootPassportCompactGrid rootAgentRegistrySummary">
                 <div><dt>CANONICAL REGISTERED</dt><dd>{agentRegistrySummary.canonicalCount}</dd></div>
@@ -1213,9 +1280,9 @@ export function RootNeuralGraphView({
                 </small>
               </article>)}</div>:<p>CANONICAL COGNITIVE REGISTRY IS EMPTY.</p>}
               <p>Object-specific agent assignment is shown only when a persisted binding exists; ROOT does not infer assignment from visual proximity or semantic similarity.</p>
-            </section>
+            </details>
             <details className="rootPassportGovernance" open={Boolean(searchParams.get('decision'))}>
-              <summary>GOVERNED DECISIONS / AUTHORIZATION</summary>
+              <summary>Review decisions requiring authority</summary>
               <SfiRootWorkspace enabled decisionOnly/>
             </details>
           </div>

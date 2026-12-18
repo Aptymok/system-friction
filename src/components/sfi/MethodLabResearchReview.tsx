@@ -87,8 +87,8 @@ function ReferenceList({ label, refs, objects, evidenceInventory, onSelect }: {
   onSelect: (id: string) => void;
 }) {
   return <section className="mlr-reference-section">
-    <h4>{label} <small>{refs.length} registradas</small></h4>
-    {refs.length === 0 ? <p>No hay referencias registradas en este campo.</p> : (
+    <h4>{label} <small>{refs.length} recorded</small></h4>
+    {refs.length === 0 ? <p>No references are recorded in this field.</p> : (
       <ul className="mlr-reference-list">
         {[...new Set(refs)].map(ref => {
           const target = referencedResearchId(ref, objects);
@@ -96,10 +96,10 @@ function ReferenceList({ label, refs, objects, evidenceInventory, onSelect }: {
           const inventoryItem = evidenceInventory.find(item => item.id === evidenceKey);
           return <li key={ref}>
             {target ? (
-              <button type="button" onClick={() => onSelect(target)} title="Abrir el objeto vinculado en el índice de Method Lab">{ref} · abrir objeto</button>
+              <button type="button" onClick={() => onSelect(target)} title="Open the linked record in Method Lab">{ref} · open record</button>
             ) : <code>{ref}</code>}
-            <small>{target ? 'OBJETO EN ÍNDICE · no verifica evidencia externa' : inventoryItem ? 'EVIDENCIA LOCALIZADA EN INVENTARIO PARCIAL · sin validar su contenido' : 'REFERENCIA REGISTRADA · no localizada en el inventario parcial'}</small>
-            {inventoryItem ? <small>{inventoryItem.label} · {inventoryItem.kind} · {inventoryItem.source} · {inventoryItem.observedAt ?? 'fecha desconocida'}</small> : null}
+            <small>{target ? 'Indexed record · External evidence not verified' : inventoryItem ? 'Evidence located in the partial inventory · Contents not verified' : 'Recorded reference · Not located in the partial inventory'}</small>
+            {inventoryItem ? <small>{inventoryItem.label} · {inventoryItem.kind} · {inventoryItem.source} · {inventoryItem.observedAt ?? 'date unknown'}</small> : null}
           </li>;
         })}
       </ul>
@@ -158,8 +158,8 @@ export function MethodLabResearchReview({ research, evidenceInventory = [], publ
     <section className="mlr-shell">
       <div className="mlr-head">
         <div>
-          <span>ARCHIVO DE INVESTIGACIÓN · LECTURA Y CONTRASTE</span>
-          <h2>Investigaciones y evidencia disponible</h2>
+          <span>Research archive</span>
+          <h2>Research and available evidence</h2>
         </div>
         <p>{research.publicationRule}</p>
       </div>
@@ -172,12 +172,12 @@ export function MethodLabResearchReview({ research, evidenceInventory = [], publ
       </div>
 
       <div className="mlr-library-controls" style={{display:'flex',flexWrap:'wrap',gap:10,alignItems:'center',margin:'14px 0'}}>
-        <label htmlFor="mlr-search" style={{fontSize:12,color:'#b0cadf'}}>Buscar investigación</label>
-        <input id="mlr-search" value={searchTerm} onChange={event=>setSearchTerm(event.target.value)} placeholder="Título, método, identificador..." style={{flex:'1 1 260px',padding:10,background:'#071019',color:'#e7f2f9',border:'1px solid #35566c'}} />
-        <select aria-label="Filtrar estado de publicación" value={publicationFilter} onChange={event=>setPublicationFilter(event.target.value as typeof publicationFilter)} style={{padding:10,background:'#071019',color:'#e7f2f9',border:'1px solid #35566c'}}>
-          <option value="ALL">Todas</option><option value="PUBLIC">Publicadas</option><option value="DEVELOPMENT">En desarrollo / revisión</option>
+        <label htmlFor="mlr-search" style={{fontSize:12,color:'#b0cadf'}}>Search research</label>
+        <input id="mlr-search" value={searchTerm} onChange={event=>setSearchTerm(event.target.value)} placeholder="Title, method, reference…" style={{flex:'1 1 260px',padding:10,background:'#071019',color:'#e7f2f9',border:'1px solid #35566c'}} />
+        <select aria-label="Filter by publication status" value={publicationFilter} onChange={event=>setPublicationFilter(event.target.value as typeof publicationFilter)} style={{padding:10,background:'#071019',color:'#e7f2f9',border:'1px solid #35566c'}}>
+          <option value="ALL">All</option><option value="PUBLIC">Published</option><option value="DEVELOPMENT">In development or review</option>
         </select>
-        <small style={{color:'#86a5ba'}}>{visibleObjects.length} investigaciones visibles</small>
+        <small style={{color:'#86a5ba'}}>{visibleObjects.length} visible studies</small>
       </div>
       <div className="mlr-object-grid">
         {visibleObjects.map((object) => (
@@ -193,19 +193,19 @@ export function MethodLabResearchReview({ research, evidenceInventory = [], publ
             <div><span>{selected.objectClass} · {selected.objectId}</span><h3>{selected.title}</h3></div>
             <div className="mlr-badges"><b>{selected.epistemicState}</b><b>{selected.publicationState}</b><b>RETURN {selected.returnState}</b></div>
           </header>
-          <nav className="mlr-repository-connection" aria-label="Vínculo institucional con Repositorio">
-            <a href="/repository">Abrir Repositorio público</a>
+          <nav className="mlr-repository-connection" aria-label="Connection to the institutional repository">
+            <a href="/repository">Open the public repository</a>
             {publicRepositoryLink ? (
-              <a href={`/repository?object=${encodeURIComponent(publicRepositoryLink.slug)}`}>Ver registro público relacionado: {publicRepositoryLink.title}</a>
-            ) : <span>Sin correspondencia pública explícita para este objeto. La investigación conserva su estado interno.</span>}
+              <a href={`/repository?object=${encodeURIComponent(publicRepositoryLink.slug)}`}>View related public record: {publicRepositoryLink.title}</a>
+            ) : <span>No explicit public record is linked to this study. Its internal status remains unchanged.</span>}
           </nav>
-          {referenceCoverage ? <section className="mlr-coverage" aria-label="Cobertura de evidencia consultada">
-            <div><span>Hallazgos registrados</span><strong>{referenceCoverage.findings}</strong><small>{referenceCoverage.linksWithEvidence} con referencias declaradas</small></div>
-            <div><span>Referencias únicas</span><strong>{referenceCoverage.references}</strong><small>Citadas por el objeto o sus hallazgos</small></div>
-            <div><span>Localizadas en inventario</span><strong>{referenceCoverage.resolved}</strong><small>Identidad reconocida; contenido sin verificar aquí</small></div>
-            <div><span>Sin correspondencia en esta consulta</span><strong>{referenceCoverage.unresolved}</strong><small>Requieren resolución documental; no implica inexistencia</small></div>
+          {referenceCoverage ? <section className="mlr-coverage" aria-label="Evidence coverage">
+            <div><span>Recorded findings</span><strong>{referenceCoverage.findings}</strong><small>{referenceCoverage.linksWithEvidence} with declared references</small></div>
+            <div><span>Unique references</span><strong>{referenceCoverage.references}</strong><small>Cited by this study or its findings</small></div>
+            <div><span>Located in inventory</span><strong>{referenceCoverage.resolved}</strong><small>Identity recognized; content not verified here</small></div>
+            <div><span>Not located in this read</span><strong>{referenceCoverage.unresolved}</strong><small>Requires documentary resolution; does not establish absence</small></div>
           </section>:null}
-          <p style={{fontSize:11,color:'#94adbc',margin:'14px 0 0'}}>Secuencia metodológica de referencia; ninguna etapa se da por ejecutada o verificada por el nombre del estado.</p>
+          <p style={{fontSize:11,color:'#94adbc',margin:'14px 0 0'}}>This is a reference sequence. A status name does not establish that a stage was executed or verified.</p>
           <div className="mlr-flow">
             {FLOW.map((stage, index) => <div key={stage} data-active={false}><i>{String(index + 1).padStart(2, '0')}</i><span>{stage}</span></div>)}
           </div>
@@ -234,41 +234,41 @@ export function MethodLabResearchReview({ research, evidenceInventory = [], publ
               <small>No GitHub or Zenodo mutation occurs from this screen. ROOT authorizes; an external agent transports the exact package.</small>
             </article>
           </div>
-          <details className="mlr-trace-panel" open>
-            <summary>Expediente de trazabilidad · evidencia y vínculos</summary>
-            <p>Vista de solo lectura del registro institucional. Una referencia no demuestra que su fuente exista, sea accesible o respalde una afirmación. No se ejecutan experimentos ni se publica información desde este panel.</p>
+          <details className="mlr-trace-panel">
+            <summary>Technical trace · Evidence and connections</summary>
+            <p>Read-only institutional record. A reference does not establish that its source exists, is accessible or supports a claim. This panel does not run experiments or publish information.</p>
             <div className="mlr-trace-meta">
-              <span>IDENTIDAD: {selected.objectId}</span>
-              <span>VERSIÓN: {selected.version}</span>
-              <span>ESTADO EPISTÉMICO: {selected.epistemicState}</span>
+              <span>IDENTITY: {selected.objectId}</span>
+              <span>VERSION: {selected.version}</span>
+              <span>EVIDENCE STATUS: {selected.epistemicState}</span>
               <span>RETURN: {selected.returnState}</span>
-              <span>ÚLTIMO REGISTRO: {selected.updatedAt ?? 'NO CONSTA'}</span>
+              <span>LAST RECORD: {selected.updatedAt ?? 'NOT RECORDED'}</span>
             </div>
             <div className="mlr-trace-columns">
-              <ReferenceList label="Evidencias citadas por la investigación" refs={selected.evidenceRefs} objects={research.objects} evidenceInventory={evidenceInventory} onSelect={setSelectedId} />
-              <ReferenceList label="Genealogía y relaciones declaradas" refs={selected.lineage} objects={research.objects} evidenceInventory={evidenceInventory} onSelect={setSelectedId} />
+              <ReferenceList label="Evidence cited by the study" refs={selected.evidenceRefs} objects={research.objects} evidenceInventory={evidenceInventory} onSelect={setSelectedId} />
+              <ReferenceList label="Lineage and declared connections" refs={selected.lineage} objects={research.objects} evidenceInventory={evidenceInventory} onSelect={setSelectedId} />
             </div>
-            <h4>Hallazgos y vínculo con su evidencia</h4>
-            {selected.findings.length === 0 ? <p>Este registro no contiene hallazgos individualizados. No debe inferirse que no existen en otros expedientes.</p> : (
+            <h4>Findings and supporting evidence</h4>
+            {selected.findings.length === 0 ? <p>This record contains no individual findings. Their absence elsewhere is not inferred.</p> : (
               <div className="mlr-finding-traces">{selected.findings.map(finding => (
                 <article key={finding.id}>
                   <div><strong>{finding.id} · {finding.title}</strong><span>{finding.state}</span></div>
-                  <p>{finding.summary || 'Sin descripción registrada.'}</p>
-                  <ReferenceList label="Fuentes asociadas al hallazgo" refs={finding.evidenceRefs} objects={research.objects} evidenceInventory={evidenceInventory} onSelect={setSelectedId} />
+                  <p>{finding.summary || 'No description recorded.'}</p>
+                  <ReferenceList label="Sources linked to this finding" refs={finding.evidenceRefs} objects={research.objects} evidenceInventory={evidenceInventory} onSelect={setSelectedId} />
                 </article>
               ))}</div>
             )}
             <div className="mlr-trace-boundary">
-              <strong>Pasaporte de Realidad · cobertura documental</strong>
-              <p>T0′, observación, inferencia, autoridad, perturbación, RETURN, contraste, integración y T1′ solo pueden cerrarse con registros temporales y evidencia propios. Este índice muestra el estado disponible; no rellena etapas ausentes.</p>
-              <p>DOI: NO VERIFICADO EN ESTE REGISTRO · Texto completo y anexos: NO VINCULADOS AUTOMÁTICAMENTE · Integridad de archivos: NO VALIDADA AQUÍ.</p>
+              <strong>Reality Passport · Documentary coverage</strong>
+              <p>T0′, observation, inference, authority, intervention, RETURN, contrast, integration and T1′ require their own dated records and evidence. This index shows available status without filling missing stages.</p>
+              <p>DOI not verified in this record. Full text and appendices are not automatically linked. File integrity has not been validated here.</p>
             </div>
           </details>
         </div>
       ) : null}
 
       <details className="mlr-new-research" style={{marginTop:18}}>
-        <summary style={{cursor:'pointer',padding:'14px 16px',border:'1px solid rgba(105,158,202,.25)',color:'#c5ddec'}}>Administración avanzada · registrar o actualizar una investigación</summary>
+        <summary style={{cursor:'pointer',padding:'14px 16px',border:'1px solid rgba(105,158,202,.25)',color:'#c5ddec'}}>Advanced administration · Register or update research</summary>
       <div className="mlr-agent-grid">
         <form onSubmit={(event) => {
           event.preventDefault();

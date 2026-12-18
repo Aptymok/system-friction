@@ -39,14 +39,15 @@ export function RootCognitiveFieldPixi({nodes,edges,width,height,onSelect}:{node
         else if(n.shape==='pill') g.roundRect(-r*1.45,-r*.72,r*2.9,r*1.44,r).fill({color:n.tone,alpha:n.selected?.95:.82});
         else if(n.shape==='ring') g.circle(0,0,r).stroke({color:n.tone,width:Math.max(2,r*.28),alpha:n.selected?.95:.82});
         else g.circle(0,0,r).fill({color:n.tone,alpha:n.selected?.95:.82});
-        g.circle(0,0,r+8).stroke({color:n.tone,width:n.selected?1.4:.45,alpha:n.selected?.5:.14});
+        g.circle(0,0,r+4).stroke({color:n.tone,width:n.selected?2:.75,alpha:n.selected?.85:.42});
+        g.circle(0,0,r+10).stroke({color:0xe8c987,width:n.selected?1.4:.45,alpha:n.selected?.65:.12});
         g.eventMode='static';
         g.cursor='pointer';
         g.on('pointerover',()=>{g.scale.set(n.selected?1.08:1.16);});
         g.on('pointerout',()=>{g.scale.set(1);});
         g.on('pointertap',()=>onSelect(n.id));
-        const t=new Text({text:n.label,style:{fontFamily:'Helvetica,Arial,sans-serif',fontSize:10,fill:0xd8d4cc}});
-        t.alpha=n.selected?1:.7; t.x=10; t.y=-8;
+        const t=new Text({text:n.label,style:{fontFamily:'Georgia,Times New Roman,serif',fontSize:13,fill:0xf3ead8}});
+        t.alpha=n.selected?1:.88; t.x=r+7; t.y=-9;
         const group=new Container(); group.addChild(g,t); nodeLayer.addChild(group);
         glyphs.set(n.id,{g:group as unknown as Graphics,t});
       }
@@ -106,7 +107,7 @@ export function RootCognitiveFieldPixi({nodes,edges,width,height,onSelect}:{node
         const detail=zoom>.72;
         for(const e of edges){
           const a=state.get(e.source),b=state.get(e.target); if(!a||!b) continue;
-          edgeLayer.moveTo(a.x,a.y).lineTo(b.x,b.y).stroke({color:e.selected?0xd5b36f:0x77736c,width:(e.selected?1.3:.35+Math.max(0,e.weight)*.8)/zoom,alpha:detail?(e.selected?.65:.22):.09});
+          edgeLayer.moveTo(a.x,a.y).lineTo(b.x,b.y).stroke({color:e.selected?0xe8c987:0xc9a45c,width:(e.selected?1.8:.4+Math.max(0,e.weight)*.8)/zoom,alpha:detail?(e.selected?.9:.33):.13});
         }
         for(const n of state.values()){
           const item=glyphs.get(n.id);if(!item)continue;

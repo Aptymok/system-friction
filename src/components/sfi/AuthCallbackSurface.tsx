@@ -41,7 +41,7 @@ export function AuthCallbackSurface() {
       if(code){
         const exchanged=await client.auth.exchangeCodeForSession(code);
         if(exchanged.data.session)session=exchanged.data.session;
-        else if(!session)throw exchanged.error??new Error('No fue posible confirmar el código de acceso.');
+        else if(!session)throw exchanged.error??new Error('The access code could not be confirmed.');
       } else if(hash.get('access_token')&&hash.get('refresh_token')){
         const accessToken=hash.get('access_token')!;
         if(!session || session.access_token!==accessToken){
@@ -54,7 +54,7 @@ export function AuthCallbackSurface() {
       }
       window.history.replaceState(window.history.state,'','/auth/callback');
       if(!live)return;
-      if(!session)throw new Error('El enlace expiró o no creó una sesión.');
+      if(!session)throw new Error('The link expired or did not create a session.');
 
       const check=await fetch('/api/account/invitation-session',{
         credentials:'same-origin',cache:'no-store',
@@ -72,18 +72,18 @@ export function AuthCallbackSurface() {
         if(response?.ok&&response.activated){
           window.location.replace(next);return;
         }
-        throw new Error('La identidad se verificó, pero la activación institucional necesita revisión.');
+        throw new Error('Identity was verified, but institutional activation requires review.');
       }
       window.location.replace(next);
     };
     void finish().catch(cause=>{
-      if(live)setMessage(cause instanceof Error?cause.message:'No se pudo completar el inicio de sesión.');
+      if(live)setMessage(cause instanceof Error?cause.message:'Sign-in could not be completed.');
     });
     return ()=>{live=false;};
   },[]);
   return <main className="sfiAuthGate" data-sfi-auth-surface="institutional-access">
     <section className="sfiAuthPanel"><header className="sfiAuthHeader"><strong>SFI. ACCESS</strong></header>
-      <h1>Confirmación de identidad</h1>
+      <h1>Confirming identity</h1>
       <p role="status">{message}</p>
       <a href="/login">Volver a ingresar</a> · <a href="/forgot">Solicitar otro enlace</a>
     </section>

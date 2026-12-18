@@ -110,23 +110,23 @@ export default async function StudioPage({ searchParams }: { searchParams?: Prom
           <div style={{ color: '#9caeb9', fontSize: 12, letterSpacing: '.12em', marginBottom: 14 }}>SYSTEM FRICTION INSTITUTE / STUDIO</div>
           <h1 style={{ fontFamily: 'Arial, Helvetica, sans-serif', fontSize: 'clamp(38px,6vw,68px)', fontWeight: 650, lineHeight: 1.08, letterSpacing: '-.045em', margin: 0 }}>Tu obra. Un lugar para crearla y entenderla.</h1>
           <p style={{ maxWidth: 720, margin: '18px 0 26px', color: '#b6c6cd', lineHeight: 1.6, fontSize: 16 }}>
-            Empieza con una canción. Analiza el audio, consulta lo que sabemos y trabaja en una versión.
+            Start with a song. Analyze the audio, review the available records and work on a release.
             Las herramientas avanzadas quedan disponibles cuando las necesites.
           </p>
           <div style={{ padding: '18px 20px', border: '1px solid rgba(150,202,224,.25)', background: 'rgba(26,56,72,.27)', borderRadius: 14 }}>
-            <div style={{ fontSize: 12, color: '#b4cbd8', marginBottom: 6 }}>EMPIEZA AQUÍ</div>
-            <h2 style={{ margin: 0, fontWeight: 550, fontSize: 23 }}>Elige una canción</h2>
+            <div style={{ fontSize: 12, color: '#b4cbd8', marginBottom: 6 }}>Start here</div>
+            <h2 style={{ margin: 0, fontWeight: 550, fontSize: 23 }}>Choose a song</h2>
             <p style={{ color: '#a7b7c0', fontSize: 13, lineHeight: 1.6, margin: '8px 0 0' }}>
-              El análisis rápido funciona en tu navegador y no sube el audio a SFI.
-              Para usar MIHM en producción y guardar evidencia, la obra debe estar registrada en Studio.
+              Quick analysis runs in your browser and does not upload audio to SFI.
+              Register a work in Studio before running production MIHM analysis or saving evidence.
             </p>
             <StudioFileIntake />
           </div>
           <details style={{ marginTop: 24, border: '1px solid rgba(255,255,255,.13)', background: 'rgba(255,255,255,.025)', borderRadius: 12, padding: '16px 18px' }}>
-            <summary style={{ cursor: 'pointer', fontSize: 16, fontWeight: 600 }}>Herramientas de creación, investigación y publicación</summary>
+            <summary style={{ cursor: 'pointer', fontSize: 16, fontWeight: 600 }}>Creation, research and publishing tools</summary>
             <div style={{ display: 'grid', gap: 16, marginTop: 20 }}>
               <p style={{ color: '#b6c6cd', fontSize: 13, lineHeight: 1.5, margin: 0 }}>
-                Espacio avanzado: documentos, atractores, campañas, edición y modelos. No necesitas abrirlo para empezar.
+                Advanced workspace: documents, attractors, campaigns, editing and models. You do not need this to get started.
               </p>
               <StudioMultiDocumentReader />
               <StudioDocumentWorkbench />
@@ -161,7 +161,7 @@ export default async function StudioPage({ searchParams }: { searchParams?: Prom
             })}
             {!objects.length && (
               <div style={{ padding: 22, color: '#8e989e', lineHeight: 1.6 }}>
-                Aún no hay obras guardadas. El análisis rápido del primer paso no las registra automáticamente.
+                No saved works yet. Quick analysis does not register works automatically.
               </div>
             )}
           </div>
@@ -177,14 +177,14 @@ export default async function StudioPage({ searchParams }: { searchParams?: Prom
                   <div style={{ color: '#88949b', fontSize: 12 }}>{text(active.object_type)} · {text(active.mime_type)} · {formatBytes(active.size_bytes)} · {text(active.status)}</div>
                 </div>
                 <form action={`/api/studio/objects/${encodeURIComponent(text(active.id, ''))}/analyze`} method="post" target="_blank">
-                  <button type="submit" style={action}>ANALIZAR OBRA GUARDADA</button>
+                  <button type="submit" style={action}>Analyze saved work</button>
                 </form>
               </div>
 
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 24 }}>
-                <a href={`/api/studio/objects/${encodeURIComponent(text(active.id, ''))}/content`} target="_blank" rel="noreferrer" style={action}>Abrir archivo</a>
-                <a href={`/api/studio/objects/${encodeURIComponent(text(active.id, ''))}/features`} target="_blank" rel="noreferrer" style={action}>Mediciones</a>
-                <a href={`/api/studio/objects/${encodeURIComponent(text(active.id, ''))}/cognitive`} target="_blank" rel="noreferrer" style={action}>Estado del análisis</a>
+                <a href={`/api/studio/objects/${encodeURIComponent(text(active.id, ''))}/content`} target="_blank" rel="noreferrer" style={action}>Open file</a>
+                <a href={`/api/studio/objects/${encodeURIComponent(text(active.id, ''))}/features`} target="_blank" rel="noreferrer" style={action}>Measurements</a>
+                <a href={`/api/studio/objects/${encodeURIComponent(text(active.id, ''))}/cognitive`} target="_blank" rel="noreferrer" style={action}>Analysis status</a>
               </div>
 
               <form action={`/api/studio/objects/${encodeURIComponent(text(active.id, ''))}/evidence`} method="post" encType="multipart/form-data" target="_blank" style={{ marginTop: 24, padding: 16, border: '1px solid rgba(127,200,245,.15)', background: 'rgba(27,83,118,.055)' }}>
@@ -201,7 +201,7 @@ export default async function StudioPage({ searchParams }: { searchParams?: Prom
 
               <div style={{ marginTop: 34, paddingTop: 24, borderTop: '1px solid rgba(255,255,255,.09)' }}>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, marginBottom: 14 }}>
-                  <span style={{ color: '#7fc8f5', fontSize: 10, letterSpacing: '.19em' }}>MEDICIONES REGISTRADAS</span>
+                  <span style={{ color: '#7fc8f5', fontSize: 10, letterSpacing: '.19em' }}>Recorded measurements</span>
                   <span style={{ color: '#768087', fontSize: 11 }}>{features.length} persisted</span>
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(190px,1fr))', gap: 8 }}>
@@ -211,13 +211,13 @@ export default async function StudioPage({ searchParams }: { searchParams?: Prom
                       <div style={{ marginTop: 6, fontSize: 13 }}>{displayValue(feature.numeric_value, displayValue(feature.text_value, displayValue(feature.value, 'persisted')))} {text(feature.unit, '')}</div>
                     </div>
                   ))}
-                  {!features.length && <div style={{ color: '#7f898f', fontSize: 12 }}>Todavía no hay mediciones guardadas de esta obra.</div>}
+                  {!features.length && <div style={{ color: '#7f898f', fontSize: 12 }}>No measurements have been saved for this work yet.</div>}
                 </div>
               </div>
             </>
           ) : (
             <div style={{ color: '#8e989e', lineHeight: 1.7 }}>
-              Selecciona una obra guardada para consultar su expediente. El análisis local del primer paso no crea un expediente automáticamente.
+              Choose a saved work to review its record. Local analysis does not create a record automatically.
             </div>
           )}
         </article>

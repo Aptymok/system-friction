@@ -87,9 +87,9 @@ export default async function TimelinePage() {
     <section className="sfiUnifiedTimelinePanel" aria-label="Relojes y acontecimientos registrados">
       <OperationalTimeline items={[...institution, ...world]} worldReadPlane={worldReadPlane} />
     </section>
-    <section className="sfiUnifiedTimelinePanel sfiUnifiedTimelineAnalysis" aria-label="Ramas de hipótesis bajo condiciones">
+    <section className="sfiUnifiedTimelinePanel sfiUnifiedTimelineAnalysis" aria-label="Hypotheses under different conditions">
       {conditional.model ? <HypothesisConditionalLab model={conditional.model} context="TIMELINE" />
-        : <div role="status">Las ramas de hipótesis no están disponibles: {conditional.error}. No se muestran resultados inventados.</div>}
+        : <div role="status">Hypothesis branches are unavailable: {conditional.error}. No substitute results are shown.</div>}
     </section>
   </div>;
 }

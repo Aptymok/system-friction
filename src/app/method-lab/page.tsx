@@ -51,9 +51,9 @@ export default async function MethodLabPage() {
 
   if (!institutional) return (
     <>
-      <header className="sfi-lab-page-head"><small>METHOD LAB · ESPACIO PERSONAL</small><h1>Investigaciones y expedientes</h1><p>Consulta el trabajo registrado. El alta de experimentos es opcional.</p></header>
+      <header className="sfi-lab-page-head"><small>Method Lab · Personal workspace</small><h1>Research and records</h1><p>Review recorded research. Starting an experiment is optional.</p></header>
       <PersonalCognitiveLabWorkspace />
-      <div className="sfi-lab-create-row"><LabCreateDialog label="Dar de alta un experimento"><MethodLabExperimentWorkbench /></LabCreateDialog></div>
+      <div className="sfi-lab-create-row"><LabCreateDialog label="Register an experiment"><MethodLabExperimentWorkbench /></LabCreateDialog></div>
     </>
   );
 
@@ -113,26 +113,26 @@ export default async function MethodLabPage() {
     <>
       <header className="sfi-lab-page-head">
         <small>METHOD LAB · SFI RESEARCH</small>
-        <h1>Biblioteca de investigaciones</h1>
-        <p>Selecciona una investigación para examinar hallazgos, fuentes, procedencia y límites documentales. La creación de nuevas investigaciones no es necesaria para leer.</p>
-        <div className="sfi-lab-page-facts"><span>{research.objects.length} objetos en registro</span><span>{evidence.options.length} referencias del inventario consultado</span><span>{research.warnings.length} advertencias</span></div>
+        <h1>Research library</h1>
+        <p>Choose a study to examine its findings, sources, provenance and limitations. You do not need to create a study to read one.</p>
+        <div className="sfi-lab-page-facts"><span>{research.objects.length} registered records</span><span>{evidence.options.length} references in the queried inventory</span><span>{research.warnings.length} warnings</span></div>
       </header>
       <MethodLabResearchReview research={research} evidenceInventory={evidence.options} publicRepositoryObjects={publicRepositoryObjects} />
       <div className="sfi-lab-create-row">
-        <LabCreateDialog label="Iniciar una investigación">
+        <LabCreateDialog label="Start a study">
           <PersonalCognitiveLabWorkspace intakeOnly />
         </LabCreateDialog>
-        <LabCreateDialog label="Dar de alta un experimento">
+        <LabCreateDialog label="Register an experiment">
           <MethodLabExperimentWorkbench />
         </LabCreateDialog>
       </div>
       <details style={{maxWidth:1500,margin:'18px auto',padding:'14px 20px',border:'1px solid rgba(104,170,230,.15)',borderRadius:12,color:'#e7edf0'}}>
-        <summary style={{cursor:'pointer'}}>Inventario operativo de evidencias</summary>
+        <summary style={{cursor:'pointer'}}>Evidence inventory</summary>
         <InstitutionalEvidenceInventory inventory={inventory} context="METHOD_LAB" />
       </details>
 
       <details className="sfi-lab-operations">
-        <summary>Operación avanzada · protocolos, sesiones, hipótesis y registros</summary>
+        <summary>Advanced work · Protocols, sessions, hypotheses and records</summary>
         <MethodLabNativeHub
         initialState={state}
         initialSessions={sessionViews}
@@ -143,47 +143,47 @@ export default async function MethodLabPage() {
         : <section role="status">Hypothesis conditional laboratory unavailable: {conditional.error}. No conditional branches have been inferred.</section>}
       </details>
       <details className="sfi-lab-operations">
-        <summary>Diagnóstico MIHM · observación y estado de registros</summary>
+        <summary>MIHM diagnostics · Observations and records</summary>
         {mihmShadow ? (
         <section aria-label="MIHM operational shadow audit" className="mlh-section">
           <header className="mlh-section-head">
-            <h2>MIHM · Observación operativa real</h2>
+            <h2>MIHM · Recorded operational observations</h2>
           </header>
           <p>
-            Estado: <strong>{mihmShadow.status}</strong>. Fuente: registro institucional de eventos.
-            La consulta es de sólo lectura y no dispara propuestas ni predicciones.
+            Status: <strong>{mihmShadow.status}</strong>. Source: institutional event record.
+            This is a read-only view. It does not trigger proposals or predictions.
           </p>
           {mihmShadow.observations.length === 0 ? (
             <p>{mihmShadow.ok
-              ? 'No existen observaciones de este contrato en el registro consultado. No se declara éxito operativo.'
-              : 'No fue posible consultar el registro institucional; no se infiere ausencia de eventos.'}</p>
+              ? 'The queried record contains no observations for this contract. Operational success is not established.'
+              : 'The institutional record could not be read; absence of events is not inferred.'}</p>
           ) : (
             <ul>
               {mihmShadow.observations.map((item) => (
                 <li key={item.eventId}>
                   <strong>{item.readback}</strong>
-                  {' · '}Evento {item.eventId}
-                  {' · '}Fecha {item.occurredAt ?? 'desconocida'}
-                  {' · '}Procesadas {item.processed ?? 'desconocido'}
-                  {' · '}Etapas {item.stages.map((stage) => stage.stage ?? 'desconocida').join(', ') || 'sin resultado'}
+                  {' · '}Event {item.eventId}
+                  {' · '}Date {item.occurredAt ?? 'unknown'}
+                  {' · '}Processed {item.processed ?? 'unknown'}
+                  {' · '}Stages {item.stages.map((stage) => stage.stage ?? 'unknown').join(', ') || 'no result'}
                 </li>
               ))}
             </ul>
           )}
           {mihmRegistries ? (
             <div>
-              <h3>Registros institucionales reales</h3>
+              <h3>Recorded institutional data</h3>
               <ul>
                 {mihmRegistries.counts.map((entry) => (
                   <li key={entry.table}>
-                    {entry.table}: {entry.status === 'OBSERVED' ? entry.count : 'DESCONOCIDO'}
+                    {entry.table}: {entry.status === 'OBSERVED' ? entry.count : 'UNKNOWN'}
                   </li>
                 ))}
               </ul>
-              <p>La existencia de tablas o registros no certifica eficacia, causalidad ni validación empírica.</p>
+              <p>The existence of records does not certify effectiveness, causality or empirical validation.</p>
             </div>
           ) : null}
-          <p>Alcance: últimas 25 observaciones. No certifica una predicción prospectiva, contrafactual ni resultado independiente.</p>
+          <p>Scope: the latest 25 observations. This does not certify a prospective prediction, counterfactual or independent result.</p>
         </section>
       ) : null}
       </details>

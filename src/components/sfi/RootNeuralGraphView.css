@@ -1350,16 +1350,199 @@ html:has(.rootReferenceCockpit),body:has(.rootReferenceCockpit){overflow:hidden!
   }
 }
 
-/* SFI Felt World: real governed tools, without replacing the canonical cognitive field. */
-.rootOperationalChambers{display:grid;grid-template-columns:minmax(210px,.85fr) minmax(0,2.3fr);gap:12px 24px;align-items:center;margin:0 auto 20px;max-width:1600px;padding:17px clamp(16px,2vw,29px);border:1px solid rgba(220,183,112,.29);background:linear-gradient(105deg,rgba(16,20,23,.96),rgba(10,13,17,.91) 55%,rgba(45,36,24,.67));box-shadow:inset 0 1px rgba(245,218,160,.06);color:#f0e8d8;}
-.rootOperationalChambersIdentity{display:grid;gap:6px;}
-.rootOperationalChambersIdentity span,.rootOperationalChambersIdentity small,.rootOperationalChambers>p{font:500 9px/1.6 "JetBrains Mono",ui-monospace,monospace;letter-spacing:.09em;color:#b3a990;}
-.rootOperationalChambersIdentity span{color:#e9c98f;letter-spacing:.2em;}
-.rootOperationalChambersIdentity strong{font:400 clamp(19px,2.2vw,30px)/1.12 Georgia,"Times New Roman",serif;color:#fff0d2;}
-.rootOperationalChambersLinks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;}
-.rootOperationalChambersLinks a{min-height:51px;display:flex;align-items:center;justify-content:center;padding:10px 8px;text-align:center;text-decoration:none;background:rgba(5,9,13,.6);border:1px solid rgba(218,180,104,.21);font:600 9px/1.45 "JetBrains Mono",ui-monospace,monospace;letter-spacing:.06em;color:#e7d7b7;transition:background .18s,border-color .18s;}
-.rootOperationalChambersLinks a:hover,.rootOperationalChambersLinks a:focus-visible{background:rgba(218,180,104,.14);border-color:#e8c987;outline-offset:3px;}
-.rootOperationalChambers>p{grid-column:1/-1;margin:0;padding-top:9px;border-top:1px solid rgba(218,180,104,.13);color:#d8b87d;}
-@media(max-width:1150px){.rootOperationalChambers{grid-template-columns:1fr}.rootOperationalChambersLinks{grid-template-columns:repeat(4,minmax(0,1fr))}}
-@media(max-width:650px){.rootOperationalChambers{padding:14px;margin-bottom:12px}.rootOperationalChambersLinks{grid-template-columns:repeat(2,minmax(0,1fr))}.rootOperationalChambersLinks a{font-size:8px;min-height:48px}}
-@media(prefers-reduced-motion:reduce){.rootOperationalChambersLinks a{transition:none}}
+/* Felt World · ROOT. The image is only the cropped photographic horizon from
+   the approved prototype; every point and connection is rendered by Pixi from
+   the canonical graph. One field, one independent vertical reader. */
+html:has(.rootEditorialField), body:has(.rootEditorialField){
+  overflow-x:clip!important;overflow-y:auto!important;height:auto!important;min-height:100%!important;
+}
+body:has(.rootEditorialField) :is(.sfiAuthenticatedViewport,.sfiAuthenticatedViewportContent){
+  height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;
+}
+body .rootReferenceCockpit.rootEditorialField[data-root-layout="FIELD-AND-READING"]{
+  --root-gold:#c9a45c;--root-line:rgba(201,164,92,.38);--root-cream:#f3ead8;
+  --root-side:clamp(225px,21vw,290px);
+  width:100%!important;height:auto!important;min-height:calc(100svh - 72px)!important;
+  max-height:none!important;overflow:visible!important;
+  padding:clamp(12px,2.4vw,34px)!important;
+  color:var(--root-cream);
+  background:linear-gradient(180deg,#0b1929 0%,#071320 48%,#060b13 100%)!important;
+  font:400 14px/1.55 Inter,system-ui,sans-serif!important;
+}
+body .rootEditorialField[data-root-layout="FIELD-AND-READING"] .rootHorizontalRail{
+  position:relative!important;inset:auto!important;margin:0 auto!important;
+  display:grid!important;grid-template-columns:var(--root-side) minmax(0,1fr)!important;
+  grid-template-rows:auto!important;gap:14px!important;align-items:stretch;
+  min-width:0!important;width:100%!important;max-width:1680px!important;
+  height:auto!important;max-height:none!important;overflow:visible!important;
+  background:none!important;backdrop-filter:none!important;scroll-snap-type:none!important;
+}
+body .rootEditorialField[data-root-layout="FIELD-AND-READING"] .rootReferenceSidebar{
+  grid-column:1!important;grid-row:1!important;position:relative!important;
+  display:block!important;column-count:1!important;column-width:auto!important;
+  width:auto!important;min-width:0!important;max-height:calc(100svh - 92px)!important;
+  min-height:0!important;height:auto!important;overflow-y:auto!important;overflow-x:hidden!important;
+  padding:20px 18px!important;border:1px solid var(--root-line)!important;border-radius:0!important;
+  background:rgba(6,14,23,.86)!important;box-shadow:none!important;backdrop-filter:none!important;
+}
+.rootEditorialField[data-root-layout] .rootReferenceSidebarTitle strong{
+  font:400 30px/1.1 Georgia,"Times New Roman",serif!important;color:var(--root-cream)!important;
+}
+.rootEditorialField[data-root-layout] .rootReferenceSidebarTitle span{font:400 12px/1.4 Inter,system-ui,sans-serif!important;text-transform:capitalize;letter-spacing:0!important;color:#d8c3a0!important}
+.rootEditorialField[data-root-layout] .rootReferenceSource{font:400 13px/1.45 Inter,system-ui,sans-serif!important;color:var(--root-cream)!important}
+.rootEditorialField[data-root-layout] .rootReferenceSource small{font:400 12px/1.5 Inter,system-ui,sans-serif!important;color:#bcb7ae!important}
+.rootEditorialField[data-root-layout] :is(.rootReferenceSearchLabel,.rootReferenceSidebarKicker,.rootExplorerLabel){
+  font:600 12px/1.45 Inter,system-ui,sans-serif!important;letter-spacing:0!important;color:#e8c987!important;text-transform:none!important;
+}
+.rootEditorialField[data-root-layout] :is(.rootReferenceSearch,.rootExplorerLabel select,.rootReadingSelect select){
+  min-height:42px!important;border:1px solid var(--root-line)!important;
+  border-radius:0!important;background:#0b1926!important;color:var(--root-cream)!important;
+  font:400 14px/1.4 Inter,system-ui,sans-serif!important;padding:8px 10px!important;
+}
+.rootEditorialField[data-root-layout] .rootReferenceSearch{width:100%;box-sizing:border-box}
+.rootEditorialField[data-root-layout] .rootReferenceFilters button{
+  min-height:40px!important;padding:8px 4px!important;text-align:left;gap:8px;
+  color:#f3ead8!important;font:400 13px/1.35 Inter,system-ui,sans-serif!important;
+  background:transparent!important;border:0!important;border-bottom:1px solid rgba(201,164,92,.17)!important;
+  letter-spacing:0!important;text-transform:none!important;
+}
+.rootEditorialField[data-root-layout] .rootReferenceFilters button[aria-pressed="true"]{color:#e8c987!important;border-bottom-color:#e8c987!important;background:rgba(201,164,92,.09)!important}
+.rootEditorialField[data-root-layout] .rootReferenceFilters button b{font:500 12px/1.3 Inter,system-ui,sans-serif!important;color:#e8c987!important}
+.rootEditorialField[data-root-layout] .rootExplorerReset{margin-top:14px!important;min-height:42px!important;font:500 13px/1.4 Inter,system-ui,sans-serif!important;letter-spacing:0!important;border-radius:0!important;text-transform:none!important}
+.rootEditorialField[data-root-layout] .rootExplorerNote,.rootEditorialField[data-root-layout] .rootReferenceSidebarNote{font:400 12px/1.5 Inter,system-ui,sans-serif!important}
+.rootEditorialField[data-root-layout] .rootOperationalChambers,.rootEditorialField[data-root-layout] .rootTechnicalDisclosure{
+  margin:12px 0;border:1px solid var(--root-line);background:rgba(12,22,33,.72);min-width:0;
+}
+.rootEditorialField[data-root-layout] :is(.rootOperationalChambers,.rootTechnicalDisclosure)>summary{
+  cursor:pointer;padding:11px 12px;color:#e8c987;font:500 13px/1.4 Inter,system-ui,sans-serif!important;
+  letter-spacing:0!important;text-transform:none!important;
+}
+.rootEditorialField[data-root-layout] .rootOperationalChambersLinks{display:grid;padding:0 10px 10px;gap:0}
+.rootEditorialField[data-root-layout] .rootOperationalChambersLinks :is(a,button){
+  text-align:left;padding:10px 3px;min-height:40px;background:none;border:0;border-top:1px solid rgba(201,164,92,.2);
+  color:var(--root-cream);font:400 13px/1.4 Inter,system-ui,sans-serif;text-decoration:none;cursor:pointer;
+}
+.rootEditorialField[data-root-layout] .rootOperationalChambersLinks :is(a,button):hover{color:#e8c987;background:rgba(201,164,92,.08)}
+.rootEditorialField[data-root-layout] .rootAdvancedFilters{padding:0 10px 10px}
+.rootEditorialField[data-root-layout] .rootAdvancedFilters>summary{margin:0 -10px}
+body .rootEditorialField[data-root-layout="FIELD-AND-READING"] .rootHorizontalGraph{
+  grid-column:2!important;grid-row:1!important;position:relative!important;
+  width:auto!important;height:auto!important;min-height:clamp(610px,calc(100svh - 92px),850px)!important;
+  max-height:none!important;min-width:0!important;overflow:visible!important;
+  display:flex!important;flex-direction:column!important;padding:0!important;gap:0;
+  border:1px solid var(--root-line)!important;border-radius:0!important;
+  background:linear-gradient(180deg,rgba(9,20,35,.2),#081423 30%,#040b15 100%)!important;
+  box-shadow:none!important;
+}
+.rootEditorialField[data-root-layout] .rootEditorialHeading{
+  position:relative;display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;
+  gap:16px;min-height:140px;padding:24px clamp(16px,3vw,36px);
+  background:linear-gradient(180deg,rgba(6,13,22,.19),rgba(6,13,22,.90)),url('/assets/sfi/instruments/ROOT-horizon.webp') center top/cover no-repeat;
+  border-bottom:1px solid var(--root-line);
+}
+.rootEditorialField[data-root-layout] .rootEditorialHeading h1{
+  font:400 clamp(28px,3.3vw,53px)/1.04 "EB Garamond",Georgia,"Times New Roman",serif!important;
+  letter-spacing:-.025em;color:#fff3dc!important;text-shadow:0 2px 20px #050b12;margin:0;
+}
+.rootEditorialField[data-root-layout] .rootEditorialHeading p{margin:8px 0 0;color:#f3ead8;font:400 14px/1.5 Inter,system-ui,sans-serif;max-width:52ch;}
+body .rootEditorialField[data-root-layout="FIELD-AND-READING"] .rootFieldQuickAccess{
+  position:relative!important;inset:auto!important;max-width:100%!important;display:flex!important;flex-wrap:wrap;gap:8px;z-index:1!important;
+}
+body .rootEditorialField[data-root-layout="FIELD-AND-READING"] .rootFieldQuickAccess button{
+  position:static!important;inset:auto!important;background:#0b1926e8!important;color:#f3ead8!important;
+  border:1px solid #c9a45c!important;border-radius:0!important;box-shadow:none!important;
+  min-height:44px!important;padding:10px 14px!important;
+  font:500 13px/1.4 Inter,system-ui,sans-serif!important;letter-spacing:0!important;
+  white-space:normal!important;flex:0 1 auto;
+}
+.rootEditorialField[data-root-layout] .rootFieldViewControls{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 14px;padding:12px 16px;border-bottom:1px solid rgba(201,164,92,.2);position:relative;z-index:3;}
+body .rootEditorialField[data-root-layout="FIELD-AND-READING"] .rootHorizontalGraph .rootSemanticLegend{
+  position:relative!important;inset:auto!important;width:auto!important;min-width:0!important;max-width:min(100%,340px);
+  min-height:0!important;max-height:none!important;overflow:visible!important;z-index:6!important;
+  background:#0b1926!important;border:1px solid var(--root-line)!important;
+}
+.rootEditorialField[data-root-layout] .rootFieldViewControls:has(.rootSemanticLegend[open]){align-items:flex-start}
+.rootEditorialField[data-root-layout] .rootHorizontalGraph .rootSemanticLegend summary{white-space:normal!important;font:500 13px/1.4 Inter,system-ui,sans-serif!important}
+.rootEditorialField[data-root-layout] .rootHorizontalGraph .rootSemanticLegend[open]{width:100%!important}
+.rootEditorialField[data-root-layout] .rootHorizontalGraph .rootSemanticLegend p{font-size:13px!important}
+body .rootEditorialField[data-root-layout="FIELD-AND-READING"] .rootHorizontalGraph .rootReferenceModes{
+  position:static!important;inset:auto!important;display:flex!important;align-items:center!important;gap:8px!important;
+  justify-content:flex-start!important;overflow:visible!important;flex-wrap:wrap!important;z-index:auto!important;
+}
+.rootEditorialField[data-root-layout] .rootReadingSelect{display:flex;align-items:center;gap:10px;color:#d8c3a0;font-size:13px;}
+.rootEditorialField[data-root-layout] .rootReadingSelect select{max-width:100%}
+.rootEditorialField[data-root-layout] .rootReferenceModes button{min-height:42px!important;border-radius:0!important;font:500 13px/1.4 Inter,system-ui,sans-serif!important;letter-spacing:0!important}
+.rootEditorialField[data-root-layout] .rootFieldCanvas{
+  position:relative;isolation:isolate;flex:1 0 370px;min-height:370px;overflow:hidden;
+  background:radial-gradient(ellipse at 50% 32%,rgba(65,103,135,.22),transparent 65%),linear-gradient(180deg,#0b1d31,#040b15);
+}
+.rootEditorialField[data-root-layout] .rootFieldCanvas::before{
+  position:absolute;content:"";pointer-events:none;inset:0;z-index:-1;
+  background:repeating-linear-gradient(180deg,transparent 0,transparent 85px,rgba(201,164,92,.065) 86px,transparent 87px);
+}
+body .rootEditorialField[data-root-layout="FIELD-AND-READING"] .rootHorizontalGraph .rootCognitivePixi{
+  position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-height:0!important;opacity:1!important;max-width:none!important;
+}
+.rootEditorialField[data-root-layout] .rootCognitivePixi canvas{object-fit:fill!important;filter:none!important}
+.rootEditorialField[data-root-layout] .rootFieldEmpty{position:absolute!important;inset:auto!important;top:48%!important;left:50%!important;transform:translate(-50%,-50%)!important;width:min(90%,420px)!important;text-align:center!important;font:400 16px/1.5 Georgia,serif!important;color:#f3ead8!important;pointer-events:none}
+.rootEditorialField[data-root-layout] .rootFieldHumanSummary{
+  display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 20px;padding:12px 16px;border-top:1px solid var(--root-line);
+  color:#c6c0b3;font:400 13px/1.5 Inter,system-ui,sans-serif;
+}
+.rootEditorialField[data-root-layout] .rootFieldHumanSummary strong{font:400 24px/1 Georgia,serif;color:#f3ead8}
+.rootEditorialField[data-root-layout] .rootFieldSelected{margin-left:auto;min-width:0;max-width:100%;overflow-wrap:anywhere;color:#e8c987}
+.rootEditorialField[data-root-layout] .rootFieldMetrics{margin:0 16px 14px}
+body .rootEditorialField[data-root-layout] .rootFieldLiveDeck{
+  display:grid!important;position:relative!important;inset:auto!important;padding:0 10px 10px;gap:8px!important;
+  height:auto!important;max-height:none!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;
+  overflow:visible!important;
+}
+.rootEditorialField[data-root-layout] .rootFieldLiveDeck>section{overflow-wrap:anywhere;border-radius:0!important;background:#0b1926!important;min-width:0;padding:10px 12px}
+.rootEditorialField[data-root-layout] .rootFieldLiveDeck :is(header span,header b,dt,dd,p){font:400 12px/1.45 ui-monospace,monospace!important;}
+body .rootEditorialField[data-root-layout="FIELD-AND-READING"] .rootPassportScrim{
+  position:fixed!important;inset:0!important;z-index:300!important;background:rgba(2,7,14,.77)!important;backdrop-filter:blur(5px);
+}
+body .rootEditorialField[data-root-layout="FIELD-AND-READING"] .rootGovernanceConsole{
+  position:fixed!important;inset:0 0 0 auto!important;z-index:301!important;
+  width:min(850px,100%)!important;max-width:100%!important;height:100dvh!important;max-height:100dvh!important;
+  overflow-x:hidden!important;overflow-y:scroll!important;margin:0!important;padding:0!important;border-radius:0!important;
+  border:1px solid var(--root-line)!important;background:#081320!important;box-shadow:-20px 0 70px #02060acc!important;
+}
+body .rootEditorialField[data-root-layout="FIELD-AND-READING"] .rootGovernanceConsole[hidden]{display:none!important}
+body .rootEditorialField[data-root-layout="FIELD-AND-READING"] .rootGovernanceHead{background:#0c1b2b!important;border-bottom:1px solid var(--root-line)!important}
+body .rootEditorialField[data-root-layout="FIELD-AND-READING"] .rootGovernanceHead h1,
+body .rootEditorialField[data-root-layout] .rootPassportIdentity h2{font:400 clamp(25px,4vw,42px)/1.1 "EB Garamond",Georgia,serif!important;color:#f3ead8!important;letter-spacing:0!important}
+.rootEditorialField[data-root-layout] .rootGovernanceHead p,.rootEditorialField[data-root-layout] .rootPassportIdentity>span{font:400 14px/1.5 Inter,system-ui,sans-serif!important;letter-spacing:0!important}
+.rootEditorialField[data-root-layout] .rootPassportPlainState{font:500 15px/1.4 Inter,system-ui,sans-serif;color:#e8c987;margin:8px 0}
+body .rootEditorialField[data-root-layout] .rootGovernanceConsole .rootGovernanceSingleReading{
+  display:block!important;width:auto!important;min-width:0!important;height:auto!important;overflow:visible!important;
+}
+body .rootEditorialField[data-root-layout] .rootGovernanceConsole .rootGovernanceSingleReading> :is(header,section,div,details){
+  width:100%!important;max-width:none!important;min-width:0!important;margin:0 0 12px!important;
+  box-sizing:border-box;border-radius:0!important;overflow-wrap:anywhere;
+}
+body .rootEditorialField[data-root-layout] .rootPassportQuestion{
+  background:transparent!important;border:0!important;border-bottom:1px solid rgba(201,164,92,.25)!important;padding:16px 0!important;
+}
+body .rootEditorialField[data-root-layout] .rootPassportQuestion h3{font:400 25px/1.2 Georgia,serif!important;letter-spacing:0!important;text-transform:none!important;color:#f3ead8!important}
+body .rootEditorialField[data-root-layout] :is(.rootPassportQuestion p,.rootPassportWaiting p){font:400 15px/1.65 Inter,system-ui,sans-serif!important;color:#e9e1d4!important;}
+.rootEditorialField[data-root-layout] .rootPassportTechnical{padding:0 12px 12px}
+.rootEditorialField[data-root-layout] .rootTechnicalDisclosure:not(.rootAdvancedFilters):not(.rootFieldMetrics)>:not(summary){margin-left:12px;margin-right:12px}
+.rootEditorialField[data-root-layout] .rootTechnicalDisclosure :is(dt,dd,code){font:400 12px/1.55 ui-monospace,monospace!important}
+.rootEditorialField[data-root-layout] :is(.rootPassportMissions,.rootPassportGovernance){border-radius:0!important;background:#0b1926!important;border:1px solid var(--root-line)!important}
+.rootEditorialField[data-root-layout] :is(.rootPassportMissions,.rootPassportGovernance)>summary{font:500 14px/1.4 Inter,system-ui,sans-serif!important;letter-spacing:0!important;text-transform:none!important}
+.rootEditorialField[data-root-layout] :is(a,button,select,input,summary):focus-visible{outline:2px solid #e8c987!important;outline-offset:3px}
+@media(max-width:820px){
+  body .rootEditorialField[data-root-layout="FIELD-AND-READING"] .rootHorizontalRail{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto auto!important}
+  body .rootEditorialField[data-root-layout="FIELD-AND-READING"] .rootReferenceSidebar{grid-column:1!important;grid-row:2!important;max-height:none!important;overflow:visible!important}
+  body .rootEditorialField[data-root-layout="FIELD-AND-READING"] .rootHorizontalGraph{grid-column:1!important;grid-row:1!important;min-height:570px!important}
+  .rootEditorialField[data-root-layout] .rootEditorialHeading{padding:20px 16px;min-height:125px;background-size:auto 100%}
+  .rootEditorialField[data-root-layout] .rootFieldCanvas{min-height:310px;flex-basis:310px}
+  .rootEditorialField[data-root-layout] .rootFieldHumanSummary{gap:8px 14px}
+  .rootEditorialField[data-root-layout] .rootFieldSelected{margin-left:0;flex-basis:100%}
+  body .rootEditorialField[data-root-layout] .rootFieldLiveDeck{grid-template-columns:minmax(0,1fr)!important}
+  .rootEditorialField[data-root-layout] .rootReadingSelect{flex-wrap:wrap}
+  .rootEditorialField[data-root-layout] .rootReadingSelect select{width:min(100%,280px)}
+  body .rootEditorialField[data-root-layout="FIELD-AND-READING"] .rootGovernanceConsole{width:100%!important}
+}
+@media(prefers-reduced-motion:reduce){.rootEditorialField[data-root-layout] *{scroll-behavior:auto!important;transition:none!important}}

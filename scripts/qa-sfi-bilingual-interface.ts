@@ -16,6 +16,7 @@ const entry=read('src/components/sfi/PublicEntryGateway.tsx');
 const observatory=read('src/components/sfi/ObservatoryConsole.tsx');
 const consoleUi=read('src/components/sfi/SfiConsole.tsx');
 const rootUi=read('src/components/sfi/SfiRootWorkspace.tsx');
+const rootGraph=read('src/components/sfi/RootNeuralGraphView.tsx');
 const access=read('src/app/root/access/page.tsx');
 const evidence=read('src/components/sfi/RootEvidenceReviewConsole.tsx');
 const laboratory=read('src/app/laboratory/page.tsx');
@@ -72,6 +73,11 @@ for(const [source,label] of [[access,'ROOT Access'],[evidence,'ROOT Evidence']] 
     rejectText(source,token,label+' Spanish UI token');
   }
 }
+
+for(const label of ['Technical view details','Technical evidence, method and temporal analysis','READING_LABELS','rootEditorialField']){
+  requireText(rootGraph,label,'English human-first ROOT graph');
+}
+rejectText(rootGraph,'<summary open','Technical disclosure remains opt-in');
 
 const build=pkg.scripts?.build??'';
 const qaScript=pkg.scripts?.['qa:sfi-bilingual-interface']??'';

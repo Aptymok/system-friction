@@ -24,7 +24,7 @@ assert.match(repositoryPage,/SFI_DISCOVERY_LIFECYCLE/);
 assert.ok(repositoryPage.includes('readPublishedRepositoryPassports'),'repository_must_have_allowlisted_public_persisted_passport_projection');
 const publicPassport=read('src/lib/repository/publicPassportProjection.ts');
 assert.ok(publicPassport.includes("eq('status','PUBLISHED')")&&publicPassport.includes("not('approved_by','is',null)")&&publicPassport.includes("FIELDS.has(v)"),'repository_persisted_T0_T1_and_questions_must_fail_closed_to_explicit_public_fields');
-assert.ok(repositoryUi.includes('T0 / T1')&&repositoryUi.includes('6 PREGUNTAS')&&repositoryUi.includes('HIPÓTESIS'),'repository_must_rebuild_contextual_passport_from_record_type');
+assert.ok(repositoryUi.includes('Before and after')&&repositoryUi.includes('Six questions')&&repositoryUi.includes('Hypothesis'),'repository_must_rebuild_contextual_passport_from_record_type');
 assert.ok(repositoryUi.includes('repoReader')&&repositoryUi.includes('repoFieldScroll'),'repository_reader_must_remain_inline_with_horizontal_viewport');
 
 assert.doesNotMatch(repositoryPage,/createServiceSupabaseClient|\.from\(|\.insert\(|\.upsert\(|\.update\(/,'Repository UI must remain a read projection, not a persistence owner');
@@ -32,11 +32,11 @@ assert.doesNotMatch(repositoryPage,/createServiceSupabaseClient|\.from\(|\.inser
 for(const token of ['SOURCE RECORDS','EVIDENCE','PUBLICATIONS / OBJECTS','PROVENANCE','LINEAGE','VERSIONS','HASHES','MANIFEST','DISCOVERY MESH']){
   assert.ok(repositoryUi.includes(token),`repository_missing:${token}`);
 }
-assert.ok(repositoryUi.includes('RepositoryMihmTimeline')&&repoClockUi.includes('MIHM-T · RELOJES')&&repoClockUi.includes('TIMELINE_CLOCKS'),'repository_requires_integrated_MIHMT_seven_clock_timeline');
+assert.ok(repositoryUi.includes('RepositoryMihmTimeline')&&repoClockUi.includes('MIHM-T · Clocks')&&repoClockUi.includes('TIMELINE_CLOCKS'),'repository_requires_integrated_MIHMT_seven_clock_timeline');
 assert.ok(repoClockProjection.includes('projectTimelineClockProfile')&&repoClockProjection.includes('editorial')&&repoClockProjection.includes('recordClock'),'repository_must_reuse_mihmt_without_confusing_publication_with_record');
-assert.ok(repoClockUi.includes('NO HAY FECHAS INDEPENDIENTES PUBLICADAS')&&repoClockUi.includes('UNKNOWN'),'repository_missing_temporal_evidence_must_be_visible');
+assert.ok(repoClockUi.includes('No independent published dates')&&repoClockUi.includes('UNKNOWN'),'repository_missing_temporal_evidence_must_be_visible');
 assert.ok(repositoryCss.includes('.repoMihmAxes')&&repositoryCss.includes('.repoMihmClockInspector'),'repository_clock_controls_and_inspector_must_be_functional');
-assert.ok(repositoryUi.includes('READ PUBLICATION')&&repositoryUi.includes('repoReader'),'publication_reader_not_absorbed_into_repository');
+assert.ok(repositoryUi.includes('Read publication')&&repositoryUi.includes('repoReader'),'publication_reader_not_absorbed_into_repository');
 assert.ok(repositoryUi.includes('PUBLICATION = EXPOSURE')&&repositoryUi.includes('EXPOSURE ≠ DISCOVERY'),'discovery_boundary_missing_from_repository');
 assert.ok(repositoryUi.includes('NOT MATERIALIZED')&&repositoryUi.includes('NOT OBSERVED'),'missing_state_must_remain_explicit');
 assert.ok(repositoryUi.includes('SHA-256')&&repositoryUi.includes('renditions'),'publication_integrity_not_exposed_in_unified_reader');

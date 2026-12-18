@@ -68,13 +68,13 @@ export type RepositoryObject={
 
 type Filter='ALL'|'PUBLICATION'|'OBSERVATION'|'REPORT'|'PAPER'|'METHOD'|'DATASET'|'RETURN'|'INSTRUMENT'|'SOFTWARE';
 type Selection={kind:'object'|'source'|'evidence';id:string};
-type ReaderMode='LECTURA'|'FUENTES'|'FICHA';
+type ReaderMode='READ'|'SOURCES'|'RECORD';
 const palette:Record<string,string>={PUBLICATION:'gold',REPORT:'teal',PAPER:'blue',METHOD:'violet',DATASET:'mint',RETURN:'red',OBSERVATION:'teal',SOFTWARE:'blue',INSTRUMENT:'gold',SOURCE:'blue',EVIDENCE:'mint'};
 const uniq=(arr:readonly string[])=>[...new Set(arr.filter(Boolean))];
-const date=(x:string)=>Number.isFinite(Date.parse(x))?new Intl.DateTimeFormat('es-MX',{dateStyle:'medium'}).format(new Date(x)):'No consta';
+const date=(x:string)=>Number.isFinite(Date.parse(x))?new Intl.DateTimeFormat('en-US',{dateStyle:'medium'}).format(new Date(x)):'Not recorded';
 const short=(s:string,n=44)=>s.length>n?s.slice(0,n-1)+'…':s;
 const safeURL=(s:string)=>{try{const url=new URL(s);return url.protocol==='https:'||url.protocol==='http:'?url.href:null}catch{return null}};
-const value=(s:string|null|undefined)=>s&&s.trim()?s:'No consta';
+const value=(s:string|null|undefined)=>s&&s.trim()?s:'Not recorded';
 const passportTile=(key:string,label:string,tone:string,children:ReactNode,open=false)=><details key={key} className="repoPassportTile" data-tone={tone} open={open}><summary>{label}<span aria-hidden="true">⌄</span></summary><div className="repoTileContent">{children}</div></details>;
 
 export function RepositoryConsole({objects,initialObject,discovery,publicReadings}:{objects:readonly RepositoryObject[];initialObject:string|null;discovery:RepositoryDiscovery;publicReadings:Record<string,PublicPassportReading>}){
@@ -86,7 +86,7 @@ export function RepositoryConsole({objects,initialObject,discovery,publicReading
   const [order,setOrder]=useState<'new'|'old'|'name'>('new');
   const [view,setView]=useState<'cards'|'graph'>('cards');
   const [readerOpen,setReaderOpen]=useState(true);
-  const [readerMode,setReaderMode]=useState<ReaderMode>('LECTURA');
+  const [readerMode,setReaderMode]=useState<ReaderMode>('READ');
   const [zoom,setZoom]=useState(1);
   const horizontal=useRef<HTMLDivElement>(null);
   const readerRef=useRef<HTMLDivElement>(null);
@@ -108,7 +108,7 @@ export function RepositoryConsole({objects,initialObject,discovery,publicReading
     ).sort((a,b)=>order==='name'?a.title.localeCompare(b.title):order==='old'?Date.parse(a.createdAt)-Date.parse(b.createdAt):Date.parse(b.createdAt)-Date.parse(a.createdAt));
   },[objects,filter,platform,query,order]);
   const select=(kind:Selection['kind'],id:string)=>{
-    setSelection({kind,id});setReaderOpen(true);setReaderMode('LECTURA');
+    setSelection({kind,id});setReaderOpen(true);setReaderMode('READ');
     const ref=kind==='object'?objects.find(o=>o.id===id):null;
     if(ref&&typeof window!=='undefined')window.history.replaceState({},'', '/repository?object='+encodeURIComponent(ref.slug));
   };
@@ -122,9 +122,9 @@ export function RepositoryConsole({objects,initialObject,discovery,publicReading
   graphObjects.forEach((o,i)=>graphLayout.set(o.id,{x:120+(i%5)*150+(Math.floor(i/5)%2)*27,y:80+Math.floor(i/5)*112}));
   graphSources.forEach((s,i)=>graphLayout.set('source:'+s,{x:100+(i%5)*170,y:405+Math.floor(i/5)*65}));
   const nodeEdges=graphObjects.flatMap(o=>o.sourceRefs.filter(s=>graphLayout.has('source:'+s)).map(s=>({a:o.id,b:'source:'+s})));
-  const description=selection.kind==='object'?active?.summary:selection.kind==='source'?'Fuente citada en el registro público. La cita no equivale a evidencia independiente.':'Identificador de evidencia referido por el objeto. Su contenido no se publica automáticamente.';
-  const objectTitle=selection.kind==='object'?active?.title||'Sin objeto':short(selection.id,68);
-  const stateText=selection.kind==='object'?active?.epistemicState:'REFERENCIA';
+  const description=selection.kind==='object'?active?.summary:selection.kind==='source'?'A source cited in the public record. A citation is not independent evidence.':'An evidence reference recorded by this object. Its contents are not automatically public.';
+  const objectTitle=selection.kind==='object'?active?.title||'No record selected':short(selection.id,68);
+  const stateText=selection.kind==='object'?active?.epistemicState:'REFERENCE';
   const showRow=(label:string,text:string|null|undefined)=><div className="repoFieldRow" key={label}><span>{label}</span><strong>{value(text)}</strong></div>;
   const selectSource=(ref:string)=>select('source',ref);
   const onTemporalSelect=(id:string)=>{select('object',id);goto(2)};
@@ -135,45 +135,45 @@ export function RepositoryConsole({objects,initialObject,discovery,publicReading
   const selectedTemporal=selection.kind==='object'?temporal.find(t=>t.id===selection.id):null;
   return <main className="repositoryShell repoLiveV2">
     <div className="repoToolbar">
-      <span className="repoToolbarIdentity">REPOSITORY <small>ARCHIVO PÚBLICO · PASSPORT CONTEXTUAL</small></span>
-      <a href="/method-lab" className="repoLabAccess" title="Ingresar al área autenticada de investigaciones; el acceso requiere permisos">LABORATORIO · ACCESO INTERNO</a>
-      <label className="repoQuery"><span aria-hidden="true">⌕</span><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Buscar publicaciones, métodos, fuentes y evidencia..." aria-label="Buscar registros"/></label>
-      <select aria-label="Filtrar plataforma" value={platform} onChange={e=>setPlatform(e.target.value)}><option value="ALL">Todas las plataformas</option><option value="SFI">SFI</option><option value="MEDIUM">Medium</option></select>
-      <select aria-label="Ordenar" value={order} onChange={e=>setOrder(e.target.value as 'new'|'old'|'name')}><option value="new">Más recientes</option><option value="old">Más antiguos</option><option value="name">Título A–Z</option></select>
-      <button type="button" onClick={()=>setView(view==='cards'?'graph':'cards')} aria-pressed={view==='graph'}>{view==='cards'?'VER GRAFO':'VER TARJETAS'}</button>
+      <span className="repoToolbarIdentity">REPOSITORY <small>Public archive · Record passport</small></span>
+      <a href="/method-lab" className="repoLabAccess" title="Open the authenticated research workspace; access requires permission">Method Lab · Internal access</a>
+      <label className="repoQuery"><span aria-hidden="true">⌕</span><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search publications, methods, sources and evidence…" aria-label="Search records"/></label>
+      <select aria-label="Filter by platform" value={platform} onChange={e=>setPlatform(e.target.value)}><option value="ALL">All platforms</option><option value="SFI">SFI</option><option value="MEDIUM">Medium</option></select>
+      <select aria-label="Sort records" value={order} onChange={e=>setOrder(e.target.value as 'new'|'old'|'name')}><option value="new">Newest first</option><option value="old">Oldest first</option><option value="name">Title A–Z</option></select>
+      <button type="button" onClick={()=>setView(view==='cards'?'graph':'cards')} aria-pressed={view==='graph'}>{view==='cards'?'View connections':'View records'}</button>
     </div>
-    <div className="repoFieldScroll" ref={horizontal} aria-label="Lectura vertical del Repositorio" tabIndex={0}>
+    <div className="repoFieldScroll" ref={horizontal} aria-label="Explore the repository" tabIndex={0}>
       <div className="repoFieldTrack">
         <aside className="repoIdentity repoFloating">
-          <span>EXPLORA</span><p>Selecciona una clase de objeto. El Passport se construye con la información autorizada que exista.</p>
+          <span>Explore</span><p>Choose a type of record. Each passport uses only the authorized information available.</p>
           <div className="repoCategoryList">{categories.map(([k,count])=><div key={k}><i/><span>{k}</span><b>{count}</b></div>)}</div>
-          <div className="repoNarrowFilters">{(['ALL','PUBLICATION','OBSERVATION','REPORT','PAPER','METHOD','DATASET','RETURN','INSTRUMENT','SOFTWARE'] as Filter[]).map(t=><button key={t} data-active={filter===t} onClick={()=>setFilter(t)}>{t==='ALL'?'TODOS':t}</button>)}</div>
-          <p className="repoScopeNote">Conteos del registro admitido, no del inventario privado de SFI.</p>
-          <button className="repoPhaseButton" onClick={()=>goto(1)}>EXPLORAR ARCHIVO →</button>
+          <div className="repoNarrowFilters">{(['ALL','PUBLICATION','OBSERVATION','REPORT','PAPER','METHOD','DATASET','RETURN','INSTRUMENT','SOFTWARE'] as Filter[]).map(t=><button key={t} data-active={filter===t} onClick={()=>setFilter(t)}>{t==='ALL'?'All':t}</button>)}</div>
+          <p className="repoScopeNote">Counts cover admitted public records, not the private SFI inventory.</p>
+          <button className="repoPhaseButton" onClick={()=>goto(1)}>Browse the archive →</button>
         </aside>
-        <section className="repoArchiveRail repoFloating" data-view={view} aria-label="Explorar material canónico">
-          <div className="repoHero"><small>REPOSITORIO · NAVEGACIÓN INSTITUCIONAL</small><p>Selecciona un registro.<br/>Reconstruye su procedencia.</p><span>{matched.length} OBJETOS PÚBLICOS · SIN CIFRAS ILUSTRATIVAS</span></div>
-          <div className="repoCategoryDoors">{(['PUBLICATION','METHOD','REPORT','DATASET'] as Filter[]).map(t=><button key={t} data-active={filter===t} onClick={()=>setFilter(t)}><strong>{t}</strong><small>{objects.filter(o=>o.objectType===t).length} objetos</small></button>)}</div>
-          <div className="repoArchiveHead"><span>PUBLICATIONS / OBJECTS · {matched.length}</span><div><button data-active={view==='cards'} onClick={()=>setView('cards')}>TARJETAS</button><button data-active={view==='graph'} onClick={()=>setView('graph')}>CONEXIONES</button></div></div>
+        <section className="repoArchiveRail repoFloating" data-view={view} aria-label="Browse admitted records">
+          <div className="repoHero"><small>Institutional archive</small><p>Choose a record.<br/>Trace its source.</p><span>{matched.length} public records</span></div>
+          <div className="repoCategoryDoors">{(['PUBLICATION','METHOD','REPORT','DATASET'] as Filter[]).map(t=><button key={t} data-active={filter===t} onClick={()=>setFilter(t)}><strong>{t}</strong><small>{objects.filter(o=>o.objectType===t).length} records</small></button>)}</div>
+          <div className="repoArchiveHead"><span>PUBLICATIONS / OBJECTS · {matched.length}</span><div><button data-active={view==='cards'} onClick={()=>setView('cards')}>Records</button><button data-active={view==='graph'} onClick={()=>setView('graph')}>Connections</button></div></div>
           {view==='cards'?<div className="repoObjectCards">{matched.map(o=><button key={o.id} className="repoObjectCard" data-tone={palette[o.objectType]||'gold'} data-active={o.id===selection.id} onClick={()=>select('object',o.id)}>
             <span className="repoObjectVisual">{o.editorial?.coverImage?<img src={o.editorial.coverImage} alt=""/>:<i aria-hidden="true">◇</i>}</span>
             <small>{o.objectType} · {o.epistemicState}</small><strong>{o.title}</strong><span>{short(o.summary,110)}</span><em>{date(o.createdAt)}{o.id==='SFI-RC-2026-METHOD-001'?'':` · v${o.version}`}</em>
-          </button>)}{!matched.length?<p className="repoNothing">No hay objetos públicos admitidos para este filtro. No se completan registros mediante inferencia.</p>:null}</div>:
-            <div className="repoGraphWrap"><svg viewBox="0 0 900 560" role="img" aria-label="Conexiones verificadas entre objetos públicos y referencias de origen">
+          </button>)}{!matched.length?<p className="repoNothing">No admitted public records match this filter. Missing records are not inferred.</p>:null}</div>:
+            <div className="repoGraphWrap"><svg viewBox="0 0 900 560" role="img" aria-label="Recorded connections between public records and their sources">
               {nodeEdges.map((edge,i)=>{const a=graphLayout.get(edge.a)!,b=graphLayout.get(edge.b)!;return <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#c9aa74" strokeOpacity=".34" strokeWidth="1"/>})}
-              {graphObjects.map(o=>{const p=graphLayout.get(o.id)!;return <g key={o.id} onClick={()=>select('object',o.id)} role="button" tabIndex={0} aria-label={'Abrir '+o.title} onKeyDown={e=>{if(e.key==='Enter'||e.key===' ')select('object',o.id)}} style={{cursor:'pointer'}}><circle cx={p.x} cy={p.y} r={o.id===selection.id?20:14} fill="#0c1317" stroke="#d3af68" strokeWidth="2"/><text x={p.x} y={p.y+32} fontSize="9" textAnchor="middle" fill="#f0ddba">{short(o.title,20)}</text></g>})}
+              {graphObjects.map(o=>{const p=graphLayout.get(o.id)!;return <g key={o.id} onClick={()=>select('object',o.id)} role="button" tabIndex={0} aria-label={'Open '+o.title} onKeyDown={e=>{if(e.key==='Enter'||e.key===' ')select('object',o.id)}} style={{cursor:'pointer'}}><circle cx={p.x} cy={p.y} r={o.id===selection.id?20:14} fill="#0c1317" stroke="#d3af68" strokeWidth="2"/><text x={p.x} y={p.y+32} fontSize="9" textAnchor="middle" fill="#f0ddba">{short(o.title,20)}</text></g>})}
               {graphSources.map(s=>{const p=graphLayout.get('source:'+s)!;return <g key={s} role="button" tabIndex={0} onClick={()=>selectSource(s)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' ')selectSource(s)}} style={{cursor:'pointer'}}><rect x={p.x-9} y={p.y-9} width="18" height="18" fill="#0e171d" stroke="#74b4c9" transform={`rotate(45 ${p.x} ${p.y})`}/><text x={p.x} y={p.y+29} textAnchor="middle" fontSize="8" fill="#acc0c8">{short(s.replace('https://',''),24)}</text></g>})}
-            </svg><span>Solo se dibujan referencias efectivamente registradas. La conexión de origen no prueba corroboración.</span></div>}
-                    <div className="repoArchiveActions"><button className="repoPhaseButton" onClick={()=>goto(2)}>ABRIR PASSPORT →</button><button className="repoPhaseButton" onClick={()=>goto(3)}>VER FUENTES Y EVIDENCIA →</button></div>
+            </svg><span>Only recorded references are drawn. A source connection does not establish corroboration.</span></div>}
+                    <div className="repoArchiveActions"><button className="repoPhaseButton" onClick={()=>goto(2)}>Open passport →</button><button className="repoPhaseButton" onClick={()=>goto(3)}>View sources and evidence →</button></div>
         </section>
         <section className="repoObjectInspector repoFloating" aria-live="polite">
           <div className="repoObjectState"><span>PASSPORT / {selection.kind.toUpperCase()}</span><b>{stateText}</b></div>
           <div className="repoPassportTitle">{objectTitle}</div><p>{description}</p>
           <div className="repoPassportTiles">
-            {passportTile('id','IDENTIDAD · ESTADO · AUTORIDAD','gold',<>{showRow('ID',selection.id)}{showRow('TIPO',selection.kind==='object'?active?.objectType:selection.kind.toUpperCase())}{showRow('ESTADO EPISTÉMICO',stateText)}{showRow('PUBLICACIÓN',selection.kind==='object'?active?.publicationState:null)}{showRow('IDIOMA',selection.kind==='object'?active?.language:null)}{showRow('LICENCIA',selection.kind==='object'?active?.license:null)}{showRow('FECHA DE REGISTRO',selection.kind==='object'&&active?date(active.createdAt):null)}{active?.id==='SFI-RC-2026-METHOD-001'?null:showRow('VERSIÓN',selection.kind==='object'?active?.version:null)}</>,true)}
-            {passportTile('prov','PROVENANCE · ORIGEN','blue',<><p>Los enlaces citados identifican procedencia; no demuestran independencia ni veracidad del evento.</p>{(selection.kind==='source'?[selection.id]:active?.sourceRefs||[]).map(s=><button className="repoPassportLink" key={s} onClick={()=>selectSource(s)}>{short(s,55)} <span>↗</span></button>)}{!(active?.sourceRefs.length)&&selection.kind!=='source'?<p>NOT OBSERVED · Sin fuentes explícitas</p>:null}</>)}
-            {selection.kind==='object'?passportTile('clocks','MIHM-T · 7 RELOJES FUENTE-FECHADOS','teal',<>
-              <p>El registro editorial no sustituye tiempo de evento, observación, conocimiento, autoridad, ejecución ni RETURN.</p>
+            {passportTile('id','Technical identity, status and authority','gold',<>{showRow('ID',selection.id)}{showRow('Type',selection.kind==='object'?active?.objectType:selection.kind.toUpperCase())}{showRow('Evidence status',stateText)}{showRow('Publication',selection.kind==='object'?active?.publicationState:null)}{showRow('Language',selection.kind==='object'?active?.language:null)}{showRow('License',selection.kind==='object'?active?.license:null)}{showRow('Record date',selection.kind==='object'&&active?date(active.createdAt):null)}{active?.id==='SFI-RC-2026-METHOD-001'?null:showRow('Version',selection.kind==='object'?active?.version:null)}</>)}
+            {passportTile('prov','Provenance and sources','blue',<><p>Cited links identify the source. They do not establish independence or prove the event occurred.</p>{(selection.kind==='source'?[selection.id]:active?.sourceRefs||[]).map(s=><button className="repoPassportLink" key={s} onClick={()=>selectSource(s)}>{short(s,55)} <span>↗</span></button>)}{!(active?.sourceRefs.length)&&selection.kind!=='source'?<p>NOT OBSERVED · No explicit sources</p>:null}</>)}
+            {selection.kind==='object'?passportTile('clocks','MIHM-T · Seven source-dated clocks','teal',<>
+              <p>The editorial record date does not replace event, observation, knowledge, authority, execution or outcome dates.</p>
               {TIMELINE_CLOCKS.map(clock=>{
                 const reading=selectedTemporal?.profile.readings.find(r=>r.clock===clock.id);
                 return <div className="repoFieldRow" key={clock.id}>
@@ -183,30 +183,30 @@ export function RepositoryConsole({objects,initialObject,discovery,publicReading
               })}
               <p>{selectedTemporal?.profile.sourceCompleteness??'NO_CLOCK_EVIDENCE'} · NO_INFERRED_TIMESTAMPS · NO VALIDATED MIHM-T</p>
             </>):null}
-            {passportTile('t0','T0 / T1 · CONTRASTE TEMPORAL','teal',<>{reading&&(reading.t0||reading.t1)?<>{showRow('T0',reading.t0)}{showRow('T1',reading.t1)}</>:<p>NOT OBSERVED IN PUBLIC PROJECTION · No existe un T0/T1 publicado para este objeto. Su fecha de edición no sustituye la fecha de conocimiento.</p>}</>)}
-            {reading?.sixQuestions.length?passportTile('six','6 PREGUNTAS · EVALUACIÓN','gold',<>{reading.sixQuestions.map((q,i)=><div key={i} className="repoQA"><b>{i+1}. {q.question}</b><p>{value(q.answer)}</p></div>)}</>):null}
-            {reading?.hypothesis||reading?.rivalHypotheses.length?passportTile('h','HIPÓTESIS · RIVALES','red',<>{showRow('HIPÓTESIS',reading.hypothesis)}{reading.rivalHypotheses.map((h,i)=><p key={i}>Rival {i+1}: {h}</p>)}</>):null}
-            {reading?.expectedReturn||reading?.observedReturn?passportTile('returns','RESULTADO · RETURN','mint',<>{showRow('ESPERADO',reading.expectedReturn)}{showRow('OBSERVADO',reading.observedReturn)}</>):null}
-            {passportTile('lin','LINEAGE · CONEXIONES','mint',<><p>{active?.relatedObjects.length||0} objetos relacionados explícitos</p>{(active?.relatedObjects||[]).map(id=><button className="repoPassportLink" key={id} onClick={()=>select('object',id)}>{id}</button>)}{!(active?.relatedObjects.length)?<p>NOT OBSERVED · No se dibuja una relación inexistente.</p>:null}{showRow('EVIDENCIAS REFERIDAS',String(active?.evidenceRefs.length||0))}</>)}
-            {passportTile('versions','VERSIONS · HASHES · MANIFEST','blue',<>{active?.id==='SFI-RC-2026-METHOD-001'?null:showRow('VERSIÓN',selection.kind==='object'?active?.version:null)}{showRow('OBJETO QUE LO REFERENCIA',active?.id)}{showRow('OBJECT KEY',selection.kind==='object'?active?.objectKey:null)}{showRow('HASHES','NOT MATERIALIZED')}{showRow('INTEGRIDAD','Object identity ≠ content hash.')}{showRow('FUENTES',String(active?.sourceRefs.length||0))}{showRow('MISSING',String(active?.missing.length||0))}{active?.missing.map(m=><p key={m.field}>{m.field}: {m.reason}</p>)}</>)}
-            {passportTile('discovery','DISCOVERY MESH · EXPOSICIÓN','gold',<><p>{discovery.ownedMachineSurfaceCount} OWNED SURFACES</p>{discovery.channels.map(c=><div key={c.id} className="repoFieldRow"><span>{c.id}</span><strong>{c.state}</strong></div>)}<p>PUBLICATION = EXPOSURE · EXPOSURE ≠ DISCOVERY ≠ RECOGNITION ≠ INTERACTION ≠ RELATION ≠ PROPAGATION ≠ PULL ≠ RETURN</p></>)}
+            {passportTile('t0','Before and after · Temporal comparison','teal',<>{reading&&(reading.t0||reading.t1)?<>{showRow('T0',reading.t0)}{showRow('T1',reading.t1)}</>:<p>NOT OBSERVED IN PUBLIC PROJECTION · No public before-and-after comparison is recorded. The publication date is not the date knowledge was recorded.</p>}</>)}
+            {reading?.sixQuestions.length?passportTile('six','Six questions for evaluation','gold',<>{reading.sixQuestions.map((q,i)=><div key={i} className="repoQA"><b>{i+1}. {q.question}</b><p>{value(q.answer)}</p></div>)}</>):null}
+            {reading?.hypothesis||reading?.rivalHypotheses.length?passportTile('h','Hypothesis and alternatives','red',<>{showRow('Hypothesis',reading.hypothesis)}{reading.rivalHypotheses.map((h,i)=><p key={i}>Rival {i+1}: {h}</p>)}</>):null}
+            {reading?.expectedReturn||reading?.observedReturn?passportTile('returns','Expected and observed outcomes','mint',<>{showRow('Expected',reading.expectedReturn)}{showRow('Observed',reading.observedReturn)}</>):null}
+            {passportTile('lin','Lineage and connections','mint',<><p>{active?.relatedObjects.length||0} explicitly related records</p>{(active?.relatedObjects||[]).map(id=><button className="repoPassportLink" key={id} onClick={()=>select('object',id)}>{id}</button>)}{!(active?.relatedObjects.length)?<p>NOT OBSERVED · No connection is recorded.</p>:null}{showRow('Evidence references',String(active?.evidenceRefs.length||0))}</>)}
+            {passportTile('versions','VERSIONS · HASHES · MANIFEST','blue',<>{active?.id==='SFI-RC-2026-METHOD-001'?null:showRow('Version',selection.kind==='object'?active?.version:null)}{showRow('Referencing record',active?.id)}{showRow('OBJECT KEY',selection.kind==='object'?active?.objectKey:null)}{showRow('HASHES','NOT MATERIALIZED')}{showRow('Integrity','Object identity ≠ content hash.')}{showRow('SOURCES',String(active?.sourceRefs.length||0))}{showRow('MISSING',String(active?.missing.length||0))}{active?.missing.map(m=><p key={m.field}>{m.field}: {m.reason}</p>)}</>)}
+            {passportTile('discovery','Discovery Mesh · Exposure','gold',<><p>{discovery.ownedMachineSurfaceCount} OWNED SURFACES</p>{discovery.channels.map(c=><div key={c.id} className="repoFieldRow"><span>{c.id}</span><strong>{c.state}</strong></div>)}<p>PUBLICATION = EXPOSURE · EXPOSURE ≠ DISCOVERY ≠ RECOGNITION ≠ INTERACTION ≠ RELATION ≠ PROPAGATION ≠ PULL ≠ RETURN</p></>)}
           </div>
-          <button type="button" className="repoPrimaryAction" onClick={jumpReader}>READ PUBLICATION / ABRIR VISOR →</button>
+          <button type="button" className="repoPrimaryAction" onClick={jumpReader}>Read publication →</button>
         </section>
-        <aside className="repoSourceDrawer repoFloating" aria-label="Referencias de origen y evidencia">
-          <div className="repoSourceDrawerHead"><small>FUENTES Y EVIDENCIA</small><h2>Procedencia registrada</h2><p>Selecciona una referencia para revisarla en el pasaporte. Las fuentes no cubren el grafo de publicaciones.</p></div>
-          <div className="repoArchiveLower"><div className="repoRailColumn repoSources"><header><span>SOURCE RECORDS</span><b>{sources.length}</b></header><div className="repoRailScroll">{sources.slice(0,12).map(s=><button key={s} onClick={()=>selectSource(s)}><span>{short(s)}</span><small>REFERENCIA REGISTRADA</small></button>)}</div></div><div className="repoRailColumn repoEvidence"><header><span>EVIDENCE</span><b>{evidence.length}</b></header><div className="repoRailScroll">{evidence.slice(0,12).map(e=><button key={e} onClick={()=>select('evidence',e)}><span>{short(e)}</span><small>REFERENCIA · NO PUBLICA CONTENIDO</small></button>)}</div></div></div>
+        <aside className="repoSourceDrawer repoFloating" aria-label="Sources and evidence">
+          <div className="repoSourceDrawerHead"><small>Sources and evidence</small><h2>Recorded provenance</h2><p>Choose a reference to inspect its passport. Source references do not cover the entire publications graph.</p></div>
+          <div className="repoArchiveLower"><div className="repoRailColumn repoSources"><header><span>SOURCE RECORDS</span><b>{sources.length}</b></header><div className="repoRailScroll">{sources.slice(0,12).map(s=><button key={s} onClick={()=>selectSource(s)}><span>{short(s)}</span><small>Recorded reference</small></button>)}</div></div><div className="repoRailColumn repoEvidence"><header><span>EVIDENCE</span><b>{evidence.length}</b></header><div className="repoRailScroll">{evidence.slice(0,12).map(e=><button key={e} onClick={()=>select('evidence',e)}><span>{short(e)}</span><small>Reference · Contents not public</small></button>)}</div></div></div>
         </aside>
         <section className="repoProvenance repoFloating" ref={readerRef}>
-          <div className="repoReader" aria-label="Visor integrado de documentos y registros">
-            <div className="repoViewerHeading"><span>VISOR / {selection.kind.toUpperCase()}</span><button onClick={()=>setReaderOpen(!readerOpen)} aria-expanded={readerOpen}>{readerOpen?'CONTRAER −':'DESPLEGAR +'}</button></div>
-            {readerOpen?<><div className="repoReaderTabs" role="tablist" aria-label="Lectura del documento">{(['LECTURA','FUENTES','FICHA'] as ReaderMode[]).map(mode=><button key={mode} onClick={()=>setReaderMode(mode)} data-active={readerMode===mode}>{mode}</button>)}</div>
+          <div className="repoReader" aria-label="Document and record viewer">
+            <div className="repoViewerHeading"><span>VIEWER / {selection.kind.toUpperCase()}</span><button onClick={()=>setReaderOpen(!readerOpen)} aria-expanded={readerOpen}>{readerOpen?'Collapse −':'Expand +'}</button></div>
+            {readerOpen?<><div className="repoReaderTabs" role="tablist" aria-label="Document reading">{(['READ','SOURCES','RECORD'] as ReaderMode[]).map(mode=><button key={mode} onClick={()=>setReaderMode(mode)} data-active={readerMode===mode}>{mode}</button>)}</div>
             <div className="repoViewerBody">
-              {readerMode==='LECTURA'?selection.kind==='object'&&active?.editorial?.sections.length?<><span className="repoDocType">{active.editorial.collection} · {active.id}</span><h2>{active.title}</h2><p>{active.editorial.deck||active.summary}</p>{active.editorial.coverImage?<img className="repoDocCover" src={active.editorial.coverImage} alt={active.title}/>:null}{active.editorial.sections.map(sec=><details key={sec.id} className="repoDocumentTile" open><summary>{sec.title}</summary><div>{sec.paragraphs.map((p,i)=><p key={i}>{p}</p>)}{sec.items?.map((item,i)=><p key={i}>{item}</p>)}</div></details>)}{active.editorial.visuals.map(v=><figure key={v.id}><img src={v.src} alt={v.alt}/><figcaption>{v.caption}</figcaption></figure>)}</>:
-                safeDoc?.publicUrl?<><h2>{safeDoc.filename}</h2><iframe src={safeDoc.publicUrl} title="Documento materializado" sandbox="allow-scripts allow-same-origin allow-downloads" referrerPolicy="no-referrer" loading="lazy" className="repoDocumentFrame"/><p>Si el origen impide ser incrustado, consulta la fuente pública autorizada.</p></>:
-                <><h2>{objectTitle}</h2><p>{description}</p><p>NOT MATERIALIZED · No existe contenido de lectura público asociado a esta selección.</p></>:
-                readerMode==='FUENTES'?<><h2>Fuente y material de apoyo</h2>{(active?.sourceRefs||[]).map(s=><div key={s} className="repoSourceItem"><button onClick={()=>selectSource(s)}>{short(s,70)}</button>{safeURL(s)?<a href={safeURL(s)!} target="_blank" rel="noopener noreferrer">VER FUENTE ORIGINAL ↗</a>:null}</div>)}{!active?.sourceRefs.length?<p>NOT OBSERVED · Sin fuentes publicables.</p>:null}{active?.editorial?.renditions.map(r=><div key={r.filename} className="repoSourceItem"><b>{r.filename}</b><span>{r.state}</span><code>SHA-256 {r.sha256 || 'NOT MATERIALIZED'}</code>{r.publicUrl&&safeURL(r.publicUrl)?<a href={r.publicUrl} rel="noopener noreferrer" target="_blank">ABRIR FORMATO ↗</a>:null}</div>)}</>:
-                <><h2>Ficha documental</h2>{showRow('OBJETO',active?.id)}{active?.id==='SFI-RC-2026-METHOD-001'?null:showRow('VERSIÓN',active?.version)}{showRow('AUTORES',active?.authors.join(', '))}{showRow('MÉTODOS',active?.methods.join(', '))}{showRow('ESTADO',active?.epistemicState)}{showRow('CANONICAL URL',active?.canonicalUrl)}{reading?showRow('PUBLICACIÓN PERSISTIDA',date(reading.publishedAt)):null}{(active?.limitations||[]).map((s,i)=><p key={i}>{s}</p>)}</>}
+              {readerMode==='READ'?selection.kind==='object'&&active?.editorial?.sections.length?<><span className="repoDocType">{active.editorial.collection} · {active.id}</span><h2>{active.title}</h2><p>{active.editorial.deck||active.summary}</p>{active.editorial.coverImage?<img className="repoDocCover" src={active.editorial.coverImage} alt={active.title}/>:null}{active.editorial.sections.map(sec=><details key={sec.id} className="repoDocumentTile" open><summary>{sec.title}</summary><div>{sec.paragraphs.map((p,i)=><p key={i}>{p}</p>)}{sec.items?.map((item,i)=><p key={i}>{item}</p>)}</div></details>)}{active.editorial.visuals.map(v=><figure key={v.id}><img src={v.src} alt={v.alt}/><figcaption>{v.caption}</figcaption></figure>)}</>:
+                safeDoc?.publicUrl?<><h2>{safeDoc.filename}</h2><iframe src={safeDoc.publicUrl} title="Published document" sandbox="allow-scripts allow-same-origin allow-downloads" referrerPolicy="no-referrer" loading="lazy" className="repoDocumentFrame"/><p>If the source cannot be embedded, open the authorized public source.</p></>:
+                <><h2>{objectTitle}</h2><p>{description}</p><p>NOT MATERIALIZED · No public reading content is attached to this selection.</p></>:
+                readerMode==='SOURCES'?<><h2>Sources and supporting material</h2>{(active?.sourceRefs||[]).map(s=><div key={s} className="repoSourceItem"><button onClick={()=>selectSource(s)}>{short(s,70)}</button>{safeURL(s)?<a href={safeURL(s)!} target="_blank" rel="noopener noreferrer">Open original source ↗</a>:null}</div>)}{!active?.sourceRefs.length?<p>NOT OBSERVED · No public sources.</p>:null}{active?.editorial?.renditions.map(r=><div key={r.filename} className="repoSourceItem"><b>{r.filename}</b><span>{r.state}</span><code>SHA-256 {r.sha256 || 'NOT MATERIALIZED'}</code>{r.publicUrl&&safeURL(r.publicUrl)?<a href={r.publicUrl} rel="noopener noreferrer" target="_blank">Open file ↗</a>:null}</div>)}</>:
+                <><h2>Document record</h2>{showRow('Record',active?.id)}{active?.id==='SFI-RC-2026-METHOD-001'?null:showRow('Version',active?.version)}{showRow('Authors',active?.authors.join(', '))}{showRow('Methods',active?.methods.join(', '))}{showRow('Status',active?.epistemicState)}{showRow('CANONICAL URL',active?.canonicalUrl)}{reading?showRow('Recorded publication',date(reading.publishedAt)):null}{(active?.limitations||[]).map((s,i)=><p key={i}>{s}</p>)}</>}
             </div></>:null}
           </div>
           <div className="repoDiscovery"><h3>DISCOVERY MESH</h3><p>Machine-readable public resources are an exposure mechanism, not proof of recognition.</p><div className="repoMachineLinks">{discovery.machineLinks.map(l=><a key={l.label} href={l.href} target="_blank" rel="noopener noreferrer">{l.label} ↗</a>)}</div></div>

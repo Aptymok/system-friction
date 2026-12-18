@@ -11,20 +11,20 @@ import './root-access.css';
 export const dynamic = 'force-dynamic';
 
 const STATES: Record<string, string> = {
-  permisos_actualizados: 'Permisos de acceso actualizados. No se otorgó autoridad ROOT.',
-  cuenta_suspendida: 'Acceso institucional suspendido. La evidencia histórica permanece.',
-  suspendida_revisar_perfil: 'Acceso suspendido; la restricción del perfil requiere revisión.',
+  permisos_actualizados: 'Access permissions updated. ROOT authority was not granted.',
+  cuenta_suspendida: 'Institutional access suspended. Historical evidence remains.',
+  suspendida_revisar_perfil: 'Access suspended; the profile restriction requires review.',
   cuenta_eliminada: 'Identidad eliminada de Auth y del registro de ACCESS; evidencia conservada.',
-  eliminada_pendiente_depuracion: 'Identidad eliminada; el registro de ACCESS requiere revisión.',
-  identidad_no_eliminada: 'El acceso se suspendió; la eliminación de Auth no se completó.',
-  identidad_no_verificada: 'La identidad de Auth no coincide con el registro. No se eliminó.',
-  eliminacion_no_confirmada: 'Confirma la eliminación escribiendo exactamente el correo.',
-  cuenta_protegida: 'Las identidades ROOT y soberanas están protegidas.',
+  eliminada_pendiente_depuracion: 'Identity deleted; the access record requires review.',
+  identidad_no_eliminada: 'Access suspended; authentication identity deletion did not complete.',
+  identidad_no_verificada: 'The authentication identity does not match the record. No identity was deleted.',
+  eliminacion_no_confirmada: 'Confirm deletion by entering the exact email address.',
+  cuenta_protegida: 'ROOT and sovereign identities are protected.',
   cuenta_no_encontrada: 'La cuenta no existe en ACCESS.',
   cuenta_no_editable: 'El estado actual no permite modificar los permisos.',
-  conflicto_permisos: 'La cuenta cambió; recarga ACCESS antes de intentar de nuevo.',
-  perfil_no_actualizado: 'No se logró actualizar el perfil institucional.',
-  perfil_no_disponible: 'El perfil institucional no está disponible.',
+  conflicto_permisos: 'The account changed. Reload Access before trying again.',
+  perfil_no_actualizado: 'The institutional profile could not be updated.',
+  perfil_no_disponible: 'The institutional profile is unavailable.',
   sin_cambios: 'No hubo cambios en permisos.',
 
   enviada: 'Invitation sent. The person must open the email and define their own password.',
@@ -148,13 +148,13 @@ export default async function RootAccessPage({
                     </form> : null}
                     <details>
                       <summary>ELIMINAR CUENTA</summary>
-                      <p>Elimina la identidad de autenticación y su acceso institucional. Los registros científicos y auditorías se conservan.</p>
+                      <p>Delete the authentication identity and institutional access. Scientific and audit records are retained.</p>
                       <form action={deleteInstitutionalAccountAction} className="rootAccessForm">
                         <input type="hidden" name="grantId" value={grant.id}/>
                         <label>Escribe el correo completo para confirmar
                           <input name="confirmation" type="email" required placeholder={grant.email} autoComplete="off"/>
                         </label>
-                        <button type="submit">CONFIRMAR ELIMINACIÓN</button>
+                        <button type="submit">Confirm deletion</button>
                       </form>
                     </details>
                   </> : null}

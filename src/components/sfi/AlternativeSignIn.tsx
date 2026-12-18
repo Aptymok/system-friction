@@ -32,7 +32,7 @@ export function AlternativeSignIn({ next = '/entry' }: { next?: string }) {
 
   async function social(provider: SocialProvider) {
     const client = createBrowserSupabaseClient();
-    if (!client) { setMessage('El servicio de identidad no está disponible.'); return; }
+    if (!client) { setMessage('The identity service is unavailable.'); return; }
     setBusy(provider); setMessage('');
     try {
       const { error } = await client.auth.signInWithOAuth({
@@ -40,7 +40,7 @@ export function AlternativeSignIn({ next = '/entry' }: { next?: string }) {
       });
       if (error) throw error;
     } catch (cause) {
-      setMessage(cause instanceof Error ? cause.message : 'No se pudo iniciar sesión.');
+      setMessage(cause instanceof Error ? cause.message : 'Sign-in failed.');
       setBusy('');
     }
   }
@@ -56,7 +56,7 @@ export function AlternativeSignIn({ next = '/entry' }: { next?: string }) {
         options:{shouldCreateUser:false,emailRedirectTo:callback()},
       });
       if (error) throw error;
-      setMessage('Si la cuenta existe, recibirás un enlace de inicio de sesión de un solo uso.');
+      setMessage('If the account exists, you will receive a one-time sign-in link.');
     } catch (cause) {
       setMessage(cause instanceof Error ? cause.message : 'No se pudo enviar el correo.');
     } finally { setBusy(''); }
@@ -69,7 +69,7 @@ export function AlternativeSignIn({ next = '/entry' }: { next?: string }) {
     try {
       const { data, error } = await client.auth.signInWithPasskey();
       if (error) throw error;
-      if (!data.session) throw new Error('El dispositivo no confirmó una sesión.');
+      if (!data.session) throw new Error('The device did not confirm a session.');
       window.location.assign(safeInternalNext(next));
     } catch (cause) {
       setMessage(cause instanceof Error ? cause.message : 'No se pudo utilizar la clave de acceso.');
@@ -86,7 +86,7 @@ export function AlternativeSignIn({ next = '/entry' }: { next?: string }) {
       <button disabled={Boolean(busy)} type="button" onClick={passkey}>Rostro / dispositivo</button>
     </div>
     <form onSubmit={magic} className="sfiAlternateAuthMagic">
-      <label htmlFor="sfi-magic-email">Recibir un enlace de acceso único</label>
+      <label htmlFor="sfi-magic-email">Receive a one-time sign-in link</label>
       <div className="sfiAlternateAuthEmail">
         <input id="sfi-magic-email" type="email" autoComplete="email" value={email}
           placeholder="correo@ejemplo.com" required onChange={event => setEmail(event.target.value)}/>

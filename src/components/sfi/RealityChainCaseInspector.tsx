@@ -12,7 +12,7 @@ const CATEGORIES=[
  {key:'SOURCE',label:'Fuentes',kinds:['SOURCE']},
  {key:'RECORD',label:'Registros',kinds:['RECORD']},
  {key:'OBSERVATION',label:'Observaciones',kinds:['OBSERVATION']},
- {key:'ANALYSIS',label:'Análisis e hipótesis',kinds:['ANALYSIS','HYPOTHESIS','EPISTEMIC_ASSESSMENT','UNRESOLVED_QUESTION','CONTRADICTION']},
+ {key:'ANALYSIS',label:'Analysis and hypotheses',kinds:['ANALYSIS','HYPOTHESIS','EPISTEMIC_ASSESSMENT','UNRESOLVED_QUESTION','CONTRADICTION']},
  {key:'EVIDENCE',label:'Evidencia admitida',kinds:['EVIDENCE']},
  {key:'GOVERNANCE',label:'Decisiones',kinds:['GOVERNANCE_DECISION','RECOMMENDATION']},
  {key:'EXECUTION',label:'Ejecuciones',kinds:['INTERVENTION','INSTRUMENT_RUN']},
@@ -37,14 +37,14 @@ export function RealityChainCaseInspector({objects,caseId}:{objects:CaseObject[]
  const focused=objects.find(o=>o.id===selected);
  return <section aria-label="Explorador detallado del expediente" style={{padding:'1.5rem',background:'#060605',color:'#E8DDC3',border:'1px solid rgba(200,169,81,.48)',margin:'0',fontFamily:'Noto Sans,Arial,sans-serif'}}>
   <h2 style={{fontSize:'1.3rem',fontFamily:'Noto Serif Display,Georgia,serif',color:'#C8A951'}}>EXPEDIENTE / EXPLORADOR</h2>
-  <p>Inspección de objetos persistidos. Los registros no se promueven automáticamente a evidencia ni RETURN.</p>
+  <p>Inspect saved records. A record does not automatically become evidence or an observed outcome.</p>
   <p><strong>{objects.length} objetos</strong> · Caso <code>{caseId}</code></p>
   <div style={{display:'flex',flexWrap:'wrap',gap:8,marginBottom:12}}>
    <button type="button" aria-pressed={filter==='ALL'} onClick={()=>{setFilter('ALL');setSelected(null);setLimit(40);}}>Todos ({objects.length})</button>
    {CATEGORIES.map(g=><button type="button" key={g.key} aria-pressed={filter===g.key} onClick={()=>{setFilter(g.key);setSelected(null);setLimit(40);}}>{g.label} ({objects.filter(o=>g.kinds.includes(o.kind)).length})</button>)}
   </div>
   <label>Buscar dentro del expediente
-   <input style={{display:'block',width:'100%',padding:10,margin:'8px 0 16px',background:'#11110f',color:'#E8DDC3',border:'1px solid rgba(200,169,81,.4)'}} value={query} onChange={e=>{setQuery(e.target.value);setSelected(null);setLimit(40);}} placeholder="Referencia, contenido, tipo, decisión..." />
+   <input style={{display:'block',width:'100%',padding:10,margin:'8px 0 16px',background:'#11110f',color:'#E8DDC3',border:'1px solid rgba(200,169,81,.4)'}} value={query} onChange={e=>{setQuery(e.target.value);setSelected(null);setLimit(40);}} placeholder="Reference, content, type, decision…" />
   </label>
   <p>{filtered.length} coincidencias. Se muestran {Math.min(limit,filtered.length)}.</p>
   <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,350px),1fr))',gap:16}}>
@@ -52,7 +52,7 @@ export function RealityChainCaseInspector({objects,caseId}:{objects:CaseObject[]
     {filtered.slice(0,limit).map(o=><button type="button" key={o.id} onClick={()=>setSelected(o.id)} aria-pressed={selected===o.id} style={{display:'block',width:'100%',textAlign:'left',marginBottom:6,padding:12,background:selected===o.id?'#2b2414':'#10100e',color:'#E8DDC3',border:'1px solid rgba(200,169,81,.5)'}}>
      <strong>{o.kind} · {o.epistemicRole}</strong><span style={{display:'block',overflowWrap:'anywhere'}}>{o.canonicalRef?.id||o.id}</span><small>{o.createdAt}</small>
     </button>)}
-    {limit<filtered.length&&<button type="button" onClick={()=>setLimit(n=>n+100)}>Mostrar 100 más</button>}
+    {limit<filtered.length&&<button type="button" onClick={()=>setLimit(n=>n+100)}>Show 100 more</button>}
    </div>
    <article style={{minWidth:0,overflowWrap:'anywhere'}}>
     {focused?<><h3>Detalle verificable</h3><p><strong>Tipo:</strong> {focused.kind} · {focused.epistemicRole}</p>
