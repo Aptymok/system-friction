@@ -46,3 +46,10 @@
 .sfiAiWeekMethod a{color:#eac996;text-decoration:underline;text-underline-offset:5px}
 @media(max-width:900px){.sfiAiWeekPanels,.sfiAiWeekMethod{grid-template-columns:1fr}.sfiAiWeekStepNav{grid-template-columns:repeat(3,minmax(0,1fr))}.sfiAiWeekFacts{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:740px){.sfiServicesCaseTeaser{display:block}.sfiServicesCaseTeaser .sfiServicesButton{margin-top:20px}.sfiAiWeekStepNav button{padding:13px 8px}.sfiAiWeekStepNav strong{font-size:10px}.sfiAiWeekProgress{flex-direction:column;gap:2px}.sfiAiWeekExhibit,.sfiAiWeekAssessment{min-height:0}.sfiAiWeekFooterControls{flex-wrap:wrap}.sfiAiWeekFooterControls span{order:-1;width:100%}}
+
+/* Cinematic editorial continuity: preserve the complete service catalog and forms. */
+.sfiServices{--svc-gold:#c5aa70;--svc-light:#f4efe4;--svc-rule:#c5aa7055;background:#0a0908}
+.sfiServicesHero{position:relative;padding:clamp(36px,5vw,84px);min-height:clamp(450px,58svh,710px);border:1px solid var(--svc-rule);margin-bottom:24px;background:linear-gradient(90deg,#0a0908e8 0%,#0a090899 58%,transparent 100%),url('/assets/sfi/instruments/FOUNDERWALK-poster.webp') center/cover no-repeat}
+.sfiServicesHero:before,.sfiServicesHero:after{content:"";position:absolute;width:16px;height:16px;border:1px solid var(--svc-gold);pointer-events:none}.sfiServicesHero:before{top:-5px;left:-5px;border-right:0;border-bottom:0}.sfiServicesHero:after{bottom:-5px;right:-5px;border-left:0;border-top:0}
+.sfiServicesHero h1{font-family:Georgia,serif;max-width:890px}.sfiServicesHero h1 em{color:#e3c78b}
+@media(max-width:680px){.sfiServicesHero{padding:30px 20px}.sfiServicesHero h1{font-size:clamp(32px,8vw,52px)}}

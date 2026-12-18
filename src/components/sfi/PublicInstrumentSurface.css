@@ -55,3 +55,8 @@
 .sfiInstrumentManualNav button:disabled{opacity:.28;cursor:not-allowed}
 .sfiInstrumentManualNav button:focus-visible,.sfiInstrumentManualNav a:focus-visible{outline:2px solid #efd6a7;outline-offset:2px}
 @media(max-width:760px){.sfiInstrumentManualNav{left:10px;right:10px;bottom:10px;align-items:stretch;flex-direction:column}.sfiInstrumentManualNav>div{justify-content:space-between;gap:5px}.sfiInstrumentManualNav button,.sfiInstrumentManualNav a{font-size:9px;padding:9px 7px}}
+
+/* Match cinematic entry registration marks without covering instrument controls. */
+.sfiInstrumentPage{--gold:#c5aa70;--cream:#f4efe4}
+.sfiInstrumentPage:after{content:"";position:absolute;inset:clamp(12px,2vw,28px);border:1px solid #c5aa7070;pointer-events:none;z-index:3;background:linear-gradient(#c5aa70,#c5aa70) left top/14px 1px no-repeat,linear-gradient(#c5aa70,#c5aa70) right top/14px 1px no-repeat,linear-gradient(#c5aa70,#c5aa70) left bottom/14px 1px no-repeat,linear-gradient(#c5aa70,#c5aa70) right bottom/14px 1px no-repeat}
+.sfiInstrumentCopy h1{font-family:Georgia,serif}.sfiInstrumentCopy{background:linear-gradient(90deg,#0a0908e8,#0a09089c 75%,transparent)}

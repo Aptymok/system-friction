@@ -14,6 +14,7 @@ type ChromeContext={
 };
 
 const NAV_SURFACES=[
+  {key:'institution',label:'INSTITUTE',href:'/institution'},
   {key:'services',label:'SERVICES',href:'/servicios'},
   {key:'root',label:'ROOT',href:'/instruments/root'},
   {key:'observatory',label:'OBSERVATORY',href:'/instruments/observatory'},
@@ -38,6 +39,7 @@ const SUBJECTS:Record<string,ChromeContext>={
 
 
 function routeContext(pathname:string):ChromeContext{
+  if(pathname==='/institution'||pathname==='/about') return {title:'INSTITUTE',statement:'NOTHING ACTS ALONE. REALITY ANSWERS BACK.',stage:'OBSERVATION',href:'/institution',navKey:'institution'};
   if(pathname.startsWith('/servicios')) return {title:'SERVICES',statement:'EVIDENCE SHAPES WHAT CAN BE ESTABLISHED.',stage:'OBSERVATION',href:'/servicios',navKey:'services'};
   if(pathname.startsWith('/instruments/root')) return {title:'ROOT',statement:'REASONING IS DIFFERENT FROM AUTHORITY.',stage:'AUTHORITY',href:'/instruments/root',navKey:'root'};
   if(pathname.startsWith('/instruments/observatory')) return {title:'OBSERVATORY',statement:'A SIGNAL IS NOT EVIDENCE.',stage:'OBSERVATION',href:'/instruments/observatory',navKey:'observatory'};
