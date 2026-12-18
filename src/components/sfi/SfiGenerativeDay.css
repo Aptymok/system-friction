@@ -1,0 +1,122 @@
+/* SfiGenerativeDay — piel generativa integral.
+   No altera procesos ni matemáticas: unifica la gramática visual de
+   todas las pantallas actuales sobre el territorio de un solo día. */
+
+.sfiDayCanvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100svh;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.sfiDayFrame {
+  position: fixed;
+  inset: 10px;
+  border: 1px solid rgba(214, 170, 87, 0.4);
+  outline: 1px solid rgba(214, 170, 87, 0.14);
+  outline-offset: 4px;
+  z-index: 70;
+  pointer-events: none;
+}
+
+.sfiDayHud {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  z-index: 71;
+  display: flex;
+  gap: 22px;
+  align-items: center;
+  padding: 7px 18px;
+  border: 1px solid rgba(214, 170, 87, 0.35);
+  background: rgba(5, 5, 4, 0.72);
+  backdrop-filter: blur(14px);
+  font: 10px/1 var(--sfi-trace, ui-monospace, monospace);
+  letter-spacing: 0.16em;
+  color: #d8c7aa;
+  white-space: nowrap;
+  max-width: calc(100vw - 32px);
+  overflow: hidden;
+}
+
+.sfiDayFamily { color: var(--sfi-gold, #d6aa57); }
+.sfiDayClocks { display: flex; gap: 16px; color: #9d927f; }
+.sfiDayWorld { color: #e5c790; }
+
+@media (max-width: 820px) {
+  .sfiDayHud { gap: 12px; font-size: 9px; bottom: 12px; }
+  .sfiDayClocks span:nth-child(2) { display: none; }
+  .sfiDayFrame { inset: 6px; }
+}
+
+/* El contenido vive sobre el territorio */
+.sfiPageContent {
+  position: relative;
+  z-index: 1;
+}
+
+/* Superficies translúcidas: el día se ve a través de cada pantalla */
+body[data-sfi-family] .sfiPageContent section,
+body[data-sfi-family] .sfiPageContent article,
+body[data-sfi-family] .sfiPageContent aside {
+  backdrop-filter: blur(10px);
+}
+
+body[data-sfi-family] .institutionPage,
+body[data-sfi-family] .sfiAuthGate {
+  background: transparent;
+}
+
+/* Tipografía y controles unificados en todas las vistas */
+body[data-sfi-family] .sfiPageContent h1,
+body[data-sfi-family] .sfiPageContent h2 {
+  font-family: var(--sfi-display, Georgia, serif);
+  letter-spacing: -0.02em;
+}
+
+body[data-sfi-family] .sfiPageContent button {
+  border-color: rgba(214, 170, 87, 0.45);
+  transition: border-color 0.2s ease, background 0.2s ease, transform 0.2s ease;
+}
+
+body[data-sfi-family] .sfiPageContent button:hover:not(:disabled) {
+  border-color: var(--sfi-gold, #d6aa57);
+}
+
+body[data-sfi-family] .sfiPageContent input,
+body[data-sfi-family] .sfiPageContent textarea,
+body[data-sfi-family] .sfiPageContent select {
+  background: rgba(8, 8, 6, 0.78);
+  border: 1px solid rgba(214, 170, 87, 0.28);
+  color: var(--sfi-ivory, #f0eadf);
+}
+
+body[data-sfi-family] .sfiPageContent input:focus,
+body[data-sfi-family] .sfiPageContent textarea:focus,
+body[data-sfi-family] .sfiPageContent select:focus {
+  outline: 1px solid rgba(214, 170, 87, 0.65);
+  outline-offset: 1px;
+}
+
+body[data-sfi-family] .sfiPageContent table {
+  border-collapse: collapse;
+}
+
+body[data-sfi-family] .sfiPageContent th {
+  font: 10px var(--sfi-trace, ui-monospace, monospace);
+  letter-spacing: 0.16em;
+  color: var(--sfi-gold, #d6aa57);
+  border-bottom: 1px solid rgba(214, 170, 87, 0.4);
+}
+
+body[data-sfi-family] .sfiPageContent td {
+  border-bottom: 1px solid rgba(214, 170, 87, 0.12);
+}
+
+::selection {
+  background: rgba(214, 170, 87, 0.35);
+  color: #fff8ea;
+}
