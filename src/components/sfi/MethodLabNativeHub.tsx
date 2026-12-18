@@ -166,19 +166,19 @@ export function MethodLabNativeHub({ initialState, initialSessions, evidenceOpti
       <section className="mlh-hero">
         <div>
           <span className="mlh-kicker">PROTOCOL · EVIDENCE · RUN · RETURN · CONTRAST</span>
-          <p className="mlh-operational-instruction">Define el objetivo → selecciona evidencia → ejecuta → contrasta resultados.</p>
+          <p className="mlh-operational-instruction">Define the objective, select evidence, run the test and compare the outcomes.</p>
           <p>{initialState.epistemicRule}</p>
         </div>
         <div className="mlh-metrics">
-          <details className="mlh-tile mlh-metric-tile" data-tone="gold"><summary className="mlh-tile-trigger"><span><small>Protocols</small><strong>{initialState.protocols.length}</strong></span><span className="mlh-tile-chevron" aria-hidden="true">⌄</span></summary><p>{operational} operational. Expand the record to conocer el estado de cada método.</p></details>
-          <details className="mlh-tile mlh-metric-tile" data-tone="red"><summary className="mlh-tile-trigger"><span><small>DEPENDENCIAS</small><strong>{gated} gated</strong></span><span className="mlh-tile-chevron" aria-hidden="true">⌄</span></summary><p>{degraded} degradados. Verifica las dependencias antes de ejecutar.</p></details>
-          <details className="mlh-tile mlh-metric-tile" data-tone="teal"><summary className="mlh-tile-trigger"><span><small>SESIONES CRL</small><strong>{initialSessions.length}</strong></span><span className="mlh-tile-chevron" aria-hidden="true">⌄</span></summary><p>{initialSessions.filter((item) => item.status === 'CLOSED').length} cerradas. Revisa BLIND y contraste en sus registros.</p></details>
-          <details className="mlh-tile mlh-metric-tile" data-tone="blue"><summary className="mlh-tile-trigger"><span><small>Decision transfer · Check transfer</small><strong>{initialState.decisionTransfer.status}</strong></span><span className="mlh-tile-chevron" aria-hidden="true">⌄</span></summary><p>{initialState.decisionTransfer.totalEvaluations} evaluaciones. Inspecciona las reglas de transferencia y autoridad.</p></details>
+          <details className="mlh-tile mlh-metric-tile" data-tone="gold"><summary className="mlh-tile-trigger"><span><small>Protocols</small><strong>{initialState.protocols.length}</strong></span><span className="mlh-tile-chevron" aria-hidden="true">⌄</span></summary><p>{operational} operational. Expand the record to see the status of each method.</p></details>
+          <details className="mlh-tile mlh-metric-tile" data-tone="red"><summary className="mlh-tile-trigger"><span><small>DEPENDENCIES</small><strong>{gated} gated</strong></span><span className="mlh-tile-chevron" aria-hidden="true">⌄</span></summary><p>{degraded} degraded. Check dependencies before running.</p></details>
+          <details className="mlh-tile mlh-metric-tile" data-tone="teal"><summary className="mlh-tile-trigger"><span><small>CRL SESSIONS</small><strong>{initialSessions.length}</strong></span><span className="mlh-tile-chevron" aria-hidden="true">⌄</span></summary><p>{initialSessions.filter((item) => item.status === 'CLOSED').length} closed. Review the blind reading and comparison in their records.</p></details>
+          <details className="mlh-tile mlh-metric-tile" data-tone="blue"><summary className="mlh-tile-trigger"><span><small>Decision transfer · Check transfer</small><strong>{initialState.decisionTransfer.status}</strong></span><span className="mlh-tile-chevron" aria-hidden="true">⌄</span></summary><p>{initialState.decisionTransfer.totalEvaluations} evaluations. Review transfer and authority rules.</p></details>
         </div>
       </section>
 
       <section id="mlh-instruments" className="mlh-section">
-        <div className="mlh-section-head"><div><span>01 / REGISTRY</span><p className="mlh-section-instruction">Selecciona un protocolo y despliega su evidencia.</p></div><p>{initialState.promotionRule}</p></div>
+        <div className="mlh-section-head"><div><span>01 / REGISTRY</span><p className="mlh-section-instruction">Select a protocol and expand its evidence.</p></div><p>{initialState.promotionRule}</p></div>
         <div className="mlh-protocol-grid">
           {initialState.protocols.map((protocol,index) => (
             <details className="mlh-card mlh-tile" data-tone={protocol.status==='GATED'?'red':protocol.status==='OPERATIONAL'?'teal':'gold'} data-weight={index%3===0?'wide':index%3===1?'compact':'balanced'} data-state={protocol.status} key={protocol.id} open={index===0}>
@@ -271,7 +271,7 @@ export function MethodLabNativeHub({ initialState, initialSessions, evidenceOpti
           </form></details>
 
           <details className="mlh-tile mlh-form-tile" data-tone="teal">
-          <summary className="mlh-tile-trigger"><span><strong>Registra un evento verificable.</strong><small>ACTOR · PROVENIENCIA · EVIDENCIA</small></span><span className="mlh-tile-chevron" aria-hidden="true">⌄</span></summary>
+          <summary className="mlh-tile-trigger"><span><strong>Record a verifiable event.</strong><small>ACTOR · SOURCE · EVIDENCE</small></span><span className="mlh-tile-chevron" aria-hidden="true">⌄</span></summary>
           <form className="mlh-panel" onSubmit={(event) => { event.preventDefault(); if (!eventDraft.sessionId) return; void execute('RECORD CRL EVENT', () => postJson(`/api/root/cognitive-lab/sessions/${eventDraft.sessionId}/events`, { eventKind: eventDraft.eventKind, provenance: eventDraft.provenance, actorKey: eventDraft.actorKey, payload: { content: eventDraft.content }, evidenceRefs: selectedEvidence })); }}>
             <p className="mlh-form-instruction">Link an event to its session, actor and source.</p>
             <label>SESSION<select value={eventDraft.sessionId} onChange={(event) => setEventDraft({ ...eventDraft, sessionId: event.target.value })}><option value="">SELECT…</option>{initialSessions.filter((item) => !['CLOSED', 'REJECTED'].includes(item.status)).map((item) => <option value={item.id} key={item.id}>{item.sessionKey} · {item.status}</option>)}</select></label>
@@ -283,7 +283,7 @@ export function MethodLabNativeHub({ initialState, initialSessions, evidenceOpti
           </form></details>
 
           <details className="mlh-panel mlh-readout mlh-tile" data-tone="blue">
-            <summary className="mlh-tile-trigger"><span><strong>Revisa las sesiones y sus estados.</strong><small>{initialSessions.length} SESIONES · BLIND / CONTRASTE</small></span><span className="mlh-tile-chevron" aria-hidden="true">⌄</span></summary>
+            <summary className="mlh-tile-trigger"><span><strong>Review the sessions and their status.</strong><small>{initialSessions.length} SESSIONS · BLIND / COMPARISON</small></span><span className="mlh-tile-chevron" aria-hidden="true">⌄</span></summary>
             <p>{initialSessions.filter((item) => item.status === 'READY_FOR_BLIND').length} ready for BLIND · {initialSessions.filter((item) => item.status === 'BLIND_COMPLETE').length} ready for contrast.</p>
             <p className="mlh-boundary">FOUNDER_AUTHORIZATION is not equivalent to FOUNDER_ORIGINATED.</p>
           </details>
@@ -307,7 +307,7 @@ export function MethodLabNativeHub({ initialState, initialSessions, evidenceOpti
       </section>
 
       <section className="mlh-section mlh-status-section">
-        <details className="mlh-tile" data-tone="blue"><summary className="mlh-tile-trigger"><span><strong>Comprueba la transferencia.</strong><small>{initialState.decisionTransfer.status}</small></span><span className="mlh-tile-chevron" aria-hidden="true">⌄</span></summary><p>{initialState.decisionTransfer.validationRule}</p></details>
+        <details className="mlh-tile" data-tone="blue"><summary className="mlh-tile-trigger"><span><strong>Check decision transfer.</strong><small>{initialState.decisionTransfer.status}</small></span><span className="mlh-tile-chevron" aria-hidden="true">⌄</span></summary><p>{initialState.decisionTransfer.validationRule}</p></details>
         <details className="mlh-tile" data-tone="red"><summary className="mlh-tile-trigger"><span><strong>Verify authority before acting.</strong><small>ROOT · Governed decision</small></span><span className="mlh-tile-chevron" aria-hidden="true">⌄</span></summary><p>{initialState.decisionTransfer.authorityRule}</p></details>
       </section>
 

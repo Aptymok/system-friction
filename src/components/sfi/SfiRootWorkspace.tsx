@@ -535,62 +535,62 @@ export function SfiRootWorkspace({ enabled, decisionOnly = false, missionOnly = 
           <article><span>Recorded institutional executions (30 days, maximum 250)</span>
             <strong>{typeof pilotEconomics.operationalConsumption?.observedRuns==='number'
               ? pilotEconomics.operationalConsumption.observedRuns.toLocaleString()
-              : 'NO OBSERVADAS'}</strong></article>
-          <article><span>Tiempo transcurrido de ejecuciones observadas</span>
+              : 'Not observed'}</strong></article>
+          <article><span>Elapsed time of observed executions</span>
             <strong>{typeof pilotEconomics.operationalConsumption?.observedDurationMs==='number'
               ? (pilotEconomics.operationalConsumption.observedDurationMs/60000).toFixed(1)+' min'
               : 'Not observed'}</strong></article>
-          <article><span>Operaciones de capacidades registradas</span>
+          <article><span>Recorded capability operations</span>
             <strong>{typeof pilotEconomics.operationalConsumption?.executedCapabilityChecks==='number'
               ? pilotEconomics.operationalConsumption.executedCapabilityChecks.toLocaleString()
-              : 'NO OBSERVADAS'}</strong></article>
-          <article><span>Contabilidad de consumo</span><strong>
+              : 'Not observed'}</strong></article>
+          <article><span>Usage accounting</span><strong>
             {pilotEconomics.measuredUsage?.status==='OBSERVED'
-              ? String(pilotEconomics.measuredUsage.eventCount)+' eventos medidos (últimos 30 días)'
+              ? String(pilotEconomics.measuredUsage.eventCount)+' measured events (last 30 days)'
               : 'Not read'}
           </strong></article>
-          <article><span>Coste monetario y cuota restante</span><strong>DESCONOCIDOS · FALTA FACTURACIÓN DEL PROVEEDOR</strong></article>
-          <article><span>Política de bases</span><strong>SIN REPLICACIÓN · PROVEEDORES INDEPENDIENTES</strong></article>
+          <article><span>Monetary cost and remaining quota</span><strong>Unknown · provider billing not available</strong></article>
+          <article><span>Database policy</span><strong>No replication · independent providers</strong></article>
           {Array.isArray(pilotEconomics.measuredUsage?.units)&&pilotEconomics.measuredUsage.units.slice(0,12).map((item: Row, i: number)=>
-            <article key={'cost-ledger-'+i}><span>{txt(item.kind,'TIPO')} · {txt(item.unit,'UNIDAD')}</span>
-              <strong>{Number(item.amount).toLocaleString()} unidades medidas</strong></article>)}
+            <article key={'cost-ledger-'+i}><span>{txt(item.kind,'TYPE')} · {txt(item.unit,'UNIT')}</span>
+              <strong>{Number(item.amount).toLocaleString()} measured units</strong></article>)}
         </div>}
-        {pilotEconomics?.errors?.neon && <p role="alert">Neon: medición incompleta.</p>}
-        {pilotEconomics?.errors?.primary && <p role="alert">PRIMARY: medición incompleta.</p>}
-        <p>Las lecturas de consumo provienen del ledger de PRIMARY; no son una factura.
-          Una tarifa y cuota deben venir de cada proveedor. Neon conserva su información propia sin reflejar Supabase.</p>
+        {pilotEconomics?.errors?.neon && <p role="alert">Neon: incomplete measurement.</p>}
+        {pilotEconomics?.errors?.primary && <p role="alert">PRIMARY: incomplete measurement.</p>}
+        <p>These usage readings come from the primary ledger; they are not an invoice.
+          Rates and quotas must come from each provider. Neon keeps its own information without mirroring Supabase.</p>
       </div>
     </details>
 
     <details className="rootReports" data-sfi-worldspect-provider-clocks="SFI-WORLDSPECT-INDEPENDENT-PLANE-CLOCK-1.0"
       >
-      <summary>WORLDSPECT · RELOJES DE OBSERVACIÓN POR PROVEEDOR</summary>
+      <summary>WORLDSPECT · OBSERVATION TIMES BY PROVIDER</summary>
       <div className="rootReportList">
-        <p>Supabase PRIMARY y Neon mantienen observaciones independientes. Esta comparación no replica datos,
-          no cambia el proveedor de escritura ni acredita que las observaciones sean equivalentes.</p>
+        <p>Supabase PRIMARY and Neon retain independent observations. This comparison does not replicate data,
+          change the write provider or establish that the observations are equivalent.</p>
         <button type="button" disabled={worldSpectClocksLoading} onClick={()=>void loadWorldSpectClocks()}>
-          {worldSpectClocksLoading?'Comparando…':'Comparar ahora'}
+          {worldSpectClocksLoading?'Comparing…':'Compare now'}
         </button>
         {worldSpectClocksError && <p role="alert">Read unavailable: {worldSpectClocksError}</p>}
         {worldSpectClocks && <div className="rootReportHealth">
-          <article><span>Diagnóstico de relojes</span><State value={worldSpectClocks.status}/></article>
-          <article><span>Supabase PRIMARY · última observación</span><strong>{when(worldSpectClocks.primary?.observedAt)}</strong></article>
-          <article><span>Neon · última observación</span><strong>{when(worldSpectClocks.neon?.observedAt)}</strong></article>
-          <article><span>Diferencia Neon − PRIMARY</span><strong>
+          <article><span>Observation time comparison</span><State value={worldSpectClocks.status}/></article>
+          <article><span>Supabase PRIMARY · latest observation</span><strong>{when(worldSpectClocks.primary?.observedAt)}</strong></article>
+          <article><span>Neon · latest observation</span><strong>{when(worldSpectClocks.neon?.observedAt)}</strong></article>
+          <article><span>Difference: Neon − PRIMARY</span><strong>
             {typeof worldSpectClocks.differenceMinutes==='number'
               ? worldSpectClocks.differenceMinutes.toLocaleString()+' min'
-              : 'SIN DATOS SUFICIENTES'}
+              : 'Insufficient data'}
           </strong></article>
         </div>}
         {worldSpectClocks && <p>{worldSpectClocks.status==='NEON_NEWER'
-          ? 'Neon tiene una medición más reciente; la lectura de PRIMARY no demuestra ausencia de observación.'
+          ? 'Neon has a more recent measurement; the PRIMARY reading does not establish absence of observation.'
           : worldSpectClocks.status==='PRIMARY_NEWER'
-            ? 'PRIMARY registra una medición posterior a la última observación conocida en Neon.'
+            ? 'PRIMARY records a measurement after the last known observation in Neon.'
             : worldSpectClocks.status==='SAME_OBSERVED_TIME_UNVERIFIED'
-              ? 'Los relojes coinciden; esto no certifica igualdad de contenido ni replicación.'
-              : 'No es posible atribuir una observación más reciente con la evidencia disponible.'}</p>}
+              ? 'The observation times match; this does not establish identical content or replication.'
+              : 'The available evidence cannot establish which observation is more recent.'}</p>}
         {(worldSpectClocks?.readWarnings?.primary || worldSpectClocks?.readWarnings?.neon) &&
-          <p role="alert">Al menos una consulta fue indisponible. No se atribuye un valor cero ni paridad.</p>}
+          <p role="alert">At least one read was unavailable. Neither zero nor parity is inferred.</p>}
       </div>
     </details>
 
@@ -606,6 +606,6 @@ export function SfiRootWorkspace({ enabled, decisionOnly = false, missionOnly = 
       </div>}
     </details>
 
-    <section className="rootSummaryTile" aria-label="Resumen operativo"><span>PROJECTS {base ? projects.length : 'MISSING'}</span><span>CASES {base ? cases.length : 'MISSING'}</span><span>DECISION / EVIDENCE / REPORTS / RETURN</span><span>RULE: ROOT DECIDES; SFI DOES THE WORK.</span></section>
+    <section className="rootSummaryTile" aria-label="Operational summary"><span>PROJECTS {base ? projects.length : 'MISSING'}</span><span>CASES {base ? cases.length : 'MISSING'}</span><span>DECISION / EVIDENCE / REPORTS / RETURN</span><span>RULE: ROOT DECIDES; SFI DOES THE WORK.</span></section>
   </div>;
 }
