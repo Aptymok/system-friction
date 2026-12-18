@@ -1,0 +1,30 @@
+# Auditoría autonomía / AMV4 — qué existe de verdad
+Fecha: 2026-12-18. Repo `Aptymok/system-friction` @ `cb218f2`, solo lectura. Sin 429.
+
+## Tabla por pieza
+| Pieza | Estado | Evidencia |
+|---|---|---|
+| AMV core | PROTOTIPO ejecutable heurístico | `src/lib/amv/amv-core.ts` (220 líneas): clasifica intención por regex (lectura/hipótesis/propuesta/verificación/registro/refuse), estima incertidumbre/impacto con fórmulas fijas, decide `answer/propose_observation/ask_human/refuse`. No hay máquina de estados persistente: es una función pura entrada→inferencia. |
+| AMV memoria | PROTOTIPO volátil | `src/lib/amv/amv-memory.ts`: store en `globalThis` del proceso; se pierde al reiniciar/desplegar, sin DB. |
+| AMV aprendizaje | PROTOTIPO local | `src/lib/amv/learning.ts`: append a `data/amv-learning.jsonl` en disco local (en serverless no persiste de forma fiable) y «thoughts» por plantillas regex. Sin retorno medido, sin actualización de parámetros: registra, no aprende en sentido verificable. Ruta `src/app/api/amv/learning/append/route.ts` existe. |
+| AMV instrumento predictivo | OBSERVADO infraestructura + compuertas honestas | `src/lib/amv/instrumentStatus.ts` lee tablas reales (`sfi_reference_cases`, `sfi_predictive_runs/outcomes/models`, `sfi_predictive_learning_events`) y calcula madurez AMV-0..3; salida pública solo con ≥30 casos cerrados y modelo calibrado. Cuántos registros hay hoy: NO OBSERVADO (requiere DB). |
+| AMV4 | DECLARADO / contrato provisional | `src/lib/amv/amvV4Contract.ts`: `PROVISIONAL_INTEGRATION_CONTRACT`, `NOT_CANONICAL`, principios paciencia/cuidado/curiosidad/empatía con `NOT_YET_MEASURED` / curiosidad `PROPOSED_NOT_MEASURED`. Permisos de solo lectura/interpretación; prohibido escribir evidencia, gobernar, ejecutar, contactar. `.github/agents/amv.agent.md` es prompt de agente de código, no runtime. |
+| Motor de curiosidad | DECLARADO, no implementado | Solo indicadores propuestos en el contrato V4 (`explorations_initiated`, `hypotheses_registered`, `negative_results_preserved`, `uncertainty_reduced`). Ningún scheduler/bucle que explore por iniciativa propia observado en `src/lib/amv/`. |
+| Cognitive Twin (Python) | PROTOTIPO no invocado | `services/python/cognitive_twin/`: ~45 módulos pequeños (200–6.700 B; `twin_orchestrator.py` 6.677 B, `models.py` SQLAlchemy con RawObservation→WeakInference→ValidatedPattern, `affective_dynamics.py` 937 B regex). La ruta viva `src/app/api/cognitive-twin/route.ts` declara `cognitiveTwinService: 'available_not_invoked'` y usa análisis operacional del Observatory. Aprende: nada verificado; no hay entrenamiento ni datos de retorno observados. Migración `20260821130000_converge_cognitive_twin_memory.sql` converge su memoria hacia AMV. |
+| Emociones / Felt World | MARCO CONCEPTUAL + señal léxica débil | `docs/research/THE-FELT-WORLD-EVIDENCE-APPLICATION-001.md`: estado `EMPIRICAL_APPLICATION_BLOCKED`, sin datos crudos humanos importados; MIHM Φ no es score emocional, FAD es descriptor acústico no calibrado. En código: `affective_dynamics.py` cuenta palabras (curiosidad/miedo/defensa…) y tipo `emotion_pattern` en `src/lib/types/index.ts`. No es señal medida de emoción. |
+| Autonomía actual | OBSERVADO parcial gobernado | Workflows programados (`worldspect-cron.yml`, `sfi-continuity-hourly.yml`, `world-vector-agents.yml`, `sfi-discovery-emitter.yml`), OAuth/scopes por operación (contrato V4 lista `observe`, `world:run`, `lab:run/write`, `cases:write`, `root:operate`, `propose`, `governance:decide`), gobernanza propuesta≠decisión (`proposeSfiAction` / `decideSfiGovernanceProposal`). Bloqueado por diseño: AMV no escribe canon ni contacta externos; aprendizaje solo vía Cognitive Spine con cuarentena y revisión ROOT; Root fundador. |
+| «Junior» | NO OBSERVADO | `search_code junior` = 0, `apprentice` = 0; `aprendiz` = 47 coincidencias de «aprendizaje», ningún agente con ese nombre. Si Junior es un agente externo (p. ej. de otra plataforma), no vive en este repo. |
+
+## AMV4 máquina de estados en modo sombra (propuesta, no afecta producción)
+Corre en paralelo, solo lee y registra; no ejecuta ni escribe canon. Cada transición deja entrada en bitácora y sello en pasaporte (agente, estado origen/destino, guarda evaluada, evidencia citada, aprobador si aplica).
+
+Estados: `OBSERVAR → INTERPRETAR → HIPOTETIZAR → PROPONER → ESPERAR_RETORNO → CONTRASTAR → (APRENDER_CANDIDATO | ABSTENERSE) → OBSERVAR`, con `ESCALAR_HUMANO` desde cualquier estado.
+- OBSERVAR→INTERPRETAR: guarda = observación con procedencia y timestamp; sin procedencia, permanece y registra hueco.
+- INTERPRETAR→HIPOTETIZAR: guarda = al menos dos hipótesis rivales registradas (curiosidad operativa, no volumen de preguntas).
+- HIPOTETIZAR→PROPONER: guarda = propuesta acotada, reversible, con criterio de cierre y ventana de retorno; impacto alto o incertidumbre alta ⇒ ESCALAR_HUMANO (hereda umbrales de `amv-core.ts`).
+- PROPONER→ESPERAR_RETORNO: solo tras aprobación por el dueño canónico (gobernanza actual intacta); AMV4 en sombra ni siquiera propone fuera del registro.
+- ESPERAR_RETORNO→CONTRASTAR: guarda = retorno observable o vencimiento declarado de ventana; paciencia = no cerrar con retorno material pendiente.
+- CONTRASTAR→APRENDER_CANDIDATO: solo si el retorno refuta/confirma con evidencia independiente; entra a cuarentena Cognitive Spine, promoción solo ROOT. Si no, ABSTENERSE con motivo.
+- Emoción/idiosincrasia: entran como contexto declarado (señal léxica/afectiva etiquetada inferida, nunca hecho) que modula qué hipótesis se exploran primero, jamás como guarda de aprobación.
+
+Verificación falsable (¿se queda?): correr en sombra 30 días o 100 ciclos, comparar contra AMV actual: (1) % ciclos con cadena completa reconstruible en pasaporte; (2) hipótesis rivales por ciclo ≥2 en ≥80%; (3) abstenciones correctas cuando falta evidencia (auditoría manual de muestra); (4) cero escrituras canónicas y cero contactos externos; (5) incertidumbre registrada vs resultado (calibración). Si no supera al AMV actual en 1–3 o viola 4, se retira sin tocar producción.
