@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
+import Link from 'next/link';
 import { SfiRootWorkspace } from './SfiRootWorkspace';
 import { RootCognitiveFieldPixi } from './RootCognitiveFieldPixi';
 import { projectKnowledgeTimeContrast } from '@/lib/graph/knowledgeTimeContrast';
@@ -827,6 +828,20 @@ export function RootNeuralGraphView({
 
   return (
     <main className="neuralGraphShell rootFieldMode rootReferenceCockpit" ref={shellRef} data-root-layout="FIELD-AND-READING" data-root-reader={passportOpen?'OPEN':'CLOSED'} data-root-visual="SFI-ROOT-PANORAMIC-FIELD-2.0" data-color-encoding={colorEncoding} data-neural-graph-contract="SFI-ROOT-NEURAL-GRAPH-1.1">
+      <nav className="rootOperationalChambers" aria-label="SFI · herramientas institucionales existentes">
+        <div className="rootOperationalChambersIdentity"><span>SFI / UN SOLO TERRITORIO</span><strong>El Taller · instrumentos reales</strong><small>Lectura y operación bajo permisos existentes. Ningún enlace concede autoridad.</small></div>
+        <div className="rootOperationalChambersLinks">
+          <Link href="/root?reading=REALITY_CHAIN">RECONSTRUIR DECISIÓN</Link>
+          <Link href="/root?reading=CURRENT_STATE">PASAPORTE / GRAFO</Link>
+          <Link href="/root/discovery">BITÁCORA / DISCOVERY</Link>
+          <Link href="/cases/new">CASO NUEVO</Link>
+          <Link href="/root/evidence-review">REVISIÓN DE EVIDENCIA</Link>
+          <Link href="/studio">STUDIO</Link>
+          <Link href="/method-lab">METHOD LAB</Link>
+          <Link href="/root/access">ACCESOS</Link>
+        </div>
+        <p>OBSERVADO ≠ SIMULADO · PROPUESTA ≠ APROBACIÓN · EJECUCIÓN ≠ RETURN</p>
+      </nav>
       <div className="rootHorizontalRail" aria-label="Campo ROOT y lector independiente de Pasaporte">
         <aside className="rootReferenceSidebar" aria-label="Field explorer">
           <div className="rootReferenceSidebarTitle"><strong>ROOT</strong><span>FIELD EXPLORER</span></div>
