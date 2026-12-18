@@ -1,6 +1,6 @@
 # Prototipo visual — «Un solo día, muchas distancias»
 
-Prototipo navegable del sistema visual propuesto para systemfriction.org, a partir de la portada fullscreen FOUNDERWALK (el fundador caminando sobre el hielo hacia Manhattan). No sustituye ninguna pantalla actual: vive como pieza autónoma en `public/prototipo-un-solo-dia/index.html` para evaluarse antes de integrarse.
+Prototipo navegable del sistema visual propuesto para systemfriction.org, a partir de la portada fullscreen FOUNDERWALK (el fundador caminando sobre el hielo hacia Manhattan). No sustituye ninguna pantalla actual: vive como pieza autónoma en `public/prototipo-un-solo-dia.html (servido en /prototipo-un-solo-dia)` para evaluarse antes de integrarse.
 
 ## Concepto
 
@@ -26,7 +26,7 @@ El medidor «DISTANCE TO MANHATTAN» cuenta huellas, no porcentajes. Estado base
 
 ## Video
 
-`founderwalk-web.mp4` (junto al `index.html` del prototipo) es el loop FOUNDERWALK a 9 fps, técnica de animación con puras fotos aprobada por el director: el fundador caminando sin dejar de moverse, nubes en movimiento y paso del sol de amanecer a crepúsculo. Versión web optimizada (1920×1080, sin audio); el máster vive en Drive, carpeta SFI_INTRO / FOUNDERWALK.
+`founderwalk-web.mp4` (en `public/prototipo-un-solo-dia/`) es el loop FOUNDERWALK a 9 fps, técnica de animación con puras fotos aprobada por el director: el fundador caminando sin dejar de moverse, nubes en movimiento y paso del sol de amanecer a crepúsculo. Versión web optimizada (1920×1080, sin audio); el máster vive en Drive, carpeta SFI_INTRO / FOUNDERWALK.
 
 ## Estado
 
