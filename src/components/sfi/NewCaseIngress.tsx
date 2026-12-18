@@ -59,6 +59,27 @@ export function NewCaseIngress() {
 
   useEffect(() => {
     if (auth.status !== 'authenticated') return;
+    // One-time handoff from the public service inquiry (/servicios/solicitar):
+    // a draft kept only in sessionStorage prefills the case form. It is
+    // removed on read and nothing persists until the person submits.
+    try {
+      const raw = sessionStorage.getItem('sfi-service-inquiry-draft');
+      if (!raw) return;
+      sessionStorage.removeItem('sfi-service-inquiry-draft');
+      const draft = JSON.parse(raw) as { serviceProfileId?: unknown; subject?: unknown; scope?: unknown };
+      const profileId = typeof draft.serviceProfileId === 'string'
+        && SFI_SERVICE_PROFILES.some((item) => item.id === draft.serviceProfileId)
+        ? draft.serviceProfileId : null;
+      if (profileId) changeProfile(profileId);
+      if (typeof draft.subject === 'string' && draft.subject.trim()) setSubject(draft.subject.trim().slice(0, 160));
+      if (typeof draft.scope === 'string' && draft.scope.trim()) setScope(draft.scope.trim().slice(0, 2000));
+      setMode('CASE');
+    } catch { /* malformed draft: ignore, blank form */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auth.status]);
+
+  useEffect(() => {
+    if (auth.status !== 'authenticated') return;
     let cancelled = false;
     void Promise.all([
       fetch('/api/cases/tenants', { cache: 'no-store' }).then((response) => response.json()),

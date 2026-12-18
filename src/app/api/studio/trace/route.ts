@@ -1,9 +1,12 @@
 import { NextResponse } from 'next/server';
+import { authorizeStudio } from '@/lib/studio/auth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
+  const auth = await authorizeStudio();
+  if (!auth.ok) return auth.response;
   return NextResponse.json({
     ok: true,
     contract: 'SFI Studio Cultural Intervention Laboratory',

@@ -22,11 +22,45 @@ function entitlementStatus(status: Stripe.Subscription.Status) {
 }
 
 async function activateCheckoutSession(session: Stripe.Checkout.Session) {
-  const userId = session.metadata?.user_id || session.client_reference_id;
-  if (!userId) return null;
+  const service = createServiceSupabaseClient();
+  let userId = session.metadata?.user_id || session.client_reference_id;
+  let resolvedVia = userId ? 'checkout_reference' : null;
+
+  // Payment Links do not always carry user_id/client_reference_id. Fall back
+  // to the email Stripe collected, matched against profiles.email (the same
+  // column account activation writes), instead of silently dropping a paid
+  // checkout. Pattern: src/lib/studio/audio/acoustic/productionInstrumentResolver.ts
+  // resolves owners via profiles.select('user_id,email').in('email', emails).
+  if (!userId) {
+    const email = (session.customer_details?.email || session.customer_email || '')
+      .trim().toLowerCase();
+    if (email) {
+      const profile = await service
+        .from('profiles')
+        .select('user_id')
+        .eq('email', email)
+        .maybeSingle();
+      if (profile.error) return profile.error;
+      if (profile.data?.user_id) {
+        userId = String(profile.data.user_id);
+        resolvedVia = 'checkout_email_profile_match';
+      }
+    }
+  }
+
+  if (!userId) {
+    // A paid checkout we cannot attribute must fail loudly: returning an
+    // error makes POST answer 500, so Stripe retries and the failure is
+    // visible in the Stripe dashboard instead of payment-without-access.
+    console.error('SFI_STRIPE_CHECKOUT_USER_UNRESOLVED', {
+      checkout_session_id: session.id,
+      payment_status: session.payment_status,
+      has_customer_email: Boolean(session.customer_details?.email || session.customer_email),
+    });
+    return { message: `stripe_checkout_user_unresolved:${session.id}` };
+  }
 
   const paid = session.payment_status === 'paid' || session.payment_status === 'no_payment_required';
-  const service = createServiceSupabaseClient();
   const { error } = await service.from('sfi_user_entitlements').upsert({
     user_id: userId,
     tier: session.metadata?.entitlement || 'field_observer',
@@ -39,6 +73,7 @@ async function activateCheckoutSession(session: Stripe.Checkout.Session) {
       payment_status: session.payment_status,
       payment_link_id: objectId(session.payment_link),
       mode: session.mode,
+      user_resolved_via: resolvedVia,
     },
     updated_at: new Date().toISOString(),
   }, { onConflict: 'user_id' });

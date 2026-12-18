@@ -220,9 +220,30 @@ export async function proxy(request: NextRequest) {
     }
     const member = findInstitutionalMember(identity.email)
     const rootAllowed = isRootRouteUser(identity.id, null, identity.email, identity.emailVerified)
-    const observerAllowed = member?.modules.root === true
-    if (!rootAllowed && !observerAllowed) return NextResponse.redirect(new URL('/unauthorized', request.url))
-    return response
+    const registeredObserverAllowed = member?.modules.root === true
+    if (rootAllowed || registeredObserverAllowed) return response
+
+    // Institutional observers invited through /root/access get
+    // role='observer' + module_access.root_observe=true at activation
+    // (src/app/api/account/activate/route.ts), and /root/discovery already
+    // guards itself with requireRootObserverPage. The proxy was the only
+    // layer blocking them. Open exactly that read surface to them — never
+    // Root as a whole: /root/access and /root/evidence-review stay
+    // founder-only, as their own page guards require.
+    if (pathname === '/root/discovery' || pathname.startsWith('/root/discovery/')) {
+      const { data: profile, error: profileError } = await supabase
+        .from('profiles')
+        .select('role,module_access')
+        .eq('user_id', identity.id)
+        .maybeSingle()
+      if (profileError) return redirectToAuthUnavailable(request)
+      const invitedObserverAllowed =
+        profile?.role === 'observer' &&
+        hasEnabledModule(profile?.module_access as ModuleAccess, 'root_observe')
+      if (invitedObserverAllowed) return response
+    }
+
+    return NextResponse.redirect(new URL('/unauthorized', request.url))
   }
 
   if (pathname.startsWith('/studio')) {

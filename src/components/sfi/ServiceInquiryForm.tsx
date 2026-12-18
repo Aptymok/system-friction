@@ -26,7 +26,20 @@ export function ServiceInquiryForm({initialSlug}:{initialSlug:string}){
  ].join('\n'),[service,name,email,organization,question]);
  const subject='SFI services inquiry — '+(service?.title??'Initial assessment');
  const mailto='mailto:'+SFI_PUBLIC_INQUIRY_EMAIL+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(message);
- function prepare(event:FormEvent<HTMLFormElement>){event.preventDefault();setCopied(false);setPrepared(true);}
+ function prepare(event:FormEvent<HTMLFormElement>){
+  event.preventDefault();setCopied(false);setPrepared(true);
+  // Bridge to the authenticated case process without storing anything on
+  // SFI servers: the draft lives only in this tab's sessionStorage and is
+  // consumed once by /cases/new after sign-in, where the person reviews
+  // and submits it as a real case. The email path remains available.
+  try {
+   sessionStorage.setItem('sfi-service-inquiry-draft', JSON.stringify({
+    serviceProfileId: service?.canonicalId ?? null,
+    subject: service?.title ?? '',
+    scope: question.trim(),
+   }));
+  } catch { /* sessionStorage unavailable: email path still works */ }
+ }
  async function copy(){
   try {await navigator.clipboard.writeText(message);setCopied(true);}
   catch {setCopied(false);}
@@ -59,6 +72,7 @@ export function ServiceInquiryForm({initialSlug}:{initialSlug:string}){
      <div className="sfiServicesButtons"><a className="sfiServicesButton" href={mailto}>Open email application ↗</a><button type="button" className="sfiServicesSecondaryButton" onClick={()=>void copy()}>{copied?'Text copied ✓':'Copy message'}</button></div>
      <details><summary>Review prepared message</summary><textarea readOnly value={message} rows={12} aria-label="Prepared inquiry text"/></details>
      <p className="sfiServicesCaption">Recipient: {SFI_PUBLIC_INQUIRY_EMAIL}. No case or charge has been created.</p>
+     <p className="sfiServicesCaption">Prefer a tracked process? <a href="/login?next=%2Fcases%2Fnew">Sign in or create an account</a> and this inquiry will be waiting, prefilled, to open as a case you can follow to its return. Nothing is stored until you submit it there.</p>
    </div>}
  </div>;
 }
