@@ -1349,3 +1349,17 @@ html:has(.rootReferenceCockpit),body:has(.rootReferenceCockpit){overflow:hidden!
     width:100%;
   }
 }
+
+/* SFI Felt World: real governed tools, without replacing the canonical cognitive field. */
+.rootOperationalChambers{display:grid;grid-template-columns:minmax(210px,.85fr) minmax(0,2.3fr);gap:12px 24px;align-items:center;margin:0 auto 20px;max-width:1600px;padding:17px clamp(16px,2vw,29px);border:1px solid rgba(220,183,112,.29);background:linear-gradient(105deg,rgba(16,20,23,.96),rgba(10,13,17,.91) 55%,rgba(45,36,24,.67));box-shadow:inset 0 1px rgba(245,218,160,.06);color:#f0e8d8;}
+.rootOperationalChambersIdentity{display:grid;gap:6px;}
+.rootOperationalChambersIdentity span,.rootOperationalChambersIdentity small,.rootOperationalChambers>p{font:500 9px/1.6 "JetBrains Mono",ui-monospace,monospace;letter-spacing:.09em;color:#b3a990;}
+.rootOperationalChambersIdentity span{color:#e9c98f;letter-spacing:.2em;}
+.rootOperationalChambersIdentity strong{font:400 clamp(19px,2.2vw,30px)/1.12 Georgia,"Times New Roman",serif;color:#fff0d2;}
+.rootOperationalChambersLinks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;}
+.rootOperationalChambersLinks a{min-height:51px;display:flex;align-items:center;justify-content:center;padding:10px 8px;text-align:center;text-decoration:none;background:rgba(5,9,13,.6);border:1px solid rgba(218,180,104,.21);font:600 9px/1.45 "JetBrains Mono",ui-monospace,monospace;letter-spacing:.06em;color:#e7d7b7;transition:background .18s,border-color .18s;}
+.rootOperationalChambersLinks a:hover,.rootOperationalChambersLinks a:focus-visible{background:rgba(218,180,104,.14);border-color:#e8c987;outline-offset:3px;}
+.rootOperationalChambers>p{grid-column:1/-1;margin:0;padding-top:9px;border-top:1px solid rgba(218,180,104,.13);color:#d8b87d;}
+@media(max-width:1150px){.rootOperationalChambers{grid-template-columns:1fr}.rootOperationalChambersLinks{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:650px){.rootOperationalChambers{padding:14px;margin-bottom:12px}.rootOperationalChambersLinks{grid-template-columns:repeat(2,minmax(0,1fr))}.rootOperationalChambersLinks a{font-size:8px;min-height:48px}}
+@media(prefers-reduced-motion:reduce){.rootOperationalChambersLinks a{transition:none}}
