@@ -43,7 +43,9 @@ assert.doesNotMatch(route, /export async function POST|appendEpistemicEvent|runO
 assert.match(page, /readMihmOperationalShadow\(/);
 assert.match(page, /const isRoot = isRootUser\(/);
 assert.match(page, /const mihmShadow = isRoot\s*\?\s*await readMihmOperationalShadow\(/);
-assert.match(page, /No existen observaciones/);
+assert.match(page, /mihmShadow\.observations\.length === 0/);
+assert.match(page, /The queried record contains no observations for this contract\. Operational success is not established\./);
+assert.match(page, /The institutional record could not be read; absence of events is not inferred\./);
 assert.doesNotMatch(model, /\.insert\(|\.update\(|\.delete\(|\.upsert\(|\.rpc\(/);
 assert.match(p4Collector, /process\.exitCode=1/);
 assert.match(p4Collector, /sourceOriginalReleaseTimesIndependentlyVerified:false/);

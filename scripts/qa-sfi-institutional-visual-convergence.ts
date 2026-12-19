@@ -110,7 +110,7 @@ assert.ok(observatory.includes('<ObservatoryGlobe') && observatory.includes('dat
 assert.ok(observatoryGlobe.includes("getContext('webgl'") && observatoryGlobe.includes('onPointerMove') && observatoryGlobe.includes('Pause rotation') && observatoryGlobe.includes('pinsRef.current'),'accepted_interactive_globe_controls_and_sourced_pins_missing');
 assert.ok(observatoryGlobe.includes('IntersectionObserver') && observatoryGlobe.includes('gl.CLAMP_TO_EDGE'),'globe_must_throttle_offscreen_and_support_npot_webgl_texture');
 assert.ok(observatoryCss.includes('.earthStage[data-earth-surface="RESTORED-WEBGL-1"]') && observatoryCss.includes('display:block!important'),'legacy_single_background_override_must_not_hide_accepted_globe');
-assert.ok(publicChrome.includes("{key:'timeline',label:'TIMELINE',href:'/timeline'}") && publicEntry.includes("sceneId:'timeline',href:'/timeline'"),'public_timeline_must_open_operational_timeline_directly');
+assert.ok(publicChrome.includes("{key:'timeline',label:'TIMELINE',href:'/timeline'}") && publicEntry.includes("label:'Timeline',href:'/timeline'") && publicEntry.includes('href={n.href}'),'public_timeline_must_open_operational_timeline_directly');
 
 assert.ok(methodPanorama.includes('protocols.reduce') && methodPanorama.includes('sessions.filter') && methodPanorama.includes('evidenceCount') && methodPanorama.includes('SIMULATION ≠ OBSERVATION'),'method_lab_panorama_requires_persisted_operating_data');
 assert.ok(timelinePage.includes('readPublicWorldSnapshotTimeline') && timelinePage.includes('SFI_CANONICAL_OBJECT_REGISTRY') && timelineUi.includes('NO RECORDED ENTRIES IN SELECTED WINDOW'),'timeline_must_preserve_real_data_and_empty_states');
