@@ -641,3 +641,19 @@
 
 /* Keep the constellation legible without horizontal page scrolling on narrow screens. */
 @media(max-width:600px){.sfiCinemaConstellation{inset:42% 8% auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;padding:10px;background:#090807ed;border:1px solid #c5aa7070;pointer-events:auto;max-height:36%;overflow-y:auto}.sfiCinemaConstellation>svg{display:none}.sfiCinemaConstellation .sfiCinemaNode{position:relative;left:auto!important;top:auto!important;transform:none;flex-direction:row;min-height:34px;white-space:normal;padding:4px 6px}.sfiCinema .sfiCinemaMotto{bottom:19%}}
+
+/* Editorial vertical journey — preserve existing institutional routes. */
+.sfiEditorialJourney{position:fixed;inset:0;overflow-y:auto;overflow-x:hidden;scroll-snap-type:y proximity;background:#07121c;color:#eee8dc}
+.sfiEditorialJourney>.sfiCinema{position:relative;inset:auto;height:100svh;scroll-snap-align:start}
+.sfiDepth{position:relative;min-height:100svh;display:grid;place-items:center;padding:clamp(24px,6vw,100px);scroll-snap-align:start;background:radial-gradient(ellipse at 48% 0%,#395b70 0%,#102a3b 36%,#07121c 85%);font-family:Georgia,serif}
+.sfiDepthEnvelope{width:min(100%,1100px);padding:clamp(22px,5vw,70px);border:1px solid #e8e0d238;background:#08152224;backdrop-filter:blur(9px);box-shadow:0 24px 90px #0003}
+.sfiDepthEnvelope header{display:flex;justify-content:space-between;gap:16px;border-bottom:1px solid #e8e0d238;padding-bottom:14px}
+.sfiDepthEnvelope small,.sfiDepthEnvelope footer{font:10px/1.5 monospace;letter-spacing:.13em;color:#d5c8aa}
+.sfiDepthEnvelope h2{font:400 clamp(42px,7vw,104px)/.95 Georgia,serif;letter-spacing:-.045em;margin:36px 0}
+.sfiDepthEnvelope nav{display:grid;grid-template-columns:1fr 1fr;column-gap:clamp(24px,6vw,90px)}
+.sfiDepthEnvelope nav a{display:grid;grid-template-columns:28px 1fr auto;align-items:baseline;gap:12px;padding:17px 0;border-top:1px solid #e8e0d238;color:#f2eee6;text-decoration:none;font-size:clamp(19px,2.5vw,34px)}
+.sfiDepthEnvelope nav a:hover,.sfiDepthEnvelope nav a:focus-visible{color:#e5c67b}
+.sfiDepthEnvelope nav a span:last-child{font-size:15px}
+.sfiDepthEnvelope footer{margin-top:32px}
+@media(max-width:650px){.sfiDepthEnvelope nav{grid-template-columns:1fr}.sfiDepthEnvelope header{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){.sfiEditorialJourney{scroll-snap-type:none}}
