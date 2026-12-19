@@ -116,7 +116,7 @@ export default function StudioMediaWorkspace() {
     </div>}
     <label style={{display:'flex',gap:9,fontSize:12,alignItems:'flex-start'}}>
       <input type="checkbox" checked={consent} disabled={busy} onChange={e=>setConsent(e.target.checked)}/>
-      Soy titular o tengo permiso para procesar este archivo y autorizo guardar una copia privada y analizarla.
+      Soy titular de este archivo y autorizo guardar una copia privada y analizarla.
     </label>
     <button style={button} type="button" disabled={!file||!consent||busy||(video&&mismatch&&!objectId)} onClick={()=>void run()}>
       {busy?'Procesando…':objectId?'Reintentar análisis del original guardado':'Guardar y analizar'}

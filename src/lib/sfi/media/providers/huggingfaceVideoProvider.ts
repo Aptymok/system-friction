@@ -240,8 +240,8 @@ export async function renderHuggingFaceVideo(params: {
  * The Studio caller persists it before a subsequent inspection.
  */
 export type HfStudioVideoJob = { model: string; requestId: string; statusPath: string; query: string };
-export function studioHfVideoModel() { return process.env.HF_STUDIO_VIDEO_MODEL?.trim() || null; }
-export function studioHfVideoConfigured() { return Boolean(hfToken() && studioHfVideoModel() && process.env.STUDIO_VIDEO_PROVIDER_ENABLED === 'true'); }
+export function studioHfVideoModel() { return process.env.HF_STUDIO_VIDEO_MODEL?.trim() || process.env.HF_VIDEO_MODEL?.trim() || null; }
+export function studioHfVideoConfigured() { return Boolean(hfToken() && studioHfVideoModel() && process.env.STUDIO_VIDEO_PROVIDER_ENABLED !== 'false'); }
 
 function studioJobUrl(job: HfStudioVideoJob, status = false) {
   if (!/^\/[a-zA-Z0-9_./-]+\/requests\/[a-zA-Z0-9_-]+$/.test(job.statusPath) || job.statusPath.includes('..') ||

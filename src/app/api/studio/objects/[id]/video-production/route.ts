@@ -10,7 +10,7 @@ import { observedVideoDuration, durationMatchesTarget } from '@/lib/studio/multi
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-export const maxDuration = 120;
+export const maxDuration = 300;
 const destination = 'studio:video:hf-queue-v1';
 type Context = { params: Promise<{id:string}> };
 type Row = Record<string,unknown>;

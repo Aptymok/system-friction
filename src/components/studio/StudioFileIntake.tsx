@@ -367,7 +367,7 @@ export default function StudioFileIntake() {
         </p>
         <label style={{display:'flex',alignItems:'flex-start',gap:9,color:'#d7e8ed',fontSize:12,lineHeight:1.5}}>
           <input type="checkbox" checked={authorizeArchive} onChange={event=>setAuthorizeArchive(event.target.checked)} disabled={archiveBusy} />
-          Soy titular o tengo permiso para analizar esta obra y autorizo expresamente conservar el archivo original en el almacenamiento privado de Studio.
+          Soy titular de esta obra y autorizo expresamente conservar el archivo original en el almacenamiento privado de Studio.
         </label>
         <button type="button" disabled={!file || !authorizeArchive || archiveBusy || busy}
           onClick={()=>void archiveAndAnalyze()}

@@ -444,6 +444,12 @@ jobs:
             sleep $((attempt * 10))
           done
 
+      - name: Verify Studio video intake, queue and observed delivery duration
+        run: node --import tsx --test src/lib/studio/multimodal/videoDurationGate.test.ts src/lib/sfi/media/providers/huggingfaceVideoProvider.test.ts
+
+      - name: Typecheck Studio and application
+        run: npm run typecheck
+
       - name: Verify material score/performance and canonical render lineage contracts
         run: npx tsx scripts/qa-sfi-material-production-contract.ts
 
