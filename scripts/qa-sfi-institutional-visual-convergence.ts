@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import './qa-sfi-systemic-topography';
 
 const read=(path:string)=>readFileSync(path,'utf8');
 const rail=read('src/components/sfi/InstitutionalSurfaceRail.tsx');

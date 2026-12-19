@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { SfiRootWorkspace } from './SfiRootWorkspace';
 import { RootCognitiveFieldPixi } from './RootCognitiveFieldPixi';
 import { projectKnowledgeTimeContrast } from '@/lib/graph/knowledgeTimeContrast';
+import type { TopographyMode } from '@/lib/graph/systemicTopography';
 import './RootNeuralGraphView.css';
 
 type GraphNode = {
@@ -402,19 +403,19 @@ function readingMeaning(reading: string) {
   return 'Relational field grouped by admitted object type. Observed relation weight may tighten local geometry; deterministic spread has no epistemic meaning.';
 }
 
+function relationHasRepresentedSupport(edge: GraphEdge) {
+  const provenance=String(edge.provenance||'').trim();
+  const epistemic=String(edge.attributes?.epistemicClass??'').toUpperCase();
+  const evidenceRefs=edge.attributes?.evidenceRefs;
+  return Boolean(provenance) && (
+    epistemic==='OBSERVED' ||
+    epistemic==='DERIVED' ||
+    (Array.isArray(evidenceRefs)&&evidenceRefs.length>0) ||
+    edge.reality?.material===true
+  );
+}
 function qualifiedRelationCount(node: GraphNode, edges: GraphEdge[]) {
-  return edges.filter((edge)=>{
-    if(edge.source!==node.id&&edge.target!==node.id) return false;
-    const provenance=String(edge.provenance||'').trim();
-    const epistemic=String(edge.attributes?.epistemicClass??'').toUpperCase();
-    const evidenceRefs=edge.attributes?.evidenceRefs;
-    return Boolean(provenance) && (
-      epistemic==='OBSERVED' ||
-      epistemic==='DERIVED' ||
-      (Array.isArray(evidenceRefs)&&evidenceRefs.length>0) ||
-      edge.reality?.material===true
-    );
-  }).length;
+  return edges.filter(edge=>(edge.source===node.id||edge.target===node.id)&&relationHasRepresentedSupport(edge)).length;
 }
 
 type TemporalReading = {
@@ -723,6 +724,7 @@ export function RootNeuralGraphView({
   const [activeType, setActiveType] = useState('ALL');
   const [activeStage, setActiveStage] = useState<'ALL'|RealityPassportStage>('ALL');
   const [colorEncoding,setColorEncoding]=useState<ColorEncoding>('EPISTEMIC');
+  const [topographyMode,setTopographyMode]=useState<TopographyMode>('OBJECT_DENSITY');
   const [knowledgeCutoffSelection,setKnowledgeCutoffSelection]=useState<{nodeId:string;cutoff:string}|null>(null);
   const [activeCategory,setActiveCategory]=useState('ALL');
   const [authorityFilter,setAuthorityFilter]=useState('ALL');
@@ -849,8 +851,11 @@ export function RootNeuralGraphView({
   const graphObserved = graph.sourceState === 'observed';
   const typeCount = allTypes.length;
 
-  const fieldNodes=useMemo(()=>visibleNodes.map((node)=>{const p=topology.positions.get(node.id)??{x:topology.width/2,y:topology.height/2};const qualified=qualifiedRelationCount(node,graph.edges);const evidence=Number(node.methodSignal?.evidenceBoundRelationCount??0);return {id:node.id,label:node.label,type:node.type,tone:nodeColorTone(node,colorEncoding),shape:nodeShape(node),x:p.x,y:p.y,radius:selectedId===node.id?10:5.2+Math.min(4.6,qualified*.32+evidence*.24),selected:selectedId===node.id};}),[visibleNodes,topology,graph.edges,colorEncoding,selectedId]);
-  const fieldEdges=useMemo(()=>visibleEdges.map((edge)=>({id:edge.id,source:edge.source,target:edge.target,weight:edge.weight,selected:selectedId===edge.source||selectedId===edge.target})),[visibleEdges,selectedId]);
+  const fieldNodes=useMemo(()=>visibleNodes.map((node)=>{const p=topology.positions.get(node.id)??{x:topology.width/2,y:topology.height/2};const qualified=qualifiedRelationCount(node,graph.edges);const evidence=Number(node.methodSignal?.evidenceBoundRelationCount??0);return {id:node.id,label:node.label,type:node.type,tone:nodeColorTone(node,colorEncoding),shape:nodeShape(node),x:p.x,y:p.y,radius:selectedId===node.id?10:5.2+Math.min(4.6,qualified*.32+evidence*.24),selected:selectedId===node.id,showLabel:visibleNodes.length<=45&&labelled.has(node.id)};}),[visibleNodes,topology,graph.edges,colorEncoding,selectedId,labelled]);
+  const fieldEdges=useMemo(()=>visibleEdges.map((edge)=>({id:edge.id,source:edge.source,target:edge.target,weight:edge.weight,selected:selectedId===edge.source||selectedId===edge.target,supportQualified:relationHasRepresentedSupport(edge)})),[visibleEdges,selectedId]);
+  const qualifiedVisibleRelationCount=fieldEdges.filter(edge=>edge.supportQualified).length;
+  const topographyInputCount=topographyMode==='QUALIFIED_RELATION_DENSITY'?qualifiedVisibleRelationCount:fieldNodes.length;
+  const topographyStatus=graph.sourceState==='missing'?'SOURCE UNAVAILABLE':topographyMode==='OFF'?'HIDDEN':topographyInputCount===0?'NO REPRESENTED INPUT':'DERIVED · RELATIVE TO THIS VIEW';
   const selectFieldRecord=useCallback((id:string)=>{setSelectedId(id);setPassportOpen(true);},[]);
 
 
@@ -932,12 +937,12 @@ export function RootNeuralGraphView({
           </label>
           <p className="rootReferenceSidebarNote">SOURCE INDEPENDENCE: NOT ESTABLISHED UNLESS PROVENANCE IDENTIFIES DISTINCT ORIGINAL SOURCES. Reference count is not independence.</p>
           </details>
-          <button className="rootExplorerReset" type="button" onClick={()=>{setQuery('');setActiveType('ALL');setActiveStage('ALL');setActiveCategory('ALL');setAuthorityFilter('ALL');setEvidenceFilter('ALL');setRelationFilter('ALL');setReturnFilter('ALL');setDomainFilter('ALL');setTemporalResolution('ALL');setColorEncoding('EPISTEMIC');setFocusId(null);setSelectedId(null);}}>Reset filters</button>
+          <button className="rootExplorerReset" type="button" onClick={()=>{setQuery('');setActiveType('ALL');setActiveStage('ALL');setActiveCategory('ALL');setAuthorityFilter('ALL');setEvidenceFilter('ALL');setRelationFilter('ALL');setReturnFilter('ALL');setDomainFilter('ALL');setTemporalResolution('ALL');setColorEncoding('EPISTEMIC');setTopographyMode('OBJECT_DENSITY');setFocusId(null);setSelectedId(null);}}>Reset filters</button>
         </aside>
 
         <section className="rootFieldStage rootHorizontalGraph" ref={graphRef} tabIndex={-1} aria-label="Canonical cognitive graph">
           <div className="rootEditorialHeading">
-            <div><h1>The field beneath the ice.</h1><p>Trace what is known, what was decided, and what reality returned.</p></div>
+            <div><h1>The field beneath the ice.</h1><p>Investigate relations, systemic conditions and possible reorganizations. Trace what was observed, decided and returned.</p></div>
             <div className="rootFieldQuickAccess" aria-label="Record reading and institutional work">
             <button type="button" className="rootOpenPassport" onClick={openPassport} aria-label="Open Reality Passport">Reality Passport <span aria-hidden="true">→</span></button>
             <button type="button" className="rootOpenMissions" onClick={openMissions}
@@ -958,7 +963,8 @@ export function RootNeuralGraphView({
               <span>● EVIDENCE</span><span>◆ HYPOTHESIS</span><span>◎ RETURN</span><span>⬡ LEARNING</span><span>▰ CASE</span><span>▲ TWIN / METHOD</span>
             </div>
             <p><strong>SELECTION</strong> · Every visible node is selectable. Hover enlarges its glyph; selection adds a persistent halo and brightens connected relations.</p>
-            <p><strong>LINES</strong> · Thin line = admitted graph relation. Brighter = touches selected object. Thickness uses represented edge weight; geometric distance is not confidence.</p>
+            <p><strong>LINES</strong> · Thin line = admitted graph relation. Brighter = touches selected object. Gold = represented provenance qualification; blue = other admitted relation. Thickness uses represented edge weight. Curvature and distance are layout only, not causal strength or direction.</p>
+            <p><strong>TOPOGRAPHY</strong> · Contours are a smoothed density of the current admitted layout: one unit per visible object or one per provenance-qualified relation, spread along its endpoint chord. Eight levels are relative to this view's own peak; they are not comparable as absolute measurements across filters or perspectives. Relief does not measure physical space, systemic friction, resilience, causal influence or independent evidence. No input means no contours.</p>
           </details>
           <div className="rootReferenceModes" aria-label="Field perspective">
             <label className="rootReadingSelect">View as
@@ -966,11 +972,23 @@ export function RootNeuralGraphView({
                 {allowedReadings.map(mode=><option value={mode} key={mode}>{READING_LABELS[mode]}</option>)}
               </select>
             </label>
+            <label className="rootReadingSelect">Relief
+              <select value={topographyMode} onChange={event=>setTopographyMode(event.target.value as TopographyMode)}>
+                <option value="OBJECT_DENSITY">Object density</option>
+                <option value="QUALIFIED_RELATION_DENSITY">Provenance-qualified relations</option>
+                <option value="OFF">No relief</option>
+              </select>
+            </label>
             {selectedId?<button type="button" onClick={()=>setFocusId(focusId===selectedId?null:selectedId)}>{focusId===selectedId?'Show all connections':'Follow this record'}</button>:null}
           </div>
           </div>
-          <div className="rootFieldCanvas">
-          <RootCognitiveFieldPixi nodes={fieldNodes} edges={fieldEdges} width={topology.width} height={topology.height} onSelect={selectFieldRecord} />
+          <div className="rootFieldCanvas" data-topography-mode={topographyMode}>
+          <RootCognitiveFieldPixi nodes={fieldNodes} edges={fieldEdges} width={topology.width} height={topology.height} onSelect={selectFieldRecord} topographyMode={graph.sourceState==='missing'?'OFF':topographyMode} />
+          <div className="rootAtlasScale" aria-live="polite">
+            <span>SYSTEMIC ATLAS / TOPOGRAPHY</span>
+            <span>{topographyStatus}</span>
+            {topographyMode!=='OFF'&&graph.sourceState!=='missing'&&topographyInputCount>0?<span>{topographyInputCount} {topographyMode==='QUALIFIED_RELATION_DENSITY'?'qualified relations':'objects'} · 12–94% local peak</span>:null}
+          </div>
           {!visibleNodes.length ? <div className="rootFieldEmpty">{graph.sourceState==='missing'?'The source is unavailable. No records can be displayed.':'No records match these filters.'}</div> : null}
           </div>
           <div className="rootFieldHumanSummary" aria-live="polite">

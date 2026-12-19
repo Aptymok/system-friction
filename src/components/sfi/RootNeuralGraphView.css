@@ -1546,3 +1546,19 @@ body .rootEditorialField[data-root-layout] :is(.rootPassportQuestion p,.rootPass
   body .rootEditorialField[data-root-layout="FIELD-AND-READING"] .rootGovernanceConsole{width:100%!important}
 }
 @media(prefers-reduced-motion:reduce){.rootEditorialField[data-root-layout] *{scroll-behavior:auto!important;transition:none!important}}
+
+/* SFI — Systemic Topography. The contour geometry is generated in the existing
+   Pixi field; this layer provides a non-data navy backdrop and scope legend. */
+.rootEditorialField[data-root-layout] .rootFieldCanvas{
+  background:radial-gradient(ellipse at 52% 42%,#132b42 0%,#0a1929 50%,#060e19 100%);
+}
+.rootEditorialField[data-root-layout] .rootFieldCanvas::before{background:none}
+.rootAtlasScale{
+  position:absolute;left:14px;bottom:14px;z-index:2;display:flex;flex-direction:column;
+  max-width:calc(100% - 28px);padding:8px 10px;gap:4px;
+  border-left:1px solid #c5aa7080;background:#071421e6;color:#b9c4ce;
+  font:400 10px/1.45 ui-monospace,monospace;letter-spacing:.055em;
+  pointer-events:none;overflow-wrap:anywhere;
+}
+.rootAtlasScale span:first-child{color:#e5c67b;letter-spacing:.16em}
+@media(max-width:680px){.rootAtlasScale{left:8px;bottom:8px;max-width:calc(100% - 16px);font-size:9px}}
