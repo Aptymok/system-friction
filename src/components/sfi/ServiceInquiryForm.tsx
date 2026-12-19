@@ -10,6 +10,7 @@ export function ServiceInquiryForm({initialSlug}:{initialSlug:string}){
  const [question,setQuestion]=useState('');
  const [copied,setCopied]=useState(false);
  const [prepared,setPrepared]=useState(false);
+ const [transferError,setTransferError]=useState(false);
  const service=SFI_PUBLIC_SERVICES.find(s=>s.slug===slug);
  const message=useMemo(()=>[
    'INITIAL ASSESSMENT INQUIRY — SFI',
@@ -27,18 +28,23 @@ export function ServiceInquiryForm({initialSlug}:{initialSlug:string}){
  const subject='SFI services inquiry — '+(service?.title??'Initial assessment');
  const mailto='mailto:'+SFI_PUBLIC_INQUIRY_EMAIL+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(message);
  function prepare(event:FormEvent<HTMLFormElement>){
-  event.preventDefault();setCopied(false);setPrepared(true);
-  // Bridge to the authenticated case process without storing anything on
-  // SFI servers: the draft lives only in this tab's sessionStorage and is
-  // consumed once by /cases/new after sign-in, where the person reviews
-  // and submits it as a real case. The email path remains available.
+  event.preventDefault();setCopied(false);setTransferError(false);setPrepared(true);
+ }
+ function continueWithCase(){
+  // Only this explicit choice transfers the service and scope within this tab.
+  // Preparing or emailing an inquiry never writes browser storage.
   try {
    sessionStorage.setItem('sfi-service-inquiry-draft', JSON.stringify({
     serviceProfileId: service?.canonicalId ?? null,
     subject: service?.title ?? '',
     scope: question.trim(),
+    createdAt: Date.now(),
    }));
-  } catch { /* sessionStorage unavailable: email path still works */ }
+  } catch {
+   setTransferError(true);
+   return;
+  }
+  window.location.assign('/login?next=%2Fcases%2Fnew');
  }
  async function copy(){
   try {await navigator.clipboard.writeText(message);setCopied(true);}
@@ -72,7 +78,9 @@ export function ServiceInquiryForm({initialSlug}:{initialSlug:string}){
      <div className="sfiServicesButtons"><a className="sfiServicesButton" href={mailto}>Open email application ↗</a><button type="button" className="sfiServicesSecondaryButton" onClick={()=>void copy()}>{copied?'Text copied ✓':'Copy message'}</button></div>
      <details><summary>Review prepared message</summary><textarea readOnly value={message} rows={12} aria-label="Prepared inquiry text"/></details>
      <p className="sfiServicesCaption">Recipient: {SFI_PUBLIC_INQUIRY_EMAIL}. No case or charge has been created.</p>
-     <p className="sfiServicesCaption">Prefer a tracked process? <a href="/login?next=%2Fcases%2Fnew">Sign in or create an account</a> and this inquiry will be waiting, prefilled, to open as a case you can follow to its return. Nothing is stored until you submit it there.</p>
+     <p className="sfiServicesCaption">Prefer a tracked process? With your choice, only the selected service and question are kept in this browser tab until the draft is opened or this tab session ends, and can prefill a case after sign-in for 30 minutes. Your name, email and organization are not transferred. Nothing is sent to SFI until you submit the case.</p>
+     <button type="button" className="sfiServicesSecondaryButton" onClick={continueWithCase}>Continue to a tracked case ↗</button>
+     {transferError&&<p role="alert" className="sfiServicesCaption">This browser could not keep the draft. <a href="/login?next=%2Fcases%2Fnew">Continue without prefilling</a> or copy your inquiry.</p>}
    </div>}
  </div>;
 }

@@ -11,6 +11,7 @@ const nodes=[
  {label:'Research',href:'/repository',x:72,y:42},
  {label:'Observatory',href:'/observatory',x:47,y:48},
  {label:'Timeline',href:'/timeline',x:84,y:74},
+ {label:'AI Week NYC case',href:'/servicios/case-study/ai-week-nyc-2026',x:62,y:65},
 ] as const;
 // Approximate solar elevation at Manhattan, computed from UTC (NOAA fractional-year approximation).
 function manhattanSolar(date:Date){
@@ -111,7 +112,7 @@ export function PublicEntryGateway(){
   <h1>System Friction<br/>Institute.</h1>
   <p className="sfiCinemaMotto">Nothing acts alone.<br/>Reality answers back.</p>
   <div className="sfiCinemaMark"><svg viewBox="0 0 120 120" aria-hidden="true"><g fill="none" stroke="#e5c67b" strokeWidth="1.1"><path d="M60 17 96 39 96 81 60 103 24 81 24 39Z M60 17V103 M24 39 96 81 M96 39 24 81 M60 30 86 45 86 75 60 90 34 75 34 45Z M60 36 81 48 81 72 60 84 39 72 39 48Z"/><g fill="#e5c67b">{[[60,36],[81,48],[81,72],[60,84],[39,72],[39,48]].map(([x,y])=><circle key={x+':'+y} cx={x} cy={y} r="2.2"/>)}</g></g></svg><button type="button" aria-label="Reveal SFI constellation" aria-expanded={open} onClick={()=>setOpen(value=>!value)} className="sfiCinemaTrigger"/></div>
-  {open&&<div className="sfiCinemaConstellation"><Link href="/servicios" className="sfiCinemaNode" style={{left:"34%",top:"62%"}}><span/>Services</Link><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="#e5c67b" strokeWidth=".13" strokeDasharray=".4 .65"><path d="M92 13 L87 34 L72 42 L55 27 L47 48 L34 62 L62 65 L84 58 L87 34 M84 58 L84 74"/></g></svg>{nodes.map((n,i)=><Link key={n.label} href={n.href} className="sfiCinemaNode" style={{left:n.x+'%',top:n.y+'%',animationDelay:i*110+'ms'}}><span/>{n.label}</Link>)}</div>}
+  {open&&<nav className="sfiCinemaConstellation" aria-label="Explore SFI instruments manually"><Link href="/servicios" className="sfiCinemaNode" style={{left:"34%",top:"62%"}}><span/>Services</Link><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="#e5c67b" strokeWidth=".13" strokeDasharray=".4 .65"><path d="M92 13 L87 34 L72 42 L55 27 L47 48 L34 62 L62 65 L84 58 L87 34 M84 58 L84 74"/></g></svg>{nodes.map((n,i)=><Link key={n.label} href={n.href} className="sfiCinemaNode" style={{left:n.x+'%',top:n.y+'%',animationDelay:i*110+'ms'}}><span/>{n.label}</Link>)}</nav>}
  </section>
  <section className="sfiIceThreshold" aria-hidden="true" style={{backgroundImage:`url("${asset("Grieta de Hielo Cristalino-5.png")}")`}}/>
  <section className="sfiDepth" aria-labelledby="sfiDepthTitle" style={{backgroundImage:`url("${asset("Misterioso mundo submarino bajo el hielo agrietado-1.png")}")`}}>

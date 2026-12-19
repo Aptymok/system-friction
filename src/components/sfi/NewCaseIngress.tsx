@@ -61,12 +61,14 @@ export function NewCaseIngress() {
     if (auth.status !== 'authenticated') return;
     // One-time handoff from the public service inquiry (/servicios/solicitar):
     // a draft kept only in sessionStorage prefills the case form. It is
-    // removed on read and nothing persists until the person submits.
+    // removed on read, valid for 30 minutes, and never submitted automatically.
     try {
       const raw = sessionStorage.getItem('sfi-service-inquiry-draft');
       if (!raw) return;
       sessionStorage.removeItem('sfi-service-inquiry-draft');
-      const draft = JSON.parse(raw) as { serviceProfileId?: unknown; subject?: unknown; scope?: unknown };
+      const draft = JSON.parse(raw) as { serviceProfileId?: unknown; subject?: unknown; scope?: unknown; createdAt?: unknown };
+      if (!draft || typeof draft.createdAt !== 'number' || !Number.isFinite(draft.createdAt)
+        || draft.createdAt > Date.now() || Date.now() - draft.createdAt > 30 * 60_000) return;
       const profileId = typeof draft.serviceProfileId === 'string'
         && SFI_SERVICE_PROFILES.some((item) => item.id === draft.serviceProfileId)
         ? draft.serviceProfileId : null;
