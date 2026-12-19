@@ -963,7 +963,7 @@ export function RootNeuralGraphView({
               <span>● EVIDENCE</span><span>◆ HYPOTHESIS</span><span>◎ RETURN</span><span>⬡ LEARNING</span><span>▰ CASE</span><span>▲ TWIN / METHOD</span>
             </div>
             <p><strong>SELECTION</strong> · Every visible node is selectable. Hover enlarges its glyph; selection adds a persistent halo and brightens connected relations.</p>
-            <p><strong>LINES</strong> · Thin line = admitted graph relation. Brighter = touches selected object. Gold = represented provenance qualification; blue = other admitted relation. Thickness uses represented edge weight. Curvature and distance are layout only, not causal strength or direction.</p>
+            <p><strong>LINES</strong> · Thin line = admitted graph relation. Brighter = touches selected object. Gold = represented provenance qualification; blue = other admitted relation. Thickness uses represented edge weight. Curvature is layout only, not causal strength or direction; geometric distance is not confidence.</p>
             <p><strong>TOPOGRAPHY</strong> · Contours are a smoothed density of the current admitted layout: one unit per visible object or one per provenance-qualified relation, spread along its endpoint chord. Eight levels are relative to this view's own peak; they are not comparable as absolute measurements across filters or perspectives. Relief does not measure physical space, systemic friction, resilience, causal influence or independent evidence. No input means no contours.</p>
           </details>
           <div className="rootReferenceModes" aria-label="Field perspective">
