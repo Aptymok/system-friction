@@ -16,39 +16,39 @@ type ChromeContext={
 const NAV_SURFACES=[
   {key:'institution',label:'INSTITUTE',href:'/institution'},
   {key:'services',label:'SERVICES',href:'/servicios'},
-  {key:'root',label:'ROOT',href:'/instruments/root'},
-  {key:'observatory',label:'OBSERVATORY',href:'/instruments/observatory'},
-  {key:'reality-chain',label:'REALITY CHAIN',href:'/instruments/reality-chain'},
-  {key:'method-lab',label:'METHOD LAB',href:'/instruments/method-lab'},
+  {key:'root',label:'ROOT',href:'/root'},
+  {key:'observatory',label:'OBSERVATORY',href:'/observatory'},
+  {key:'reality-chain',label:'REALITY CHAIN',href:'/reality-chain'},
+  {key:'method-lab',label:'METHOD LAB',href:'/method-lab'},
   {key:'repository',label:'REPOSITORY',href:'/repository'},
   {key:'timeline',label:'TIMELINE',href:'/timeline'},
-  {key:'access',label:'ACCESS',href:'/instruments/access'},
+  {key:'access',label:'ACCESS',href:'/login'},
 ] as const;
 
 const SUBJECTS:Record<string,ChromeContext>={
   intro:{title:'SYSTEM FRICTION INSTITUTE',statement:'INSTITUTIONAL INTELLIGENCE MUST REMAIN RECONSTRUCTIBLE.',stage:'OBSERVATION',href:'/',navKey:'home'},
   timeline:{title:'TIMELINE',statement:'EVERYTHING THE INSTITUTION CAN RECONSTRUCT OVER TIME.',stage:'OBSERVATION',href:'/timeline',navKey:'timeline'},
   repository:{title:'REPOSITORY',statement:'PROVENANCE REMAINS ADDRESSABLE.',stage:'EVIDENCE',href:'/repository',navKey:'repository'},
-  'world-vector':{title:'OBSERVATORY',statement:'THE WORLD DOES NOT HAVE THE SAME TIME.',stage:'OBSERVATION',href:'/instruments/observatory',navKey:'observatory'},
-  'method-lab':{title:'METHOD LAB',statement:'SIMULATION ≠ OBSERVATION.',stage:'INFERENCE',href:'/instruments/method-lab',navKey:'method-lab'},
-  'reality-chain':{title:'REALITY CHAIN',statement:'RECONSTRUCTION PRECEDES EXPLANATION.',stage:'RETURN',href:'/instruments/reality-chain',navKey:'reality-chain'},
-  observatory:{title:'OBSERVATORY',statement:'A SIGNAL IS NOT EVIDENCE.',stage:'OBSERVATION',href:'/instruments/observatory',navKey:'observatory'},
-  root:{title:'ROOT',statement:'REASONING IS DIFFERENT FROM AUTHORITY.',stage:'AUTHORITY',href:'/instruments/root',navKey:'root'},
-  access:{title:'ACCESS',statement:'IDENTITY IS NOT AUTHORITY.',stage:'AUTHORITY',href:'/instruments/access',navKey:'access'},
+  'world-vector':{title:'OBSERVATORY',statement:'THE WORLD DOES NOT HAVE THE SAME TIME.',stage:'OBSERVATION',href:'/observatory',navKey:'observatory'},
+  'method-lab':{title:'METHOD LAB',statement:'SIMULATION ≠ OBSERVATION.',stage:'INFERENCE',href:'/method-lab',navKey:'method-lab'},
+  'reality-chain':{title:'REALITY CHAIN',statement:'RECONSTRUCTION PRECEDES EXPLANATION.',stage:'RETURN',href:'/reality-chain',navKey:'reality-chain'},
+  observatory:{title:'OBSERVATORY',statement:'A SIGNAL IS NOT EVIDENCE.',stage:'OBSERVATION',href:'/observatory',navKey:'observatory'},
+  root:{title:'ROOT',statement:'REASONING IS DIFFERENT FROM AUTHORITY.',stage:'AUTHORITY',href:'/root',navKey:'root'},
+  access:{title:'ACCESS',statement:'IDENTITY IS NOT AUTHORITY.',stage:'AUTHORITY',href:'/login',navKey:'access'},
 }
 
 
 function routeContext(pathname:string):ChromeContext{
   if(pathname==='/institution'||pathname==='/about') return {title:'INSTITUTE',statement:'NOTHING ACTS ALONE. REALITY ANSWERS BACK.',stage:'OBSERVATION',href:'/institution',navKey:'institution'};
   if(pathname.startsWith('/servicios')) return {title:'SERVICES',statement:'EVIDENCE SHAPES WHAT CAN BE ESTABLISHED.',stage:'OBSERVATION',href:'/servicios',navKey:'services'};
-  if(pathname.startsWith('/instruments/root')) return {title:'ROOT',statement:'REASONING IS DIFFERENT FROM AUTHORITY.',stage:'AUTHORITY',href:'/instruments/root',navKey:'root'};
-  if(pathname.startsWith('/instruments/observatory')) return {title:'OBSERVATORY',statement:'A SIGNAL IS NOT EVIDENCE.',stage:'OBSERVATION',href:'/instruments/observatory',navKey:'observatory'};
-  if(pathname.startsWith('/instruments/reality-chain')) return {title:'REALITY CHAIN',statement:'TRACEABILITY ≠ JUSTIFICATION.',stage:'RETURN',href:'/instruments/reality-chain',navKey:'reality-chain'};
-  if(pathname.startsWith('/instruments/method-lab')) return {title:'METHOD LAB',statement:'COMPETENCE ≠ SELF-RESTRAINT.',stage:'INFERENCE',href:'/instruments/method-lab',navKey:'method-lab'};
-  if(pathname.startsWith('/instruments/world-vector')) return {title:'OBSERVATORY',statement:'THE WORLD DOES NOT HAVE THE SAME TIME.',stage:'OBSERVATION',href:'/instruments/observatory',navKey:'observatory'};
-  if(pathname.startsWith('/instruments/repository')) return {title:'REPOSITORY',statement:'PROVENANCE REMAINS ADDRESSABLE.',stage:'EVIDENCE',href:'/repository',navKey:'repository'};
-  if(pathname.startsWith('/instruments/timeline')) return {title:'TIMELINE',statement:'KNOWN THEN ≠ KNOWN NOW.',stage:'OBSERVATION',href:'/instruments/timeline',navKey:'timeline'};
-  if(pathname.startsWith('/instruments/access')) return {title:'ACCESS',statement:'IDENTITY ≠ AUTHORITY.',stage:'AUTHORITY',href:'/instruments/access',navKey:'access'};
+  if(pathname.startsWith('/root')) return {title:'ROOT',statement:'REASONING IS DIFFERENT FROM AUTHORITY.',stage:'AUTHORITY',href:'/root',navKey:'root'};
+  if(pathname.startsWith('/observatory')) return {title:'OBSERVATORY',statement:'A SIGNAL IS NOT EVIDENCE.',stage:'OBSERVATION',href:'/observatory',navKey:'observatory'};
+  if(pathname.startsWith('/reality-chain')) return {title:'REALITY CHAIN',statement:'TRACEABILITY ≠ JUSTIFICATION.',stage:'RETURN',href:'/reality-chain',navKey:'reality-chain'};
+  if(pathname.startsWith('/method-lab')) return {title:'METHOD LAB',statement:'COMPETENCE ≠ SELF-RESTRAINT.',stage:'INFERENCE',href:'/method-lab',navKey:'method-lab'};
+  if(pathname.startsWith('/observatory')) return {title:'OBSERVATORY',statement:'THE WORLD DOES NOT HAVE THE SAME TIME.',stage:'OBSERVATION',href:'/observatory',navKey:'observatory'};
+  if(pathname.startsWith('/repository')) return {title:'REPOSITORY',statement:'PROVENANCE REMAINS ADDRESSABLE.',stage:'EVIDENCE',href:'/repository',navKey:'repository'};
+  if(pathname.startsWith('/timeline')) return {title:'TIMELINE',statement:'KNOWN THEN ≠ KNOWN NOW.',stage:'OBSERVATION',href:'/timeline',navKey:'timeline'};
+  if(pathname.startsWith('/login')) return {title:'ACCESS',statement:'IDENTITY ≠ AUTHORITY.',stage:'AUTHORITY',href:'/login',navKey:'access'};
   if(pathname.startsWith('/timeline')) return {title:'TIMELINE',statement:'KNOWN THEN ≠ KNOWN NOW.',stage:'OBSERVATION',href:'/timeline',navKey:'timeline'};
   if(pathname.startsWith('/root')) return {title:'ROOT',statement:'AUTHORITY REMAINS EXPLICIT.',stage:'AUTHORITY',href:'/root',navKey:'root'};
   if(pathname.startsWith('/repository')) return {title:'REPOSITORY',statement:'PROVENANCE REMAINS ADDRESSABLE.',stage:'EVIDENCE',href:'/repository',navKey:'repository'};
@@ -125,7 +125,7 @@ export function SfiPublicHeader({global=false,active}:{active?:string;global?:bo
   return <>
     <header className={global?'sfiPublicTopbar sfiGlobalHeader':'sfiPublicTopbar'} data-sfi-public-chrome="SFI-NYC-CHROME-4.0">
       <Link href="/" className="sfiPublicBrand" aria-label="System Friction Institute home">
-        <img src="/library/assets/sfi-mark.svg" alt="" aria-hidden="true"/>
+        <svg viewBox="0 0 120 120" width="32" height="32" aria-hidden="true"><g fill="none" stroke="#e5c67b" strokeWidth="2"><path d="M60 17 96 39 96 81 60 103 24 81 24 39Z M60 17V103 M24 39 96 81 M96 39 24 81 M60 30 86 45 86 75 60 90 34 75 34 45Z"/></g></svg>
         <span className="sfiPublicBrandText"><strong>SFI</strong><i aria-hidden="true">|</i><span>SYSTEM FRICTION INSTITUTE</span></span>
       </Link>
 

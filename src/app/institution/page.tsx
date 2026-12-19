@@ -13,8 +13,8 @@ const sections = [
   { name: 'Services', href: '/servicios', description: 'Bring a question, decision or complex system.' },
   { name: 'Research & publications', href: '/repository', description: 'Examine the institutional record and research.' },
   { name: 'Observatory', href: '/observatory', description: 'Explore the world field and its recorded trajectories.' },
-  { name: 'Method Lab', href: '/instruments/method-lab', description: 'Understand how hypotheses and methods are examined.' },
-  { name: 'Reality Chain', href: '/instruments/reality-chain', description: 'Trace evidence, authority and observed consequences.' },
+  { name: 'Method Lab', href: '/method-lab', description: 'Understand how hypotheses and methods are examined.' },
+  { name: 'Reality Chain', href: '/reality-chain', description: 'Trace evidence, authority and observed consequences.' },
   { name: 'Institutional timeline', href: '/timeline', description: 'Sign in to examine the recorded institutional history.' },
 ] as const;
 

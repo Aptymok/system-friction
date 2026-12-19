@@ -12,7 +12,7 @@ body:has([data-sfi-unified-nav]) :is(.neuralGraphShell,.rootEvidenceShell,.disco
   --sfi-surface-gold:#c8a951;--sfi-surface-cream:#e8ddc3;--sfi-surface-line:rgba(200,169,81,.38);
   color:var(--sfi-surface-cream);
   font-family:"Noto Sans",Inter,system-ui,sans-serif!important;
-  background:#050a0f url('/assets/sfi/instruments/OBSERVATORY_BACKGROUND.png') center/cover no-repeat!important;
+  background:#050a0f url('/assets/sfi/Horizonte%20helado%20de%20Manhattan%20nocturno-6.png') center/cover no-repeat!important;
 }
 body:has([data-sfi-unified-nav]) :is(.rootEvidenceShell,.discoveryRoot,.sfiTemporalShell,.neuralGraphShell,.rcOperational){
   height:100dvh!important;min-height:0!important;max-height:100dvh!important;
@@ -187,7 +187,7 @@ body:has([data-sfi-unified-nav]) .discoveryRoot .discoveryFooter{display:none!im
 .sfiUnifiedTimelineTrack{
  display:flex;flex-flow:row nowrap;gap:12px;width:100vw;height:100dvh;
  padding:67px 12px 12px;box-sizing:border-box;overflow-x:auto;overflow-y:hidden;
- background:#050a0f url('/assets/sfi/instruments/OBSERVATORY_BACKGROUND.png') center/cover no-repeat;
+ background:#050a0f url('/assets/sfi/Horizonte%20helado%20de%20Manhattan%20nocturno-6.png') center/cover no-repeat;
  scrollbar-width:thin;scrollbar-color:#c8a951 #0b1116;
 }
 .sfiUnifiedTimelineTrack>.sfiUnifiedTimelinePanel{
@@ -224,7 +224,7 @@ body:has([data-sfi-unified-nav]) .discoveryRoot .discoveryFooter{display:none!im
 /* Reality Chain: preserve all three canonical stages and their original case operations. */
 body:has([data-sfi-unified-nav]) .rcThreeMode.rcOperational{
  height:100dvh!important;max-height:100dvh!important;padding:0!important;
- background:#050a0f url('/assets/sfi/instruments/OBSERVATORY_BACKGROUND.png') center/cover no-repeat!important;
+ background:#050a0f url('/assets/sfi/Horizonte%20helado%20de%20Manhattan%20nocturno-6.png') center/cover no-repeat!important;
 }
 body:has([data-sfi-unified-nav]) .rcThreeMode .rcOperationalHead{
  height:61px!important;padding:5px 230px 5px 18px!important;
@@ -263,7 +263,7 @@ body:has([data-sfi-unified-nav]) .rcThreeMode .rcRecordList> :is(button,div){
    ObservatoryGlobe (including WebGL and source-picked pins). Existing monitors
    remain a second horizontal zone in the published panorama. */
 body:has([data-sfi-unified-nav]) .obsShell{height:100dvh!important;max-height:100dvh!important}
-body:has([data-sfi-unified-nav]) .obsShell .obsScene{background-color:#030a10!important;background-image:url('/assets/sfi/instruments/OBSERVATORY_BACKGROUND.png')!important}
+body:has([data-sfi-unified-nav]) .obsShell .obsScene{background-color:#030a10!important;background-image:url('/assets/sfi/Horizonte%20helado%20de%20Manhattan%20nocturno-6.png')!important}
 body:has([data-sfi-unified-nav]) .obsShell .obsScene .obsOperationalHeader{
  height:58px!important;padding-right:235px!important;
  background:rgba(4,11,17,.94)!important;
@@ -383,3 +383,5 @@ body:has([data-sfi-unified-nav]) .sfiUnifiedTimelineTrack .sfiTemporalMain{
   }
   body:has([data-sfi-unified-nav]) .rcThreeMode .rcThreeHorizonBottom{grid-template-columns:minmax(0,1fr)!important}
 }
+
+body:has([data-sfi-unified-nav]) :is(.discoveryPanel,.discoveryMetric,.rootEvidenceEmpty,.rootEvidenceBoundary,.rootReferenceSidebar,.rootHorizontalGraph,.rootGovernanceConsole,.sfiTemporalIndex,.sfiTemporalField,.sfiTemporalInspector,.sfiHypLab,.rcThreePane,.obsOperationalCard){border-radius:0!important;box-shadow:none!important;border-color:#c5aa7040!important}

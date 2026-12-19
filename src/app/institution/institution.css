@@ -1,7 +1,7 @@
 /* Editorial continuity with the cinematic entry. Public content only. */
 .sfiEditorialPage{--editorial-gold:#c5aa70;--editorial-cream:#f4efe4;background:#0a0908;color:var(--editorial-cream);min-height:calc(100svh - 64px);overflow-x:clip}
 .sfiEditorialOpening{position:relative;isolation:isolate;display:flex;align-items:center;min-height:clamp(460px,66svh,760px);padding:clamp(60px,9vw,150px) clamp(28px,7vw,120px)}
-.sfiEditorialPhoto{position:absolute;inset:0;z-index:-2;background:#10151b url('/assets/sfi/instruments/FELT-institute.webp') center/cover no-repeat}
+.sfiEditorialPhoto{position:absolute;inset:0;z-index:-2;background:#10151b url('/assets/sfi/instruments/../Instituto%20de%20Fricci%C3%B3n%20Sist%C3%A9mica%20en%20Manhattan-2.png') center/cover no-repeat}
 .sfiEditorialCopy{max-width:720px;text-shadow:0 2px 16px #000;position:relative}
 .sfiEditorialCopy h1{font:400 clamp(38px,5.7vw,92px)/1.03 Georgia,serif;letter-spacing:-.035em;margin:20px 0}
 .sfiEditorialCopy h1 em{font-weight:400;color:#e3c78b}
@@ -24,3 +24,5 @@
 .sfiEditorialIndex footer{display:flex;gap:16px;flex-wrap:wrap;border-top:1px solid #c5aa7060;padding-top:24px}
 .sfiEditorialPage a:focus-visible{outline:2px solid #e6cf9c;outline-offset:5px}
 @media(max-width:680px){.sfiEditorialIndex nav{grid-template-columns:1fr}.sfiEditorialOpening{min-height:520px;padding-top:70px;padding-bottom:60px}.sfiEditorialCopy h1{font-size:clamp(38px,10vw,56px)}}
+
+.sfiEditorialCopy>p:not(.sfiEditorialMetadata){background:transparent;padding:0 0 0 18px}.sfiEditorialCopy a{background:transparent;padding:0;text-decoration:underline;text-underline-offset:6px}.sfiEditorialPhoto:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#080b10aa,transparent 85%)}

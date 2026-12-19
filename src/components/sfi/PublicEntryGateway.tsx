@@ -37,6 +37,7 @@ export function PublicEntryGateway(){
  const solar=now?manhattanSolar(now):null;
  const clocks=[{label:'MANHATTAN',zone:'America/New_York'},{label:'UTC',zone:'UTC'},{label:'OBSERVER',zone:undefined}];
  const [open,setOpen]=useState(false);
+ const [paused,setPaused]=useState(false);
   useEffect(()=>{
     // A misconfigured Supabase redirect allowlist can land an invite callback
     // on Home. Do not carry raw access/refresh tokens to another URL.
@@ -99,8 +100,10 @@ export function PublicEntryGateway(){
   },[]);
 
 
- return <main className="sfiEditorialJourney"><section className="sfiCinema" aria-label="The Felt World">
+ return <main className="sfiEditorialJourney" data-paused={paused}><section className="sfiCinema" aria-label="The Felt World">
   <div className="sfiCinemaFilm" aria-hidden="true">{(Object.keys(plates) as (keyof typeof plates)[]).map(key=><img key={key} src={asset(plates[key])} alt="" className="sfiSolarPlate" style={{opacity:solar?.weights[key]??(key==='night'?1:0)}} />)}</div>
+  <div className="sfiObserverLayer" aria-hidden="true"><svg viewBox="0 0 100 180"><ellipse cx="50" cy="172" rx="24" ry="4" fill="#101820" opacity=".5"/><g className="sfiObserverBody" fill="#151a20" stroke="#303943" strokeWidth="1"><g className="sfiObserverLegA"><path d="M38 103L36 139 31 169 44 169 49 137 51 105Z"/></g><g className="sfiObserverLegB"><path d="M50 103L54 139 59 169 72 169 65 137 63 105Z"/></g><path d="M37 40Q50 34 64 42L69 103Q50 113 31 103Z"/><g className="sfiObserverArmA"><path d="M35 43Q28 45 26 58L22 100 31 102 40 58Z"/></g><g className="sfiObserverArmB"><path d="M64 43Q72 46 74 58L78 100 69 102 60 58Z"/></g><ellipse cx="50" cy="24" rx="12" ry="15"/><rect x="37" y="45" width="27" height="46" rx="9" fill="#242b31"/><path d="M40 53H61M41 78H60" stroke="#555c60"/></g></svg></div>
+  <button className="sfiMotionToggle" type="button" onClick={()=>setPaused(p=>!p)} aria-pressed={paused}>{paused?'RESUME MOTION':'PAUSE MOTION'}</button>
   <div className="sfiCinemaFrame" aria-hidden="true">{['tl','tr','bl','br'].map(c=><i key={c} className={'sfiRegistration '+c}/>)}</div>
   <header className="sfiCinemaMeta"><span>SFI / INSTITUTIONAL FIELD</span><span>01 / {solar?.phase??"SOLAR REFERENCE"}</span></header>
   <section className="sfiCinemaTime" aria-label="Temporal reference field"><small>THREE REFERENCES / ONE PRESENT</small><div>{clocks.map(c=><div key={c.label}><small>{c.label}</small><time>{now?new Intl.DateTimeFormat('en-GB',{timeZone:c.zone,hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(now):'--:--:--'}</time><small>{now?new Intl.DateTimeFormat('en-US',{timeZone:c.zone,timeZoneName:'shortOffset'}).formatToParts(now).find(p=>p.type==='timeZoneName')?.value?.replace('GMT','UTC'):'—'}</small></div>)}</div><i aria-hidden="true"/></section>
@@ -112,6 +115,7 @@ export function PublicEntryGateway(){
  </section>
  <section className="sfiIceThreshold" aria-hidden="true" style={{backgroundImage:`url("${asset("Grieta de Hielo Cristalino-5.png")}")`}}/>
  <section className="sfiDepth" aria-labelledby="sfiDepthTitle" style={{backgroundImage:`url("${asset("Misterioso mundo submarino bajo el hielo agrietado-1.png")}")`}}>
+ <div className="sfiWaterMotion" aria-hidden="true"><i/><i/><i/></div>
  <div className="sfiDepthEnvelope">
  <header><small>SFI / 02 — BENEATH THE OBSERVABLE</small><small>INSTITUTIONAL INDEX</small></header>
  <h2 id="sfiDepthTitle">What sustains<br/>the visible?</h2>
