@@ -93,6 +93,10 @@ export function SfiGenerativeDay() {
       let w = d?.result?.structuredContent || d?.result;
       if (w?.content?.[0]?.text) { try { w = JSON.parse(w.content[0].text); } catch { /* sin lectura */ } }
       const wsvObj = w?.worldState?.wsv || w?.wsv || w;
+      if (wsvObj?.globalIndex == null) {
+        const m = JSON.stringify(d).match(/"globalIndex":([0-9.]+).*?"regime":"([A-Z]+)"/);
+        if (m) { setWsv(`WSV ${Number(m[1]).toFixed(3)} · ${m[2]}`); return; }
+      }
       const v = wsvObj?.globalIndex ?? wsvObj?.global_index;
       setWsv(v != null ? `WSV ${Number(v).toFixed(3)} · ${wsvObj.regime || ''}` : 'WSV · sin lectura');
     }).catch(() => setWsv('WSV · sin lectura'));

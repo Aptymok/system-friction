@@ -62,3 +62,9 @@ body,main{background:transparent!important}
 .sfiPageContent>*{background:transparent}
 .sfiPageContent{overflow-x:hidden}
 .sfiPageContent *{max-width:100vw}
+
+/* La portada cede el fondo al territorio: fuera su película propia */
+.sfiCinemaFilm video,.sfiCinemaFilm img{opacity:0!important}
+.sfiCinema{background:transparent!important}
+.sfiPageContent *{min-width:0!important}
+html,body{overflow-x:hidden!important}
