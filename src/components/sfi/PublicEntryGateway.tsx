@@ -13,9 +13,25 @@ const nodes=[
  {label:'Timeline',href:'/timeline',x:84,y:74},
  {label:'Access',href:'/instruments/access',x:87,y:34},
 ] as const;
+// Approximate solar elevation at Manhattan, computed from UTC (NOAA fractional-year approximation).
+function manhattanSolar(date:Date){
+ const rad=Math.PI/180;
+ const day=(Date.UTC(date.getUTCFullYear(),date.getUTCMonth(),date.getUTCDate())-Date.UTC(date.getUTCFullYear(),0,1))/86400000+1;
+ const hour=date.getUTCHours()+date.getUTCMinutes()/60+date.getUTCSeconds()/3600;
+ const g=2*Math.PI/365*(day-1+(hour-12)/24);
+ const eq=229.18*(.000075+.001868*Math.cos(g)-.032077*Math.sin(g)-.014615*Math.cos(2*g)-.040849*Math.sin(2*g));
+ const dec=.006918-.399912*Math.cos(g)+.070257*Math.sin(g)-.006758*Math.cos(2*g)+.000907*Math.sin(2*g)-.002697*Math.cos(3*g)+.00148*Math.sin(3*g);
+ const lat=40.7831*rad;
+ const angle=(hour*60+eq-4*73.9712)/4-180;
+ const elevation=Math.asin(Math.sin(lat)*Math.sin(dec)+Math.cos(lat)*Math.cos(dec)*Math.cos(angle*rad))/rad;
+ const light=Math.max(0,Math.min(1,(elevation+6)/18));
+ return {elevation,light,phase:elevation>=-.833?'DAYLIGHT':elevation>=-6?'CIVIL TWILIGHT':'NIGHT'};
+}
+
 export function PublicEntryGateway(){
  const [now,setNow]=useState<Date|null>(null);
  useEffect(()=>{const tick=()=>setNow(new Date());tick();const id=window.setInterval(tick,1000);return()=>window.clearInterval(id)},[]);
+ const solar=now?manhattanSolar(now):null;
  const clocks=[{label:'MANHATTAN',zone:'America/New_York'},{label:'UTC',zone:'UTC'},{label:'OBSERVER',zone:undefined}];
  const [open,setOpen]=useState(false);
  const [motion,setMotion]=useState(false);
@@ -84,13 +100,13 @@ export function PublicEntryGateway(){
 
 
  return <main className="sfiEditorialJourney"><section className="sfiCinema" aria-label="The Felt World">
-  <div className="sfiCinemaFilm" aria-hidden="true">{motion&&!failed&&<video autoPlay muted loop playsInline preload="metadata" poster="/assets/sfi/instruments/FOUNDERWALK-poster.webp" onError={()=>setFailed(true)}><source src="/assets/sfi/instruments/FOUNDERWALK-web.mp4" type="video/mp4"/></video>}</div>
+  <div className="sfiCinemaFilm" aria-hidden="true" style={{filter:solar?`brightness(${0.48+0.52*solar.light}) saturate(${0.72+0.28*solar.light})`:undefined}}>{motion&&!failed&&<video autoPlay muted loop playsInline preload="metadata" poster="/assets/sfi/instruments/FOUNDERWALK-poster.webp" onError={()=>setFailed(true)}><source src="/assets/sfi/instruments/FOUNDERWALK-web.mp4" type="video/mp4"/></video>}</div>
   <div className="sfiCinemaFrame" aria-hidden="true">{['tl','tr','bl','br'].map(c=><i key={c} className={'sfiRegistration '+c}/>)}</div>
-  <header className="sfiCinemaMeta"><span>SFI / INSTITUTIONAL FIELD</span><span>PUBLIC INTERFACE / 01</span></header>
+  <header className="sfiCinemaMeta"><span>SFI / INSTITUTIONAL FIELD</span><span>01 / {solar?.phase??"SOLAR REFERENCE"}</span></header>
   <section className="sfiCinemaTime" aria-label="Temporal reference field"><small>THREE REFERENCES / ONE PRESENT</small><div>{clocks.map(c=><div key={c.label}><small>{c.label}</small><time>{now?new Intl.DateTimeFormat('en-GB',{timeZone:c.zone,hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(now):'--:--:--'}</time><small>{now?new Intl.DateTimeFormat('en-US',{timeZone:c.zone,timeZoneName:'shortOffset'}).formatToParts(now).find(p=>p.type==='timeZoneName')?.value?.replace('GMT','UTC'):'—'}</small></div>)}</div><i aria-hidden="true"/></section>
   <Link className="sfiCinemaAccess" href="/login">ACCESS</Link>
   <h1>System Friction<br/>Institute.</h1>
-  <p className="sfiCinemaMotto">Nothing acts alone.<br/>Reality Answers back.</p>
+  <p className="sfiCinemaMotto">Nothing acts alone.<br/>Reality answers back.</p>
   <div className="sfiCinemaMark"><svg viewBox="0 0 120 120" aria-hidden="true"><g fill="none" stroke="#e5c67b" strokeWidth="1.1"><path d="M60 17 96 39 96 81 60 103 24 81 24 39Z M60 17V103 M24 39 96 81 M96 39 24 81 M60 30 86 45 86 75 60 90 34 75 34 45Z M60 36 81 48 81 72 60 84 39 72 39 48Z"/><g fill="#e5c67b">{[[60,36],[81,48],[81,72],[60,84],[39,72],[39,48]].map(([x,y])=><circle key={x+':'+y} cx={x} cy={y} r="2.2"/>)}</g></g></svg><button type="button" aria-label="Reveal SFI constellation" aria-expanded={open} onClick={()=>setOpen(value=>!value)} className="sfiCinemaTrigger"/></div>
   {open&&<div className="sfiCinemaConstellation"><Link href="/servicios" className="sfiCinemaNode" style={{left:"34%",top:"62%"}}><span/>Services</Link><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="#e5c67b" strokeWidth=".13" strokeDasharray=".4 .65"><path d="M92 13 L87 34 L72 42 L55 27 L47 48 L34 62 L62 65 L84 58 L87 34 M84 58 L84 74"/></g></svg>{nodes.map((n,i)=><Link key={n.label} href={n.href} className="sfiCinemaNode" style={{left:n.x+'%',top:n.y+'%',animationDelay:i*110+'ms'}}><span/>{n.label}</Link>)}</div>}
  </section>
@@ -99,7 +115,7 @@ export function PublicEntryGateway(){
  <header><small>SFI / 02 — BENEATH THE OBSERVABLE</small><small>INSTITUTIONAL INDEX</small></header>
  <h2 id="sfiDepthTitle">What sustains<br/>the visible?</h2>
  <nav aria-label="Institutional surfaces">{[{label:'Services',href:'/servicios'},...nodes].map((n,i)=><Link key={n.href} href={n.href}><small>{String(i+1).padStart(2,'0')}</small><span>{n.label}</span><span aria-hidden="true">↗</span></Link>)}</nav>
- <footer>Nothing acts alone. Reality answers back.</footer>
+ <footer>OBSERVATION / RELATION / RETURN</footer>
  </div>
  </section>
  </main>
