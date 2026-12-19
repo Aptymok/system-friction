@@ -83,7 +83,7 @@ export function PublicEntryGateway(){
   },[]);
 
 
- return <main className="sfiCinema">
+ return <main className="sfiEditorialJourney"><section className="sfiCinema" aria-label="The Felt World">
   <div className="sfiCinemaFilm" aria-hidden="true">{motion&&!failed&&<video autoPlay muted loop playsInline preload="metadata" poster="/assets/sfi/instruments/FOUNDERWALK-poster.webp" onError={()=>setFailed(true)}><source src="/assets/sfi/instruments/FOUNDERWALK-web.mp4" type="video/mp4"/></video>}</div>
   <div className="sfiCinemaFrame" aria-hidden="true">{['tl','tr','bl','br'].map(c=><i key={c} className={'sfiRegistration '+c}/>)}</div>
   <header className="sfiCinemaMeta"><span>SFI / INSTITUTIONAL FIELD</span><span>PUBLIC INTERFACE / 01</span></header>
@@ -93,5 +93,14 @@ export function PublicEntryGateway(){
   <p className="sfiCinemaMotto">Nothing acts alone.<br/>Reality Answers back.</p>
   <div className="sfiCinemaMark"><svg viewBox="0 0 120 120" aria-hidden="true"><g fill="none" stroke="#e5c67b" strokeWidth="1.1"><path d="M60 17 96 39 96 81 60 103 24 81 24 39Z M60 17V103 M24 39 96 81 M96 39 24 81 M60 30 86 45 86 75 60 90 34 75 34 45Z M60 36 81 48 81 72 60 84 39 72 39 48Z"/><g fill="#e5c67b">{[[60,36],[81,48],[81,72],[60,84],[39,72],[39,48]].map(([x,y])=><circle key={x+':'+y} cx={x} cy={y} r="2.2"/>)}</g></g></svg><button type="button" aria-label="Reveal SFI constellation" aria-expanded={open} onClick={()=>setOpen(value=>!value)} className="sfiCinemaTrigger"/></div>
   {open&&<div className="sfiCinemaConstellation"><Link href="/servicios" className="sfiCinemaNode" style={{left:"34%",top:"62%"}}><span/>Services</Link><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="#e5c67b" strokeWidth=".13" strokeDasharray=".4 .65"><path d="M92 13 L87 34 L72 42 L55 27 L47 48 L34 62 L62 65 L84 58 L87 34 M84 58 L84 74"/></g></svg>{nodes.map((n,i)=><Link key={n.label} href={n.href} className="sfiCinemaNode" style={{left:n.x+'%',top:n.y+'%',animationDelay:i*110+'ms'}}><span/>{n.label}</Link>)}</div>}
+ </section>
+ <section className="sfiDepth" aria-labelledby="sfiDepthTitle">
+ <div className="sfiDepthEnvelope">
+ <header><small>SFI / 02 — BENEATH THE OBSERVABLE</small><small>INSTITUTIONAL INDEX</small></header>
+ <h2 id="sfiDepthTitle">What sustains<br/>the visible?</h2>
+ <nav aria-label="Institutional surfaces">{[{label:'Services',href:'/servicios'},...nodes].map((n,i)=><Link key={n.href} href={n.href}><small>{String(i+1).padStart(2,'0')}</small><span>{n.label}</span><span aria-hidden="true">↗</span></Link>)}</nav>
+ <footer>Nothing acts alone. Reality answers back.</footer>
+ </div>
+ </section>
  </main>
 }
