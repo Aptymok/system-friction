@@ -594,7 +594,7 @@
 
 /* Founderwalk: original scene on the first panorama viewport; existing panorama remains behind it. */
 .sfiHomePanoramaTrack{position:relative}
-.sfiFounderWalk{position:absolute;top:0;left:0;width:100vw;height:100%;overflow:hidden;background:#101419 url('/assets/sfi/instruments/FOUNDERWALK-poster.webp') center center/cover no-repeat;pointer-events:none}
+.sfiFounderWalk{position:absolute;top:0;left:0;width:100vw;height:100%;overflow:hidden;background:#101419 none center center/cover no-repeat;pointer-events:none}
 .sfiFounderWalk video{display:block;width:100%;height:100%;object-fit:cover;object-position:center center;pointer-events:none}
 .sfiFounderWalk:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(6,6,5,.58),rgba(6,6,5,.53) 50%,rgba(6,6,5,.16)),linear-gradient(180deg,rgba(6,6,5,.26),transparent 35%,rgba(6,6,5,.45));pointer-events:none}
 .sfiFounderWalkControl{position:absolute;top:76px;right:3.2vw;z-index:22;padding:10px 12px;border:1px solid rgba(200,169,81,.65);background:rgba(6,6,5,.72);color:#f0e6d0;font:650 9px/1 var(--mono);letter-spacing:.08em;cursor:pointer}
@@ -604,7 +604,7 @@
 
 .sfiCinema{position:fixed;inset:0;width:100%;height:100%;overflow:hidden;isolation:isolate;background:#10151b;color:#f4efe4;font-family:Georgia,serif}
 .sfiCinemaFilm,.sfiCinemaFilm video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.sfiCinemaFilm{z-index:-2;background:#10151b url('/assets/sfi/instruments/FOUNDERWALK-poster.webp') center/cover no-repeat}
+.sfiCinemaFilm{z-index:-2;background:#10151b none center/cover no-repeat}
 
 .sfiCinemaFrame{position:absolute;inset:clamp(12px,2vw,28px);border:1px solid #c5aa7070;pointer-events:none;color:#d6bc82}
 .sfiCinemaFrame:before,.sfiCinemaFrame:after{content:"";position:absolute;inset:-3px;background:repeating-linear-gradient(90deg,#c5aa7066 0 1px,transparent 1px 5%) top/100% 5px no-repeat,repeating-linear-gradient(90deg,#c5aa7066 0 1px,transparent 1px 5%) bottom/100% 5px no-repeat}
@@ -657,3 +657,6 @@
 .sfiDepthEnvelope footer{margin-top:32px}
 @media(max-width:650px){.sfiDepthEnvelope nav{grid-template-columns:1fr}.sfiDepthEnvelope header{flex-wrap:wrap}}
 @media(prefers-reduced-motion:reduce){.sfiEditorialJourney{scroll-snap-type:none}}
+
+/* Original masters: solar field and continuous descent. */
+.sfiCinemaFilm{background:#07121c;display:block}.sfiSolarPlate{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;transition:opacity 2s linear}.sfiCinema h1,.sfiCinemaMotto{color:#f4efe4;text-shadow:0 2px 8px #000,0 0 24px #0008}.sfiCinemaMotto{font-style:italic}.sfiIceThreshold{height:35svh;background-position:center;background-size:cover;position:relative}.sfiIceThreshold:after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,#07121c88,transparent 40%)}.sfiDepth{background-position:center;background-size:cover;background-repeat:no-repeat}.sfiDepthEnvelope{background:#07121c38;backdrop-filter:blur(5px);box-shadow:0 20px 80px #0008;text-shadow:0 1px 5px #000}.sfiDepthEnvelope nav a{min-height:48px}.sfiEditorialJourney{scroll-snap-type:y proximity}@media(prefers-reduced-motion:reduce){.sfiSolarPlate{transition:none}}@media(max-width:600px){.sfiSolarPlate{object-position:65% center}.sfiIceThreshold{height:25svh}}
