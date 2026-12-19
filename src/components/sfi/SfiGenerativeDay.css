@@ -143,3 +143,22 @@ body[data-sfi-family] .sfiPublicFooter {
 body[data-sfi-family] .institutionHero::before {
   background: linear-gradient(90deg, rgba(5,5,4,.72), rgba(5,5,4,.38) 55%, rgba(5,5,4,.08)) !important;
 }
+
+/* Observatory y superficies operativas: el cielo-instrumento se ve
+   a través de los paneles; sin fondo fotográfico opaco ni tarjetas .89 */
+body[data-sfi-family]:has([data-sfi-unified-nav]) .sfiPageContent :is(
+  .obsShell,.neuralGraphShell,.rootEvidenceShell,.discoveryRoot,
+  .sfiTemporalShell,.rcOperational
+){
+  background:linear-gradient(180deg,rgba(5,5,4,.34),rgba(5,5,4,.62))!important;
+}
+body[data-sfi-family]:has([data-sfi-unified-nav]) .sfiPageContent :is(
+  .obsOperationalCard,.discoveryPanel,.discoveryMetric,.rootEvidenceEmpty,
+  .rootEvidenceBoundary,.rootReferenceSidebar,.rootHorizontalGraph,
+  .rootGovernanceConsole,.sfiTemporalIndex,.sfiTemporalField,
+  .sfiTemporalInspector,.sfiHypLab,.rcThreePane
+){
+  background-color:rgba(5,5,4,.52)!important;
+  border-radius:0!important;
+  backdrop-filter:blur(10px)!important;
+}
