@@ -127,8 +127,8 @@ assert.ok(
   && publicChrome.includes("label:'OBSERVATORY'")
   && publicChrome.includes("label:'ROOT'")
   && publicChrome.includes("label:'ACCESS'")
-  && publicEntry.includes('NOTHING ACTS ALONE.')
-  && publicEntry.includes('REALITY ANSWERS BACK.'),
+  && publicEntry.toUpperCase().includes('NOTHING ACTS ALONE.')
+  && publicEntry.toUpperCase().includes('REALITY ANSWERS BACK.'),
   'global_public_chrome_must_expose_institutional_menu_and_home_slogan',
 );
 assert.equal(publicChrome.includes("label:'WORLD VECTOR'"),false,'world_vector_must_be_owned_by_observatory_not_public_parallel_surface');
@@ -142,7 +142,15 @@ const publicNav=read('src/lib/navigation/publicNavigation.ts');
 assert.ok(publicNav.includes("href:'/'"),'public_nav_missing_home');
 for(const hidden of ['/laboratory','/observatory','/publications','/institution','/contact','/method-lab','/library','/field','/history']) assert.equal(publicNav.includes(`href:'${hidden}'`),false,`hidden_public_navigation_visible:${hidden}`);
 assert.match(read('src/app/laboratory/page.tsx'),/redirect\('\/'\)/,'laboratory_public_surface_must_remain_absorbed');
-assert.match(read('src/app/institution/page.tsx'),/redirect\('\/'\)/,'institution_public_surface_must_remain_absorbed');
+const institution=read('src/app/institution/page.tsx');
+assert.match(institution,/sfiEditorialPage/,'institution must retain its distinct editorial presentation');
+assert.match(institution,/SFI_PUBLIC_PROFILE\.institution\.primaryDefinition/,'institution must reuse the canonical profile');
+assert.match(institution,/href="\/servicios\/solicitar"/,'institutional contact must reach an actual intake');
+assert.match(publicEntry,/aria-label="Reveal SFI constellation"/,'home must expose nodal navigation');
+for (const route of ['/institution','/repository','/observatory','/method-lab','/reality-chain','/root','/timeline']) {
+  assert.ok(publicEntry.includes("href:'"+route+"'"),'cinematic institutional index missing '+route);
+}
+assert.match(publicEntry,/href="\/servicios"/,'home must preserve direct service discovery');
 assert.match(read('src/app/contact/page.tsx'),/redirect\('\/'\)/,'contact_public_surface_must_remain_absorbed');
 assert.match(read('src/app/observatory/page.tsx'),/ObservatoryConsole/,'canonical_observatory_public_surface_missing');
 assert.match(read('src/app/repository/page.tsx'),/SFI_CANONICAL_OBJECT_REGISTRY/,'canonical_repository_surface_missing');

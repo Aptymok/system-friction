@@ -37,7 +37,7 @@ export default function InstitutionPage() {
         <span><strong>{section.name}</strong><small>{section.description}</small></span>
         <span aria-hidden="true">↗</span>
       </Link>)}</nav>
-      <footer><Link href="/contact">Collaborate with SFI ↗</Link><Link href="/login">Institutional access ↗</Link><Link href="/">Return to the field ↗</Link></footer>
+      <footer><Link href="/servicios/solicitar">Discuss a project with SFI ↗</Link><Link href="/login">Institutional access ↗</Link><Link href="/">Return to the field ↗</Link></footer>
     </section>
   </main>;
 }
