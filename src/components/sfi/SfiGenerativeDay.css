@@ -120,3 +120,26 @@ body[data-sfi-family] .sfiPageContent td {
   background: rgba(214, 170, 87, 0.35);
   color: #fff8ea;
 }
+
+/* Corrección 2026-12-18: el territorio debe verse A TRAVÉS de cada
+   pantalla. Los fondos opacos de página se vuelven velo translúcido;
+   el contenido, datos y procesos no cambian. */
+body[data-sfi-family] .sfiPageContent :is(
+  main, .institutionPage, .sfiLaboratoryPage, .sfiContactPage,
+  .sfiPolicyPage, .sfiAuthGate, .login, .obsShell,
+  .neuralGraphShell, .rootEvidenceShell, .discoveryRoot,
+  .sfiTemporalShell, .rcOperational, .sfiOperatingShell
+) {
+  background: linear-gradient(180deg, rgba(5,5,4,.42), rgba(5,5,4,.72)) !important;
+}
+body[data-sfi-family] .sfiPageContent :is(section, article, aside) {
+  background-color: rgba(5,5,4,.58) !important;
+}
+body[data-sfi-family] .sfiPublicTopbar,
+body[data-sfi-family] .sfiPublicFooter {
+  background: rgba(5,5,4,.55) !important;
+  backdrop-filter: blur(14px);
+}
+body[data-sfi-family] .institutionHero::before {
+  background: linear-gradient(90deg, rgba(5,5,4,.72), rgba(5,5,4,.38) 55%, rgba(5,5,4,.08)) !important;
+}
