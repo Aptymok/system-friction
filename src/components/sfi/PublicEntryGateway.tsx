@@ -8,10 +8,7 @@ const nodes=[
  {label:'Institute',href:'/institution',x:55,y:27},
  {label:'Research',href:'/repository',x:72,y:42},
  {label:'Observatory',href:'/observatory',x:47,y:48},
- {label:'Methods',href:'/instruments/method-lab',x:84,y:58},
- {label:'Reality Chain',href:'/instruments/reality-chain',x:62,y:65},
  {label:'Timeline',href:'/timeline',x:84,y:74},
- {label:'Access',href:'/instruments/access',x:87,y:34},
 ] as const;
 // Approximate solar elevation at Manhattan, computed from UTC (NOAA fractional-year approximation).
 function manhattanSolar(date:Date){
