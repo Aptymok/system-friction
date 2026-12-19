@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireSfiMember, AccessDeniedError } from '@/lib/system/access/server';
-import { buildStudioUploadDescriptor } from '@/lib/studio/multimodal/detect';
+import { buildStudioUploadDescriptor, studioAnalysisLimitBytes } from '@/lib/studio/multimodal/detect';
 import { prepareStudioSignedUpload, STUDIO_OBJECT_BUCKET } from '@/lib/studio/multimodal/storage';
 import { StudioMultimodalError, toStudioMultimodalApiError } from '@/lib/studio/multimodal/types';
 
@@ -21,18 +21,20 @@ export async function POST(request: Request) {
         body.analysisAuthorized !== true || body.rightsBasis !== 'operator_owned') {
       return NextResponse.json({
         ok: false, error: 'EXPLICIT_ORIGINAL_STORAGE_AND_ANALYSIS_AUTHORIZATION_REQUIRED',
-        message: 'Guardar el audio original requiere una autorización separada y explícita.',
+        message: 'Guardar el archivo original requiere autorización expresa.',
       }, { status: 400 });
     }
     const descriptor = buildStudioUploadDescriptor({
       fileName: body.fileName,
       mimeType: body.mimeType,
       sizeBytes: body.sizeBytes,
-      requestedObjectType: 'audio',
       title: body.title,
     });
-    if (descriptor.modality !== 'audio' || descriptor.sizeBytes > 150 * 1024 * 1024) {
-      return NextResponse.json({ ok: false, error: 'AUDIO_LIMIT_150_MB' }, { status: 413 });
+    // This endpoint already serves the canonical multimodal storage and analyzers.
+    // Derive modality from the actual file declaration, never force it to audio.
+    const limit = Math.min(studioAnalysisLimitBytes(descriptor.modality), descriptor.modality === 'audio' ? 150 * 1024 * 1024 : Infinity);
+    if (descriptor.sizeBytes > limit) {
+      return NextResponse.json({ ok: false, error: 'ANALYSIS_SIZE_LIMIT', limitBytes: limit }, { status: 413 });
     }
     const prepared = await prepareStudioSignedUpload({
       descriptor, ownerId: user.id,
@@ -46,6 +48,8 @@ export async function POST(request: Request) {
     return NextResponse.json({
       ok: true,
       bucket: STUDIO_OBJECT_BUCKET,
+      modality: descriptor.modality,
+      mimeType: descriptor.mimeType,
       objectId: prepared.objectId,
       sessionId: prepared.sessionId,
       storagePath: prepared.storagePath,

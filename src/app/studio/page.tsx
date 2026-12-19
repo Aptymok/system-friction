@@ -1,5 +1,7 @@
 import Link from 'next/link';
 import StudioFileIntake from '@/components/studio/StudioFileIntake';
+import StudioMediaWorkspace from '@/components/studio/StudioMediaWorkspace';
+import StudioVideoProduction from '@/components/studio/StudioVideoProduction';
 import StudioMultiDocumentReader from '@/components/studio/StudioMultiDocumentReader';
 import StudioDocumentWorkbench from '@/components/studio/StudioDocumentWorkbench';
 import StudioAttractorExplorer from '@/components/studio/StudioAttractorExplorer';
@@ -98,7 +100,7 @@ export default async function StudioPage({ searchParams }: { searchParams?: Prom
   })) : [];
   const activeId = requested ?? text(objects[0]?.id, '');
   const activeResult = activeId ? await getStudioObjectFeatures(activeId, user.id) : null;
-  const active = activeResult?.ok ? activeResult.data.object : null;
+  const active = activeResult?.ok ? activeResult.data.object : objects.find(object => text(object.id, '') === activeId) ?? null;
   const features = activeResult?.ok ? activeResult.data.features : [];
 
   return (
@@ -110,17 +112,18 @@ export default async function StudioPage({ searchParams }: { searchParams?: Prom
           <div style={{ color: '#9caeb9', fontSize: 12, letterSpacing: '.12em', marginBottom: 14 }}>SYSTEM FRICTION INSTITUTE / STUDIO</div>
           <h1 style={{ fontFamily: 'Arial, Helvetica, sans-serif', fontSize: 'clamp(38px,6vw,68px)', fontWeight: 650, lineHeight: 1.08, letterSpacing: '-.045em', margin: 0 }}>Tu obra. Un lugar para crearla y entenderla.</h1>
           <p style={{ maxWidth: 720, margin: '18px 0 26px', color: '#b6c6cd', lineHeight: 1.6, fontSize: 16 }}>
-            Start with a song. Analyze the audio, review the available records and work on a release.
+            Analiza audio, video, imágenes y documentos; revisa los registros disponibles y trabaja en tu producción.
             Las herramientas avanzadas quedan disponibles cuando las necesites.
           </p>
           <div style={{ padding: '18px 20px', border: '1px solid rgba(150,202,224,.25)', background: 'rgba(26,56,72,.27)', borderRadius: 14 }}>
             <div style={{ fontSize: 12, color: '#b4cbd8', marginBottom: 6 }}>Start here</div>
-            <h2 style={{ margin: 0, fontWeight: 550, fontSize: 23 }}>Choose a song</h2>
+            <h2 style={{ margin: 0, fontWeight: 550, fontSize: 23 }}>Audio y producción</h2>
             <p style={{ color: '#a7b7c0', fontSize: 13, lineHeight: 1.6, margin: '8px 0 0' }}>
               Quick analysis runs in your browser and does not upload audio to SFI.
               Register a work in Studio before running production MIHM analysis or saving evidence.
             </p>
             <StudioFileIntake />
+            <StudioMediaWorkspace />
           </div>
           <details style={{ marginTop: 24, border: '1px solid rgba(255,255,255,.13)', background: 'rgba(255,255,255,.025)', borderRadius: 12, padding: '16px 18px' }}>
             <summary style={{ cursor: 'pointer', fontSize: 16, fontWeight: 600 }}>Creation, research and publishing tools</summary>
@@ -159,7 +162,8 @@ export default async function StudioPage({ searchParams }: { searchParams?: Prom
                 </Link>
               );
             })}
-            {!objects.length && (
+            {!objectsResult.ok && <p role="alert" style={{padding:22,color:'#ffb4a8'}}>No se pudo consultar el almacenamiento de Studio. Esto no significa que tus obras hayan desaparecido.</p>}
+            {objectsResult.ok && !objects.length && (
               <div style={{ padding: 22, color: '#8e989e', lineHeight: 1.6 }}>
                 No saved works yet. Quick analysis does not register works automatically.
               </div>
@@ -199,6 +203,9 @@ export default async function StudioPage({ searchParams }: { searchParams?: Prom
                 </div>
               </form>
 
+              <StudioVideoProduction key={text(active.id, '')} objectId={text(active.id, '')} />
+              {text(active.object_type) === 'video' && <video controls preload="metadata" src={`/api/studio/objects/${encodeURIComponent(text(active.id, ''))}/content`} style={{width:'100%',maxHeight:420,background:'#000',marginTop:20}} />}
+              {activeResult && !activeResult.ok && <p role="alert" style={{color:'#ffb4a8'}}>No se pudieron recuperar las mediciones del expediente.</p>}
               <div style={{ marginTop: 34, paddingTop: 24, borderTop: '1px solid rgba(255,255,255,.09)' }}>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, marginBottom: 14 }}>
                   <span style={{ color: '#7fc8f5', fontSize: 10, letterSpacing: '.19em' }}>Recorded measurements</span>
@@ -211,7 +218,7 @@ export default async function StudioPage({ searchParams }: { searchParams?: Prom
                       <div style={{ marginTop: 6, fontSize: 13 }}>{displayValue(feature.numeric_value, displayValue(feature.text_value, displayValue(feature.value, 'persisted')))} {text(feature.unit, '')}</div>
                     </div>
                   ))}
-                  {!features.length && <div style={{ color: '#7f898f', fontSize: 12 }}>No measurements have been saved for this work yet.</div>}
+                  {activeResult?.ok && !features.length && <div style={{ color: '#7f898f', fontSize: 12 }}>No measurements have been saved for this work yet.</div>}
                 </div>
               </div>
             </>

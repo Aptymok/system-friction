@@ -32,7 +32,7 @@ const DEFAULT_MODELS = [
 ];
 
 function hfToken(): string | null {
-  return process.env.HF_TOKEN || process.env.HUGGINGFACE_API_KEY || null;
+  return process.env.HUGGINGFACE_API_TOKEN || process.env.HF_TOKEN || process.env.HUGGINGFACE_API_KEY || null;
 }
 
 function csv(value: string | undefined, fallback: string[]) {
@@ -73,6 +73,7 @@ async function resolveFalProviderId(model: string, token: string) {
       authorization: `Bearer ${token}`,
     },
     cache: 'no-store',
+    signal: AbortSignal.timeout(15000),
   });
 
   if (!response.ok) {
@@ -232,4 +233,75 @@ export async function renderHuggingFaceVideo(params: {
     provider_used: 'huggingface',
     error: errors.join(' | ') || 'hf_video_failed',
   };
+}
+
+/** Studio: one explicitly configured provider/model, no automatic retry or fallback.
+ * A queue handle is returned as soon as the provider accepts the request.
+ * The Studio caller persists it before a subsequent inspection.
+ */
+export type HfStudioVideoJob = { model: string; requestId: string; statusPath: string; query: string };
+export function studioHfVideoModel() { return process.env.HF_STUDIO_VIDEO_MODEL?.trim() || null; }
+export function studioHfVideoConfigured() { return Boolean(hfToken() && studioHfVideoModel() && process.env.STUDIO_VIDEO_PROVIDER_ENABLED === 'true'); }
+
+function studioJobUrl(job: HfStudioVideoJob, status = false) {
+  if (!/^\/[a-zA-Z0-9_./-]+\/requests\/[a-zA-Z0-9_-]+$/.test(job.statusPath) || job.statusPath.includes('..') ||
+      !job.statusPath.endsWith('/requests/' + job.requestId) || job.query !== '?_subdomain=queue') {
+    throw new Error('hf_studio_invalid_queue_handle');
+  }
+  return HF_ROUTER_URL + '/fal-ai' + job.statusPath + (status ? '/status' : '') + job.query;
+}
+
+export async function submitStudioHfVideo(prompt: string, expectedSeconds: number): Promise<HfStudioVideoJob> {
+  const model = studioHfVideoModel(), token = hfToken();
+  if (!model || !token || !studioHfVideoConfigured()) throw new Error('hf_studio_video_not_configured');
+  const providerId = await resolveFalProviderId(model, token);
+  if (!/^[a-zA-Z0-9_/-]+$/.test(providerId) || providerId.includes('..')) throw new Error('hf_studio_invalid_model_mapping');
+  // Reuse the provider's existing queue transport. The duration is NOT asserted
+  // by this request; the produced artifact must be measured before acceptance.
+  const response = await fetch(HF_ROUTER_URL + '/fal-ai/' + providerId + '?_subdomain=queue', {
+    method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+    body: JSON.stringify({ prompt, num_frames: Math.round(expectedSeconds * numberEnv('HF_STUDIO_VIDEO_FPS', 24)) }),
+    signal: AbortSignal.timeout(25000),
+  });
+  if (!response.ok) throw new Error('hf_studio_submit_http_' + response.status);
+  const queue = await response.json() as FalQueueStart;
+  if (!queue.request_id || !queue.response_url) throw new Error('hf_studio_queue_handle_missing');
+  const job = { model, requestId: queue.request_id, statusPath: new URL(queue.response_url).pathname, query: '?_subdomain=queue' };
+  studioJobUrl(job);
+  return job;
+}
+
+export async function inspectStudioHfVideo(job: HfStudioVideoJob): Promise<{state:'WAITING'|'FAILED'|'COMPLETE'; status:string; bytes?:Buffer; mime?:string}> {
+  const token = hfToken();
+  if (!token) throw new Error('hf_studio_video_token_missing');
+  const headers = { authorization: 'Bearer ' + token };
+  const checked = await fetch(studioJobUrl(job, true), { headers, signal:AbortSignal.timeout(15000), cache:'no-store' });
+  if (!checked.ok) throw new Error('hf_studio_poll_http_' + checked.status);
+  const status = String((await checked.json()).status ?? 'UNKNOWN');
+  if (status === 'FAILED' || status === 'ERROR' || status === 'CANCELED' || status === 'CANCELLED') return {state:'FAILED',status};
+  if (status !== 'COMPLETED') return {state:'WAITING',status};
+  const response = await fetch(studioJobUrl(job), { headers, signal:AbortSignal.timeout(15000), cache:'no-store' });
+  if (!response.ok) throw new Error('hf_studio_result_http_' + response.status);
+  const result = await response.json() as FalQueueResult;
+  const url = new URL(result.video?.url || '');
+  // Provider output locations are not callers supplied; nevertheless do not
+  // forward the HF credential or fetch arbitrary network destinations.
+  if (url.protocol !== 'https:' || !(url.hostname === 'fal.media' || url.hostname.endsWith('.fal.media'))) throw new Error('hf_studio_result_host_unrecognized');
+  const file = await fetch(url, {signal:AbortSignal.timeout(45000), redirect:'error'});
+  if (!file.ok || !file.body) throw new Error('hf_studio_download_http_' + file.status);
+  const mime = file.headers.get('content-type')?.split(';')[0].trim() || 'application/octet-stream';
+  if (mime !== 'video/mp4' && mime !== 'application/octet-stream') throw new Error('hf_studio_result_not_mp4');
+  const reader = file.body.getReader(), chunks: Uint8Array[] = [];
+  let length = 0;
+  try {
+    while (true) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      length += chunk.value.byteLength;
+      if (length > 150 * 1024 * 1024) throw new Error('hf_studio_result_too_large');
+      chunks.push(chunk.value);
+    }
+  } catch (error) { await reader.cancel().catch(()=>undefined); throw error; }
+  if (!length) throw new Error('hf_studio_result_empty');
+  return {state:'COMPLETE',status,bytes:Buffer.concat(chunks),mime:'video/mp4'};
 }

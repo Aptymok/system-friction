@@ -205,6 +205,7 @@ export default function StudioFileIntake() {
       const completion = await completed.json() as {ok?:boolean;error?:string;details?:string};
       if (!completed.ok || !completion.ok) throw new Error(completion.details || completion.error || 'No se comprobó la carga del original.');
       setStoredObjectId(prepared.objectId);
+      router.refresh();
       setArchiveMessage('Archivo guardado. Ejecutando análisis acústico, FAD y MIHM…');
       const response = await fetch('/api/studio/objects/' + encodeURIComponent(prepared.objectId) + '/analyze/audio', {
         method: 'POST', headers: { 'content-type': 'application/json' },
@@ -212,7 +213,7 @@ export default function StudioFileIntake() {
       });
       const data = await response.json() as {ok?:boolean;error?:string;details?:string;
         methodologicalIntegration?:{fad?:Record<string,unknown>;mihm?:Record<string,unknown>}};
-      if (!response.ok && response.status !== 207) {
+      if (!data.ok || (!response.ok && response.status !== 207)) {
         throw new Error('El original está guardado, pero el análisis falló: ' + (data.details || data.error || response.status));
       }
       const fad = data.methodologicalIntegration?.fad ?? {state: 'NOT_OBSERVED'};
@@ -343,8 +344,8 @@ export default function StudioFileIntake() {
       <label htmlFor="studio-file" style={{ color: '#dae7ed', fontSize: 13 }}>
         Selecciona una canción. Escucharás sus características técnicas sin perder ni modificar tu archivo original.
       </label>
-      <input id="studio-file" type="file" required disabled={busy}
-        accept=".wav,.wave,.mp3,.flac,.m4a,.aac,.ogg,.opus,.aiff,.aif,.pdf,.docx,.txt,.md,.json,.csv,.tsv,.png,.jpg,.jpeg,.webp,.mp4,.mov,.webm,.zip"
+      <input id="studio-file" type="file" required disabled={busy || archiveBusy}
+        accept=".wav,.wave,.mp3,.flac,.m4a,.aac,.ogg,.oga,.opus,.aiff,.aif"
         onChange={event => { runId.current++; setFile(event.target.files?.[0] ?? null); setReport(null); setError(''); setStatus(''); setArchiveResult(null); setStoredObjectId(null); setArchiveError(''); setArchiveMessage(''); setAuthorizeArchive(false); }}
         style={{ color: '#eaf6fb', width: '100%', fontSize: 12 }}
       />

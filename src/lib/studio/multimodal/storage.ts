@@ -20,7 +20,7 @@ function asRow(value: unknown): Row {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Row : {};
 }
 
-export async function ensureStudioObjectBucket(supabase: SupabaseClient = createServiceSupabaseClient()) {
+export async function ensureStudioObjectBucket(supabase: SupabaseClient = createServiceSupabaseClient(), requiredBytes = 0) {
   const current = await supabase.storage.getBucket(STUDIO_OBJECT_BUCKET);
   if (current.error) {
     const message = current.error.message.toLowerCase();
@@ -34,12 +34,13 @@ export async function ensureStudioObjectBucket(supabase: SupabaseClient = create
   }
 
   const existingLimit = Number(current.data?.file_size_limit ?? 0);
-  if (current.data?.public || !Number.isFinite(existingLimit) || existingLimit < BUCKET_LIMIT_BYTES) {
-    const updated = await supabase.storage.updateBucket(STUDIO_OBJECT_BUCKET, {
-      public: false,
-      fileSizeLimit: BUCKET_LIMIT_BYTES,
-    });
-    if (updated.error) throw updated.error;
+  if (current.data?.public) {
+    throw new StudioMultimodalError('PERSISTENCE_FAILED', 'Studio storage is not private; intake is blocked.', 503);
+  }
+  // Do not attempt to raise the account's bucket quota on every upload.
+  // A smaller private bucket is valid; reject only an actual oversize file.
+  if (requiredBytes > 0 && existingLimit > 0 && requiredBytes > existingLimit) {
+    throw new StudioMultimodalError('FILE_TOO_LARGE', 'File exceeds the current private storage bucket limit.', 413, { limitBytes: existingLimit });
   }
 }
 
@@ -50,7 +51,7 @@ export async function prepareStudioSignedUpload(input: {
   metadata?: Row;
 }): Promise<StudioPreparedUpload> {
   const supabase = createServiceSupabaseClient();
-  await ensureStudioObjectBucket(supabase);
+  await ensureStudioObjectBucket(supabase, input.descriptor.sizeBytes);
 
   let sessionId = asString(input.sessionId);
   if (sessionId) {
@@ -171,7 +172,15 @@ export async function completeStudioSignedUpload(objectId: string, ownerId: stri
   const storedFile = listed.data.find((item) => item.name === fileName);
   if (!storedFile) throw new StudioMultimodalError('UPLOAD_NOT_COMPLETE', 'The signed upload has not reached storage.', 409, { objectId, storagePath });
 
-  const actualSize = Number(asRow(storedFile.metadata).size ?? object.size_bytes ?? upload.size_bytes ?? 0);
+  const actualSize = Number(asRow(storedFile.metadata).size);
+  if (!Number.isSafeInteger(actualSize) || actualSize <= 0) {
+    throw new StudioMultimodalError('UPLOAD_NOT_COMPLETE', 'Storage did not report a valid materialized byte count.', 409, { objectId });
+  }
+  if (actualSize !== Number(upload.size_bytes)) {
+    throw new StudioMultimodalError('UPLOAD_NOT_COMPLETE', 'Stored size does not match the declared upload size.', 409, { objectId });
+  }
+  // A repeated completion must not revert an already analyzed object to uploaded.
+  if (upload.status === 'stored') return { objectId, storagePath, sizeBytes: actualSize };
   const metadata = {
     ...asRow(object.metadata),
     storageVerifiedAt: new Date().toISOString(),

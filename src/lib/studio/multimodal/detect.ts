@@ -29,9 +29,14 @@ export function sanitizeStudioFileName(fileName: string) {
 function modalityFromEvidence(mimeType: string | null, extension: string): StudioModality {
   const mime = (mimeType || '').toLowerCase();
   if (SESSION_PACKAGE_EXTENSIONS.has(extension) || mime === 'application/zip' || mime === 'application/x-zip-compressed') return 'session_package';
-  if (mime.startsWith('audio/') || AUDIO_EXTENSIONS.has(extension)) return 'audio';
-  if (mime.startsWith('video/') || VIDEO_EXTENSIONS.has(extension)) return 'video';
-  if (mime.startsWith('image/') || IMAGE_EXTENSIONS.has(extension)) return 'image';
+  // A video exported from an editor can be mislabeled audio/mp4 by a browser.
+  // Use recognized file extensions first; actual decoding still validates content.
+  if (VIDEO_EXTENSIONS.has(extension)) return 'video';
+  if (AUDIO_EXTENSIONS.has(extension)) return 'audio';
+  if (IMAGE_EXTENSIONS.has(extension)) return 'image';
+  if (mime.startsWith('video/')) return 'video';
+  if (mime.startsWith('audio/')) return 'audio';
+  if (mime.startsWith('image/')) return 'image';
   if (
     mime.startsWith('text/') ||
     mime === 'application/pdf' ||
@@ -141,7 +146,9 @@ export function buildStudioUploadDescriptor(input: {
     fileName,
     safeFileName,
     extension,
-    mimeType,
+    mimeType: modality === 'video' && (!mimeType || !mimeType.startsWith('video/'))
+      ? ({mp4:'video/mp4',m4v:'video/mp4',mov:'video/quicktime',webm:'video/webm',mkv:'video/x-matroska'} as Record<string,string>)[extension] ?? mimeType
+      : mimeType,
     sizeBytes,
     title,
     modality,
