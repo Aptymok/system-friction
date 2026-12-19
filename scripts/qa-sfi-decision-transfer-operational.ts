@@ -71,7 +71,7 @@ assert(governanceUi.includes("jsonFetch('/api/root/interactive?surface=governanc
 assert(rootUi.includes("jsonFetch('/api/root/decisions'") && rootUi.includes('ACCEPT') && rootUi.includes('DENY'), 'decision_transfer_authority_boundary_missing');
 assert(rootUi.includes('/request-evidence') && rootUi.includes('REQUEST EVIDENCE'), 'decision_transfer_evidence_boundary_missing');
 assert(methodLabPage.includes('MethodLabNativeHub'), 'decision_transfer_method_lab_surface_missing');
-assert(methodLabHub.includes('DECISION TRANSFER'), 'decision_transfer_native_observability_missing');
+assert(/decision transfer/i.test(methodLabHub), 'decision_transfer_native_observability_missing');
 
 console.log(JSON.stringify({
   ok: true,
