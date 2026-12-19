@@ -62,7 +62,7 @@ const FOOTPRINTS_TOTAL = 20;
 
 export function SfiGenerativeDay() {
   const path = usePathname() || '/';
-  const [state, setState] = useState<DayState>('anochecer');
+  const [state, setState] = useState<DayState>(() => typeof window === 'undefined' ? 'anochecer' : stateForHour(manhattanHour()));
   const [frame, setFrame] = useState(1);
   const [menu, setMenu] = useState(false);
   const [clocks, setClocks] = useState('');
@@ -92,8 +92,9 @@ export function SfiGenerativeDay() {
     }).then((r) => r.json()).then((d) => {
       let w = d?.result?.structuredContent || d?.result;
       if (w?.content?.[0]?.text) { try { w = JSON.parse(w.content[0].text); } catch { /* sin lectura */ } }
-      const v = w?.globalIndex ?? w?.global_index;
-      setWsv(v != null ? `WSV ${Number(v).toFixed(3)} · ${w.regime || ''}` : 'WSV · sin lectura');
+      const wsvObj = w?.worldState?.wsv || w?.wsv || w;
+      const v = wsvObj?.globalIndex ?? wsvObj?.global_index;
+      setWsv(v != null ? `WSV ${Number(v).toFixed(3)} · ${wsvObj.regime || ''}` : 'WSV · sin lectura');
     }).catch(() => setWsv('WSV · sin lectura'));
     return () => { clearInterval(id); clearInterval(walk); removeEventListener('scroll', onScroll); };
   }, []);

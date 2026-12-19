@@ -56,3 +56,9 @@
 .sfiPageContent section,.sfiPageContent article,.sfiPageContent aside{
   background-color:rgba(5,5,4,.78)}
 .sfiPageContent h1,.sfiPageContent h2{font-family:Georgia,serif}
+
+/* El territorio manda: fondos de página transparentes, datos sólidos */
+body,main{background:transparent!important}
+.sfiPageContent>*{background:transparent}
+.sfiPageContent{overflow-x:hidden}
+.sfiPageContent *{max-width:100vw}
