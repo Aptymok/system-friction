@@ -1,3 +1,4 @@
+import { gatewayOperationScope } from '@/integrations/mcp/authenticatedGatewayProjection';
 import { NextResponse } from 'next/server';
 import { authorizeExternalRequest, externalActor, externalAuthError } from '@/integrations/auth/externalAuth';
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
@@ -22,7 +23,9 @@ export const maxDuration = 300;
 type WorldOperation = 'state' | 'run' | 'measure_worldspect' | 'recover_worldspect_history' | 'close_hypotheses' | 'regenerate_world_vector';
 
 function requiredScope(operation: WorldOperation) {
-  return operation === 'run' || operation === 'measure_worldspect' || operation === 'recover_worldspect_history' || operation === 'close_hypotheses' || operation === 'regenerate_world_vector' ? 'world:run' : 'world:read';
+  const scope = gatewayOperationScope('operateSfiWorld', operation);
+  if (!scope) throw new Error('SFI_GATEWAY_SCOPE_UNRESOLVED');
+  return scope;
 }
 
 async function readWorldState() {

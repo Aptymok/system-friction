@@ -1,3 +1,4 @@
+import { gatewayOperationScope } from '@/integrations/mcp/authenticatedGatewayProjection';
 import { NextResponse } from 'next/server';
 import { authorizeExternalRequest, externalActor, externalAuthError } from '@/integrations/auth/externalAuth';
 import { appendEpistemicEvent } from '@/memory/events/eventStore';
@@ -31,7 +32,11 @@ type UniversalCycleHistory = Awaited<ReturnType<typeof readUniversalCycleHistory
 function record(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
 }
-function operationScope(operation: SignalOperation) { return operation === 'status' ? 'observe' : 'lab:write'; }
+function operationScope(operation: SignalOperation) {
+  const scope = gatewayOperationScope('processSfiSignal', operation);
+  if (!scope) throw new Error('SFI_GATEWAY_SCOPE_UNRESOLVED');
+  return scope;
+}
 function text(value: unknown) { return typeof value === 'string' && value.trim() ? value.trim() : null; }
 function eventId(value: unknown) {
   const event = record(value);

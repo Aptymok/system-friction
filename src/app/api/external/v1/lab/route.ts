@@ -1,3 +1,4 @@
+import { gatewayOperationScope } from '@/integrations/mcp/authenticatedGatewayProjection';
 import { createHash } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { readMethodLabState } from '@/lab/readModel';
@@ -27,9 +28,9 @@ type PersistSemanticInput = {
 };
 
 function operationScope(operation: LabOperation) {
-  if (operation === 'state' || operation === 'report') return 'lab:read';
-  if (operation === 'persist' || operation === 'promote') return 'lab:write';
-  return 'lab:run';
+  const scope = gatewayOperationScope('operateSfiLab', operation);
+  if (!scope) throw new Error('SFI_GATEWAY_SCOPE_UNRESOLVED');
+  return scope;
 }
 
 function normalizedCommandId(value: unknown) {

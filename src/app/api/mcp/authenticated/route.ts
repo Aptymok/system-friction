@@ -310,25 +310,32 @@ export async function POST(request: Request) {
       if (!authorization) {
         return { status: 401, body: { ok: false, error: 'oauth_bearer_missing_for_gateway_projection' } };
       }
-      const forwarded = await fetch(target, {
-        method: spec.method,
-        headers: {
-          Authorization: authorization,
-          Accept: 'application/json',
-          ...(spec.method === 'POST' ? { 'Content-Type': 'application/json' } : {}),
-        },
-        body: spec.method === 'POST' ? JSON.stringify(spec.body) : undefined,
-        cache: 'no-store',
-        redirect: 'manual',
-      });
-      const raw = await forwarded.text();
-      let body: JsonObject;
       try {
-        body = raw ? JSON.parse(raw) as JsonObject : { ok: forwarded.ok };
+        const forwarded = await fetch(target, {
+          method: spec.method,
+          headers: {
+            Authorization: authorization,
+            Accept: 'application/json',
+            ...(spec.method === 'POST' ? { 'Content-Type': 'application/json' } : {}),
+          },
+          body: spec.method === 'POST' ? JSON.stringify(spec.body) : undefined,
+          cache: 'no-store',
+          redirect: 'manual',
+        });
+        const raw = await forwarded.text();
+        let parsed: unknown;
+        try { parsed = JSON.parse(raw); } catch { parsed = null; }
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          return { status: forwarded.ok ? 502 : forwarded.status, body: {
+            ok: false, error: 'canonical_gateway_response_not_json_object',
+            upstreamHttpStatus: forwarded.status, executionObserved: false,
+          } };
+        }
+        return { status: forwarded.status, body: parsed as JsonObject };
       } catch {
-        body = { ok: forwarded.ok, status: forwarded.status, statusText: forwarded.statusText, text: raw.slice(0, 4000) };
+        // Never auto-retry a potentially effectful request after transport failure.
+        return { status: 503, body: { ok: false, error: 'canonical_gateway_transport_unavailable', executionObserved: false, outcome: 'UNKNOWN_REREAD_CANONICAL_STATE' } };
       }
-      return { status: forwarded.status, body };
     },
     readInstitutionalContext: async () => {
       const [continuity, cognitive, cycles, recent] = await Promise.all([
