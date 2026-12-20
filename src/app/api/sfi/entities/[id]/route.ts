@@ -11,11 +11,13 @@ import { AccessDeniedError, requireFounder } from "@/root/system/access/server";
 
 export const dynamic = "force-dynamic";
 
+const queryBoolean = z.enum(["true", "false", "1", "0"]).transform((value) => value === "true" || value === "1");
+
 const querySchema = z.object({
   entityType: z.string().optional(),
-  includeTimeline: z.coerce.boolean().optional(),
-  includeTrajectory: z.coerce.boolean().optional(),
-  includeRelationships: z.coerce.boolean().optional(),
+  includeTimeline: queryBoolean.optional(),
+  includeTrajectory: queryBoolean.optional(),
+  includeRelationships: queryBoolean.optional(),
   maxEvents: z.coerce.number().int().positive().max(250).optional(),
   maxDepth: z.coerce.number().int().min(0).max(2).optional(),
 });
