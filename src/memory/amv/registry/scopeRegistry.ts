@@ -17,7 +17,7 @@ const AMV_SCOPES: Record<string, AmvScopeDefinition> = {
 }
 
 export function getAmvScope(scope: string) {
-  return AMV_SCOPES[scope]
+  return Object.prototype.hasOwnProperty.call(AMV_SCOPES, scope) ? AMV_SCOPES[scope] : undefined
 }
 
 export function listAmvScopes() {

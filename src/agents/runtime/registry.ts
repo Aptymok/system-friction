@@ -1,7 +1,4 @@
 ﻿import type { SfiRegisteredCognitiveAgent, SfiRuntimeModeState } from './types';
-import {
-  SFI_CANONICAL_CAPABILITIES
-} from "./canonicalCapabilities";
 
 const worldVectorTables = ['world_vector_observations', 'worldspect_snapshots'];
 const evidenceTables = ['epistemic_events', 'root_evidence_entries', 'sfi_evidence_ledger'];
