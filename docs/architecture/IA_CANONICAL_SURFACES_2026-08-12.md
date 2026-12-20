@@ -21,7 +21,7 @@ Every implementation must be able to answer, before creating files or writers:
 7. **Replacement** — If a capability is absorbed or replaced, which redundant runtime file, route, component or writer is removed in the same change? Temporary coexistence requires an explicit external-contract reason and removal condition.
 8. **Execution boundary** — What may execute automatically, what requires governed authorization, what RETURN/evidence is expected, and what remains ROOT-only?
 9. **Rollback** — How is the change reversed without erasing evidence or history?
-10. **Verification** — Which canonical architecture audit, domain boundary, typecheck, build and capability-specific tests prove the change did not fragment SFI?
+10. **Verification** — Which existing domain boundary check, typecheck, build and bounded observation of the affected capability prove the change did not fragment SFI?
 
 If these questions cannot be answered, the change is not ready to be implemented.
 
@@ -122,7 +122,7 @@ Cognitive Spine may transport a sealed institutional context and Cognitive Twin 
 
 ## Agent development entrypoint
 
-`/AGENTS.md` is the single repository-level machine/developer entrypoint. It must point agents to this architecture decision and the canonical audit before code changes. It does not duplicate this document; it is an instruction pointer and preflight checklist.
+`/AGENTS.md` is the single repository-level machine/developer entrypoint. It must point agents to this architecture decision and the existing verification requirements before code changes. It does not duplicate this document; it is an instruction pointer and preflight checklist.
 
 The previous misplaced `.github/workflows/copilot_instructions.md` is not an architecture owner and must not remain as a second source of development policy.
 
@@ -154,4 +154,4 @@ The previous misplaced `.github/workflows/copilot_instructions.md` is not an arc
 7. No duplicate runtime implementation remains after its function is absorbed, except a time-bounded compatibility contract with an explicit removal condition.
 8. One institutional object has one authoritative mutation path. Read projections may be many; writers may not proliferate by surface.
 9. New files must belong to an existing declared owner. Unowned files are architecture failures.
-10. Build, typecheck, canonical architecture, route/API/data and capability-specific audits must pass before merge.
+10. Build, typecheck and domain boundaries must pass before merge. Use the existing operational evidence of the affected capability where needed; do not resurrect retired deployment-verification scripts or add parallel verification workflows. Controlled deployment and database consumption guards remain mandatory.
