@@ -1,3 +1,5 @@
+export const ROOT_OBSERVATION_EVENT = 'root.telemetry.observation.recorded';
+
 export type EpistemicClass =
   | 'observed'
   | 'declared'

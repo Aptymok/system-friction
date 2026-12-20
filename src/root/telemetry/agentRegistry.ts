@@ -2,6 +2,8 @@ import 'server-only';
 import { randomUUID } from 'crypto';
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 import { writeInstitutionalMemory } from '@/memory/InstitutionalMemoryWriter';
+import { emitEpistemicEvent } from '@/memory/epistemicEventWriter';
+import { ROOT_OBSERVATION_EVENT } from '../../../packages/events/src/schema';
 import { SFI_CONVERGED_COGNITIVE_AGENT_REGISTRY } from '@/agents/runtime/convergedRegistry';
 import { readObservedSfiCognitiveRuntime } from '@/agents/runtime/observedRuntime';
 
@@ -244,26 +246,44 @@ export type RecordObservationInput = {
 export async function recordObservationEvent(input: RecordObservationInput) {
   const client = createServiceSupabaseClient();
   const now = new Date().toISOString();
-  const observationId = randomUUID();
+  const eventId = randomUUID();
+  const confidence = typeof input.confidence === 'number' && Number.isFinite(input.confidence)
+    && input.confidence >= 0 && input.confidence <= 1 ? input.confidence : null;
 
-  // 1. Insertar la observación con ID explícito
-  const { data: event, error: eventError } = await client.from('root_observation_events').insert({
-    id: observationId,
-    agent_key: input.agentKey,
-    observed_at: now,
-    phenomenon_id: input.phenomenonId ?? null,
-    signal: input.signal,
-    confidence: input.confidence ?? null,
-    linked: input.linked ?? [],
-    action: input.proposedAction ?? input.action ?? 'none',
-    evidence_used: input.evidenceUsed ?? [],
-    pattern_detected: input.patternDetected ?? null,
-    proposed_action: input.proposedAction ?? null,
-    awaiting_authorization: Boolean(input.awaitingAuthorization),
-  }).select('id').single();
+  // The legacy primary table is absent. Use the existing atomic ROOT logbook
+  // as the original record, not a second telemetry table or AMV copy.
+  const emitted = await emitEpistemicEvent({
+    eventId,
+    eventName: ROOT_OBSERVATION_EVENT,
+    logbookId: 'ROOT',
+    epistemicClass: 'observed', // occurrence of telemetry, not verified truth of the signal
+    schemaVersion: '2026-12-20.root-telemetry.v1',
+    sourceId: input.agentKey,
+    sourceType: 'root_telemetry',
+    actorId: null,
+    // The atomic ledger currently requires a numeric value. Zero is a
+    // conservative projection only; the original assessment stays null.
+    confidence: confidence ?? 0,
+    uncertainty: confidence === null ? 'confidence_unassessed; numeric projection is not an assessment' : null,
+    occurredAt: now,
+    payload: {
+      agent_key: input.agentKey,
+      agent_id: input.agentKey,
+      phenomenon_id: input.phenomenonId ?? null,
+      signal: input.signal,
+      confidence,
+      linked: input.linked ?? [],
+      action: input.proposedAction ?? input.action ?? 'none',
+      evidence_used: input.evidenceUsed ?? [],
+      pattern_detected: input.patternDetected ?? null,
+      proposed_action: input.proposedAction ?? null,
+      awaiting_authorization: Boolean(input.awaitingAuthorization),
+      claimBoundary: 'Runtime report only; the signal is not certified by persistence.',
+    },
+  });
 
-  if (eventError || event?.id !== observationId) {
-    const error = eventError?.message ?? 'root_observation_insert_missing_receipt';
+  if (!emitted.ok || !emitted.event.id || emitted.event.event_id !== eventId || !emitted.event.hash_self || !emitted.event.created_at) {
+    const error = !emitted.ok ? emitted.error : 'root_observation_insert_missing_receipt';
     await client.from('root_telemetry_incidents').insert({
       kind: 'write_error',
       agent_key: input.agentKey,
@@ -272,27 +292,32 @@ export async function recordObservationEvent(input: RecordObservationInput) {
     return { ok: false as const, error, observation_persisted: false as const };
   }
 
+  const observationId = emitted.event.id;
+
   // 2. Registrar la admisión en memoria institucional (ADR-017)
   const writeResult = await writeInstitutionalMemory({
     entityType: 'OBSERVATION',
     entityId: observationId,
-    confidence: input.confidence ?? null,
+    confidence,
     source: {
       component: 'ObservationService',
       agentId: input.agentKey,
     },
     provenance: {
-      originTable: 'root_observation_events',
+      originTable: 'epistemic_events',
       originId: observationId,
+      hashSelf: emitted.event.hash_self,
+      epistemicClass: emitted.event.epistemic_class,
     },
     authorization: {
       rule: 'OBSERVATION_CAPTURE',
     },
+    payload: { epistemicEventId: observationId, logbookId: emitted.event.logbook_id, hashSelf: emitted.event.hash_self, derivedFrom: 'epistemic_events', storagePolicy: 'REFERENCE_ONLY' },
   });
 
   if (!writeResult.success) {
     await client.from('root_telemetry_incidents').insert({
-      kind: 'memory_writer_failure',
+      kind: 'write_error',
       agent_key: input.agentKey,
       detail: `Fallo al admitir observación ${observationId}: ${writeResult.error}`,
     }).then(undefined, () => undefined);
@@ -304,7 +329,7 @@ export async function recordObservationEvent(input: RecordObservationInput) {
     .update({
       last_run_at: now,
       last_observation_at: now,
-      last_confidence: input.confidence ?? null,
+      last_confidence: confidence,
       status: 'ACTIVE',
       lifecycle_state: 'observing',
       updated_at: now,
@@ -354,11 +379,12 @@ const SYNC_GAP_MINUTES_THRESHOLD = 24 * 60;
 export async function getTelemetryIntegrity(): Promise<TelemetryIntegrity> {
   const client = createServiceSupabaseClient();
 
-  const [{ data: lastEvent }, { data: incidents }] = await Promise.all([
+  const [{ data: lastEvent, error: eventReadError }, { data: incidents, error: incidentReadError }] = await Promise.all([
     client
-      .from('root_observation_events')
-      .select('observed_at')
-      .order('observed_at', { ascending: false })
+      .from('epistemic_events')
+      .select('occurred_at')
+      .eq('event_name', ROOT_OBSERVATION_EVENT)
+      .order('occurred_at', { ascending: false })
       .limit(1)
       .maybeSingle(),
     client
@@ -368,6 +394,10 @@ export async function getTelemetryIntegrity(): Promise<TelemetryIntegrity> {
   ]);
 
   const erroresEscritura24h = (incidents ?? []).filter((i) => i.kind === 'write_error').length;
+
+  if (eventReadError || incidentReadError) {
+    return { estadoPipeline: 'degradado', ultimaSincronizacion: null, minutosDesdeUltimoEvento: null, erroresEscritura24h, brechaDeSincronizacion: false, resumen: 'No fue posible verificar la telemetría institucional.' };
+  }
 
   if (!lastEvent) {
     return {
@@ -381,7 +411,7 @@ export async function getTelemetryIntegrity(): Promise<TelemetryIntegrity> {
   }
 
   const minutosDesdeUltimoEvento = Math.round(
-    (Date.now() - new Date(lastEvent.observed_at as string).getTime()) / 60000,
+    (Date.now() - new Date(lastEvent.occurred_at as string).getTime()) / 60000,
   );
   const brechaDeSincronizacion = minutosDesdeUltimoEvento > SYNC_GAP_MINUTES_THRESHOLD;
 
@@ -397,7 +427,7 @@ export async function getTelemetryIntegrity(): Promise<TelemetryIntegrity> {
 
   return {
     estadoPipeline,
-    ultimaSincronizacion: lastEvent.observed_at as string,
+    ultimaSincronizacion: lastEvent.occurred_at as string,
     minutosDesdeUltimoEvento,
     erroresEscritura24h,
     brechaDeSincronizacion,
@@ -458,15 +488,27 @@ export async function getRootTelemetryCore(): Promise<RootTelemetryCore> {
 
   const client = createServiceSupabaseClient();
 
-  const [{ data: agents }, { data: recentEvents }, integrity] = await Promise.all([
+  const [{ data: agents }, { data: rawEvents, error: observationReadError }, integrity] = await Promise.all([
     client.from('root_agents').select('*').order('name', { ascending: true }),
     client
-      .from('root_observation_events')
-      .select('id, agent_key, observed_at, phenomenon_id, signal, confidence, linked, action, evidence_used, pattern_detected, proposed_action, awaiting_authorization, authorized_by, authorized_at')
-      .order('observed_at', { ascending: false })
+      .from('epistemic_events')
+      .select('id,occurred_at,payload')
+      .eq('event_name', ROOT_OBSERVATION_EVENT)
+      .order('occurred_at', { ascending: false })
       .limit(50),
     getTelemetryIntegrity(),
   ]);
+
+  const recentEvents = (rawEvents ?? []).map(event => {
+    const payload = event.payload as Record<string, unknown>;
+    return { ...payload, id: event.id, observed_at: event.occurred_at,
+      // Do not read the numeric ledger projection as an assessed confidence.
+      confidence: typeof payload.confidence === 'number' ? payload.confidence : null };
+  }) as Array<Record<string, any>>;
+  if (observationReadError) {
+    integrity.estadoPipeline = 'degradado';
+    integrity.resumen = 'No fue posible leer las observaciones del registro institucional.';
+  }
 
   const now = Date.now();
   const last24h = (recentEvents ?? []).filter(

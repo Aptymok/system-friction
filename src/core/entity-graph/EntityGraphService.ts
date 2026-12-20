@@ -226,7 +226,7 @@ export class SupabaseEntityGraphReadSource implements EntityGraphReadSource {
     }
 
     const supabase = createServiceSupabaseClient();
-    const tables = options.tables ?? [...ENTITY_GRAPH_SOURCE_TABLES];
+    const tables = options.tables ?? ENTITY_GRAPH_SOURCE_TABLES.filter(table => table !== "root_observation_events");
     const limit = Math.max(1, Math.min(options.maxRows ?? 5, 25));
     const rows: EntityGraphRow[] = [];
     const limitations: EntityGraphLimitation[] = [];
