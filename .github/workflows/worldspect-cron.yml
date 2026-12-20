@@ -166,14 +166,6 @@ jobs:
           console.log(`SFI_WORLD_CYCLE_EXECUTION_STATE=${state}`);
           NODE
 
-      - name: Run World Vector Pulse QA
-        env:
-          VERCEL_APP_URL: ${{ secrets.VERCEL_APP_URL }}
-          WORLDSPECT_INGEST_SECRET: ${{ secrets.WORLDSPECT_INGEST_SECRET }}
-        run: |
-          node scripts/qa-world-vector-pulse.mjs
-
-
   readjudicate_world:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest

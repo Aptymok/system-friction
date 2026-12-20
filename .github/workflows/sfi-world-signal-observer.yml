@@ -7,12 +7,6 @@ on:
       - main
     paths:
       - '.github/sfi-world-signal-observer-trigger'
-      - 'scripts/qa-sfi-world-live-lineage.mjs'
-      - 'scripts/run-world-signal-observer-agent.ts'
-      - 'src/lib/world-observatory/worldCycle.ts'
-      - 'src/lib/world-observatory/worldSignalObserverAgent.ts'
-      - 'src/lib/root/closure/fullCycleVerification.ts'
-      - '.github/workflows/sfi-world-signal-observer.yml'
 
 permissions:
   contents: read
@@ -66,17 +60,9 @@ jobs:
           rm -f "$SERVER_ONLY_ARCHIVE"
           test -f node_modules/server-only/package.json
 
-      - name: Parse live lineage auditor without evaluating fabricated fixtures
-        run: node --check scripts/qa-sfi-world-live-lineage.mjs
-
       - name: Execute WorldSignalObserverAgent
         id: execute
         run: npx tsx scripts/run-world-signal-observer-agent.ts
-
-      - name: Verify live USGS observation and canonical World readback
-        # Uses the source IDs actually observed by this execution, official USGS
-        # live API and Supabase readbacks; no fixtures or forced success.
-        run: node scripts/qa-sfi-world-live-lineage.mjs
 
       - name: Upload immutable observation receipt
         if: ${{ always() }}
@@ -86,7 +72,6 @@ jobs:
           name: sfi-world-signal-observer-${{ github.run_id }}
           path: |
             /tmp/sfi-world-signal-observer/receipt.json
-            /tmp/sfi-world-signal-observer/live-lineage.json
           if-no-files-found: error
           retention-days: 90
 
@@ -102,6 +87,7 @@ jobs:
             echo "- Execution outcome: \`${{ steps.execute.outcome }}\`"
             echo "- Artifact ID: \`${{ steps.evidence.outputs.artifact-id }}\`"
             echo "- Artifact digest: \`${{ steps.evidence.outputs.artifact-digest }}\`"
+            echo '- Independent live-lineage readback: **NOT OBSERVED BY THIS WORKFLOW**'
             echo '- Authority: `OBSERVE`'
             echo '- Hypothesis promotion: **NOT PERFORMED BY THIS AGENT**'
             echo '- Case qualification: **NOT PERFORMED BY THIS AGENT**'

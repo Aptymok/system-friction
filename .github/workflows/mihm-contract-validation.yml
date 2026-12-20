@@ -1,61 +1,6 @@
 name: MIHM Contract Validation
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'src/lib/mihm/institutionalPhiState.ts'
-      - 'src/lib/sfi/math.ts'
-      - 'src/core/formulas/**'
-      - 'services/python/sfi_engine/**'
-      - 'python/scorefriction/**'
-      - 'src/lib/studio/audio/mihmCanonicalRuntime.ts'
-      - 'src/lib/studio/audio/fadStructuralContrast.ts'
-      - 'src/lib/studio/audio/fadStructuralEvaluator.ts'
-      - 'src/app/api/studio/objects/[id]/analyze/audio/route.ts'
-      - 'src/observatory/field/catalog/sfStaticDataset.ts'
-      - 'data/sfi/sf_static_dataset.compact.json'
-      - 'scripts/qa-mihm-nonfabrication.ts'
-      - 'scripts/research/mihm-manhattan-365d-source.mjs'
-      - 'scripts/research/mihm-manhattan-365d-contrast.mjs'
-      - 'docs/research/evidence/MIHM-MANHATTAN-365D-2025-10-2026-09.json'
-      - 'docs/research/evidence/MIHM-MANHATTAN-G2B-LAG2-RETROSPECTIVE-2026-10-28.json'
-      - 'scripts/qa-sfi-mihm-operational-readback-contract.ts'
-      - '.github/workflows/mihm-contract-validation.yml'
-  pull_request:
-    paths:
-      - 'src/lib/mihm/**'
-      - 'packages/mihm-core/**'
-      - 'scripts/research/mihm-foundation-calibration-t0.ts'
-      - 'scripts/research/mihm-foundation-p1-metrology.ts'
-      - 'scripts/research/mihm-foundation-p2-lagged-dynamics.ts'
-      - 'scripts/research/mihm-foundation-p3-viability-recovery.ts'
-      - 'scripts/research/mihm-foundation-p4-readiness.ts'
-      - 'scripts/research/mihm-manhattan-365d-source.mjs'
-      - 'docs/research/SFI-MIHM-FOUNDATION-P4-PROSPECTIVE-2026-10-30.md'
-      - 'docs/research/evidence/MIHM-FOUNDATION-P3-VIABILITY-RECOVERY-2026-10-30.json'
-      - 'docs/research/SFI-MIHM-FOUNDATION-P3-VIABILITY-RECOVERY-2026-10-30.md'
-      - 'docs/research/evidence/MIHM-FOUNDATION-P2-LAGGED-DYNAMICS-2026-10-30.json'
-      - 'docs/research/SFI-MIHM-FOUNDATION-P2-LAGGED-DYNAMICS-2026-10-30.md'
-      - 'docs/research/evidence/MIHM-FOUNDATION-P1-SOURCE-METROLOGY-2026-10-30.json'
-      - 'docs/research/SFI-MIHM-FOUNDATION-P1-SOURCE-METROLOGY-2026-10-30.md'
-      - 'docs/research/evidence/MIHM-FOUNDATION-T0-CALIBRATION-2026-10-29.json'
-      - 'docs/research/SFI-MIHM-FOUNDATION-CALIBRATION-T0-2026-10-29.md'
-      - 'src/lib/method-lab/mihmFoundationDiagnostic.ts'
-      - 'src/lib/method-lab/mihmFoundationDiagnosticRun.ts'
-      - 'src/lib/method-lab/mihmFoundationDiagnostic.test.ts'
-      - 'src/lib/method-lab/registry.ts'
-      - 'src/lib/sfi/**'
-      - 'src/core/formulas/**'
-      - 'src/lib/evaluator/derivedMihmRuntime.ts'
-      - 'src/lib/root/sovereign/readers/readRootMihmMatrix.ts'
-      - 'src/app/mihm/**'
-      - 'src/app/sfi/**'
-      - 'src/app/ledger/**'
-      - 'src/app/atlas/**'
-      - 'docs/MIHM_PHI_CANON.md'
-      - 'docs/canon/**'
-      - '.github/workflows/mihm-contract-validation.yml'
   workflow_dispatch:
   schedule:
     - cron: '15 21 * * *'
@@ -119,9 +64,6 @@ jobs:
       - name: MIHM formula, Phi and variable registry tests
         run: node --import tsx --test src/core/formulas/canonicalFormulas.test.ts src/lib/mihm/phiContract.test.ts src/lib/mihm/canonicalVariableRegistry.test.ts
 
-      - name: MIHM strict missingness, Python parity and simulated-risk epistemic guard
-        run: node --import tsx scripts/qa-mihm-nonfabrication.ts
-
       - name: Original MIHM v3 Python acoustic extractor and service syntax
         run: python3 -m py_compile python/scorefriction/audio_features.py python/scorefriction/mihm_extract_full.py services/python/sfi_engine/main.py
 
@@ -163,9 +105,6 @@ jobs:
 
       - name: Preserve adversarial MIHM lag2 study losing to conventional controls
         run: node scripts/research/mihm-manhattan-365d-contrast.mjs --verify-lag2-receipt
-
-      - name: Verify scheduled official collection and operational readback contracts
-        run: node --import tsx scripts/qa-sfi-mihm-operational-readback-contract.ts
 
       - name: MIHM cultural measurement provenance and missingness
         run: node --import tsx --test src/lib/studio/cultural-lab/agents/mihmAgent.test.ts

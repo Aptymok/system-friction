@@ -14,7 +14,6 @@ on:
   workflow_run:
     workflows:
       - SFI Vercel Prebuilt Production
-      - SFI Verify
       - SFI World + Institutional Observation Cycle
       - World Vector Agents
     types:

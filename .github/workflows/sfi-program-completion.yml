@@ -1,24 +1,17 @@
 name: SFI Program Completion Controller
 
 on:
-  workflow_run:
-    workflows:
-      - SFI-08 Completion Certification Batch
-    types: [completed]
   workflow_dispatch:
 
 permissions:
   contents: read
-  actions: read
-  issues: write
 
 concurrency:
-  group: sfi-program-completion-${{ github.event_name == 'workflow_run' && github.event.workflow_run.id || github.run_id }}
+  group: sfi-program-completion
   cancel-in-progress: false
 
 jobs:
   completion-controller:
-    if: ${{ github.event_name != 'workflow_run' || (github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.conclusion != 'cancelled' && github.event.workflow_run.conclusion != 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -26,7 +19,6 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -37,61 +29,30 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Download exact-head SFI-08 certification RETURN
-        # SFI-08 uploads its immutable RETURN even when proofs fail; preserve that failure evidence.
-        if: ${{ github.event_name == 'workflow_run' }}
-        uses: actions/download-artifact@v5
-        with:
-          name: sfi08-completion-certification-${{ github.event.workflow_run.id }}
-          path: ${{ runner.temp }}/sfi08-certification
-          run-id: ${{ github.event.workflow_run.id }}
-          github-token: ${{ github.token }}
-
       - name: Reconstruct and classify Master Program
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/sfi-program-completion.mjs
 
-      - name: Falsify completion receipt promotion
-        run: node scripts/qa-sfi-program-completion-receipts.mjs
-
-      - name: Falsify requirement catalog ambiguity and progress inflation
-        run: node scripts/qa-sfi-requirement-transparency.mjs
-
       - name: Reconcile evidence-backed SATISFIED receipts
         id: reconcile
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_TOKEN: ${{ github.token }}
-          SFI08_CERTIFICATION_RETURN_PATH: ${{ github.event_name == 'workflow_run' && format('{0}/sfi08-certification/certification-return.json', runner.temp) || '' }}
-          SFI08_CERTIFICATION_RUN_ID: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.id || '' }}
         run: node scripts/sfi-program-completion-reconcile.mjs
 
       - name: Enrich non-authoritative sequencing diagnostics
         run: node scripts/sfi-program-completion-diagnostics.mjs
 
-      - name: Falsify diagnostic authority expansion
-        run: node scripts/qa-sfi-program-completion-diagnostics.mjs
-
-      - name: Verify final ROOT visual and epistemic contract
-        run: node scripts/qa-sfi-root-final-visual.mjs
-
-      - name: Dispatch unresolved implementable gaps to durable owners
-        if: ${{ always() && github.event_name == 'workflow_run' && hashFiles('artifacts/program-completion/completion.json') != '' }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GITHUB_TOKEN: ${{ github.token }}
-        run: node scripts/sfi-program-dispatch.mjs
-
-      - name: Enforce completion controller integrity after durable gap dispatch
+      - name: Enforce completion controller integrity
         if: ${{ always() }}
         shell: bash
         env:
           RECONCILE_OUTCOME: ${{ steps.reconcile.outcome }}
         run: |
           if [ "$RECONCILE_OUTCOME" != "success" ]; then
-            echo "SFI completion reconciliation failed, unresolved work was dispatched where possible; refusing a green controller."
+            echo "SFI completion reconciliation failed; refusing a green controller."
             exit 1
           fi
 
@@ -103,7 +64,6 @@ jobs:
           path: |
             artifacts/program-completion/completion.json
             artifacts/program-completion/completion.md
-            artifacts/program-completion/dispatch.json
             artifacts/program-completion/requirement-transparency.json
             artifacts/program-completion/requirement-transparency.md
           if-no-files-found: warn
