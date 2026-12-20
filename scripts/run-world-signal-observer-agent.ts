@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { executeWorldSignalObserverAgent } from '../src/lib/world-observatory/worldSignalObserverAgent';
+import { executeWorldSignalObserverAgent } from '../src/world/observatory/worldSignalObserverAgent';
 
 const outputDir = process.env.SFI_WORLD_SIGNAL_OBSERVER_EVIDENCE_DIR
   || path.join(process.cwd(), 'artifacts', 'world-signal-observer');

@@ -1,4 +1,4 @@
-import { registerAction } from '@/lib/auth/actions';
+import { registerAction } from '@/integrations/auth/actions';
 
 function value(input: string | string[] | undefined) {
   return Array.isArray(input) ? input[0] : input;

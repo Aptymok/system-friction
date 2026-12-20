@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 
-import { getLlmProviderStatus, probeLlmProviders, type LlmProviderId } from '@/lib/ai/providerRouter';
-import { requireRootActor, requireRootViewer } from '@/lib/root/server';
+import { getLlmProviderStatus, probeLlmProviders, type LlmProviderId } from '@/integrations/ai/providerRouter';
+import { requireRootActor, requireRootViewer } from '@/root/server';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

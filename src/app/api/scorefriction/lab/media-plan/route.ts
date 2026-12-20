@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireRootActor } from '@/lib/root/server';
-import { appendAmvLearning } from '@/lib/amv/learning';
-import { appendLogbookEntry } from '@/lib/logbook/query';
-import { analyzeSfiLabInput } from '@/lib/sfi-psi/analyzer';
-import { buildMediaPlan } from '@/lib/sfi-psi/campaign';
-import { getSfiLabAnalysis } from '@/lib/sfi-psi/store';
-import type { SfiLabAnalysis } from '@/lib/sfi-psi/types';
+import { requireRootActor } from '@/root/server';
+import { appendAmvLearning } from '@/memory/amv/learning';
+import { appendLogbookEntry } from '@/memory/logbook/query';
+import { analyzeSfiLabInput } from '@/methods/sfi-psi/analyzer';
+import { buildMediaPlan } from '@/methods/sfi-psi/campaign';
+import { getSfiLabAnalysis } from '@/methods/sfi-psi/store';
+import type { SfiLabAnalysis } from '@/methods/sfi-psi/types';
 
 export const dynamic = 'force-dynamic';
 

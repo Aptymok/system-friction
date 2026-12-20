@@ -1,4 +1,4 @@
-import { discoveryAtomXml } from '@/lib/discovery/discoveryEmitter';
+import { discoveryAtomXml } from '@/core/discovery/discoveryEmitter';
 
 export async function GET() {
   return new Response(discoveryAtomXml(), {

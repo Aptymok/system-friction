@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { requireSfiMember, AccessDeniedError } from '@/lib/system/access/server';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
-import { getWorldVectorToday } from '@/lib/world-vector/readModel';
+import { requireSfiMember, AccessDeniedError } from '@/root/system/access/server';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { getWorldVectorToday } from '@/world/vector/readModel';
 
 export const runtime='nodejs';
 export const dynamic='force-dynamic';

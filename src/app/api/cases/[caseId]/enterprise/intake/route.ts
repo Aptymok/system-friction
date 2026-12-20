@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { requireAuthenticatedUser } from '@/lib/system/access/server';
+import { requireAuthenticatedUser } from '@/root/system/access/server';
 import {
   normalizeEnterpriseEntityRecord,
   normalizeServiceTicketRecord,
@@ -8,10 +8,10 @@ import {
   normalizeWarrantyEventRecord,
   type SfiEnterpriseIntakePackage,
 } from '@/core/case-platform';
-import { recordOperationalCaseObject } from '@/lib/sfi/case-platform/repository';
-import { recordOperationalEnterpriseRelation } from '@/lib/sfi/case-platform/enterpriseRepository';
-import { assertCaseReferenceIntegrity, assertCaseServiceProfileAllowed, assertTenantEnterpriseEntityRefs } from '@/lib/sfi/case-platform/integrity';
-import { sfiCaseApiFailure } from '@/lib/sfi/case-platform/http';
+import { recordOperationalCaseObject } from '@/core/case-platform/repository';
+import { recordOperationalEnterpriseRelation } from '@/core/case-platform/enterpriseRepository';
+import { assertCaseReferenceIntegrity, assertCaseServiceProfileAllowed, assertTenantEnterpriseEntityRefs } from '@/core/case-platform/integrity';
+import { sfiCaseApiFailure } from '@/core/case-platform/http';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

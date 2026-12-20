@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { closeParticipantWindow, getParticipantWindowState } from '@/lib/field/participantCapture';
-import { AccessDeniedError, requireAuthenticatedUser } from '@/lib/system/access/server';
-import { ensurePerturbationGraphNode } from '@/lib/user-interface/graphLearning';
+import { closeParticipantWindow, getParticipantWindowState } from '@/methods/field/participantCapture';
+import { AccessDeniedError, requireAuthenticatedUser } from '@/root/system/access/server';
+import { ensurePerturbationGraphNode } from '@/app/_shared/user-interface/graphLearning';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

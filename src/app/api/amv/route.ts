@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server'
-import { runAmvRuntime } from '@/lib/amv/core/amvRuntime'
-import { listAmvScopes } from '@/lib/amv/registry/scopeRegistry'
-import { scopeHasPermission } from '@/lib/amv/core/amvScopePermissions'
-import { AccessDeniedError, requireAuthenticatedUser } from '@/lib/system/access/server'
-import { requireRootViewer } from '@/lib/root/server'
+import { runAmvRuntime } from '@/memory/amv/core/amvRuntime'
+import { listAmvScopes } from '@/memory/amv/registry/scopeRegistry'
+import { scopeHasPermission } from '@/memory/amv/core/amvScopePermissions'
+import { AccessDeniedError, requireAuthenticatedUser } from '@/root/system/access/server'
+import { requireRootViewer } from '@/root/server'
 
 export const dynamic = 'force-dynamic'
 

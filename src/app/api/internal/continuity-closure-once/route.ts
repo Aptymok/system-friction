@@ -1,8 +1,8 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
-import { continuityDatabase, recordContinuityEvent } from '@/lib/sfi/continuityPostgres';
-import { readDataPlaneState } from '@/lib/persistence/dataPlaneContinuityStore';
-import { probePrimaryDataPlane } from '@/lib/persistence/dataPlaneRpc';
+import { continuityDatabase, recordContinuityEvent } from '@/memory/data-plane/continuityPostgres';
+import { readDataPlaneState } from '@/memory/data-plane/dataPlaneContinuityStore';
+import { probePrimaryDataPlane } from '@/memory/data-plane/dataPlaneRpc';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -276,7 +276,7 @@ export async function GET(request: NextRequest) {
 
     let labReceipt = await existingLabReceipt(sql);
     if (!labReceipt?.labAnalysisId) {
-      const { runMethodLabSimulation } = await import('@/lib/method-lab/simulationRun');
+      const { runMethodLabSimulation } = await import('@/lab/simulationRun');
       const lab = await runMethodLabSimulation({
         protocolId: 'sociotechnical_simulation',
         evidenceIds: [evidence.id],

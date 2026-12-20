@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getOperationalMemory, logOperationalEvent } from '@/observatory/operational/storage';
+import { getOperationalMemory, logOperationalEvent } from '@/world/observatory/operational/storage';
 
 export async function GET() {
   const now = Date.now();

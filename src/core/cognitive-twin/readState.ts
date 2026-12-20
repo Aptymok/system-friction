@@ -1,8 +1,8 @@
 import 'server-only';
 
-import { getLlmProviderStatus } from '@/lib/ai/providerRouter';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
-import { isSfiContinuityConfigured, readContinuityCognitiveTwinStateSnapshot } from '@/lib/sfi/continuityPostgres';
+import { getLlmProviderStatus } from '@/integrations/ai/providerRouter';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { isSfiContinuityConfigured, readContinuityCognitiveTwinStateSnapshot } from '@/memory/data-plane/continuityPostgres';
 import { SFI_COGNITIVE_TWIN_CONTRACT } from './contract';
 import { readCanonicalCognitiveTwinMemory } from './canonicalMemoryView';
 import { readCognitiveTwinSfiIntegration } from './institutionalIntegration';

@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 import { recordCognitiveTwinExperience } from './experience';
 
 type Row = Record<string, unknown>;

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
-import { AccessDeniedError, requireAuthenticatedUser } from '@/lib/system/access/server'
-import { getMophSession } from '@/lib/moph/session-store'
+import { AccessDeniedError, requireAuthenticatedUser } from '@/root/system/access/server'
+import { getMophSession } from '@/methods/moph/session-store'
 
 export const dynamic = 'force-dynamic'
 

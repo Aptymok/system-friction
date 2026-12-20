@@ -1,4 +1,4 @@
-import { discoveryJsonFeed } from '@/lib/discovery/discoveryEmitter';
+import { discoveryJsonFeed } from '@/core/discovery/discoveryEmitter';
 
 export async function GET() {
   return Response.json(discoveryJsonFeed(), {

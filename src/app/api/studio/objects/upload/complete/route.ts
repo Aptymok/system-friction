@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { AccessDeniedError, requireObjectOwner } from '@/lib/system/access/server';
-import { completeStudioSignedUpload } from '@/lib/studio/multimodal/storage';
-import { StudioMultimodalError, toStudioMultimodalApiError } from '@/lib/studio/multimodal/types';
+import { AccessDeniedError, requireObjectOwner } from '@/root/system/access/server';
+import { completeStudioSignedUpload } from '@/studio/multimodal/storage';
+import { StudioMultimodalError, toStudioMultimodalApiError } from '@/studio/multimodal/types';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

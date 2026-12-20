@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { loadWorldOpportunities } from '@/lib/worldspect/opportunities';
+import { loadWorldOpportunities } from '@/world/spect/opportunities';
 
 export const dynamic = 'force-dynamic';
 

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getWorldVectorStatus, getWorldVectorToday } from '@/lib/world-vector/readModel';
-import { readLatestWorldVectorReport } from '@/lib/world-vector/persistence';
+import { getWorldVectorStatus, getWorldVectorToday } from '@/world/vector/readModel';
+import { readLatestWorldVectorReport } from '@/world/vector/persistence';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

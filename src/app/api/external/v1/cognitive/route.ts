@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server';
-import { authorizeExternalRequest, externalActor, externalAuthError } from '@/lib/sfi/externalAuth';
-import { readPersonalCognitiveWorkspace, runPersonalCognitive } from '@/lib/sfi/personal/cognitiveWorkspace';
+import { authorizeExternalRequest, externalActor, externalAuthError } from '@/integrations/auth/externalAuth';
+import { readPersonalCognitiveWorkspace, runPersonalCognitive } from '@/lab/personal/cognitiveWorkspace';
 import {
   proposePersonCognitivePattern,
   readPersonCognitivePatterns,
   resolvePersonCognitivePattern,
   SFI_PERSON_PATTERN_CATEGORIES,
-} from '@/lib/sfi/personal/cognitivePatternLedger';
+} from '@/lab/personal/cognitivePatternLedger';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

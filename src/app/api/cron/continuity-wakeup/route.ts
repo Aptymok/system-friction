@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { readContinuityActionableWorkGate } from '@/lib/continuity/actionableWorkGate';
-import { verifyGitHubActionsOidcToken } from '@/lib/continuity/githubActionsOidc';
+import { readContinuityActionableWorkGate } from '@/core/continuity/actionableWorkGate';
+import { verifyGitHubActionsOidcToken } from '@/core/continuity/githubActionsOidc';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

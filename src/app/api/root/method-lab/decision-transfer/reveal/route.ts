@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { ZodError } from 'zod';
-import { auditRootAction, requireRootActor } from '@/lib/root/server';
+import { auditRootAction, requireRootActor } from '@/root/server';
 import {
   executeBlindDecisionReveal,
   parseBlindDecisionRevealInput,

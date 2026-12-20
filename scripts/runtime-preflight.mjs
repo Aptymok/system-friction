@@ -14,10 +14,10 @@ const required = [
   'src/app/api/moph/session/route.ts',
   'src/app/api/phenomena/route.ts',
   'src/app/api/system/health/route.ts',
-  'src/lib/worldspect/source-registry.ts',
-  'src/lib/worldspect/vector-aggregator.ts',
-  'src/lib/worldspect/bootstrap.ts',
-  'src/lib/sfi-engine/client.ts',
+  'src/world/spect/source-registry.ts',
+  'src/world/spect/vector-aggregator.ts',
+  'src/world/spect/bootstrap.ts',
+  'src/integrations/sfi-engine/client.ts',
 ];
 
 const missing = required.filter((file) => !fs.existsSync(path.join(root, file)));

@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server';
-import { requireRootActor } from '@/lib/root/server';
+import { requireRootActor } from '@/root/server';
 import {
   createPredictionEntry,
   listPredictionEntries,
   normalizeCreatePredictionInput,
-} from '@/lib/sfi/predictions/service';
-import { runEvidenceStateAgent, runReturnWindowAgent } from '@/lib/sfi/predictions/agents';
+} from '@/methods/predictions/service';
+import { runEvidenceStateAgent, runReturnWindowAgent } from '@/methods/predictions/agents';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

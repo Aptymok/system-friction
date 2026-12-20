@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { readPublicWorldSnapshotTimeline } from '@/lib/observatory/public/worldSnapshotTimeline';
+import { readPublicWorldSnapshotTimeline } from '@/world/observatory/public/worldSnapshotTimeline';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

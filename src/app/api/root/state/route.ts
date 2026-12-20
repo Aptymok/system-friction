@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { auditRootAction, readTableHealth, requireRootActor } from '@/lib/root/server';
-import { readRootNeuralGraphRuntime } from '@/lib/root/neuralGraphRuntime';
+import { auditRootAction, readTableHealth, requireRootActor } from '@/root/server';
+import { readRootNeuralGraphRuntime } from '@/root/neuralGraphRuntime';
 
 export const dynamic = 'force-dynamic';
 

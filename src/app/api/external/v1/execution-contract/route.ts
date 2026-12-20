@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { authorizeExternalRequest, externalActor, externalAuthError } from '@/lib/sfi/externalAuth';
-import { resolveUniversalCaseIntake } from '@/lib/sfi/caseIntakeResolver';
-import { describeUniversalSignalContract, normalizeUniversalSignal, type UniversalCycleInput } from '@/lib/sfi/universalSignalCycle';
+import { authorizeExternalRequest, externalActor, externalAuthError } from '@/integrations/auth/externalAuth';
+import { resolveUniversalCaseIntake } from '@/core/case-platform/caseIntakeResolver';
+import { describeUniversalSignalContract, normalizeUniversalSignal, type UniversalCycleInput } from '@/core/cycle/universalSignalCycle';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

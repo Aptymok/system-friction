@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
-import { requireSfiMember, AccessDeniedError } from '@/lib/system/access/server';
-import { buildStudioUploadDescriptor, studioAnalysisLimitBytes } from '@/lib/studio/multimodal/detect';
-import { prepareStudioSignedUpload, STUDIO_OBJECT_BUCKET } from '@/lib/studio/multimodal/storage';
-import { StudioMultimodalError, toStudioMultimodalApiError } from '@/lib/studio/multimodal/types';
+import { requireSfiMember, AccessDeniedError } from '@/root/system/access/server';
+import { buildStudioUploadDescriptor, studioAnalysisLimitBytes } from '@/studio/multimodal/detect';
+import { prepareStudioSignedUpload, STUDIO_OBJECT_BUCKET } from '@/studio/multimodal/storage';
+import { StudioMultimodalError, toStudioMultimodalApiError } from '@/studio/multimodal/types';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

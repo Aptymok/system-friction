@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
 import { randomUUID } from 'node:crypto';
-import { AccessDeniedError, requireAuthenticatedUser } from '@/lib/system/access/server';
-import { deriveEvidenceAssessment, type AttractorDescriptor } from '@/lib/user-interface/attractor';
-import { createLearningGraphNode } from '@/lib/user-interface/graphLearning';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
+import { AccessDeniedError, requireAuthenticatedUser } from '@/root/system/access/server';
+import { deriveEvidenceAssessment, type AttractorDescriptor } from '@/app/_shared/user-interface/attractor';
+import { createLearningGraphNode } from '@/app/_shared/user-interface/graphLearning';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

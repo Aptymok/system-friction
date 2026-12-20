@@ -1,4 +1,4 @@
-import type { Audit, Metrics, MemoryFact, OperationalAction } from '@/lib/types'
+import type { Audit, Metrics, MemoryFact, OperationalAction } from '@/core/types'
 
 export type LongitudinalAction = OperationalAction
 export type LongitudinalMemoryFact = MemoryFact

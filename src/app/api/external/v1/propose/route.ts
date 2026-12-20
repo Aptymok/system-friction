@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { createActionProposal } from '@/lib/operational/common';
-import { isRootDecisionClass, type SfiRootDecisionClass } from '@/lib/governance/rootDecisionBoundary';
-import { authorizeExternalRequest, externalActor } from '@/lib/sfi/externalAuth';
+import { createActionProposal } from '@/core/operational/common';
+import { isRootDecisionClass, type SfiRootDecisionClass } from '@/root/governance/rootDecisionBoundary';
+import { authorizeExternalRequest, externalActor } from '@/integrations/auth/externalAuth';
 
 export const dynamic = 'force-dynamic';
 

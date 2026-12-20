@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { NextResponse } from 'next/server';
-import { requireAuthenticatedUser } from '@/lib/system/access/server';
-import { sfiCaseApiFailure } from '@/lib/sfi/case-platform/http';
-import { extractDocumentTextTransient } from '@/lib/studio/multimodal/textAnalyzer';
+import { requireAuthenticatedUser } from '@/root/system/access/server';
+import { sfiCaseApiFailure } from '@/core/case-platform/http';
+import { extractDocumentTextTransient } from '@/studio/multimodal/textAnalyzer';
 
 export const runtime='nodejs';
 export const dynamic='force-dynamic';

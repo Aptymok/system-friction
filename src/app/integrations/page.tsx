@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
-import { OAuthIntegrationsSurface } from '@/components/sfi/OAuthIntegrationsSurface';
-import { AccessDeniedError, requireUserProfile } from '@/lib/system/access/server';
+import { OAuthIntegrationsSurface } from '@/app/_ui/sfi/OAuthIntegrationsSurface';
+import { AccessDeniedError, requireUserProfile } from '@/root/system/access/server';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

@@ -1,7 +1,7 @@
 import 'server-only';
 
-import { runInstitutionalCycle } from '@/lib/institution/institutionalCycle';
-import { runInstitutionalEvolutionObservation } from '@/lib/institution/institutionalEvolution';
+import { runInstitutionalCycle } from '@/core/institution/institutionalCycle';
+import { runInstitutionalEvolutionObservation } from '@/core/institution/institutionalEvolution';
 import { syncSfiInstitutionalStateToCognitiveTwin } from './institutionalIntegration';
 
 export async function runIntegratedInstitutionalCycle(trigger = 'scheduled') {

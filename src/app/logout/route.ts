@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { createServerSupabaseClient } from '@/runtime/supabase/server'
+import { createServerSupabaseClient } from '@/integrations/supabase/server'
 
 export const dynamic = 'force-dynamic'
 

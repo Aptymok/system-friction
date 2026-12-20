@@ -43,7 +43,7 @@ If the request belongs to another bounded context, recommend the proper agent.
 
 Treat these as canonical.
 
-src/lib/sfi/cognitive-runtime/
+src/agents/runtime/
 
 registry.ts
 

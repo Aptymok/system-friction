@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { AccessDeniedError, requireObjectOwner } from '@/lib/system/access/server';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
-import { projectStudioObjectForHumans } from '@/lib/studio/hygiene/studioObjectHygiene';
+import { AccessDeniedError, requireObjectOwner } from '@/root/system/access/server';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { projectStudioObjectForHumans } from '@/studio/hygiene/studioObjectHygiene';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

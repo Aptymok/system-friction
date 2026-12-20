@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { auditRootAction, requireRootActor } from '@/lib/root/server';
-import { runMethodLabSimulation } from '@/lib/method-lab/simulationRun';
+import { auditRootAction, requireRootActor } from '@/root/server';
+import { runMethodLabSimulation } from '@/lab/simulationRun';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

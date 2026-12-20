@@ -3,8 +3,8 @@ import 'server-only';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { CognitiveContextConsumptionTrace } from '@/core/cognitive-spine/contracts/consumptionTrace';
 import type { CognitiveSpineSnapshot } from '@/core/cognitive-spine/contracts/snapshot';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
-import { materializeStudioCognitiveSpineContext } from '@/lib/studio/cognitive/studioCognitiveSpineContext';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { materializeStudioCognitiveSpineContext } from '@/studio/cognitive/studioCognitiveSpineContext';
 import { COGNITIVE_TWIN_CONTRACT_VERSION } from './contract';
 import { recordCognitiveTwinExperience } from './experience';
 

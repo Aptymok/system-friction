@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { requireRootViewer } from '@/lib/root/server';
-import { readInstitutionalEvidenceInventory } from '@/lib/evidence/readInstitutionalEvidenceInventory';
-import { readInteractiveCaseIndex } from '@/lib/root/interactiveReadModel';
+import { requireRootViewer } from '@/root/server';
+import { readInstitutionalEvidenceInventory } from '@/memory/evidence/readInstitutionalEvidenceInventory';
+import { readInteractiveCaseIndex } from '@/root/interactiveReadModel';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

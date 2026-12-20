@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { AccessDeniedError, requireObjectOwner } from '@/lib/system/access/server';
-import { runStudioCognitiveRuntime, type StudioCognitiveAction } from '@/lib/studio/cognitive/studioCognitiveRuntime';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
+import { AccessDeniedError, requireObjectOwner } from '@/root/system/access/server';
+import { runStudioCognitiveRuntime, type StudioCognitiveAction } from '@/studio/cognitive/studioCognitiveRuntime';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

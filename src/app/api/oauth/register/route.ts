@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createStatelessSfiDcrClient } from '@/lib/sfi/oauthClientRegistry';
-import { SFI_PERSONAL_SCOPES } from '@/lib/sfi/oauthConfig';
+import { createStatelessSfiDcrClient } from '@/integrations/auth/oauthClientRegistry';
+import { SFI_PERSONAL_SCOPES } from '@/integrations/auth/oauthConfig';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

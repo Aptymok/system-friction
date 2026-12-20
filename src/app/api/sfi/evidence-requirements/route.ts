@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireRootViewer } from '@/lib/root/server';
-import { buildSfiEvidenceRequirements } from '@/lib/sfi/evidenceRequirements';
+import { requireRootViewer } from '@/root/server';
+import { buildSfiEvidenceRequirements } from '@/core/case-platform/evidenceRequirements';
 
 export const dynamic = 'force-dynamic';
 

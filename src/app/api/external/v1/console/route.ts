@@ -1,13 +1,13 @@
 import { NextResponse } from 'next/server';
-import { authorizeExternalRequest, externalActor, externalAuthError } from '@/lib/sfi/externalAuth';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
-import { readMethodLabState } from '@/lib/method-lab/readModel';
-import { readRootReportHealth, readRootReportInbox } from '@/lib/reports/rootReportInbox';
-import { SFI_AGENTIC_CAPABILITIES } from '@/lib/sfi/agenticCapabilityRegistry';
-import { SFI_CONVERGED_COGNITIVE_AGENT_REGISTRY } from '@/lib/sfi/cognitive-runtime/convergedRegistry';
-import { readUniversalOpenCycles } from '@/lib/sfi/universalSignalCycle';
-import { readUniversalLearningQuarantine } from '@/lib/sfi/universalLearningQuarantine';
-import { getLatestWorldSpectSnapshot } from '@/lib/worldspect/snapshotStore';
+import { authorizeExternalRequest, externalActor, externalAuthError } from '@/integrations/auth/externalAuth';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { readMethodLabState } from '@/lab/readModel';
+import { readRootReportHealth, readRootReportInbox } from '@/memory/reports/rootReportInbox';
+import { SFI_AGENTIC_CAPABILITIES } from '@/agents/runtime/agenticCapabilityRegistry';
+import { SFI_CONVERGED_COGNITIVE_AGENT_REGISTRY } from '@/agents/runtime/convergedRegistry';
+import { readUniversalOpenCycles } from '@/core/cycle/universalSignalCycle';
+import { readUniversalLearningQuarantine } from '@/memory/amv/universalLearningQuarantine';
+import { getLatestWorldSpectSnapshot } from '@/world/spect/snapshotStore';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

@@ -17,14 +17,14 @@ for (const p of [
   'docs/program/SFI-MASTER-PROGRAM.md',
   'docs/program/SFI-CONTRACT-LOCK.md',
   'docs/program/DEPENDENCY-GRAPH.md',
-  'src/lib/root/selfObservability.ts',
-  'src/lib/root/selfReconstruction.ts',
+  'src/root/selfObservability.ts',
+  'src/root/selfReconstruction.ts',
   'src/app/api/cases/route.ts',
   'src/app/api/observatory/world/route.ts',
-  'src/lib/sfi/cognitive-runtime/registry.ts',
-  'src/lib/sfi/cognitive-runtime/convergedRegistry.ts',
-  'src/lib/sfi/cognitive-runtime/agentExecutionMap.ts',
-  'src/lib/sfi/cognitive-runtime/agentPassports.ts',
+  'src/agents/runtime/registry.ts',
+  'src/agents/runtime/convergedRegistry.ts',
+  'src/agents/runtime/agentExecutionMap.ts',
+  'src/agents/runtime/agentPassports.ts',
 ]) if (!exists(p)) add(`missing:${p}`, 'critical', 'KNOWN_INCOMPLETE', `Missing required artifact ${p}`, `Restore or implement ${p}`, true);
 
 // FIELD must be a real reachable projection, not an untested alias.
@@ -35,7 +35,7 @@ if (!workflowText.includes('/field')) add('field:not-assured', 'high', 'UNOBSERV
 
 // Human ingress is a reachable interaction + authoritative writer contract.
 // Copy, labels or route presence alone are insufficient.
-const humanCaseComponentPath = ['src/components/sfi/NewCaseIngress.tsx', 'src/components/sfi/HumanCaseIngress.tsx'].find(exists) ?? null;
+const humanCaseComponentPath = ['src/app/_ui/sfi/NewCaseIngress.tsx', 'src/app/_ui/sfi/HumanCaseIngress.tsx'].find(exists) ?? null;
 const humanCaseComponent = humanCaseComponentPath ? read(humanCaseComponentPath) : '';
 const humanCaseApi = exists('src/app/api/cases/route.ts') ? read('src/app/api/cases/route.ts') : '';
 const humanCaseWired = exists('src/app/cases/new/page.tsx')
@@ -54,9 +54,9 @@ if (!humanCaseWired) add(
 
 const humanSignalRoutePaths = ['src/app/signals/new/page.tsx', 'src/app/signal/new/page.tsx'];
 const humanSignalRoutePresent = humanSignalRoutePaths.some(exists);
-const humanSignalComponent = exists('src/components/sfi/HumanSignalIngress.tsx') ? read('src/components/sfi/HumanSignalIngress.tsx') : '';
+const humanSignalComponent = exists('src/app/_ui/sfi/HumanSignalIngress.tsx') ? read('src/app/_ui/sfi/HumanSignalIngress.tsx') : '';
 const humanSignalApi = exists('src/app/api/signal/route.ts') ? read('src/app/api/signal/route.ts') : '';
-const humanSignalAdapter = exists('src/lib/sfi/humanUniversalSignal.ts') ? read('src/lib/sfi/humanUniversalSignal.ts') : '';
+const humanSignalAdapter = exists('src/core/cycle/humanUniversalSignal.ts') ? read('src/core/cycle/humanUniversalSignal.ts') : '';
 const humanSignalWired = humanSignalRoutePresent
   && /fetch\(\s*['"]\/api\/signal['"]/.test(humanSignalComponent)
   && humanSignalComponent.includes("operation:'intake'")
@@ -86,11 +86,11 @@ const declarationFiles = fs.existsSync(agentsDir)
   ? fs.readdirSync(agentsDir).filter(f => f.endsWith('.agent.md')).sort()
   : [];
 const declarationIds = declarationFiles.map(f => f.replace(/\.agent\.md$/, ''));
-const baseRegistryText = exists('src/lib/sfi/cognitive-runtime/registry.ts')
-  ? read('src/lib/sfi/cognitive-runtime/registry.ts')
+const baseRegistryText = exists('src/agents/runtime/registry.ts')
+  ? read('src/agents/runtime/registry.ts')
   : '';
-const convergedRegistryText = exists('src/lib/sfi/cognitive-runtime/convergedRegistry.ts')
-  ? read('src/lib/sfi/cognitive-runtime/convergedRegistry.ts')
+const convergedRegistryText = exists('src/agents/runtime/convergedRegistry.ts')
+  ? read('src/agents/runtime/convergedRegistry.ts')
   : '';
 function boundedSection(source, startMarker, endMarker) {
   const start = source.indexOf(startMarker);
@@ -102,8 +102,8 @@ const runtimeAgentRegistrationText = [
   boundedSection(baseRegistryText, 'export const SFI_COGNITIVE_AGENT_REGISTRY', 'export const SFI_COGNITIVE_RUNTIME_MODES'),
   boundedSection(convergedRegistryText, 'const supplementalAgents', 'function canonicalTableName'),
 ].join('\n');
-const executionText = exists('src/lib/sfi/cognitive-runtime/agentExecutionMap.ts')
-  ? read('src/lib/sfi/cognitive-runtime/agentExecutionMap.ts')
+const executionText = exists('src/agents/runtime/agentExecutionMap.ts')
+  ? read('src/agents/runtime/agentExecutionMap.ts')
   : '';
 const runtimeRegisteredIds = [...new Set([...runtimeAgentRegistrationText.matchAll(/\bid\s*:\s*['"]([a-z0-9_:-]+)['"]/g)].map(match => match[1]))].sort();
 const runtimeExecutableIds = [...new Set([...executionText.matchAll(/^\s*([a-z0-9_]+)\s*:\s*[A-Z][A-Za-z0-9_]*Agent\s*,?\s*$/gm)].map(match => match[1]))].sort();
@@ -137,8 +137,8 @@ const agentAudit = {
 };
 
 // Self-reconstruction may observe, test and repair without ROOT, but ADD/PROMOTE remains sovereign.
-if (exists('src/lib/root/selfReconstruction.ts')) {
-  const r = read('src/lib/root/selfReconstruction.ts');
+if (exists('src/root/selfReconstruction.ts')) {
+  const r = read('src/root/selfReconstruction.ts');
   const obsoleteUniversalGate = r.includes('requires_human_approval: true') || r.includes('self_reconstruction_requires_human_control');
   const explicitBoundary = [
     "SFI-SELF-RECONSTRUCTION-AUTHORITY-1.0",

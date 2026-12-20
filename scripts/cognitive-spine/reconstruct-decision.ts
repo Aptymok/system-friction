@@ -1,4 +1,4 @@
-import { reconstructCognitiveSpineDecisionPath } from '../../src/lib/institution/cognitiveSpineProvenanceReconstruction';
+import { reconstructCognitiveSpineDecisionPath } from '../../src/core/institution/cognitiveSpineProvenanceReconstruction';
 
 const runId = process.argv[2]?.trim();
 if (!runId) {

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import type { ApiResult, WorldSpectResponse } from '../../../../../packages/api-contracts/src';
-import { missingWorldSpectResponse } from '@/lib/worldspect/contract';
-import { getLatestWorldSpectSnapshot, snapshotRowToApiData } from '@/lib/worldspect/snapshotStore';
+import { missingWorldSpectResponse } from '@/world/spect/contract';
+import { getLatestWorldSpectSnapshot, snapshotRowToApiData } from '@/world/spect/snapshotStore';
 
 export const dynamic = 'force-dynamic';
 

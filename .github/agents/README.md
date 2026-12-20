@@ -6,10 +6,10 @@ The `.github/agents/*.agent.md` files define bounded development/operator prompt
 
 Runtime truth is owned by the typed Cognitive Runtime stack:
 
-- `src/lib/sfi/cognitive-runtime/registry.ts`;
-- `src/lib/sfi/cognitive-runtime/convergedRegistry.ts`;
-- `src/lib/sfi/cognitive-runtime/agentExecutionMap.ts`;
-- `src/lib/sfi/cognitive-runtime/agentPassports.ts`.
+- `src/agents/runtime/registry.ts`;
+- `src/agents/runtime/convergedRegistry.ts`;
+- `src/agents/runtime/agentExecutionMap.ts`;
+- `src/agents/runtime/agentPassports.ts`.
 
 A runtime capability is operational only when its typed registration, authority/passport projection, executor/trigger and observed execution state are evidenced. Documentation or prompt files alone are declaration evidence.
 

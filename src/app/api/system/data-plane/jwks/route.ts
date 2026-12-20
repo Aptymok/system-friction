@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getSfiDataPlaneJwks } from '@/lib/persistence/dataPlaneIdentity';
+import { getSfiDataPlaneJwks } from '@/memory/data-plane/dataPlaneIdentity';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

@@ -62,52 +62,52 @@ jobs:
         run: npm run typecheck
 
       - name: MIHM formula, Phi and variable registry tests
-        run: node --import tsx --test src/core/formulas/canonicalFormulas.test.ts src/lib/mihm/phiContract.test.ts src/lib/mihm/canonicalVariableRegistry.test.ts
+        run: node --import tsx --test src/core/formulas/canonicalFormulas.test.ts src/methods/mihm/phiContract.test.ts src/methods/mihm/canonicalVariableRegistry.test.ts
 
       - name: Original MIHM v3 Python acoustic extractor and service syntax
         run: python3 -m py_compile python/scorefriction/audio_features.py python/scorefriction/mihm_extract_full.py services/python/sfi_engine/main.py
 
       - name: Real-audio FAD structural regression and missingness tests
-        run: node --import tsx --test src/lib/studio/audio/fadStructuralEvaluator.test.ts
+        run: node --import tsx --test src/studio/audio/fadStructuralEvaluator.test.ts
 
       - name: MIHM foundation measurement coverage research tests
-        run: node --import tsx --test src/lib/mihm/foundationObservationCoverage.test.ts
+        run: node --import tsx --test src/methods/mihm/foundationObservationCoverage.test.ts
 
       - name: MIHM typed field trajectory, attractor, propagation and resource boundary tests
-        run: node --import tsx --test src/lib/mihm/foundationTypedFieldAudit.test.ts
+        run: node --import tsx --test src/methods/mihm/foundationTypedFieldAudit.test.ts
 
       - name: MIHM v2 historical P0 arithmetic reproduction (no canonical mutation)
-        run: node --import tsx --test src/lib/mihm/historicalV2Arithmetic.test.ts
+        run: node --import tsx --test src/methods/mihm/historicalV2Arithmetic.test.ts
 
       - name: MIHM G1 native Method Lab guard regression
-        run: node --import tsx --test src/lib/method-lab/mihmFoundationDiagnostic.test.ts
+        run: node --import tsx --test src/lab/mihmFoundationDiagnostic.test.ts
 
       - name: Typed MIHM instrument and existing scientific caller
         run: |
-          node --import tsx --test src/lib/mihm/foundationTypedFieldAudit.test.ts
-          node --test src/lib/mihm/scientificMethodRuntime.test.mjs
+          node --import tsx --test src/methods/mihm/foundationTypedFieldAudit.test.ts
+          node --test src/methods/mihm/scientificMethodRuntime.test.mjs
           node --import tsx --test packages/mihm-core/src/integrated.test.ts
 
       - name: MIHM P0 historical measurement calibration replay (real archived cohort; no promotion)
         run: node --import tsx scripts/research/mihm-foundation-calibration-t0.ts
 
       - name: MIHM P1 publisher semantics, historical release clocks and source metrology
-        run: node --import tsx --test src/lib/mihm/foundationSourceMetrology.test.ts && node --import tsx scripts/research/mihm-foundation-p1-metrology.ts
+        run: node --import tsx --test src/methods/mihm/foundationSourceMetrology.test.ts && node --import tsx scripts/research/mihm-foundation-p1-metrology.ts
 
       - name: MIHM P2 source-gated lagged dynamics and feature-matched negative controls
-        run: node --import tsx --test src/lib/mihm/foundationLaggedDynamics.test.ts && node --import tsx scripts/research/mihm-foundation-p2-lagged-dynamics.ts
+        run: node --import tsx --test src/methods/mihm/foundationLaggedDynamics.test.ts && node --import tsx scripts/research/mihm-foundation-p2-lagged-dynamics.ts
 
       - name: MIHM P3 illustrative viability excursion, source clocks, and re-entry recovery guards
-        run: node --import tsx --test src/lib/mihm/foundationViabilityRecovery.test.ts && node --import tsx scripts/research/mihm-foundation-p3-viability-recovery.ts
+        run: node --import tsx --test src/methods/mihm/foundationViabilityRecovery.test.ts && node --import tsx scripts/research/mihm-foundation-p3-viability-recovery.ts
 
       - name: MIHM P4 existing-registry prospective scoring with strict T0 and T1 gates
-        run: node --import tsx --test src/lib/mihm/foundationProspectiveScoring.test.ts && node --import tsx scripts/research/mihm-foundation-p4-readiness.ts
+        run: node --import tsx --test src/methods/mihm/foundationProspectiveScoring.test.ts && node --import tsx scripts/research/mihm-foundation-p4-readiness.ts
 
       - name: Preserve adversarial MIHM lag2 study losing to conventional controls
         run: node scripts/research/mihm-manhattan-365d-contrast.mjs --verify-lag2-receipt
 
       - name: MIHM cultural measurement provenance and missingness
-        run: node --import tsx --test src/lib/studio/cultural-lab/agents/mihmAgent.test.ts
+        run: node --import tsx --test src/studio/cultural-lab/agents/mihmAgent.test.ts
 
       - name: Typed instrument compatibility and decision contradictions
-        run: node --import tsx --test src/lib/mihm/instrumentCompatibility.test.ts
+        run: node --import tsx --test src/methods/mihm/instrumentCompatibility.test.ts

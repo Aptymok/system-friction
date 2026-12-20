@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { requireRootActor, auditRootAction } from '@/lib/root/server';
-import { runFullCycleVerification } from '@/lib/root/closure/fullCycleVerification';
+import { requireRootActor, auditRootAction } from '@/root/server';
+import { runFullCycleVerification } from '@/root/closure/fullCycleVerification';
 
 export const dynamic='force-dynamic';
 export const runtime='nodejs';

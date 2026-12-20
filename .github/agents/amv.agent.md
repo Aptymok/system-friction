@@ -63,7 +63,7 @@ Meaning is an interpretation layer.
 
 Work with:
 
-src/lib/amv/
+src/memory/amv/
 
 packages/mihm-core
 

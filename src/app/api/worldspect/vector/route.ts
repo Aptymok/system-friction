@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { readWorldSpectVectorSnapshot } from '@/lib/worldspect/vector-store';
+import { readWorldSpectVectorSnapshot } from '@/world/spect/vector-store';
 
 export const dynamic = 'force-dynamic';
 

@@ -1,13 +1,13 @@
 import { NextResponse } from 'next/server';
-import { auditRootAction, requireRootActor, requireRootViewer } from '@/lib/root/server';
-import { readUniversalCycleHistory } from '@/lib/sfi/universalSignalCycle';
+import { auditRootAction, requireRootActor, requireRootViewer } from '@/root/server';
+import { readUniversalCycleHistory } from '@/core/cycle/universalSignalCycle';
 import {
   promoteUniversalLearningCandidate,
   readUniversalLearningCycleState,
   readUniversalLearningQuarantine,
   recordUniversalLearningCandidate,
   rejectUniversalLearningCandidate,
-} from '@/lib/sfi/universalLearningQuarantine';
+} from '@/memory/amv/universalLearningQuarantine';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

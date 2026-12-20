@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getLlmProviderStatus } from '@/lib/ai/providerRouter';
-import { readContinuityDashboard } from '@/lib/continuity/runtime';
-import { appendEpistemicEvent } from '@/lib/events/eventStore';
-import { resolveProposalReviewerAuthority } from '@/lib/governance/proposalReviewer';
-import { readRootOperationalNext } from '@/lib/root/operationalNext';
-import { readRootOperationalWorkboard } from '@/lib/root/operationalWorkboard';
-import { auditRootAction, requireRootActor, requireRootViewer } from '@/lib/root/server';
-import { runUniversalEmpiricalContinuation } from '@/lib/sfi/universalEmpiricalContinuation';
-import { getCurrentUniversalClosureRecommendation } from '@/lib/sfi/universalCalibrationState';
-import { closeUniversalCycle, readUniversalCycleHistory, type UniversalCycleHistory } from '@/lib/sfi/universalSignalCycle';
+import { getLlmProviderStatus } from '@/integrations/ai/providerRouter';
+import { readContinuityDashboard } from '@/core/continuity/runtime';
+import { appendEpistemicEvent } from '@/memory/events/eventStore';
+import { resolveProposalReviewerAuthority } from '@/root/governance/proposalReviewer';
+import { readRootOperationalNext } from '@/root/operationalNext';
+import { readRootOperationalWorkboard } from '@/root/operationalWorkboard';
+import { auditRootAction, requireRootActor, requireRootViewer } from '@/root/server';
+import { runUniversalEmpiricalContinuation } from '@/core/cycle/universalEmpiricalContinuation';
+import { getCurrentUniversalClosureRecommendation } from '@/core/cycle/universalCalibrationState';
+import { closeUniversalCycle, readUniversalCycleHistory, type UniversalCycleHistory } from '@/core/cycle/universalSignalCycle';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

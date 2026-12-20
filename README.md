@@ -86,7 +86,7 @@ The frontend and backend are deliberately separated. Live scenes consume existin
 Important areas include:
 
 - `src/app/` — Next.js routes, public scenes and machine-readable surfaces.
-- `src/components/sfi/` — live scene runtime and scene-specific cinematic instrumentation.
+- `src/app/_ui/sfi/` — live scene runtime and scene-specific cinematic instrumentation.
 - `src/app/api/` — server-side API and operational contracts.
 - `src/core/` — cognitive and institutional core.
 - `src/agents/` — agent implementations and supporting logic.

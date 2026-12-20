@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
-import { requireAuthenticatedUser } from '@/lib/system/access/server';
-import { studioApiAccessError } from '@/lib/studio/production/studioApiAuth';
-import { listStudioAudioFeaturesHistory } from '@/lib/studio/production/studioProductionRepository';
-import { evaluatePermeability, type PermeabilityMetricPoint } from '@/lib/studio/production/permeabilityEngine';
-import { recordObservationEvent } from '@/lib/root/telemetry/agentRegistry';
+import { requireAuthenticatedUser } from '@/root/system/access/server';
+import { studioApiAccessError } from '@/studio/production/studioApiAuth';
+import { listStudioAudioFeaturesHistory } from '@/studio/production/studioProductionRepository';
+import { evaluatePermeability, type PermeabilityMetricPoint } from '@/studio/production/permeabilityEngine';
+import { recordObservationEvent } from '@/root/telemetry/agentRegistry';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

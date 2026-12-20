@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { buildFounderConsoleState } from '@/lib/founder-console/readModel';
-import { requireRootActor } from '@/lib/root/server';
+import { buildFounderConsoleState } from '@/root/founder-console/readModel';
+import { requireRootActor } from '@/root/server';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

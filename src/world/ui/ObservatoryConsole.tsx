@@ -1,0 +1,408 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useSearchParams } from 'next/navigation';
+import Link from 'next/link';
+import { HypothesisClosureDiff } from './HypothesisClosureDiff';
+import { ObservatoryGlobe } from './ObservatoryGlobe';
+import { deriveTerritorialTensions } from '@/world/observatory/public/territorialTensions';
+import { translateUiText } from '@/app/_ui/i18n/SfiLanguageProvider';
+import {
+  classifyObservatoryRead,
+  observableMetricValue,
+  type ObservatoryReadAvailability,
+} from '@/world/observatory/public/readAvailability';
+import './ObservatoryConsole.css';
+
+type Lens='field'|'sources'|'territories'|'hypotheses'|'trajectory'|'world-vector';
+type Row=Record<string,any>;
+type WorldNode={
+  id:string;kind:string;sourceId:string;sourceFamily:string;publisher:string;observationKind:string;title:string;summary?:string|null;
+  observedAt:string;fetchedAt:string;lat:number|null;lng:number|null;countryCodes:string[];affectedSystems:string[];actors:string[];confidence:number|null;
+  reading?:Row|null;provenance?:Row;
+};
+type Hypothesis=Row&{
+  id:string;statement?:string;status?:string;cutoff_at?:string;validation_starts_at?:string;validation_ends_at?:string;current_confidence?:number;initial_confidence?:number;
+  evidence_ids?:string[];expected_signals?:string[];contradiction_signals?:string[];aiInference?:Row;graphSnapshot?:Row;outcome?:Row|null;learning?:Row|null;
+};
+type TimelineFrame={observedAt:string;wsi:number|null;nti:number|null;confidence:number|null;sourceState:string;ingestMode:string;vectors:Array<{id:string;label:string;value:number|null;sourceCount:number;trust:number|null}>};
+type ObservatoryAvailability={world:ObservatoryReadAvailability;state:ObservatoryReadAvailability;timeline:ObservatoryReadAvailability};
+type ObservatorySnapshot={at:number;world:Row|null;obs:Row|null;worldVector:Row|null;timeline:TimelineFrame[];availability:ObservatoryAvailability};
+
+const arr=(v:unknown):unknown[]=>Array.isArray(v)?v:[];
+const row=(v:unknown):Row|null=>v&&typeof v==='object'&&!Array.isArray(v)?v as Row:null;
+const rows=(v:unknown):Row[]=>arr(v).filter((x):x is Row=>Boolean(x)&&typeof x==='object'&&!Array.isArray(x));
+const num=(v:unknown)=>Number.isFinite(Number(v))?Number(v):null;
+// Missing locations must never be represented as invented coordinates 0°, 0°.
+const geoNum=(v:unknown)=>v===null||v===undefined||v===''?null:num(v);
+const txt=(v:unknown)=>typeof v==='string'&&v.trim()?v.trim():'';
+const uniq=(v:string[])=>[...new Set(v.filter(Boolean))];
+function short(value:unknown,max=160){const t=txt(value);return t.length>max?`${t.slice(0,max-1)}…`:t}
+
+
+function dateMs(value:unknown){const n=Date.parse(txt(value));return Number.isFinite(n)?n:0}
+function mean(values:Array<number|null>){const valid=values.filter((v):v is number=>typeof v==='number'&&Number.isFinite(v));return valid.length?valid.reduce((a,b)=>a+b,0)/valid.length:null}
+function pct(value:number|null){return value==null?'—':`${Math.round(value*100)}%`}
+function signedPct(value:number|null){return value==null?'—':`${value>=0?'+':''}${Math.round(value*100)}%`}
+
+const OBSERVATORY_REQUEST_TIMEOUT_MS=15000;
+const OBSERVATORY_CACHE_TTL_MS=120_000;
+const INITIAL_AVAILABILITY:ObservatoryAvailability={world:'LOADING',state:'LOADING',timeline:'LOADING'};
+let observatorySnapshotCache:ObservatorySnapshot|null=null;
+const panel:CSSProperties={position:'absolute',zIndex:25,background:'rgba(4,6,7,.88)',backdropFilter:'blur(18px)',border:'1px solid rgba(214,180,120,.22)',boxShadow:'0 22px 70px rgba(0,0,0,.45)',borderRadius:14,color:'#e7dfd2'};
+const micro:CSSProperties={fontSize:11,letterSpacing:'.12em',textTransform:'uppercase',opacity:.58};
+const chip:CSSProperties={fontSize:11,padding:'5px 8px',border:'1px solid rgba(214,180,120,.2)',borderRadius:999,background:'rgba(214,180,120,.055)',whiteSpace:'nowrap'};
+const selectStyle:CSSProperties={background:'rgba(5,7,8,.88)',color:'#e7dfd2',border:'1px solid rgba(214,180,120,.18)',borderRadius:8,padding:'7px 9px',fontSize:11,maxWidth:190};
+
+async function fetchJson(path:string){
+  try{const response=await fetch(path,{signal:AbortSignal.timeout(OBSERVATORY_REQUEST_TIMEOUT_MS)});const data=await response.json().catch(()=>null);return{ok:response.ok,data,status:response.status}}catch(error){return{ok:false,data:null,status:0,error:error instanceof Error?error.message:String(error)}}
+}
+
+export function ObservatoryConsole(){
+  // Serializes primary reads even when refresh is invoked before React commits a disabled state.
+  const primaryReadInFlight=useRef(false);
+  const searchParams=useSearchParams();
+  const requestedLens=searchParams.get('lens');
+  const requestedFocus=searchParams.get('focus');
+  const initialLens:Lens=requestedLens==='world-vector'?'world-vector':requestedLens==='trajectory'?'trajectory':requestedLens==='hypotheses'?'hypotheses':requestedLens==='territories'?'territories':requestedLens==='sources'?'sources':'field';
+  const language='en' as const;
+  const ui=(value:string)=>translateUiText(value,language);
+  const[world,setWorld]=useState<Row|null>(null),[obs,setObs]=useState<Row|null>(null),[worldVector,setWorldVector]=useState<Row|null>(null),[timeline,setTimeline]=useState<TimelineFrame[]>([]);
+  const[availability,setAvailability]=useState<ObservatoryAvailability>(INITIAL_AVAILABILITY);
+  const[refreshing,setRefreshing]=useState(false);
+  const[lens,setLens]=useState<Lens>(initialLens),[satelliteOpen,setSatelliteOpen]=useState(true),[selectedNodeId,setSelectedNodeId]=useState<string|null>(null),[selectedHypothesisId,setSelectedHypothesisId]=useState<string|null>(null);
+  const[sourceFamily,setSourceFamily]=useState('ALL'),[systemFilter,setSystemFilter]=useState('ALL'),[statusFilter,setStatusFilter]=useState('ALL'),[windowHours,setWindowHours]=useState(168),[minConfidence,setMinConfidence]=useState(0),[query,setQuery]=useState('');
+  const[baselineTime,setBaselineTime]=useState(0),[time,setTime]=useState(100),[clock,setClock]=useState('');
+  const[selectedTerritoryId,setSelectedTerritoryId]=useState<string|null>(null);
+  // Sampling this clock once per minute prevents a global node/graph redraw every second.
+  const[observationNow,setObservationNow]=useState(()=>Date.now());
+
+  const applySnapshot=useCallback((snapshot:ObservatorySnapshot)=>{
+    setAvailability(snapshot.availability);setWorld(snapshot.world);setObs(snapshot.obs);setWorldVector(snapshot.worldVector);setTimeline(snapshot.timeline);
+  },[]);
+  const pull=useCallback(async(force=false)=>{
+    if(primaryReadInFlight.current)return;
+    if(!force&&observatorySnapshotCache&&Date.now()-observatorySnapshotCache.at<OBSERVATORY_CACHE_TTL_MS){
+      applySnapshot(observatorySnapshotCache);return;
+    }
+    primaryReadInFlight.current=true;
+    setRefreshing(true);
+    try{
+      // First paint only waits for the primary world and state readers.
+      // Historical frames and bounded World Vector arrive later and cannot block it.
+      const [worldR,obsR]=await Promise.all([fetchJson('/api/observatory/world'),fetchJson('/api/observatory/state?view=observatory')]);
+      const nextAvailability:ObservatoryAvailability={
+        world:classifyObservatoryRead(worldR,'WORLD'),
+        state:classifyObservatoryRead(obsR,'STATE'),
+        timeline:'LOADING',
+      };
+      const snapshot:ObservatorySnapshot={
+        at:Date.now(),availability:nextAvailability,
+        world:(nextAvailability.world==='AVAILABLE'||nextAvailability.world==='DEGRADED')?row(worldR.data):null,
+        obs:nextAvailability.state==='AVAILABLE'?row(obsR.data):null,
+        worldVector:null,timeline:[],
+      };
+      observatorySnapshotCache=snapshot;
+      applySnapshot(snapshot);
+      void Promise.all([fetchJson('/api/observatory/timeline'),fetchJson('/api/world-vector/today')]).then(([timeR,vectorR])=>{
+        // A later refresh supersedes a pending history read.
+        if(observatorySnapshotCache!==snapshot)return;
+        const complete:ObservatorySnapshot={
+          ...snapshot,
+          availability:{...snapshot.availability,timeline:classifyObservatoryRead(timeR,'TIMELINE')},
+          timeline:timeR.ok&&Array.isArray(timeR.data?.frames)?timeR.data.frames:[],
+          worldVector:vectorR.ok?row(vectorR.data?.data):null,
+        };
+        observatorySnapshotCache=complete;applySnapshot(complete);
+      });
+    }finally{primaryReadInFlight.current=false;setRefreshing(false)}
+  },[applySnapshot]);
+
+  useEffect(()=>{const tick=()=>{setClock(new Date().toISOString());setObservationNow(Date.now())};tick();const t=setInterval(tick,60_000);return()=>clearInterval(t)},[]);
+  useEffect(()=>{setLens(initialLens);if(requestedFocus==='timeline')setSatelliteOpen(true)},[requestedLens,requestedFocus]);
+  useEffect(()=>{void pull(false)},[pull]);
+
+  const allNodes=useMemo<WorldNode[]>(()=>rows(world?.nodes).map((o)=>({
+    id:String(o.id),kind:String(o.kind||'observed'),sourceId:String(o.sourceId||'unknown'),sourceFamily:String(o.sourceFamily||'unknown'),publisher:String(o.publisher||'unknown'),observationKind:String(o.observationKind||'unknown'),title:String(o.title||'Untitled observation'),summary:typeof o.summary==='string'?o.summary:null,observedAt:String(o.observedAt||''),fetchedAt:String(o.fetchedAt||o.observedAt||''),lat:geoNum(o.lat),lng:geoNum(o.lng),countryCodes:arr(o.countryCodes).filter((v):v is string=>typeof v==='string'),affectedSystems:arr(o.affectedSystems).filter((v):v is string=>typeof v==='string'),actors:arr(o.actors).filter((v):v is string=>typeof v==='string'),confidence:num(o.confidence),reading:o.reading&&typeof o.reading==='object'?o.reading:null,provenance:o.provenance&&typeof o.provenance==='object'?o.provenance:null,
+  })),[world]);
+  const hypotheses=useMemo<Hypothesis[]>(()=>rows(world?.hypotheses)
+    .sort((a,b)=>dateMs(b.cutoff_at??b.created_at)-dateMs(a.cutoff_at??a.created_at))
+    .slice(0,8) as Hypothesis[],[world]);
+  const cutoff=useMemo(()=>observationNow-windowHours*3600000,[observationNow,windowHours]);
+  const q=query.trim().toLowerCase();
+  const nodes=useMemo(()=>allNodes.filter(node=>{
+    if((dateMs(node.fetchedAt)||dateMs(node.observedAt))<cutoff)return false;
+    if(sourceFamily!=='ALL'&&node.sourceFamily!==sourceFamily)return false;
+    if(systemFilter!=='ALL'&&!node.affectedSystems.includes(systemFilter))return false;
+    if((node.confidence??0)<minConfidence)return false;
+    if(q&&!`${node.title} ${node.summary??''} ${node.publisher} ${node.sourceFamily} ${node.affectedSystems.join(' ')} ${node.actors.join(' ')}`.toLowerCase().includes(q))return false;
+    return true;
+  }),[allNodes,cutoff,sourceFamily,systemFilter,minConfidence,q]);
+  const visibleIds=useMemo(()=>new Set(nodes.map(n=>n.id)),[nodes]);
+  const filteredHypotheses=useMemo(()=>hypotheses.filter(h=>{
+    if(statusFilter!=='ALL'&&String(h.status)!==statusFilter)return false;
+    if((Number(h.current_confidence??h.initial_confidence??0))<minConfidence)return false;
+    const evidence=arr(h.evidence_ids).map(String);
+    const systems=arr(h.aiInference?.affectedSystems).map(String);
+    if(systemFilter!=='ALL'&&!systems.includes(systemFilter))return false;
+    if(sourceFamily!=='ALL'&&evidence.length&&!evidence.some(id=>visibleIds.has(id)))return false;
+    if(q&&!`${h.statement??''} ${h.aiInference?.mechanism??''} ${h.aiInference?.relationClass??''} ${systems.join(' ')}`.toLowerCase().includes(q))return false;
+    return true;
+  }),[hypotheses,statusFilter,minConfidence,systemFilter,sourceFamily,visibleIds,q]);
+
+  useEffect(()=>{if(selectedHypothesisId&&!filteredHypotheses.some(h=>String(h.id)===selectedHypothesisId))setSelectedHypothesisId(null)},[filteredHypotheses,selectedHypothesisId]);
+  const selectedHypothesis=filteredHypotheses.find(h=>String(h.id)===selectedHypothesisId)??filteredHypotheses[0]??null;
+  const selectedNode=nodes.find(n=>n.id===selectedNodeId)??null;
+  const selectedEvidenceIds=useMemo(()=>new Set(arr(selectedHypothesis?.evidence_ids).map(String)),[selectedHypothesis]);
+  const selectedAffectedIds=useMemo(()=>new Set(arr(selectedHypothesis?.aiInference?.affectedObservationIds).map(String)),[selectedHypothesis]);
+  const territorialModel=useMemo(()=>deriveTerritorialTensions(nodes.map(node=>({
+    id:node.id,
+    sourceId:node.sourceId,
+    lat:node.lat,
+    lng:node.lng,
+    countryCodes:node.countryCodes,
+    observedAt:node.observedAt,
+    fetchedAt:node.fetchedAt,
+    confidence:node.confidence,
+    affectedSystems:node.affectedSystems,
+    reading:node.reading,
+  }))),[nodes]);
+  const selectedTerritory=territorialModel.territories.find(territory=>territory.id===selectedTerritoryId)??null;
+  const baselineFrameIndex=timeline.length?Math.round((timeline.length-1)*(baselineTime/100)):0;
+  const frameIndex=timeline.length?Math.round((timeline.length-1)*(time/100)):0;
+  const baselineFrame=timeline[baselineFrameIndex]||null;
+  const frame=timeline[frameIndex]||null;
+  const temporalVectorDeltas=useMemo(()=>{
+    const baselineById=new Map((baselineFrame?.vectors??[]).map((vector)=>[vector.id,vector]));
+    return (frame?.vectors??[]).flatMap((vector)=>{
+      const prior=baselineById.get(vector.id);
+      if(vector.value==null||prior?.value==null)return[];
+      return[{id:vector.id,label:vector.label,from:prior.value,to:vector.value,delta:vector.value-prior.value}];
+    }).sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta)).slice(0,6);
+  },[baselineFrame,frame]);
+  const avgFs=mean(nodes.map(n=>n.reading?.systemic_friction==null?null:num(n.reading.systemic_friction)));
+  const avgNti=mean(nodes.map(n=>n.reading?.interaction_density==null?null:num(n.reading.interaction_density)));
+  const avgPhi=mean(nodes.map(n=>n.reading?.systemic_coherence==null?null:num(n.reading.systemic_coherence)));
+  const sourceIds=uniq(nodes.map(n=>n.sourceId));
+  const sourceFamilies=arr(world?.filters?.sourceFamilies).map(String);
+  const systems=arr(world?.filters?.systems).map(String);
+  const statuses=arr(world?.filters?.hypothesisStatuses).map(String);
+  const openHypotheses=filteredHypotheses.filter(h=>['OPEN','AWAITING_OUTCOME'].includes(String(h.status))).length;
+  const outcomeCount=filteredHypotheses.filter(h=>Boolean(h.outcome)).length;
+  const learningCount=filteredHypotheses.filter(h=>Boolean(h.learning)).length;
+  const aiProvider=txt(selectedHypothesis?.aiInference?.provider)||'—';
+  const aiModel=txt(selectedHypothesis?.aiInference?.model)||'—';
+  const relationClass=txt(selectedHypothesis?.aiInference?.relationClass)||'UNKNOWN';
+  const worldMetric=(value:number|string)=>observableMetricValue(availability.world,value);
+  const timelineMetric=(value:number|string)=>observableMetricValue(availability.timeline,value);
+  const platformMetrics=row(obs?.data?.platformMetrics);
+  const platformBySource=row(platformMetrics?.byPlatform);
+  const ga4Metrics=row(platformMetrics?.ga4);
+  const platformSnapshotCount=num(platformMetrics?.snapshotCount);
+  const platformSourceCount=platformBySource?Object.keys(platformBySource).length:0;
+  const ga4Users=num(ga4Metrics?.activeUsers);
+  const ga4Sessions=num(ga4Metrics?.sessions);
+  const aiAssistantSessions=num(ga4Metrics?.aiAssistantSessions);
+  const worldVectorObservation=row(worldVector?.observation);
+  const worldVectorCycle=row(worldVector?.cycle_day);
+  const worldVectorRange=row(worldVector?.cycle_range);
+  const worldVectorPersistence=row(worldVector?.persistence);
+  const worldVectorReadProvenance=row(worldVector?.read_provenance);
+  const worldVectorDomains=rows(worldVectorObservation?.domain_values);
+  const worldVectorStatus=txt(worldVectorObservation?.status)||'NOT AVAILABLE';
+  const worldVectorConfidence=num(worldVectorObservation?.confidence);
+  const worldVectorSignal=txt(worldVectorObservation?.dominant_signal)||'No dominant signal represented.';
+  const worldVectorInterpretation=txt(worldVectorObservation?.interpretation)||'No bounded World Vector interpretation is available.';
+  const narrative=availability.world!=='AVAILABLE'
+    ? `Authoritative field read: ${availability.world}. Counts remain non-numeric until a successful read.`
+    : lens==='territories'
+      ? `Territorial tension is DERIVED from ${territorialModel.mappedCount} geocoded observations across ${territorialModel.territories.length} display regions. ${territorialModel.unmappedCount} visible observations remain unmapped; density and tension are not claims of importance or causality.`
+      : selectedHypothesis&&lens==='hypotheses'
+        ? `The selected hypothesis is an inference, not a fact: ${selectedHypothesis.statement??'no statement'}. Its trace uses ${selectedEvidenceIds.size} source records, affects ${arr(selectedHypothesis.aiInference?.affectedSystems).length} systems, and preserves explicit contradiction signals.`
+        : `The field contains ${nodes.length} visible observations and ${filteredHypotheses.length} traceable hypotheses under the current filters.`;
+
+  return <><main className="obsShell" data-canonical-visual="SFI-INSTRUMENT-OBSERVATORY-1.0" data-temporal-focus={requestedFocus==='timeline'?'true':'false'} data-world-availability={availability.world} data-state-availability={availability.state} data-timeline-availability={availability.timeline}><section className={`obsScene lens-${lens}`}>
+    <header className="obsOperationalHeader">
+      <Link href="/" className="obsOperationalIdentity" aria-label="SFI home"><span>S F I</span><i/> <small>SYSTEM FRICTION INSTITUTE</small></Link>
+      <span className="obsOperationalStamp">{clock.slice(0,10) || '—'} · {clock.slice(11,16) || '—'} UTC</span>
+    </header>
+    <div className="obsOperationalTitle"><strong>OBSERVATORY</strong><small>LIVE FIELD · WORLD VECTOR · SOURCES · TRAJECTORIES</small><span>NOTHING ACTS ALONE.<br/>REALITY ANSWERS BACK.</span></div>
+    <section className="earthStage" aria-label="SFI Observatory · interactive holographic Earth" data-earth-surface="RESTORED-WEBGL-1">
+      <div className="obsEarthStageLabel"><strong>PLANETARY OBSERVATORY</strong><span>3D EARTH · SOURCE-BOUND PINS</span></div>
+      <ObservatoryGlobe
+        pins={nodes.flatMap(node=>node.lat==null||node.lng==null||!Number.isFinite(node.lat)||!Number.isFinite(node.lng)||Math.abs(node.lat)>90||Math.abs(node.lng)>180?[]:[{id:node.id,lat:node.lat,lng:node.lng}])}
+        onPick={point=>{
+          if(point.observationId){
+            setSelectedNodeId(point.observationId);
+            setLens('sources');
+            setSatelliteOpen(true);
+          }
+          setSelectedTerritoryId(null);
+        }}
+      />
+      <span className="obsEarthStageFooter">SOURCE COORDINATES ONLY · UNKNOWN LOCATIONS REMAIN UNMAPPED</span>
+    </section>
+    <aside className="hud hudLeft"><section><small>SFI-OBS-LIVE</small><h3>{'LIVE FIELD'}</h3><p className="good">● {clock.slice(11,16)} UTC</p><dl><dt>{ui('OBSERVATIONS')}</dt><dd data-availability={availability.world}>{worldMetric(nodes.length)}</dd><dt>{ui('ACTIVE SOURCES')}</dt><dd data-availability={availability.world}>{worldMetric(sourceIds.length)}</dd><dt>{ui('HYPOTHESES')}</dt><dd data-availability={availability.world}>{worldMetric(filteredHypotheses.length)}</dd><dt>{ui('IN RETURN')}</dt><dd data-availability={availability.world}>{worldMetric(openHypotheses)}</dd></dl><button onClick={()=>setSatelliteOpen(true)}>{ui('OPEN READER')}</button></section>
+      <section><small>{'DERIVED METRICS'}</small><dl><dt>Fₛ</dt><dd data-availability={availability.world}>{avgFs==null?'—':avgFs.toFixed(3)}</dd><dt>NTI</dt><dd data-availability={availability.world}>{avgNti==null?'—':avgNti.toFixed(3)}</dd><dt>Φ</dt><dd data-availability={availability.world}>{avgPhi==null?'—':avgPhi.toFixed(3)}</dd><dt>GEO MAPPED</dt><dd data-availability={availability.world}>{worldMetric(territorialModel.mappedCount)}</dd><dt>UNMAPPED</dt><dd data-availability={availability.world}>{worldMetric(territorialModel.unmappedCount)}</dd><dt>GEO COVERAGE</dt><dd data-availability={availability.world}>{availability.world==='AVAILABLE'?pct(territorialModel.coverage):'—'}</dd></dl><p style={{fontSize:11,opacity:.62,lineHeight:1.5}}>{'Territorial buckets are derived from persisted geocoded observations. Coverage ≠ completeness; density ≠ importance; tension ≠ causality.'}</p></section>
+    </aside>
+
+    {satelliteOpen&&<aside className="obsResearchConsole" style={{...panel,right:18,top:92,bottom:112,width:'min(520px,46vw)',padding:16,overflowY:'auto',scrollbarWidth:'none'}}>
+      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:10}}><div><div style={micro}>SFI OBSERVATORY · {lens.toUpperCase()}</div><h2 style={{fontSize:18,margin:'5px 0 0'}}>{lens==='field'?'FIELD READING':lens==='sources'?'LIVE SOURCES':lens==='territories'?'TERRITORIAL TENSIONS':lens==='hypotheses'?'LATEST HYPOTHESES':lens==='trajectory'?'TRAJECTORY & RETURN':'WORLD VECTOR'}</h2></div><button onClick={()=>setSatelliteOpen(false)} style={{...selectStyle,padding:'6px 9px'}}>×</button></div>
+      <button onClick={()=>void pull(true)} disabled={refreshing} style={{...selectStyle,width:'100%',marginBottom:10}}>{refreshing?'READING PERSISTED STATE…':'REFRESH PERSISTED STATE'}</button>
+      <p style={{fontSize:12,lineHeight:1.6,opacity:.74}} data-availability={availability.world}>{narrative}</p>
+          <div className="obsOperationalFilters" style={{...panel,left:'50%',transform:'translateX(-50%)',top:101,bottom:'auto',width:'min(77vw,1030px)',padding:'9px 12px',display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}}>
+            <span style={micro}>{'FILTERS'}</span>
+            <select style={selectStyle} value={windowHours} onChange={e=>setWindowHours(Number(e.target.value))}><option value={6}>6h</option><option value={24}>24h</option><option value={72}>72h</option><option value={168}>7d</option><option value={720}>30d</option></select>
+            <select style={selectStyle} value={sourceFamily} onChange={e=>setSourceFamily(e.target.value)}><option value="ALL">{'All source families'}</option>{sourceFamilies.map(v=><option key={v} value={v}>{v}</option>)}</select>
+            <select style={selectStyle} value={systemFilter} onChange={e=>setSystemFilter(e.target.value)}><option value="ALL">{'All systems'}</option>{systems.map(v=><option key={v} value={v}>{v}</option>)}</select>
+            <select style={selectStyle} value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option value="ALL">{'All hypothesis states'}</option>{statuses.map(v=><option key={v} value={v}>{v}</option>)}</select>
+            <input value={query} onChange={e=>setQuery(e.target.value)} placeholder={'search signal / node / hypothesis'} style={{...selectStyle,minWidth:210}}/>
+            <label style={{display:'flex',gap:6,alignItems:'center',fontSize:11,opacity:.72}}>{'min confidence'}<input type="range" min="0" max="0.9" step="0.1" value={minConfidence} onChange={e=>setMinConfidence(Number(e.target.value))}/><b>{pct(minConfidence)}</b></label>
+          </div>
+          {selectedNode&&<aside className="obsSelectedObservation" style={{...panel,left:20,bottom:170,width:'min(360px,38vw)',padding:14}}><div style={micro}>{selectedNode.sourceFamily} · {selectedNode.publisher}</div><h3 style={{margin:'7px 0 6px'}}>{selectedNode.title}</h3><p style={{fontSize:12,lineHeight:1.55,opacity:.78}}>{selectedNode.summary||'No published summary.'}</p><div style={{display:'flex',gap:6,flexWrap:'wrap'}}>{selectedNode.affectedSystems.map(v=><span key={v} style={chip}>{v}</span>)}</div><hr style={{border:0,borderTop:'1px solid rgba(214,180,120,.14)',margin:'12px 0'}}/><div style={{fontSize:11,lineHeight:1.6,opacity:.72}}><b>{'Provenance'}:</b> {selectedNode.provenance?.sourceRole||'SOURCE_RECORD'}<br/><b>{'Verification'}:</b> {selectedNode.provenance?.verificationState||'NOT_RECORDED'}<br/><b>{'Source confidence'}:</b> {pct(selectedNode.confidence)}<br/>{selectedNode.provenance?.sourceUrl&&<a href={selectedNode.provenance.sourceUrl} target="_blank" rel="noreferrer" style={{color:'inherit'}}>{'open source'}</a>}</div></aside>}
+
+      {lens==='field'&&<><div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:8,margin:'12px 0'}}>{[['Sources',worldMetric(sourceIds.length)],['Open hypotheses',worldMetric(openHypotheses)],['Contrasted',worldMetric(outcomeCount)],['Learning',worldMetric(learningCount)],['WSI',num(obs?.data?.worldspect?.wsi??frame?.wsi)?.toFixed(3)??'—'],['NTI src',num(obs?.data?.worldspect?.nti??frame?.nti)?.toFixed(3)??'—'],['Platform snapshots',platformSnapshotCount??'—'],['GA4 users',ga4Users??'—'],['AI-assistant sessions',aiAssistantSessions??'—']].map(([a,b],index)=><div key={String(a)} data-availability={index<4?availability.world:undefined} style={{padding:10,border:'1px solid rgba(214,180,120,.12)',borderRadius:9}}><div style={micro}>{a}</div><b style={{fontSize:18}}>{b}</b></div>)}</div>
+        <p style={{fontSize:11,opacity:.58,margin:'-4px 0 10px'}}>{platformSnapshotCount==null?'Platform telemetry unavailable.':`${platformSnapshotCount} governed snapshots · ${platformSourceCount} platform sources · ${ga4Sessions??'—'} GA4 sessions. These are observed platform metrics, not institutional validation.`}</p>
+        <div style={micro}>{'ACTIVE HYPOTHESES'}</div>{availability.world!=='AVAILABLE'?<p data-availability={availability.world} style={{fontSize:11,opacity:.72}}>{availability.world}</p>:filteredHypotheses.slice(0,8).map(h=><button key={String(h.id)} onClick={()=>{setSelectedHypothesisId(String(h.id));setLens('hypotheses')}} style={{display:'block',width:'100%',textAlign:'left',marginTop:7,padding:10,borderRadius:9,border:String(h.id)===String(selectedHypothesis?.id)?'1px solid rgba(214,180,120,.5)':'1px solid rgba(214,180,120,.12)',background:'rgba(255,255,255,.018)',color:'inherit'}}><b>{short(h.statement,120)||'Hypothesis'}</b><div style={{...micro,marginTop:5}}>{h.aiInference?.relationClass||'UNKNOWN'} · {pct(num(h.current_confidence))} · {h.status}</div></button>)}</>}
+
+      {lens==='hypotheses'&&<>{availability.world!=='AVAILABLE'?<p data-availability={availability.world} style={{fontSize:11,opacity:.72}}>{'The authoritative hypothesis read is unavailable.'} · {availability.world}</p>:selectedHypothesis?<div>
+        <div style={{display:'flex',gap:6,flexWrap:'wrap',margin:'11px 0'}}><span style={chip}>{relationClass}</span><span style={chip}>{pct(num(selectedHypothesis.current_confidence))}</span><span style={chip}>{selectedHypothesis.status}</span><span style={chip}>{aiProvider} / {aiModel}</span></div>
+        <h3 style={{fontSize:16,lineHeight:1.4}}>{selectedHypothesis.statement}</h3>
+        <div style={{...micro,marginTop:14}}>{'PROPOSED MECHANISM · INFERENCE'}</div><p style={{fontSize:12,lineHeight:1.65}}>{selectedHypothesis.aiInference?.mechanism||'Undetermined.'}</p>
+        <div style={{...micro,marginTop:14}}>{'CONSEQUENCE TRACE'}</div>{arr(selectedHypothesis.aiInference?.consequenceChain).length?rows(selectedHypothesis.aiInference?.consequenceChain).map((edge,i)=><div key={i} style={{marginTop:7,padding:9,borderLeft:'2px solid rgba(214,180,120,.34)',background:'rgba(255,255,255,.018)'}}><b>{edge.from} → {edge.to}</b><div style={{fontSize:11,opacity:.74}}>{edge.relation}</div><div style={{fontSize:11,opacity:.5}}>{'basis'}: {arr(edge.basisEvidenceIds).join(', ')||'—'}</div></div>):<p style={{fontSize:11,opacity:.6}}>{'No consequence chain proposed.'}</p>}
+        <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:10,marginTop:14}}><section><div style={micro}>{'EXPECTED SIGNALS'}</div>{arr(selectedHypothesis.expected_signals).map(String).map(v=><div key={v} style={{fontSize:11,padding:'4px 0'}}>+ {v}</div>)}</section><section><div style={micro}>{'CONTRADICTIONS'}</div>{arr(selectedHypothesis.contradiction_signals).map(String).map(v=><div key={v} style={{fontSize:11,padding:'4px 0'}}>− {v}</div>)}</section></div>
+        <div style={{...micro,marginTop:14}}>{'RIVAL HYPOTHESES'}</div>{arr(selectedHypothesis.aiInference?.rivalHypotheses).map(String).map(v=><div key={v} style={{fontSize:11,padding:'4px 0'}}>{v}</div>)}
+        <div style={{...micro,marginTop:14}}>{'INPUT LINEAGE'}</div><div style={{display:'flex',gap:5,flexWrap:'wrap',marginTop:6}}>{[...selectedEvidenceIds].map(id=><button key={id} style={chip} onClick={()=>setSelectedNodeId(id)}>{id.slice(0,8)}</button>)}</div>
+        <HypothesisClosureDiff hypothesis={selectedHypothesis}/>
+        {selectedHypothesis.outcome&&<div style={{marginTop:16,padding:11,border:'1px solid rgba(214,180,120,.18)',borderRadius:10}}><div style={micro}>RETURN / CONTRAST</div><b>{selectedHypothesis.outcome.classification}</b><p style={{fontSize:11,lineHeight:1.55}}>{selectedHypothesis.outcome.observed_outcome}</p></div>}
+        {selectedHypothesis.learning&&<div style={{marginTop:10,padding:11,border:'1px solid rgba(214,180,120,.18)',borderRadius:10}}><div style={micro}>LEARNING</div><div style={{fontSize:11,lineHeight:1.55}}>{'Retained'}: {arr(selectedHypothesis.learning.retained_assumptions).join(' · ')||'—'}<br/>{'Rejected'}: {arr(selectedHypothesis.learning.rejected_assumptions).join(' · ')||'—'}<br/>{'Missing variables'}: {arr(selectedHypothesis.learning.missing_variables).join(' · ')||'—'}</div></div>}
+      </div>:<p>{'No hypothesis exists under the current filters.'}</p>}
+        {availability.world==='AVAILABLE'&&<><div style={{...micro,marginTop:18}}>{'OTHER HYPOTHESES'}</div>{filteredHypotheses.slice(0,8).map(h=><button key={String(h.id)} onClick={()=>setSelectedHypothesisId(String(h.id))} style={{display:'block',width:'100%',textAlign:'left',padding:'8px 0',border:0,borderBottom:'1px solid rgba(214,180,120,.1)',background:'transparent',color:'inherit',fontSize:11}}>{short(h.statement,120)} <span style={{opacity:.5}}>· {pct(num(h.current_confidence))}</span></button>)}</>}</>}
+
+      {lens==='trajectory'&&<>
+        <div style={{display:'flex',justifyContent:'space-between',gap:8,margin:'12px 0'}}>
+          <span style={micro} data-availability={availability.timeline}>{timelineMetric(`${timeline.length} snapshots`)}</span>
+          <span style={micro}>T0 → T1 · PERSISTED WORLDSPECT</span>
+        </div>
+        <div style={{display:'grid',gap:10,padding:12,border:'1px solid rgba(214,180,120,.14)',borderRadius:10,background:'rgba(0,0,0,.12)'}}>
+          <label style={{display:'grid',gridTemplateColumns:'30px 1fr',gap:10,alignItems:'center',fontSize:11}}>
+            <b style={{color:'#79b7d5'}}>T0</b>
+            <span><input aria-label="T0 baseline snapshot" style={{width:'100%'}} type="range" min="0" max="100" value={baselineTime} onChange={e=>setBaselineTime(Math.min(Number(e.target.value),time))}/><small style={{display:'block',marginTop:4,opacity:.58}}>{baselineFrame?.observedAt||availability.timeline}</small></span>
+          </label>
+          <label style={{display:'grid',gridTemplateColumns:'30px 1fr',gap:10,alignItems:'center',fontSize:11}}>
+            <b style={{color:'#d9aa63'}}>T1</b>
+            <span><input aria-label="T1 comparison snapshot" style={{width:'100%'}} type="range" min="0" max="100" value={time} onChange={e=>{const next=Number(e.target.value);setTime(next);if(baselineTime>next)setBaselineTime(next)}}/><small style={{display:'block',marginTop:4,opacity:.58}}>{frame?.observedAt||availability.timeline}</small></span>
+          </label>
+        </div>
+        <div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:8,marginTop:12}}>
+          <div style={{padding:10,border:'1px solid rgba(214,180,120,.12)',borderRadius:9}}><div style={micro}>WSI · T0</div><b>{baselineFrame?.wsi==null?'—':baselineFrame.wsi.toFixed(3)}</b></div>
+          <div style={{padding:10,border:'1px solid rgba(214,180,120,.12)',borderRadius:9}}><div style={micro}>WSI · T1</div><b>{frame?.wsi==null?'—':frame.wsi.toFixed(3)}</b></div>
+          <div style={{padding:10,border:'1px solid rgba(214,180,120,.12)',borderRadius:9}}><div style={micro}>Δ WSI</div><b>{baselineFrame?.wsi==null||frame?.wsi==null?'—':`${frame.wsi-baselineFrame.wsi>=0?'+':''}${(frame.wsi-baselineFrame.wsi).toFixed(3)}`}</b></div>
+          <div style={{padding:10,border:'1px solid rgba(214,180,120,.12)',borderRadius:9}}><div style={micro}>NTI · T0</div><b>{baselineFrame?.nti==null?'—':baselineFrame.nti.toFixed(3)}</b></div>
+          <div style={{padding:10,border:'1px solid rgba(214,180,120,.12)',borderRadius:9}}><div style={micro}>NTI · T1</div><b>{frame?.nti==null?'—':frame.nti.toFixed(3)}</b></div>
+          <div style={{padding:10,border:'1px solid rgba(214,180,120,.12)',borderRadius:9}}><div style={micro}>Δ NTI</div><b>{baselineFrame?.nti==null||frame?.nti==null?'—':`${frame.nti-baselineFrame.nti>=0?'+':''}${(frame.nti-baselineFrame.nti).toFixed(3)}`}</b></div>
+        </div>
+        <div style={{...micro,marginTop:14}}>VECTOR MOVEMENT · LARGEST ABSOLUTE Δ</div>
+        {temporalVectorDeltas.length?temporalVectorDeltas.map(vector=><div key={vector.id} style={{display:'grid',gridTemplateColumns:'1fr auto auto auto',gap:8,padding:'7px 0',borderBottom:'1px solid rgba(214,180,120,.08)',fontSize:11}}>
+          <span>{vector.label}</span><span style={{opacity:.55}}>{vector.from.toFixed(3)}</span><span>→ {vector.to.toFixed(3)}</span><b style={{color:vector.delta>=0?'#d9aa63':'#79b7d5'}}>{vector.delta>=0?'+':''}{vector.delta.toFixed(3)}</b>
+        </div>):<p style={{fontSize:11,opacity:.58}}>No comparable vector values are present in both selected snapshots.</p>}
+        <p style={{fontSize:11,lineHeight:1.55,opacity:.56,marginTop:12}}>T0/T1 compares persisted WorldSpect snapshots only. The current source/hypothesis graph is not backdated or rewritten by this control.</p>
+        <div style={{...micro,marginTop:14}}>HYPOTHESIS LIFECYCLE · CURRENT READ MODEL</div>
+        {filteredHypotheses.slice(0,8).map(h=><div key={String(h.id)} style={{padding:'9px 0',borderBottom:'1px solid rgba(214,180,120,.1)'}}><b style={{fontSize:11}}>{short(h.statement,110)}</b><div style={{fontSize:11,opacity:.6}}>{h.cutoff_at} → {h.validation_ends_at} · {h.status} · {pct(num(h.current_confidence))}</div></div>)}
+      </>}
+
+      {lens==='world-vector'&&<>
+        <div style={{display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))',gap:8,margin:'12px 0'}}>
+          <div style={{padding:10,border:'1px solid rgba(214,180,120,.12)',borderRadius:9}}><div style={micro}>CURRENT SECTOR</div><b>{txt(worldVectorCycle?.sectorLabel)||txt(worldVectorCycle?.sector)||'—'}</b></div>
+          <div style={{padding:10,border:'1px solid rgba(214,180,120,.12)',borderRadius:9}}><div style={micro}>STATUS / CONFIDENCE</div><b>{worldVectorStatus} · {pct(worldVectorConfidence)}</b></div>
+          <div style={{padding:10,border:'1px solid rgba(214,180,120,.12)',borderRadius:9}}><div style={micro}>CYCLE</div><b>{txt(worldVectorRange?.cycle_start_date)||'—'} → {txt(worldVectorRange?.cycle_end_date)||'—'}</b></div>
+          <div style={{padding:10,border:'1px solid rgba(214,180,120,.12)',borderRadius:9}}><div style={micro}>MEMORY</div><b>{worldVectorPersistence?.enabled===true?'AVAILABLE':txt(worldVectorPersistence?.reason)||'NOT AVAILABLE'}</b></div>
+        </div>
+        <div style={micro}>DOMINANT SIGNAL</div><p style={{fontSize:12,lineHeight:1.6}}>{worldVectorSignal}</p>
+        <div style={micro}>BOUNDED INTERPRETATION · DERIVED CONTEXT</div><p style={{fontSize:12,lineHeight:1.6}}>{worldVectorInterpretation}</p>
+        <div style={{...micro,marginTop:14}}>DOMAIN VECTORS</div>
+        {worldVectorDomains.length?worldVectorDomains.slice(0,12).map((domain)=><div key={String(domain.domain)} style={{display:'grid',gridTemplateColumns:'1fr auto auto',gap:10,padding:'7px 0',borderBottom:'1px solid rgba(214,180,120,.08)',fontSize:11}}><span>{String(domain.domain)}</span><b>{pct(num(domain.value))}</b><small style={{opacity:.55}}>{pct(num(domain.confidence))} conf.</small></div>):<p style={{fontSize:11,opacity:.62}}>No domain vectors are represented in the current read.</p>}
+        <div style={{...micro,marginTop:14}}>READ PROVENANCE</div><p style={{fontSize:11,lineHeight:1.55,opacity:.66}}>Latest: {txt(row(worldVectorReadProvenance?.latest)?.plane)||'UNKNOWN'} · History: {txt(row(worldVectorReadProvenance?.history)?.plane)||'UNKNOWN'}. World Vector contextualizes observation; it does not convert context into evidence or causality.</p>
+      </>}
+
+      {lens==='territories'&&<>
+        <div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:8,margin:'12px 0'}}>
+          <div style={{padding:10,border:'1px solid rgba(214,180,120,.12)',borderRadius:9}}><div style={micro}>MAPPED OBS</div><b>{territorialModel.mappedCount}</b></div>
+          <div style={{padding:10,border:'1px solid rgba(214,180,120,.12)',borderRadius:9}}><div style={micro}>UNMAPPED</div><b>{territorialModel.unmappedCount}</b></div>
+          <div style={{padding:10,border:'1px solid rgba(214,180,120,.12)',borderRadius:9}}><div style={micro}>COVERAGE</div><b>{pct(territorialModel.coverage)}</b></div>
+        </div>
+        <div style={micro}>DERIVED TERRITORIAL TENSIONS · SELECT A REGION</div>
+        {selectedTerritory&&<section className="obsTerritorySelected" aria-label="Selected geocoded territory reading">
+          <strong>{selectedTerritory.label} · DERIVED</strong>
+          <p>{selectedTerritory.observationCount} SOURCE OBSERVATIONS · {selectedTerritory.sourceCount} SOURCES · Fₛ {selectedTerritory.systemicFriction==null?'UNAVAILABLE':selectedTerritory.systemicFriction.toFixed(3)}</p>
+          <small>Basis: {selectedTerritory.basisIds.length} referenced observation IDs. Territory groups and friction averages are analytical readings, not observed causality.</small>
+          <button type="button" onClick={()=>setSelectedTerritoryId(null)}>CLEAR REGIONAL SELECTION</button>
+        </section>}
+
+        {territorialModel.territories.length?territorialModel.territories.map(territory=><button type="button" key={territory.id} aria-pressed={selectedTerritoryId===territory.id} onClick={()=>setSelectedTerritoryId(territory.id)} className="obsTerritorySelect" style={{padding:'10px 0',borderBottom:'1px solid rgba(214,180,120,.1)'}}>
+          <div style={{display:'flex',justifyContent:'space-between',gap:12,alignItems:'baseline'}}><b style={{fontSize:12}}>{territory.label}</b><span style={chip}>Fₛ {territory.systemicFriction==null?'—':territory.systemicFriction.toFixed(3)}</span></div>
+          <div style={{display:'grid',gridTemplateColumns:'repeat(4,auto)',gap:8,marginTop:6,fontSize:10,opacity:.62}}><span>{territory.observationCount} obs</span><span>{territory.sourceCount} src</span><span>{pct(territory.confidence)} conf</span><span>Δ activity {signedPct(territory.activityDelta)}</span></div>
+          <div style={{fontSize:10,marginTop:6,opacity:.48}}>{territory.affectedSystems.join(' · ')||'no affected systems represented'}</div>
+        </button>):<p style={{fontSize:11,opacity:.62}}>No geocoded observations are available under the current filters.</p>}
+        <p style={{fontSize:11,lineHeight:1.55,opacity:.58,marginTop:12}}>Display regions are analytical buckets, not geopolitical claims. Fₛ is averaged only where a persisted friction reading exists. Activity change counts observations; it does not estimate severity.</p>
+      </>}
+
+      {lens==='sources'&&<><div style={{...micro,marginTop:12}}>{'SOURCES THAT ACTUALLY PERSISTED OBSERVATIONS'}</div>{availability.world!=='AVAILABLE'&&<p data-availability={availability.world} style={{fontSize:11,opacity:.72}}>{availability.world}</p>}{rows(world?.sourceSummary).slice(0,80).map(source=><div key={String(source.sourceId)} style={{display:'flex',justifyContent:'space-between',gap:10,padding:'7px 0',borderBottom:'1px solid rgba(214,180,120,.08)',fontSize:11}}><span>{source.sourceId}</span><b>{source.count}</b></div>)}<p style={{fontSize:11,lineHeight:1.55,opacity:.62,marginTop:12}}>{'Configured sources are not presented as live. This list contains only sources that actually left persisted records inside the selected horizon.'}</p></>}
+
+      <hr style={{border:0,borderTop:'1px solid rgba(214,180,120,.14)',margin:'16px 0'}}/><div style={{fontSize:11,lineHeight:1.55,opacity:.52}}>{world?.graph?.boundary||'Source ≠ evidence; derived relation ≠ observed causality; hypothesis ≠ truth.'}</div>
+    </aside>}
+
+
+    <section className="obsOperationalGrid" aria-label="Interactive lower research monitors; select a monitor to open its real Observatory reader">
+      <article className="obsOperationalCard">
+        <header><span>01 / FIELD</span><button onClick={()=>{setLens('field');setSatelliteOpen(true)}} aria-label="Inspect field">↗</button></header>
+        <div className="obsOperationalCardStat" data-availability={availability.world}>{worldMetric(nodes.length)} <small>OBSERVATIONS</small></div>
+        <p>Live world field · {sourceIds.length && availability.world==='AVAILABLE'?sourceIds.length+' attributed sources':availability.world}</p>
+        <div className="obsOperationalMiniTrack" aria-hidden="true">{nodes.slice(0,18).map(n=><i key={n.id}/>)}</div>
+        <button className="obsOperationalOpen" onClick={()=>{setLens('territories');setSatelliteOpen(true)}}>EXPLORE FIELD & TENSIONS →</button>
+      </article>
+      <article className="obsOperationalCard">
+        <header><span>02 / SIGNALS</span><button onClick={()=>{setLens('sources');setSatelliteOpen(true)}} aria-label="Inspect source signals">↗</button></header>
+        <strong className="obsOperationalCardHeadline">SOURCE READINGS</strong>
+        {nodes.slice(0,4).map(node=><button className="obsOperationalRow" key={node.id} onClick={()=>setSelectedNodeId(node.id)} title={node.title}><span className="obsOperationalDot"/> {short(node.title,45)}</button>)}
+        {nodes.length===0&&<p data-availability={availability.world}>{availability.world==='AVAILABLE'?'NO RECENT OBSERVATIONS':availability.world}</p>}
+        <small>SIGNAL ≠ EVIDENCE</small>
+      </article>
+      <article className="obsOperationalCard">
+        <header><span>03 / OBSERVATIONS</span><button onClick={()=>{setLens('sources');setSatelliteOpen(true)}} aria-label="Inspect observations">↗</button></header>
+        <div className="obsOperationalCardStat" data-availability={availability.world}>{worldMetric(nodes.length)} <small>RECORDS</small></div>
+        {nodes.slice(0,4).map(node=><button className="obsOperationalRow" key={node.id} onClick={()=>setSelectedNodeId(node.id)} title={node.title}>{short(node.publisher,14)} · {short(node.title,37)}</button>)}
+        {nodes.length===0&&<p data-availability={availability.world}>{availability.world==='AVAILABLE'?'NO OBSERVATIONS UNDER CURRENT FILTERS':`WORLD READ: ${availability.world}`}</p>}
+      </article>
+      <article className="obsOperationalCard">
+        <header><span>04 / HYPOTHESES</span><button onClick={()=>{setLens('hypotheses');setSatelliteOpen(true)}} aria-label="Inspect hypotheses">↗</button></header>
+        <div className="obsOperationalCardStat" data-availability={availability.world}>{worldMetric(filteredHypotheses.length)} <small>VISIBLE</small></div>
+        {filteredHypotheses.slice(0,3).map(h=><button className="obsOperationalRow" key={String(h.id)} onClick={()=>{setSelectedHypothesisId(String(h.id));setLens('hypotheses');setSatelliteOpen(true)}} title={txt(h.statement)}>{short(h.statement,65)}</button>)}
+        {filteredHypotheses.length===0&&<p data-availability={availability.world}>{availability.world==='AVAILABLE'?'NOT OBSERVED UNDER CURRENT FILTERS':`WORLD READ: ${availability.world}`}</p>}
+        <small>INFERENCE ≠ OBSERVATION</small>
+      </article>
+      <article className="obsOperationalCard">
+        <header><span>05 / TRAJECTORY</span><button onClick={()=>{setLens('trajectory');setSatelliteOpen(true)}} aria-label="Compare historical snapshots">↗</button></header>
+        <div className="obsOperationalCardStat" data-availability={availability.timeline}>{timelineMetric(timeline.length)} <small>FRAMES</small></div>
+        <p>{baselineFrame?.observedAt?baselineFrame.observedAt.slice(0,10):availability.timeline} → {frame?.observedAt?frame.observedAt.slice(0,10):'—'}</p>
+        <div className="obsOperationalMiniTrack" aria-hidden="true">{timeline.slice(-18).map((f,i)=><i key={f.observedAt+'-'+i}/>)}</div>
+        <small>PROJECTION ≠ REALIZED OUTCOME</small>
+      </article>
+      <article className="obsOperationalCard">
+        <header><span>06 / FRICTION READINGS</span><button type="button" onClick={()=>{setLens('territories');setSatelliteOpen(true)}} aria-label="Inspect persisted territorial friction readings">↗</button></header>
+        <div className="obsOperationalCardStat" data-availability={availability.world}>{availability.world==='AVAILABLE'&&avgFs!=null?avgFs.toFixed(3):'—'} <small>FIELD Fₛ</small></div>
+        <p data-availability={availability.world}>{worldMetric(territorialModel.mappedCount)} GEO-BOUND OBSERVATIONS</p>
+        <small>PUBLIC READINGS · NOT A UNIVERSAL FRICTION INDEX</small>
+      </article>
+      <article className="obsOperationalCard">
+        <header><span>07 / DEGRADED STATES</span><button onClick={()=>{setLens('sources');setSatelliteOpen(true)}} aria-label="Inspect degraded sources">↗</button></header>
+        <strong className="obsOperationalCardHeadline">OBSERVATION LIMITS</strong>
+        <p>WORLD · {availability.world}</p>
+        <p>STATE · {availability.state}</p>
+        <p>TIMELINE · {availability.timeline}</p>
+        <p>UNMAPPED · {availability.world==='AVAILABLE'?territorialModel.unmappedCount:'—'}</p>
+        <small>NO DATA ≠ NO EVENT</small>
+      </article>
+    </section>
+  </section></main></>;
+}

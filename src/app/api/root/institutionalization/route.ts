@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { recordCognitiveTwinExperience } from '@/core/cognitive-twin/experience';
-import { auditRootAction, requireRootActor, requireRootContributor, requireRootViewer } from '@/lib/root/server';
+import { auditRootAction, requireRootActor, requireRootContributor, requireRootViewer } from '@/root/server';
 
 export const dynamic='force-dynamic';
 export const runtime='nodejs';

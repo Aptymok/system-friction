@@ -2,7 +2,7 @@ import 'server-only';
 
 import { createHash } from 'node:crypto';
 import { readCognitiveTwinLineageHealth } from './runtime';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 import { COGNITIVE_TWIN_CONTRACT_VERSION } from '../contract';
 
 type Row=Record<string,unknown>;

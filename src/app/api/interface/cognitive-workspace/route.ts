@@ -1,16 +1,16 @@
 import { NextResponse } from 'next/server';
-import { deriveHypothesisIntakeFromNarrative } from '@/lib/sfi/caseIntakeResolver';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
-import { persistMethodLabUiPreregistration } from '@/lib/method-lab/uiProjection';
-import { readOwnedMethodLabExperimentPreregistration } from '@/lib/method-lab/experimentPersistence';
-import { AccessDeniedError, requireUserProfile } from '@/lib/system/access/server';
+import { deriveHypothesisIntakeFromNarrative } from '@/core/case-platform/caseIntakeResolver';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { persistMethodLabUiPreregistration } from '@/lab/uiProjection';
+import { readOwnedMethodLabExperimentPreregistration } from '@/lab/experimentPersistence';
+import { AccessDeniedError, requireUserProfile } from '@/root/system/access/server';
 import {
   createPersonalCase,
   persistPersonalEvidence,
   readPersonalCognitiveWorkspace,
   runPersonalCognitive,
   runPersonalLab,
-} from '@/lib/sfi/personal/cognitiveWorkspace';
+} from '@/lab/personal/cognitiveWorkspace';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

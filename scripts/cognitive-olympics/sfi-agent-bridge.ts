@@ -1,5 +1,5 @@
-import { executeRegisteredAgent, SFI_AGENT_EXECUTION_MAP } from '../../src/lib/sfi/cognitive-runtime/agentExecutionMap';
-import type { KernelContext } from '../../src/lib/sfi/cognitive-runtime/kernelContext';
+import { executeRegisteredAgent, SFI_AGENT_EXECUTION_MAP } from '../../src/agents/runtime/agentExecutionMap';
+import type { KernelContext } from '../../src/agents/runtime/kernelContext';
 
 async function readStdin() {
   let text = '';

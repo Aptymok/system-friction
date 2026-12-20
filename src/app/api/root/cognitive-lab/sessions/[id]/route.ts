@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { requireRootActor } from '@/lib/root/server';
-import { getCognitiveLabSession } from '@/lib/cognitive-lab/service';
+import { requireRootActor } from '@/root/server';
+import { getCognitiveLabSession } from '@/lab/personal/service';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { requireAuthenticatedUser } from '@/lib/system/access/server';
-import { createOperationalCase, listOperationalCases, listOperationalTenants } from '@/lib/sfi/case-platform/repository';
-import { sfiCaseApiFailure } from '@/lib/sfi/case-platform/http';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
+import { requireAuthenticatedUser } from '@/root/system/access/server';
+import { createOperationalCase, listOperationalCases, listOperationalTenants } from '@/core/case-platform/repository';
+import { sfiCaseApiFailure } from '@/core/case-platform/http';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 import type { SfiServiceProfileId, SfiTemporalWindowV1 } from '@/core/contracts/sfi';
 
 export const dynamic = 'force-dynamic';

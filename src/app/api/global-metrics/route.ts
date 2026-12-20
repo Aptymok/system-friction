@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 
 const WINDOW_LIMIT = 120;
 

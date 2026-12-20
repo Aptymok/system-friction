@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireRootActor } from '@/lib/root/server';
-import { createScoreFrictionIntake } from '@/lib/scorefriction/intake';
+import { requireRootActor } from '@/root/server';
+import { createScoreFrictionIntake } from '@/methods/scorefriction/intake';
 
 export async function POST(request: NextRequest) {
   const gate = await requireRootActor('scorefriction.intake.write');

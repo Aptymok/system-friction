@@ -1,15 +1,15 @@
 import { NextResponse } from 'next/server';
-import { readExternalEvidenceVector } from '@/lib/amv/externalEvidence';
-import { buildAmvPredictionGate, AmvEpistemicGateError } from '@/lib/amv/epistemicGate';
-import { AccessDeniedError, requireObjectOwner } from '@/lib/system/access/server';
+import { readExternalEvidenceVector } from '@/memory/amv/externalEvidence';
+import { buildAmvPredictionGate, AmvEpistemicGateError } from '@/memory/amv/epistemicGate';
+import { AccessDeniedError, requireObjectOwner } from '@/root/system/access/server';
 import {
   getPersistedStudioFieldProjection,
   projectStudioObjectField,
-} from '@/lib/studio/production/objectFieldProjection';
-import { predictStudioFieldResponse } from '@/lib/predictive-engine/adapters/studio';
-import { getLatestPredictiveRun } from '@/lib/predictive-engine/service';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
-import { recordObservationEvent } from '@/lib/root/telemetry/agentRegistry';
+} from '@/studio/production/objectFieldProjection';
+import { predictStudioFieldResponse } from '@/methods/predictive-engine/adapters/studio';
+import { getLatestPredictiveRun } from '@/methods/predictive-engine/service';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { recordObservationEvent } from '@/root/telemetry/agentRegistry';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

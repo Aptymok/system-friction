@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { readRootCognitiveSpineStatus } from '@/lib/root/cognitiveSpineStatus';
-import { requireRootViewer } from '@/lib/root/server';
+import { readRootCognitiveSpineStatus } from '@/root/cognitiveSpineStatus';
+import { requireRootViewer } from '@/root/server';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

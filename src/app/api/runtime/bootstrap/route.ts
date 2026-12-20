@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerUserContext, ROOT_ENTITLEMENTS } from '@/lib/server/productionBackend';
-import { getEntitlements } from '@/lib/licensing/entitlements';
-import { parseGraphProfile, readCanonicalGraphState } from '@/lib/graph/canonicalGraph';
-import { getLatestWorldSpectSnapshot, snapshotRowToApiData } from '@/lib/worldspect/snapshotStore';
-import { missingWorldSpectResponse } from '@/lib/worldspect/contract';
-import { getLatestKernelCycle } from '@/lib/kernel/kernelCycleStore';
-import { readGovernanceRuntime } from '@/lib/governance/governanceRuntime';
-import { readRecentThoughtInhibitions } from '@/lib/governance/thoughtInhibition';
-import { readRecentThoughtClosures } from '@/lib/cognitive/thoughtClosure';
-import { readActorNodeProjection } from '@/lib/server/actorNodeProjection';
+import { getServerUserContext, ROOT_ENTITLEMENTS } from '@/integrations/server/productionBackend';
+import { getEntitlements } from '@/integrations/licensing/entitlements';
+import { parseGraphProfile, readCanonicalGraphState } from '@/core/graph/canonicalGraph';
+import { getLatestWorldSpectSnapshot, snapshotRowToApiData } from '@/world/spect/snapshotStore';
+import { missingWorldSpectResponse } from '@/world/spect/contract';
+import { getLatestKernelCycle } from '@/core/kernel/kernelCycleStore';
+import { readGovernanceRuntime } from '@/root/governance/governanceRuntime';
+import { readRecentThoughtInhibitions } from '@/root/governance/thoughtInhibition';
+import { readRecentThoughtClosures } from '@/core/cognitive/thoughtClosure';
+import { readActorNodeProjection } from '@/integrations/server/actorNodeProjection';
 
 export const dynamic = 'force-dynamic';
 

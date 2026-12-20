@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
-import { authorizeExternalRequest, externalActor, externalAuthError } from '@/lib/sfi/externalAuth';
-import { appendOperationalEvent } from '@/lib/operational/common';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { authorizeExternalRequest, externalActor, externalAuthError } from '@/integrations/auth/externalAuth';
+import { appendOperationalEvent } from '@/core/operational/common';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

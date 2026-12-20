@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { requireRootActor } from '@/lib/root/server';
-import { persistDiscoveryEmissionReceipt } from '@/lib/discovery/discoveryEmitterRepository';
+import { requireRootActor } from '@/root/server';
+import { persistDiscoveryEmissionReceipt } from '@/core/discovery/discoveryEmitterRepository';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

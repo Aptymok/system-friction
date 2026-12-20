@@ -13,6 +13,8 @@ Before changing code in this repository:
 9. Cognitive Spine already exists under `src/core/cognitive-spine` with institutional adapters/status/QA. Cognitive Twin exists under `src/core/cognitive-twin`. Inspect both and their adapter boundary before adding anything named Twin, Spine, memory, context or cognition; never create a second implementation because of naming or visualization.
 10. Before merge run the existing domain boundary check, typecheck and build; exercise the affected capability only when its actual behavior must be established. Do not revive retired deployment-verification scripts or add parallel verification workflows. Preserve the controlled Vercel deployment and effective database consumption guards.
 
+Source ownership: `src/core`, `src/root`, `src/world`, `src/methods`, `src/agents`, `src/lab`, `src/studio`, `src/memory`, `src/integrations`, and `src/app`. Place changes in the existing owner; do not recreate catch-all directories or implementation forwarding files. Keep Next.js routes in `src/app` and shared UI in its private folders; the framework proxy remains at `src/proxy.ts`.
+
 Required implementation note before coding:
 
 - Owner:

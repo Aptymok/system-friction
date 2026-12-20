@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { buildPhenomenonRecord, listPhenomena, type PhenomenonCandidateInput } from '@/lib/phenomena/phenomenon-engine'
+import { buildPhenomenonRecord, listPhenomena, type PhenomenonCandidateInput } from '@/world/phenomena/phenomenon-engine'
 
 export const dynamic = 'force-dynamic'
 

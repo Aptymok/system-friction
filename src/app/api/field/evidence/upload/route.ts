@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
-import { AccessDeniedError, requireAuthenticatedUser } from '@/lib/system/access/server';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
+import { AccessDeniedError, requireAuthenticatedUser } from '@/root/system/access/server';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { runInstitutionalCycle } from '@/lib/institution/institutionalCycle';
+import { runInstitutionalCycle } from '@/core/institution/institutionalCycle';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

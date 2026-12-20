@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { NextResponse } from 'next/server';
-import { requireRootActor, auditRootAction } from '@/lib/root/server';
+import { requireRootActor, auditRootAction } from '@/root/server';
 
 export const dynamic='force-dynamic';
 export const runtime='nodejs';

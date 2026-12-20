@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { authorizeExternalRequest, externalAuthError } from '@/lib/sfi/externalAuth';
-import { readOperationalCase } from '@/lib/sfi/case-platform/repository';
-import { sfiCaseApiFailure } from '@/lib/sfi/case-platform/http';
+import { authorizeExternalRequest, externalAuthError } from '@/integrations/auth/externalAuth';
+import { readOperationalCase } from '@/core/case-platform/repository';
+import { sfiCaseApiFailure } from '@/core/case-platform/http';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

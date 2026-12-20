@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { requireRootViewer } from '@/lib/root/server';
-import { buildAllAmvScopeStates, buildAmvScopeState } from '@/lib/amv/core/amvStateBuilder';
-import { publicAmvStateProjection } from '@/lib/amv/core/publicAmvStateProjection';
+import { requireRootViewer } from '@/root/server';
+import { buildAllAmvScopeStates, buildAmvScopeState } from '@/memory/amv/core/amvStateBuilder';
+import { publicAmvStateProjection } from '@/memory/amv/core/publicAmvStateProjection';
 
 export const dynamic = 'force-dynamic';
 

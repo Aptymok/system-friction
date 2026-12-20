@@ -1,14 +1,14 @@
 import { NextResponse } from 'next/server';
-import { runMophAgent } from '@/lib/agents/sfiAgents';
-import { createParticipantWindow } from '@/lib/field/participantCapture';
+import { runMophAgent } from '@/agents/services/sfiAgents';
+import { createParticipantWindow } from '@/methods/field/participantCapture';
 import {
   attachCalibrationWindow,
   calibrationPrompts,
   createInitialAttractor,
   deriveInitialAttractor,
-} from '@/lib/user-interface/attractor';
-import { derivePhenotype, type MiniMophInput } from '@/lib/user-interface/phenotype';
-import { AccessDeniedError, requireAuthenticatedUser } from '@/lib/system/access/server';
+} from '@/app/_shared/user-interface/attractor';
+import { derivePhenotype, type MiniMophInput } from '@/app/_shared/user-interface/phenotype';
+import { AccessDeniedError, requireAuthenticatedUser } from '@/root/system/access/server';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

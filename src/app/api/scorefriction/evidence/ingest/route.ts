@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server'
 
-import { requireRootActor } from '@/lib/root/server';
-import { createEvidenceEnvelope } from '@/lib/sfi/evidence'
-import { createServiceSupabaseClient } from '@/runtime/supabase/server'
+import { requireRootActor } from '@/root/server';
+import { createEvidenceEnvelope } from '@/memory/evidence/evidence'
+import { createServiceSupabaseClient } from '@/integrations/supabase/server'
 import { randomUUID } from 'crypto';
-import { InstitutionalMemoryWriter } from '@/core/memory/InstitutionalMemoryWriter';
+import { InstitutionalMemoryWriter } from '@/memory/InstitutionalMemoryWriter';
 
 export const dynamic = 'force-dynamic'
 

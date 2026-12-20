@@ -13,10 +13,13 @@ on:
       - 'src/app/**/page.tsx'
       - 'src/app/api/cases/**'
       - 'src/app/api/observatory/world/**'
-      - 'src/components/sfi/**'
-      - 'src/lib/root/**'
-      - 'src/lib/sfi/cognitive-runtime/**'
-      - 'src/lib/continuity/**'
+      - 'src/app/_ui/sfi/**'
+      - 'src/root/ui/**'
+      - 'src/world/ui/**'
+      - 'src/lab/ui/**'
+      - 'src/root/**'
+      - 'src/agents/runtime/**'
+      - 'src/core/continuity/**'
   schedule:
     - cron: '23 3 * * *'
   workflow_dispatch:
@@ -225,7 +228,7 @@ jobs:
           candidate_file=pathlib.Path(os.environ['RUNNER_TEMP'])/'sfi-development-candidate.json'
           candidate_payload=json.loads(candidate_file.read_text()) if candidate_file.exists() else {}
           candidate=candidate_payload.get('candidate') if isinstance(candidate_payload,dict) else None
-          legacy_paths=['src/lib/root/selfReconstruction.ts','src/lib/root/selfObservability.ts','src/app/[scene]/page.tsx']
+          legacy_paths=['src/root/selfReconstruction.ts','src/root/selfObservability.ts','src/app/[scene]/page.tsx']
           paths=candidate.get('developmentScope',[]) if isinstance(candidate,dict) else legacy_paths
           if not paths:
               paths=legacy_paths

@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
-import { PasskeyEnrollment } from '@/components/sfi/PasskeyEnrollment';
-import { getServerUserContext } from '@/lib/server/productionBackend';
+import { PasskeyEnrollment } from '@/app/_ui/sfi/PasskeyEnrollment';
+import { getServerUserContext } from '@/integrations/server/productionBackend';
 
 export const dynamic = 'force-dynamic';
 export default async function AccountSecurityPage() {

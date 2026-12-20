@@ -2,10 +2,10 @@ import {
   inviteInstitutionalAccountAction,
   recoverInstitutionalAccountAction,
   listInstitutionalAccountAccessGrants,
-} from '@/lib/auth/institutionalInvitation';
-import { requireFounderPage } from '@/lib/system/access/server';
-import { changeInstitutionalAccountPermissionsAction, suspendInstitutionalAccountAction, deleteInstitutionalAccountAction } from '@/lib/auth/institutionalAccountAdministration';
-import { InstitutionalSurfaceRail } from '@/components/sfi/InstitutionalSurfaceRail';
+} from '@/integrations/auth/institutionalInvitation';
+import { requireFounderPage } from '@/root/system/access/server';
+import { changeInstitutionalAccountPermissionsAction, suspendInstitutionalAccountAction, deleteInstitutionalAccountAction } from '@/integrations/auth/institutionalAccountAdministration';
+import { InstitutionalSurfaceRail } from '@/app/_ui/sfi/InstitutionalSurfaceRail';
 import './root-access.css';
 
 export const dynamic = 'force-dynamic';

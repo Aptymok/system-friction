@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireRootActor } from '@/lib/root/server';
-import { appendLogbookEntry } from '@/lib/logbook/query';
-import { persistSfiPipelineExecution } from '@/lib/sfi/persistence/sfiExecutionPersistence';
-import { runLowInjectionPipeline } from '@/lib/sfi/runtime/lowInjectionRuntime';
+import { requireRootActor } from '@/root/server';
+import { appendLogbookEntry } from '@/memory/logbook/query';
+import { persistSfiPipelineExecution } from '@/memory/data-plane/sfiExecutionPersistence';
+import { runLowInjectionPipeline } from '@/core/runtime/lowInjectionRuntime';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

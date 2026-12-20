@@ -72,10 +72,10 @@ function assertFiniteFeature(feature) {
   }
 }
 
-const { decodeStudioAudio } = require('../src/lib/studio/audio/audioDecode.ts');
-const { extractStudioAudioFeatures } = require('../src/lib/studio/audio/features/featureRegistry.ts');
-const { buildWaveformPeaks } = require('../src/lib/studio/audio/segmentation/waveformPeaks.ts');
-const { detectSilenceRegions } = require('../src/lib/studio/audio/segmentation/silenceDetection.ts');
+const { decodeStudioAudio } = require('../src/studio/audio/audioDecode.ts');
+const { extractStudioAudioFeatures } = require('../src/studio/audio/features/featureRegistry.ts');
+const { buildWaveformPeaks } = require('../src/studio/audio/segmentation/waveformPeaks.ts');
+const { detectSilenceRegions } = require('../src/studio/audio/segmentation/silenceDetection.ts');
 
 const decoded = decodeStudioAudio(createSineWav(), 5);
 const extraction = extractStudioAudioFeatures(decoded);

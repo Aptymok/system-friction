@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { dispatchQueuedProposal } from '@/lib/execution/governedExecutionRouter';
-import { authorizeExternalRequest, externalActor } from '@/lib/sfi/externalAuth';
+import { dispatchQueuedProposal } from '@/core/execution/governedExecutionRouter';
+import { authorizeExternalRequest, externalActor } from '@/integrations/auth/externalAuth';
 
 export const dynamic = 'force-dynamic';
 

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
-import { appendOperationalEvent, buildMutationLogbookRow, createActionProposal, readOperationalContext, requireGovernedActor, sha256, stringValue } from '@/lib/operational/common';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { appendOperationalEvent, buildMutationLogbookRow, createActionProposal, readOperationalContext, requireGovernedActor, sha256, stringValue } from '@/core/operational/common';
 
 export const dynamic = 'force-dynamic';
 

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { requireRootActor } from '@/lib/root/server';
-import { getPredictionEntry } from '@/lib/sfi/predictions/service';
-import { createVerificationRule, listVerificationsForPrediction } from '@/lib/sfi/predictions/verificationService';
+import { requireRootActor } from '@/root/server';
+import { getPredictionEntry } from '@/methods/predictions/service';
+import { createVerificationRule, listVerificationsForPrediction } from '@/methods/predictions/verificationService';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 
-import { readEvidenceCandidate, readEvidenceReadiness, readGovernedProposal } from '@/lib/evidence/evidenceCandidates';
-import { appendOperationalEvent, stringValue, updateActionProposalStatus } from '@/lib/operational/common';
-import { requireRootActor } from '@/lib/root/server';
+import { readEvidenceCandidate, readEvidenceReadiness, readGovernedProposal } from '@/memory/evidence/evidenceCandidates';
+import { appendOperationalEvent, stringValue, updateActionProposalStatus } from '@/core/operational/common';
+import { requireRootActor } from '@/root/server';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

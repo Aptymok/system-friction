@@ -1,8 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
-import { buildMutationLogbookRow, createActionProposal, sha256, stringValue } from '@/lib/operational/common';
-import { appendEpistemicEvent } from '@/lib/events/eventStore';
-import { auditRootAction, asRecord, requireRootContributor } from '@/lib/root/server';
+import { buildMutationLogbookRow, createActionProposal, sha256, stringValue } from '@/core/operational/common';
+import { appendEpistemicEvent } from '@/memory/events/eventStore';
+import { auditRootAction, asRecord, requireRootContributor } from '@/root/server';
 import { ingestRootEvidenceIntoCognitiveTwin } from '@/core/cognitive-twin/evidenceIngestion';
 
 export const dynamic = 'force-dynamic';

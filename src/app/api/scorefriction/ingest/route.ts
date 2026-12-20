@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireRootActor } from '@/lib/root/server';
-import { normalizeEvidenceInput, parseEvidenceUpload } from '@/lib/scorefriction/ingestion/parsers';
-import { recordScoreFrictionObservation } from '@/lib/scorefriction/store';
-import { isScoreFrictionEvidenceType, type ScoreFrictionEvidenceInput } from '@/lib/scorefriction/evidence-contract';
+import { requireRootActor } from '@/root/server';
+import { normalizeEvidenceInput, parseEvidenceUpload } from '@/methods/scorefriction/ingestion/parsers';
+import { recordScoreFrictionObservation } from '@/methods/scorefriction/store';
+import { isScoreFrictionEvidenceType, type ScoreFrictionEvidenceInput } from '@/methods/scorefriction/evidence-contract';
 
 export const dynamic = 'force-dynamic';
 

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
-import { WORLDSPECT_DOMAINS, type WorldSpectVector } from '@/lib/worldspect/vector-contract';
-import { derivePersistedWorldSpectSnapshot, type PersistedWorldSpectSource } from '@/lib/worldspect/persisted-source-aggregator';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { WORLDSPECT_DOMAINS, type WorldSpectVector } from '@/world/spect/vector-contract';
+import { derivePersistedWorldSpectSnapshot, type PersistedWorldSpectSource } from '@/world/spect/persisted-source-aggregator';
 
 export const dynamic = 'force-dynamic';
 

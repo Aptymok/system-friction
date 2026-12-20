@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { latestActionProposals, latestRows } from '@/lib/operational/common';
-import { requireRootViewer } from '@/lib/root/server';
+import { latestActionProposals, latestRows } from '@/core/operational/common';
+import { requireRootViewer } from '@/root/server';
 
 export const dynamic = 'force-dynamic';
 

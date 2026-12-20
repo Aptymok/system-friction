@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { proposeFromCognitiveSpineRun } from '@/lib/institution/cognitiveSpineProposal';
-import { requireGovernedActor } from '@/lib/operational/common';
+import { proposeFromCognitiveSpineRun } from '@/core/institution/cognitiveSpineProposal';
+import { requireGovernedActor } from '@/core/operational/common';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

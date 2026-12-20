@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireRootActor } from '@/lib/root/server';
-import { buildScoreFrictionEvaluationContract } from '@/lib/scorefriction/evaluationContract';
-import { buildScoreFrictionPredictionDraft } from '@/lib/scorefriction/predictionDraft';
-import { evaluateScoreFrictionCase, evaluateScoreFrictionObservation } from '@/lib/scorefriction/store';
-import type { ScoreFrictionSubstrateKind, ScoreFrictionTextSubtype } from '@/lib/scorefriction/substrateMatrix';
+import { requireRootActor } from '@/root/server';
+import { buildScoreFrictionEvaluationContract } from '@/methods/scorefriction/evaluationContract';
+import { buildScoreFrictionPredictionDraft } from '@/methods/scorefriction/predictionDraft';
+import { evaluateScoreFrictionCase, evaluateScoreFrictionObservation } from '@/methods/scorefriction/store';
+import type { ScoreFrictionSubstrateKind, ScoreFrictionTextSubtype } from '@/methods/scorefriction/substrateMatrix';
 
 export const dynamic = 'force-dynamic';
 

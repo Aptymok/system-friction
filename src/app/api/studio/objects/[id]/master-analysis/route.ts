@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { runStudioMasterAnalysisLoop } from '@/lib/studio/cognitive/studioMasterAnalysisLoop';
-import { AccessDeniedError, requireObjectOwner } from '@/lib/system/access/server';
+import { runStudioMasterAnalysisLoop } from '@/studio/cognitive/studioMasterAnalysisLoop';
+import { AccessDeniedError, requireObjectOwner } from '@/root/system/access/server';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

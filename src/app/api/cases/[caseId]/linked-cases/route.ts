@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { requireAuthenticatedUser } from '@/lib/system/access/server';
-import { readOperationalCase, recordOperationalCaseObject } from '@/lib/sfi/case-platform/repository';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
-import { sfiCaseApiFailure } from '@/lib/sfi/case-platform/http';
+import { requireAuthenticatedUser } from '@/root/system/access/server';
+import { readOperationalCase, recordOperationalCaseObject } from '@/core/case-platform/repository';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { sfiCaseApiFailure } from '@/core/case-platform/http';
 
 export const dynamic='force-dynamic';
 export const runtime='nodejs';

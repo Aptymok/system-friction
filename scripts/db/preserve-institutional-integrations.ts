@@ -1,6 +1,6 @@
 import { chmod, readFile, writeFile } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
-import { SFI_INSTITUTIONAL_MEMBERS } from '../../src/lib/system/access/institutionalMembers';
+import { SFI_INSTITUTIONAL_MEMBERS } from '../../src/root/system/access/institutionalMembers';
 import { SFI_CANONICAL_RESET_CONTRACT } from './sfi-canonical-reset-classification.mjs';
 
 const databaseUrl = process.env.DATABASE_URL || process.env.DIRECT_URL || process.env.CONNECTION_STRING;

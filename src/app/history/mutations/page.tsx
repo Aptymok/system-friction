@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { readSystemMutationLedger } from '@/lib/sfi/mutationEvidence';
+import { readSystemMutationLedger } from '@/memory/evidence/mutationEvidence';
 
 export const dynamic = 'force-dynamic';
 

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { requireAuthenticatedUser } from '@/lib/system/access/server';
-import { studioApiAccessError } from '@/lib/studio/production/studioApiAuth';
-import { listStudioArchive } from '@/lib/studio/production/studioProductionRepository';
+import { requireAuthenticatedUser } from '@/root/system/access/server';
+import { studioApiAccessError } from '@/studio/production/studioApiAuth';
+import { listStudioArchive } from '@/studio/production/studioProductionRepository';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

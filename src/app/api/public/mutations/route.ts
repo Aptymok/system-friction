@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { readSystemMutationLedger } from '@/lib/sfi/mutationEvidence';
+import { readSystemMutationLedger } from '@/memory/evidence/mutationEvidence';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
-import { getServerUserContext, ROOT_ENTITLEMENTS } from '@/lib/server/productionBackend';
-import { getEntitlements } from '@/lib/licensing/entitlements';
-import { loadSfiAssets } from '@/lib/server/sfiAssets';
-import { readActorNodeProjection } from '@/lib/server/actorNodeProjection';
+import { getServerUserContext, ROOT_ENTITLEMENTS } from '@/integrations/server/productionBackend';
+import { getEntitlements } from '@/integrations/licensing/entitlements';
+import { loadSfiAssets } from '@/integrations/server/sfiAssets';
+import { readActorNodeProjection } from '@/integrations/server/actorNodeProjection';
 
 export async function GET() {
   const ctx = await getServerUserContext();

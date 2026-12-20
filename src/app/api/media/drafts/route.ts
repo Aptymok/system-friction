@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { ensureOwnedNode } from '@/lib/server/productionBackend';
-import { emitEpistemicEvent } from '@/core/memory/epistemicEventWriter';
+import { ensureOwnedNode } from '@/integrations/server/productionBackend';
+import { emitEpistemicEvent } from '@/memory/epistemicEventWriter';
 
 function asDraft(row: Record<string, any>) {
   const payload = row.payload && typeof row.payload === 'object' && !Array.isArray(row.payload)

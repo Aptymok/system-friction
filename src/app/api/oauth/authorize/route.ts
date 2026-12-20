@@ -1,16 +1,16 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
-import { AccessDeniedError, requireAuthenticatedUser, requireUserProfile } from '@/lib/system/access/server';
-import { findInstitutionalMember } from '@/lib/system/access/institutionalMembers';
-import { hasVerifiedEmail } from '@/lib/system/access/founderAuthority';
-import { readContinuityProfile, recordContinuityEvent } from '@/lib/sfi/continuityPostgres';
-import { issueSfiOAuthAuthorizationCode } from '@/lib/sfi/oauthAuthorizationCodeStore';
+import { AccessDeniedError, requireAuthenticatedUser, requireUserProfile } from '@/root/system/access/server';
+import { findInstitutionalMember } from '@/root/system/access/institutionalMembers';
+import { hasVerifiedEmail } from '@/root/system/access/founderAuthority';
+import { readContinuityProfile, recordContinuityEvent } from '@/memory/data-plane/continuityPostgres';
+import { issueSfiOAuthAuthorizationCode } from '@/integrations/auth/oauthAuthorizationCodeStore';
 import {
   isSfiOAuthServerConfigured,
   SFI_PERSONAL_SCOPES,
   SFI_ROOT_SCOPES,
   SFI_SUPPORTED_SCOPES,
-} from '@/lib/sfi/oauthConfig';
+} from '@/integrations/auth/oauthConfig';
 import {
   bindInitialOwnedSfiOAuthRedirect,
   canSfiOAuthClientAuthorizeSubject,
@@ -18,7 +18,7 @@ import {
   normalizeSfiOAuthRedirectUri,
   resolveSfiOAuthClient,
   updateOwnedSfiOAuthClient,
-} from '@/lib/sfi/oauthClientRegistry';
+} from '@/integrations/auth/oauthClientRegistry';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

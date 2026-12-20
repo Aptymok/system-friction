@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server';
-import { authorizeExternalRequest, externalAuthError } from '@/lib/sfi/externalAuth';
-import { transitionOperationalCase } from '@/lib/sfi/case-platform/repository';
-import { sfiCaseApiFailure } from '@/lib/sfi/case-platform/http';
+import { authorizeExternalRequest, externalAuthError } from '@/integrations/auth/externalAuth';
+import { transitionOperationalCase } from '@/core/case-platform/repository';
+import { sfiCaseApiFailure } from '@/core/case-platform/http';
 import {
   SFI_EXTERNAL_CASE_RESERVED_TRANSITIONS,
   SFI_EXTERNAL_CASE_TRANSITION_SET,
   SFI_EXTERNAL_CASE_TRANSITIONS,
-} from '@/lib/sfi/case-platform/externalPolicy';
+} from '@/core/case-platform/externalPolicy';
 import type { SfiCaseStatus } from '@/core/contracts/sfi';
 
 export const dynamic = 'force-dynamic';

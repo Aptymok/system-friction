@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
-import { auditRootAction, requireRootActor } from '@/lib/root/server';
+import { auditRootAction, requireRootActor } from '@/root/server';
 import {
   createCognitiveLabSession,
   listCognitiveLabSessions,
   type CognitiveLabCondition,
-} from '@/lib/cognitive-lab/service';
+} from '@/lab/personal/service';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

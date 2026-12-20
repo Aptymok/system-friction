@@ -7,8 +7,8 @@ import {
   registerReferenceCase,
   type CaseEvidenceRelation,
   type ReferenceCaseStatus,
-} from '@/lib/amv/referenceBank';
-import { auditRootAction, requireRootActor } from '@/lib/root/server';
+} from '@/memory/amv/referenceBank';
+import { auditRootAction, requireRootActor } from '@/root/server';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

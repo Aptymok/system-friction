@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireRootActor } from '@/lib/root/server';
-import { recordScoreFrictionVerification } from '@/lib/scorefriction/store';
+import { requireRootActor } from '@/root/server';
+import { recordScoreFrictionVerification } from '@/methods/scorefriction/store';
 
 export const dynamic = 'force-dynamic';
 

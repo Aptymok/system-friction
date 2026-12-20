@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { AccessDeniedError, requireObjectOwner } from '@/lib/system/access/server';
-import { loadStudioAudioBytes } from '@/lib/studio/audio/audioStorage';
-import { isStudioAudioError, toStudioAudioApiError } from '@/lib/studio/audio/audioErrors';
+import { AccessDeniedError, requireObjectOwner } from '@/root/system/access/server';
+import { loadStudioAudioBytes } from '@/studio/audio/audioStorage';
+import { isStudioAudioError, toStudioAudioApiError } from '@/studio/audio/audioErrors';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

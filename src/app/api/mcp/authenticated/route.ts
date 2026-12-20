@@ -4,25 +4,25 @@ import {
   dispatchAuthenticatedMachineRequest,
   type SfiAuthenticatedMachineEventInput,
   type SfiAuthenticatedMachinePrincipal,
-} from '@/lib/mcp/authenticatedGovernedMachineAdapter';
-import { appendEpistemicEvent, streamRecentEpistemicEvents } from '@/lib/events/eventStore';
-import { capabilityGrantNonceHash } from '@/lib/sfi/cognitive-runtime/capabilityGrant';
-import { executeManualCognitiveAgent } from '@/lib/sfi/cognitive-runtime/manualExecution';
-import { readObservedSfiCognitiveRuntime } from '@/lib/sfi/cognitive-runtime/observedRuntime';
-import { readUniversalOpenCycles } from '@/lib/sfi/universalSignalCycle';
-import { readContinuityDashboard } from '@/lib/continuity/runtime';
+} from '@/integrations/mcp/authenticatedGovernedMachineAdapter';
+import { appendEpistemicEvent, streamRecentEpistemicEvents } from '@/memory/events/eventStore';
+import { capabilityGrantNonceHash } from '@/agents/runtime/capabilityGrant';
+import { executeManualCognitiveAgent } from '@/agents/runtime/manualExecution';
+import { readObservedSfiCognitiveRuntime } from '@/agents/runtime/observedRuntime';
+import { readUniversalOpenCycles } from '@/core/cycle/universalSignalCycle';
+import { readContinuityDashboard } from '@/core/continuity/runtime';
 import {
   authorizeExternalRequest,
   externalActor,
   externalAuthError,
-} from '@/lib/sfi/externalAuth';
+} from '@/integrations/auth/externalAuth';
 import {
   SFI_AUTHENTICATED_GATEWAY_TOOL_NAME,
   SFI_AUTHENTICATED_MCP_SCOPES,
   buildAuthenticatedGatewayRequest,
   requiredScopeForAuthenticatedGatewayInvocation,
   type SfiAuthenticatedGatewayInvocation,
-} from '@/lib/mcp/authenticatedGatewayProjection';
+} from '@/integrations/mcp/authenticatedGatewayProjection';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

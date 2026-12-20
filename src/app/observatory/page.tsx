@@ -1,4 +1,4 @@
-import { ObservatoryConsole } from '@/components/sfi/ObservatoryConsole';
+import { ObservatoryConsole } from '@/world/ui/ObservatoryConsole';
 
 export const dynamic='force-dynamic';
 

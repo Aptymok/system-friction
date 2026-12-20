@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server';
-import { requireSfiMember, AccessDeniedError } from '@/lib/system/access/server';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
-import { studioAttractorProjection } from '@/components/studio/studioAttractorProjection';
+import { requireSfiMember, AccessDeniedError } from '@/root/system/access/server';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { studioAttractorProjection } from '@/studio/ui/studioAttractorProjection';
 import {
   planStudioContinuityCampaign,
   type CampaignConstraints,
-} from '@/components/studio/localNarrativeCampaignPlanner';
+} from '@/studio/ui/localNarrativeCampaignPlanner';
 
 export const runtime='nodejs';
 export const dynamic='force-dynamic';

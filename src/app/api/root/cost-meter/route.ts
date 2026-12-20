@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { requireRootActor } from '@/lib/root/server';
-import { readSfiCostMeter } from '@/lib/operations/sfiCostMeter';
-import { assessSfiResourcePosture } from '@/lib/operations/resourceSelfObservation';
+import { requireRootActor } from '@/root/server';
+import { readSfiCostMeter } from '@/core/operations/sfiCostMeter';
+import { assessSfiResourcePosture } from '@/core/operations/resourceSelfObservation';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

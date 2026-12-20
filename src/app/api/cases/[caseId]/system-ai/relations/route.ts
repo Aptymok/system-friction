@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { requireAuthenticatedUser } from '@/lib/system/access/server';
+import { requireAuthenticatedUser } from '@/root/system/access/server';
 import { SFI_SYSTEM_AI_ENTITY_TYPES,SFI_SYSTEM_AI_RELATION_TYPES,type SfiSystemAiRelationDraft } from '@/core/case-platform';
-import { listOperationalSystemAiRelations,recordOperationalSystemAiRelation } from '@/lib/sfi/case-platform/systemAiRepository';
-import { sfiCaseApiFailure } from '@/lib/sfi/case-platform/http';
+import { listOperationalSystemAiRelations,recordOperationalSystemAiRelation } from '@/core/case-platform/systemAiRepository';
+import { sfiCaseApiFailure } from '@/core/case-platform/http';
 
 export const dynamic='force-dynamic'; export const runtime='nodejs';
 const refSchema=z.object({id:z.string().trim().min(1).max(500),version:z.string().trim().max(120).nullable().optional(),hash:z.string().trim().max(256).nullable().optional()}).strict();

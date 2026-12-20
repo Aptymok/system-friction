@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 
 export const SFI_CT_ADAPTIVE_LEARNING_CONTEXT = 'SFI-CT-ADAPTIVE-LEARNING-1.1' as const;
 

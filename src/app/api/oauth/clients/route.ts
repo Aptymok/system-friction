@@ -1,17 +1,17 @@
 import { NextResponse } from 'next/server';
-import { AccessDeniedError, requireUserProfile } from '@/lib/system/access/server';
-import { hasVerifiedEmail } from '@/lib/system/access/founderAuthority';
+import { AccessDeniedError, requireUserProfile } from '@/root/system/access/server';
+import { hasVerifiedEmail } from '@/root/system/access/founderAuthority';
 import {
   SFI_PERSONAL_SCOPES,
   SFI_ROOT_SCOPES,
-} from '@/lib/sfi/oauthConfig';
+} from '@/integrations/auth/oauthConfig';
 import {
   adoptLegacySfiOAuthClient,
   createOwnedSfiOAuthClient,
   listOwnedSfiOAuthClients,
   revokeOwnedSfiOAuthClient,
   updateOwnedSfiOAuthClient,
-} from '@/lib/sfi/oauthClientRegistry';
+} from '@/integrations/auth/oauthClientRegistry';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

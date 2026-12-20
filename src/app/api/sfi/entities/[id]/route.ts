@@ -7,7 +7,7 @@ import {
   type EntityContextOptions,
   type EntityContextResult,
 } from "@/core/entity-graph";
-import { AccessDeniedError, requireFounder } from "@/lib/system/access/server";
+import { AccessDeniedError, requireFounder } from "@/root/system/access/server";
 
 export const dynamic = "force-dynamic";
 

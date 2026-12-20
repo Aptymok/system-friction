@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
-import { asRecord, auditRootAction, requireRootActor, stringValue } from '@/lib/root/server';
-import { canCreatePhenomenon, openPhenomenon } from '@/lib/ppoi/ppoiService';
-import { resolveRootCaseMethodology } from '@/lib/mihm/rootCaseMethodology';
-import { readAutomaticPpoiStates, reconcileAutomaticPpoi } from '@/lib/mihm/automaticPpoiReconciliation';
+import { asRecord, auditRootAction, requireRootActor, stringValue } from '@/root/server';
+import { canCreatePhenomenon, openPhenomenon } from '@/methods/ppoi/ppoiService';
+import { resolveRootCaseMethodology } from '@/methods/mihm/rootCaseMethodology';
+import { readAutomaticPpoiStates, reconcileAutomaticPpoi } from '@/methods/mihm/automaticPpoiReconciliation';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

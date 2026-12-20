@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
-import { AccessDeniedError, requireObjectOwner } from '@/lib/system/access/server';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
-import { createStudioContentSignedUrl, STUDIO_OBJECT_BUCKET } from '@/lib/studio/multimodal/storage';
-import { analyzeStudioSessionPackage } from '@/lib/studio/multimodal/sessionPackageAnalyzer';
-import { StudioMultimodalError, toStudioMultimodalApiError } from '@/lib/studio/multimodal/types';
+import { AccessDeniedError, requireObjectOwner } from '@/root/system/access/server';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { createStudioContentSignedUrl, STUDIO_OBJECT_BUCKET } from '@/studio/multimodal/storage';
+import { analyzeStudioSessionPackage } from '@/studio/multimodal/sessionPackageAnalyzer';
+import { StudioMultimodalError, toStudioMultimodalApiError } from '@/studio/multimodal/types';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

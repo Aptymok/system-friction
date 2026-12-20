@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { latestActionProposals } from '@/lib/operational/common';
+import { latestActionProposals } from '@/core/operational/common';
 
 export const dynamic = 'force-dynamic';
 

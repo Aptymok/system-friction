@@ -1,13 +1,13 @@
 import { NextResponse } from 'next/server';
-import { authorizeExternalRequest, externalActor, externalAuthError } from '@/lib/sfi/externalAuth';
-import { appendEpistemicEvent } from '@/lib/events/eventStore';
-import { evaluateUniversalAnalysisSufficiency } from '@/lib/sfi/epistemicSufficiency';
-import { resolveUniversalCaseIntake } from '@/lib/sfi/caseIntakeResolver';
-import { acquireUniversalWebEvidence, resolveUniversalEvidenceRequirements } from '@/lib/sfi/evidenceRequirementResolver';
-import { assessUniversalClosure, contrastLatestUniversalReturn } from '@/lib/sfi/universalClosure';
-import { synthesizeUniversalCycleWithAi } from '@/lib/sfi/universalAiSynthesis';
-import { hydrateUniversalCycleInput } from '@/lib/sfi/universalObservationHydrator';
-import { resolveUniversalResumeIdentity } from '@/lib/sfi/universalResumeIdentity';
+import { authorizeExternalRequest, externalActor, externalAuthError } from '@/integrations/auth/externalAuth';
+import { appendEpistemicEvent } from '@/memory/events/eventStore';
+import { evaluateUniversalAnalysisSufficiency } from '@/core/case-platform/epistemicSufficiency';
+import { resolveUniversalCaseIntake } from '@/core/case-platform/caseIntakeResolver';
+import { acquireUniversalWebEvidence, resolveUniversalEvidenceRequirements } from '@/core/case-platform/evidenceRequirementResolver';
+import { assessUniversalClosure, contrastLatestUniversalReturn } from '@/core/cycle/universalClosure';
+import { synthesizeUniversalCycleWithAi } from '@/core/cycle/universalAiSynthesis';
+import { hydrateUniversalCycleInput } from '@/core/cycle/universalObservationHydrator';
+import { resolveUniversalResumeIdentity } from '@/core/cycle/universalResumeIdentity';
 import {
   closeUniversalCycle,
   describeUniversalSignalContract,
@@ -19,7 +19,7 @@ import {
   recordUniversalReturn,
   runUniversalCognitiveCycle,
   type UniversalCycleInput,
-} from '@/lib/sfi/universalSignalCycle';
+} from '@/core/cycle/universalSignalCycle';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

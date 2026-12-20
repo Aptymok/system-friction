@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { parseGraphProfile, readCanonicalGraphState } from '@/lib/graph/canonicalGraph';
+import { parseGraphProfile, readCanonicalGraphState } from '@/core/graph/canonicalGraph';
 
 export const dynamic = 'force-dynamic';
 

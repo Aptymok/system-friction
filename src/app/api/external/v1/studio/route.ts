@@ -1,15 +1,15 @@
 import { NextResponse } from 'next/server';
-import { authorizeExternalRequest, externalActor, externalAuthError } from '@/lib/sfi/externalAuth';
-import { getStudioObject, getStudioObjectFeatures, listStudioObjects } from '@/lib/studio/production/studioProductionRepository';
-import { readOwnerStudioContext } from '@/lib/studio/external/ownerContext';
-import { projectStudioObjectForHumans } from '@/lib/studio/hygiene/studioObjectHygiene';
-import { createStudioContentSignedUrl } from '@/lib/studio/multimodal/storage';
-import { resolveStudioObjectDescriptor, analyzeStudioModalityObject } from '@/lib/studio/multimodal/analyzeStudioModalityObject';
-import { analyzeStudioVideo } from '@/lib/studio/multimodal/videoAnalyzer';
-import { analyzeStudioAudioObject } from '@/lib/studio/audio/analyzeStudioAudioObject';
-import { ingestAndAnalyzeChatGptAudioAttachment } from '@/lib/studio/external/chatgptAttachmentIntake';
-import { produceStudioAudioObject } from '@/lib/studio/material/studioProductionLoop';
-import type { MaterialProductionMode } from '@/lib/studio/material/types';
+import { authorizeExternalRequest, externalActor, externalAuthError } from '@/integrations/auth/externalAuth';
+import { getStudioObject, getStudioObjectFeatures, listStudioObjects } from '@/studio/production/studioProductionRepository';
+import { readOwnerStudioContext } from '@/studio/external/ownerContext';
+import { projectStudioObjectForHumans } from '@/studio/hygiene/studioObjectHygiene';
+import { createStudioContentSignedUrl } from '@/studio/multimodal/storage';
+import { resolveStudioObjectDescriptor, analyzeStudioModalityObject } from '@/studio/multimodal/analyzeStudioModalityObject';
+import { analyzeStudioVideo } from '@/studio/multimodal/videoAnalyzer';
+import { analyzeStudioAudioObject } from '@/studio/audio/analyzeStudioAudioObject';
+import { ingestAndAnalyzeChatGptAudioAttachment } from '@/studio/external/chatgptAttachmentIntake';
+import { produceStudioAudioObject } from '@/studio/material/studioProductionLoop';
+import type { MaterialProductionMode } from '@/studio/material/types';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

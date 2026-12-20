@@ -4,14 +4,14 @@ import {
   getPhenomenonState,
   listLinkedEvidence,
   recalibratePhenomenon,
-} from '@/lib/ppoi/ppoiService';
+} from '@/methods/ppoi/ppoiService';
 
-import { getPhenomenonHypothesisView } from '@/lib/phenomena/identity/phenomenonHypothesisView';
+import { getPhenomenonHypothesisView } from '@/world/phenomena/identity/phenomenonHypothesisView';
 
 import {
   AccessDeniedError,
   requireAuthenticatedUser,
-} from '@/lib/system/access/server';
+} from '@/root/system/access/server';
 
 export const dynamic = 'force-dynamic';
 

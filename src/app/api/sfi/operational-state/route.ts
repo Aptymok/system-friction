@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { requireRootViewer } from '@/lib/root/server';
-import { readOperationalConsoleState } from '@/lib/sfi/operationalConsole';
+import { requireRootViewer } from '@/root/server';
+import { readOperationalConsoleState } from '@/root/operationalConsole';
 
 export const dynamic = 'force-dynamic';
 

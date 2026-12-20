@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { guardedMultimediaProposal } from '@/lib/operational/multimedia';
+import { guardedMultimediaProposal } from '@/core/operational/multimedia';
 
 export const dynamic = 'force-dynamic';
 

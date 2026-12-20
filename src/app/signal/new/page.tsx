@@ -1,5 +1,5 @@
 import { Suspense } from 'react';
-import { HumanSignalIngress } from '@/components/sfi/HumanSignalIngress';
+import { HumanSignalIngress } from '@/app/_ui/sfi/HumanSignalIngress';
 
 export const dynamic = 'force-dynamic';
 

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { AiWeekManualWalkthrough } from '@/components/sfi/AiWeekManualWalkthrough';
+import { AiWeekManualWalkthrough } from '@/app/_ui/sfi/AiWeekManualWalkthrough';
 import '../../services.css';
 
 export const metadata:Metadata={

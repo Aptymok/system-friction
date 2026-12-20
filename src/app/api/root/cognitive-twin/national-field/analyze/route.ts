@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { runNationalFieldScenario } from '@/core/cognitive-twin/nationalFieldScenario';
-import { auditRootAction, requireRootActor } from '@/lib/root/server';
+import { auditRootAction, requireRootActor } from '@/root/server';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

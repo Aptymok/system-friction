@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { requireSfiMember } from '@/lib/system/access/server';
+import { requireSfiMember } from '@/root/system/access/server';
 import {
   SFI_AI_FAILURE_LAYERS,
   SFI_AI_GOVERNANCE_STAGES,
@@ -11,9 +11,9 @@ import {
   buildSystemFrictionAssessment,
   type SfiSystemAiCaseObjectInput,
 } from '@/core/case-platform';
-import { recordOperationalCaseObject } from '@/lib/sfi/case-platform/repository';
-import { assertCaseReferenceIntegrity,assertCaseServiceProfileAllowed,resolveTenantSystemAiEntityRefs } from '@/lib/sfi/case-platform/integrity';
-import { sfiCaseApiFailure } from '@/lib/sfi/case-platform/http';
+import { recordOperationalCaseObject } from '@/core/case-platform/repository';
+import { assertCaseReferenceIntegrity,assertCaseServiceProfileAllowed,resolveTenantSystemAiEntityRefs } from '@/core/case-platform/integrity';
+import { sfiCaseApiFailure } from '@/core/case-platform/http';
 
 export const dynamic='force-dynamic';
 export const runtime='nodejs';

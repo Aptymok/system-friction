@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 
-import { inspectUrlCandidate } from '@/lib/evidence/evidenceCandidates';
-import { authorizeExternalRequest, externalActor } from '@/lib/sfi/externalAuth';
+import { inspectUrlCandidate } from '@/memory/evidence/evidenceCandidates';
+import { authorizeExternalRequest, externalActor } from '@/integrations/auth/externalAuth';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

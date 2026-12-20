@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { createActionProposal, requireGovernedActor, sha256 } from '@/lib/operational/common';
+import { createActionProposal, requireGovernedActor, sha256 } from '@/core/operational/common';
 import {
   buildMethodLabPublicationPackage,
   methodLabResearchHubTarget,
@@ -7,9 +7,9 @@ import {
   persistMethodLabResearchObject,
   readMethodLabResearchState,
   isResearchDisclosureRestricted,
-} from '@/lib/method-lab/researchObjects';
-import { assessMethodLabResearchAssurance } from '@/lib/method-lab/researchAssurance';
-import { SFI_RESEARCH_EDITORIAL_CONTRACT } from '@/lib/method-lab/researchPassportPreview';
+} from '@/lab/researchObjects';
+import { assessMethodLabResearchAssurance } from '@/lab/researchAssurance';
+import { SFI_RESEARCH_EDITORIAL_CONTRACT } from '@/lab/researchPassportPreview';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { readRootOperationalNext } from '@/lib/root/operationalNext';
-import { requireRootViewer } from '@/lib/root/server';
+import { readRootOperationalNext } from '@/root/operationalNext';
+import { requireRootViewer } from '@/root/server';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

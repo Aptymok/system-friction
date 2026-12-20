@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { requireAuthenticatedUser } from '@/lib/system/access/server';
+import { requireAuthenticatedUser } from '@/root/system/access/server';
 import {
   humanSignalTenantId,
   linkHumanEvidenceToUniversalCycle,
@@ -8,8 +8,8 @@ import {
   readOwnedHumanUniversalCycle,
   recordOwnedHumanUniversalReturn,
   runOwnedHumanUniversalCycle,
-} from '@/lib/sfi/humanUniversalSignal';
-import { SFI_SIGNAL_KINDS, type UniversalCycleInput, type UniversalSignalInput } from '@/lib/sfi/universalSignalCycle';
+} from '@/core/cycle/humanUniversalSignal';
+import { SFI_SIGNAL_KINDS, type UniversalCycleInput, type UniversalSignalInput } from '@/core/cycle/universalSignalCycle';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

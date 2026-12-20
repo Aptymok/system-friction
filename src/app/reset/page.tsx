@@ -1,4 +1,4 @@
-import { PasswordResetSurface } from '@/components/sfi/PasswordResetSurface';
+import { PasswordResetSurface } from '@/app/_ui/sfi/PasswordResetSurface';
 
 function value(input: string | string[] | undefined) {
   return Array.isArray(input) ? input[0] : input;

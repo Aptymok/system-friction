@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
-import { AccessDeniedError, requireObjectOwner } from '@/lib/system/access/server';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
-import { extractStudioGovernedReferences } from '@/lib/studio/passport/governedReferenceProjection';
-import { readOperationalRealityChain } from '@/lib/sfi/case-platform/repository';
-import { readAgentPassports } from '@/lib/sfi/cognitive-runtime/agentPassports';
-import { requireRootViewer } from '@/lib/root/server';
+import { AccessDeniedError, requireObjectOwner } from '@/root/system/access/server';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { extractStudioGovernedReferences } from '@/studio/passport/governedReferenceProjection';
+import { readOperationalRealityChain } from '@/core/case-platform/repository';
+import { readAgentPassports } from '@/agents/runtime/agentPassports';
+import { requireRootViewer } from '@/root/server';
 
 export const runtime='nodejs';
 export const dynamic='force-dynamic';

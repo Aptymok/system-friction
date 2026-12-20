@@ -1,6 +1,6 @@
 // EXECUTION_TRIGGER_2026_09_24
 import { createHash } from 'node:crypto';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 
 type Row = Record<string, any>;
 const AUTH_SCOPE = 'METHOD_LAB_INSTITUTIONAL_CYCLE_MIRROR_RETURN_PUBLICATION';
@@ -71,16 +71,16 @@ await db.from('sfi_audit_events').insert({
 });
 
 
-let runMethodLabSimulation: typeof import('@/lib/method-lab/simulationRun').runMethodLabSimulation;
+let runMethodLabSimulation: typeof import('@/lab/simulationRun').runMethodLabSimulation;
 let runIntegratedInstitutionalCycle: typeof import('@/core/cognitive-twin/integratedInstitutionalCycle').runIntegratedInstitutionalCycle;
-let flushPrimaryMirror: typeof import('@/lib/persistence/primaryMirror').flushPrimaryMirror;
-let readPrimaryOutboxStatus: typeof import('@/lib/persistence/primaryMirror').readPrimaryOutboxStatus;
+let flushPrimaryMirror: typeof import('@/memory/data-plane/primaryMirror').flushPrimaryMirror;
+let readPrimaryOutboxStatus: typeof import('@/memory/data-plane/primaryMirror').readPrimaryOutboxStatus;
 
 try {
   const [labModule, institutionalModule, mirrorModule] = await Promise.all([
-    import('@/lib/method-lab/simulationRun'),
+    import('@/lab/simulationRun'),
     import('@/core/cognitive-twin/integratedInstitutionalCycle'),
-    import('@/lib/persistence/primaryMirror'),
+    import('@/memory/data-plane/primaryMirror'),
   ]);
   runMethodLabSimulation = labModule.runMethodLabSimulation;
   runIntegratedInstitutionalCycle = institutionalModule.runIntegratedInstitutionalCycle;

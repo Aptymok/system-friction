@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { reconcilePersistedEvidenceGraph } from '@/lib/evidence/reconcileEvidenceGraph';
-import { auditRootAction, requireRootActor } from '@/lib/root/server';
+import { reconcilePersistedEvidenceGraph } from '@/memory/evidence/reconcileEvidenceGraph';
+import { auditRootAction, requireRootActor } from '@/root/server';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

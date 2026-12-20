@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { getWorldVectorToday } from '@/lib/world-vector/readModel';
-import { persistWorldVectorObservation } from '@/lib/world-vector/persistence';
-import { AccessDeniedError, requireFounder } from '@/lib/system/access/server';
+import { getWorldVectorToday } from '@/world/vector/readModel';
+import { persistWorldVectorObservation } from '@/world/vector/persistence';
+import { AccessDeniedError, requireFounder } from '@/root/system/access/server';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

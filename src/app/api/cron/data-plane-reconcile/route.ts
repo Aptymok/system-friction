@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { verifyGitHubActionsOidcToken } from '@/lib/continuity/githubActionsOidc';
+import { verifyGitHubActionsOidcToken } from '@/core/continuity/githubActionsOidc';
 import {
   readDataPlaneReconciliationStatus,
-} from '@/lib/persistence/dataPlaneReconciliationControl';
+} from '@/memory/data-plane/dataPlaneReconciliationControl';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

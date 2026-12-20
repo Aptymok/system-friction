@@ -1,4 +1,4 @@
-import { createServiceSupabaseClient } from "@/runtime/supabase/server";
+import { createServiceSupabaseClient } from "@/integrations/supabase/server";
 import type { EntityGraphLimitation, SfiTraceContext } from "@/core/contracts";
 
 export const ENTITY_GRAPH_SOURCE_TABLES = [

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { exportVisibleAmvJson } from '@/lib/amv/core/jsonExport'
+import { exportVisibleAmvJson } from '@/memory/amv/core/jsonExport'
 
 export const dynamic = 'force-dynamic'
 

@@ -6,9 +6,9 @@ import {
   createCommercialProposal,
   readCommercialWorkspace,
   transitionCommercialProposal,
-} from '@/lib/commercial/commercialService';
-import { runClientFinderAgent } from '@/lib/agents/sfiAgents';
-import { asRecord, auditRootAction, requireRootActor, stringValue } from '@/lib/root/server';
+} from '@/integrations/commercial/commercialService';
+import { runClientFinderAgent } from '@/agents/services/sfiAgents';
+import { asRecord, auditRootAction, requireRootActor, stringValue } from '@/root/server';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

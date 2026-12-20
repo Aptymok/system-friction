@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
-import { authorizeExternalRequest } from '@/lib/sfi/externalAuth';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { authorizeExternalRequest } from '@/integrations/auth/externalAuth';
 
 export const dynamic = 'force-dynamic';
 

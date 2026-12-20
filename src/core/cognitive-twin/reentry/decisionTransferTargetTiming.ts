@@ -2,7 +2,7 @@ import 'server-only';
 
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 import { canonicalJson } from './decisionCommitment';
 import type { DecisionTrace } from './decisionTransfer';
 

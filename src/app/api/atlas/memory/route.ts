@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { buildAtlasMemoryRuntime } from '@/lib/atlas/atlasMemoryRuntime';
+import { buildAtlasMemoryRuntime } from '@/memory/atlas/atlasMemoryRuntime';
 
 export const dynamic = 'force-dynamic';
 

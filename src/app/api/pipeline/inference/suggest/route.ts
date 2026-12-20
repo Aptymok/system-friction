@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { runLlmTask } from '@/lib/ai/providerRouter';
-import { canonicalizeEvidenceRows } from '@/lib/evidence/canonicalEvidence';
-import { requireRootActor } from '@/lib/root/server';
+import { runLlmTask } from '@/integrations/ai/providerRouter';
+import { canonicalizeEvidenceRows } from '@/memory/evidence/canonicalEvidence';
+import { requireRootActor } from '@/root/server';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

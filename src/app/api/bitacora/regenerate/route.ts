@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { denseFragment, ensureOwnedNode } from '@/lib/server/productionBackend';
-import { emitEpistemicEvent } from '@/core/memory/epistemicEventWriter';
+import { denseFragment, ensureOwnedNode } from '@/integrations/server/productionBackend';
+import { emitEpistemicEvent } from '@/memory/epistemicEventWriter';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value));

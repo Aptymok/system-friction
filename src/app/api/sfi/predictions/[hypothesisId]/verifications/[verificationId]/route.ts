@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { requireRootActor } from '@/lib/root/server';
-import { closeVerification } from '@/lib/sfi/predictions/verificationService';
+import { requireRootActor } from '@/root/server';
+import { closeVerification } from '@/methods/predictions/verificationService';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

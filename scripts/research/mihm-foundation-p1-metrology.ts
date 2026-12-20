@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { assessMihmManhattanSourceMetrology, type MihmManhattanP1Archive } from '../../src/lib/mihm/foundationSourceMetrology';
+import { assessMihmManhattanSourceMetrology, type MihmManhattanP1Archive } from '../../src/methods/mihm/foundationSourceMetrology';
 
 const input='docs/research/evidence/MIHM-MANHATTAN-365D-2025-10-2026-09.json';
 const receiptPath='docs/research/evidence/MIHM-FOUNDATION-P1-SOURCE-METROLOGY-2026-10-30.json';

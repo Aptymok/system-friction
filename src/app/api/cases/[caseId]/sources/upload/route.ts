@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { NextResponse } from 'next/server';
-import { requireAuthenticatedUser } from '@/lib/system/access/server';
-import { normalizeAndRegisterOperationalCaseSource } from '@/lib/sfi/case-platform/repository';
-import { sfiCaseApiFailure } from '@/lib/sfi/case-platform/http';
+import { requireAuthenticatedUser } from '@/root/system/access/server';
+import { normalizeAndRegisterOperationalCaseSource } from '@/core/case-platform/repository';
+import { sfiCaseApiFailure } from '@/core/case-platform/http';
 import {
   SFI_CASE_DIRECT_UPLOAD_MAX_BYTES,
   SFI_CASE_LEGACY_PROXY_MAX_BYTES,
@@ -12,8 +12,8 @@ import {
   normalizeCaseSourceContentType,
   normalizeCaseSourceType,
   safeCaseSourceFilename,
-} from '@/lib/sfi/case-platform/directUpload';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
+} from '@/core/case-platform/directUpload';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

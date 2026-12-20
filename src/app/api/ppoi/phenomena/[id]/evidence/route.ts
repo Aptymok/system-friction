@@ -3,12 +3,12 @@ import { NextResponse } from 'next/server';
 import {
   requireAuthenticatedUser,
   AccessDeniedError,
-} from '@/lib/system/access/server';
+} from '@/root/system/access/server';
 
 import {
   addEvidenceAndRecalibrate,
   recalibratePhenomenon,
-} from '@/lib/ppoi/ppoiService';
+} from '@/methods/ppoi/ppoiService';
 
 
 export const dynamic = 'force-dynamic';

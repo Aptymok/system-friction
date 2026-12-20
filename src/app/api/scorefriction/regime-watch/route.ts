@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { appendLogbookEntry } from '@/lib/logbook/query';
-import { buildOperationalCycle } from '@/lib/scorefriction/operationalCycle';
-import { assessAdaptiveCaseBaseline, deriveAdaptiveTrajectoryPlan, evaluateRegimeWatch } from '@/lib/scorefriction/regimeWatch';
-import { deriveHypothesisIntakeFromNarrative } from '@/lib/sfi/caseIntakeResolver';
-import { createActionProposal, sha256 } from '@/lib/operational/common';
-import { auditRootAction, requireRootActor, requireRootViewer } from '@/lib/root/server';
-import { readUniversalCycleHistory } from '@/lib/sfi/universalSignalCycle';
-import { hasVerifiedLatestUniversalReturnCalibration } from '@/lib/sfi/universalCalibrationState';
-import { readOperationalCase } from '@/lib/sfi/case-platform/repository';
+import { appendLogbookEntry } from '@/memory/logbook/query';
+import { buildOperationalCycle } from '@/methods/scorefriction/operationalCycle';
+import { assessAdaptiveCaseBaseline, deriveAdaptiveTrajectoryPlan, evaluateRegimeWatch } from '@/methods/scorefriction/regimeWatch';
+import { deriveHypothesisIntakeFromNarrative } from '@/core/case-platform/caseIntakeResolver';
+import { createActionProposal, sha256 } from '@/core/operational/common';
+import { auditRootAction, requireRootActor, requireRootViewer } from '@/root/server';
+import { readUniversalCycleHistory } from '@/core/cycle/universalSignalCycle';
+import { hasVerifiedLatestUniversalReturnCalibration } from '@/core/cycle/universalCalibrationState';
+import { readOperationalCase } from '@/core/case-platform/repository';
 
 export const dynamic = 'force-dynamic';
 

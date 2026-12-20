@@ -1,7 +1,7 @@
 import Link from 'next/link';
-import { requireRootObserverPage } from '@/lib/root/server';
-import { readDiscoveryControlPlane } from '@/lib/discovery/discoveryControlPlane';
-import { readInstitutionalDiscoveryMesh } from '@/lib/discovery/institutionalDiscoveryReadModel';
+import { requireRootObserverPage } from '@/root/server';
+import { readDiscoveryControlPlane } from '@/core/discovery/discoveryControlPlane';
+import { readInstitutionalDiscoveryMesh } from '@/core/discovery/institutionalDiscoveryReadModel';
 import './discovery.css';
 
 export const dynamic = 'force-dynamic';

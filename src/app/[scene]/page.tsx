@@ -1,19 +1,19 @@
 import { notFound, redirect } from 'next/navigation';
-import { SfiConsole } from '@/components/sfi/SfiConsole';
-import { RootNeuralGraphView } from '@/components/sfi/RootNeuralGraphView';
-import { LEGACY_INTERNAL_SCENES, SCENE_KEYS, type SceneKey } from '@/components/sfi/scenes';
-import { readCanonicalGraphState } from '@/lib/graph/canonicalGraph';
-import { projectCognitiveGraph } from '@/lib/graph/cognitiveGraphAdmission';
-import { buildRealityPassport, readRealityPassportNode, readRealityChainEdge, realityPassportCoverage } from '@/lib/graph/realityChainProjection';
-import { requireFounderPage } from '@/lib/system/access/server';
+import { SfiConsole } from '@/app/_ui/sfi/SfiConsole';
+import { RootNeuralGraphView } from '@/root/ui/RootNeuralGraphView';
+import { LEGACY_INTERNAL_SCENES, SCENE_KEYS, type SceneKey } from '@/app/_ui/sfi/scenes';
+import { readCanonicalGraphState } from '@/core/graph/canonicalGraph';
+import { projectCognitiveGraph } from '@/core/graph/cognitiveGraphAdmission';
+import { buildRealityPassport, readRealityPassportNode, readRealityChainEdge, realityPassportCoverage } from '@/core/graph/realityChainProjection';
+import { requireFounderPage } from '@/root/system/access/server';
 
-import { readRootFieldAgentRegistry } from '@/lib/root/telemetry/agentRegistry';
-import { deriveCanonicalFieldMethodSignal, planCanonicalUnknownResolution, resolveCanonicalFieldMethodology } from '@/lib/mihm/rootCaseMethodology';
-import { proposeMethodLabFieldProtocol, resolveMethodLabFieldProjection } from '@/lib/method-lab/fieldProjection';
-import { deriveEmpiricalCapacityEnvelope, deriveFieldScientificReading } from '@/lib/mihm/fieldScientificReading';
-import { deriveDistributedPhenomena, projectDistributedPhenomenaForRoot } from '@/lib/mihm/distributedPhenomena';
-import { readMethodLabFieldLearningStates, readMethodLabFieldMethodResults } from '@/lib/method-lab/readModel';
-import { readFieldEpochHistories } from '@/lib/mihm/scientificMethodRuntime';
+import { readRootFieldAgentRegistry } from '@/root/telemetry/agentRegistry';
+import { deriveCanonicalFieldMethodSignal, planCanonicalUnknownResolution, resolveCanonicalFieldMethodology } from '@/methods/mihm/rootCaseMethodology';
+import { proposeMethodLabFieldProtocol, resolveMethodLabFieldProjection } from '@/lab/fieldProjection';
+import { deriveEmpiricalCapacityEnvelope, deriveFieldScientificReading } from '@/methods/mihm/fieldScientificReading';
+import { deriveDistributedPhenomena, projectDistributedPhenomenaForRoot } from '@/methods/mihm/distributedPhenomena';
+import { readMethodLabFieldLearningStates, readMethodLabFieldMethodResults } from '@/lab/readModel';
+import { readFieldEpochHistories } from '@/methods/mihm/scientificMethodRuntime';
 
 export const dynamic = 'force-dynamic';
 

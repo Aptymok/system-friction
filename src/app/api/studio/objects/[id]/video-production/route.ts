@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server';
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
-import { AccessDeniedError, requireFounder, requireObjectOwner } from '@/lib/system/access/server';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
-import { studioHfVideoConfigured, studioHfVideoModel, submitStudioHfVideo, inspectStudioHfVideo, type HfStudioVideoJob } from '@/lib/sfi/media/providers/huggingfaceVideoProvider';
-import { buildStudioUploadDescriptor } from '@/lib/studio/multimodal/detect';
-import { completeStudioSignedUpload, prepareStudioSignedUpload, STUDIO_OBJECT_BUCKET } from '@/lib/studio/multimodal/storage';
-import { probeMediaBytes } from '@/lib/studio/multimodal/mediaRuntime';
-import { observedVideoDuration, durationMatchesTarget } from '@/lib/studio/multimodal/videoDurationGate';
+import { AccessDeniedError, requireFounder, requireObjectOwner } from '@/root/system/access/server';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { studioHfVideoConfigured, studioHfVideoModel, submitStudioHfVideo, inspectStudioHfVideo, type HfStudioVideoJob } from '@/studio/media/providers/huggingfaceVideoProvider';
+import { buildStudioUploadDescriptor } from '@/studio/multimodal/detect';
+import { completeStudioSignedUpload, prepareStudioSignedUpload, STUDIO_OBJECT_BUCKET } from '@/studio/multimodal/storage';
+import { probeMediaBytes } from '@/studio/multimodal/mediaRuntime';
+import { observedVideoDuration, durationMatchesTarget } from '@/studio/multimodal/videoDurationGate';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

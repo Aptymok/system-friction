@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { requireSfiMember } from '@/lib/system/access/server';
-import { recordOperationalCaseObject } from '@/lib/sfi/case-platform/repository';
-import { assertCaseReferenceIntegrity } from '@/lib/sfi/case-platform/integrity';
-import { sfiCaseApiFailure } from '@/lib/sfi/case-platform/http';
+import { requireSfiMember } from '@/root/system/access/server';
+import { recordOperationalCaseObject } from '@/core/case-platform/repository';
+import { assertCaseReferenceIntegrity } from '@/core/case-platform/integrity';
+import { sfiCaseApiFailure } from '@/core/case-platform/http';
 import type { SfiCaseObjectKind } from '@/core/case-platform';
 import type { SfiEpistemicClass } from '@/core/contracts/sfi';
 

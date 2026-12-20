@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
-import { createServiceSupabaseClient } from '@/runtime/supabase/server'
-import { getWorldSpectPublicHistoryRead } from '@/lib/worldspect/snapshotStore'
+import { createServiceSupabaseClient } from '@/integrations/supabase/server'
+import { getWorldSpectPublicHistoryRead } from '@/world/spect/snapshotStore'
 
 export const runtime = 'nodejs'
 

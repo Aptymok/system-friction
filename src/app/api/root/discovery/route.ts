@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { requireRootViewer } from '@/lib/root/server';
-import { readDiscoveryControlPlane } from '@/lib/discovery/discoveryControlPlane';
-import { readInstitutionalDiscoveryMesh } from '@/lib/discovery/institutionalDiscoveryReadModel';
+import { requireRootViewer } from '@/root/server';
+import { readDiscoveryControlPlane } from '@/core/discovery/discoveryControlPlane';
+import { readInstitutionalDiscoveryMesh } from '@/core/discovery/institutionalDiscoveryReadModel';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

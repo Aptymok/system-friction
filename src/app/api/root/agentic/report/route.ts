@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { runReportAgent, type ReportType } from '@/lib/agents/sfiAgents';
-import { auditRootAction, requireRootActor, requireRootViewer } from '@/lib/root/server';
+import { runReportAgent, type ReportType } from '@/agents/services/sfiAgents';
+import { auditRootAction, requireRootActor, requireRootViewer } from '@/root/server';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

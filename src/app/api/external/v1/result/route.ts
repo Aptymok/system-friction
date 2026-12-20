@@ -1,8 +1,8 @@
 import { randomUUID } from 'crypto';
 import { NextResponse } from 'next/server';
-import { authorizeExternalRequest, externalActor, externalAuthError } from '@/lib/sfi/externalAuth';
-import { appendEpistemicEvent } from '@/lib/events/eventStore';
-import { sha256 } from '@/lib/operational/common';
+import { authorizeExternalRequest, externalActor, externalAuthError } from '@/integrations/auth/externalAuth';
+import { appendEpistemicEvent } from '@/memory/events/eventStore';
+import { sha256 } from '@/core/operational/common';
 
 export const dynamic='force-dynamic';
 export const runtime='nodejs';

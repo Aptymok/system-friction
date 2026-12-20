@@ -1,7 +1,7 @@
 import 'server-only';
 
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
-import { isSfiContinuityConfigured, readContinuityCanonicalCognitiveTwinMemoryRows } from '@/lib/sfi/continuityPostgres';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { isSfiContinuityConfigured, readContinuityCanonicalCognitiveTwinMemoryRows } from '@/memory/data-plane/continuityPostgres';
 
 const CANONICAL_MEMORY_MODULE = 'institutionalEventPipeline';
 const PAGE_SIZE = 128;

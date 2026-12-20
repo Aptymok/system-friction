@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { requireFounder } from '@/lib/system/access/server';
-import { studioApiAccessError } from '@/lib/studio/production/studioApiAuth';
+import { requireFounder } from '@/root/system/access/server';
+import { studioApiAccessError } from '@/studio/production/studioApiAuth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

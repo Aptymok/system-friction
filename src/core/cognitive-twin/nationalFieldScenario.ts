@@ -1,11 +1,11 @@
 import 'server-only';
 
-import { runLlmTask } from '@/lib/ai/providerRouter';
+import { runLlmTask } from '@/integrations/ai/providerRouter';
 import { createCognitiveTwinEnvelope } from '@/core/cognitive-twin/contract';
-import type { KernelContext, KernelEvidence } from '@/lib/sfi/cognitive-runtime/kernelContext';
-import { executeSfiRuntime } from '@/lib/sfi/cognitive-runtime/runtime';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
-import { INEGI_NATIONAL_SCENARIOS } from '@/lib/world-observatory/inegiNationalField';
+import type { KernelContext, KernelEvidence } from '@/agents/runtime/kernelContext';
+import { executeSfiRuntime } from '@/agents/runtime/runtime';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { INEGI_NATIONAL_SCENARIOS } from '@/world/observatory/inegiNationalField';
 
 const NATIONAL_AGENT_SET = [
   'field_observer',

@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
-import { auditRootAction, requireRootActor } from '@/lib/root/server';
+import { auditRootAction, requireRootActor } from '@/root/server';
 import {
   ingestInegiNationalField,
   readInegiNationalFieldConfiguration,
-} from '@/lib/world-observatory/inegiNationalField';
+} from '@/world/observatory/inegiNationalField';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

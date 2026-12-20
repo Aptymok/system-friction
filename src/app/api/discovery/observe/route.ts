@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { requireAuthenticatedUser } from '@/lib/system/access/server';
-import { persistDiscoveryObservation, readDiscoveryRun } from '@/lib/discovery/discoveryRepository';
-import { SFI_DISCOVERY_AVAILABILITY, SFI_DISCOVERY_MODES } from '@/lib/discovery/discoveryMesh';
+import { requireAuthenticatedUser } from '@/root/system/access/server';
+import { persistDiscoveryObservation, readDiscoveryRun } from '@/core/discovery/discoveryRepository';
+import { SFI_DISCOVERY_AVAILABILITY, SFI_DISCOVERY_MODES } from '@/core/discovery/discoveryMesh';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

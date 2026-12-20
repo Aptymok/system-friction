@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { requireAuthenticatedUser } from '@/lib/system/access/server';
-import { listOperationalCases, readOperationalCase } from '@/lib/sfi/case-platform/repository';
+import { requireAuthenticatedUser } from '@/root/system/access/server';
+import { listOperationalCases, readOperationalCase } from '@/core/case-platform/repository';
 import './reports.css';
 
 export const dynamic = 'force-dynamic';

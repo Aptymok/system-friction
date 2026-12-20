@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
-import { requireRootActor } from '@/lib/root/server';
-import { getPredictionEntry } from '@/lib/sfi/predictions/service';
-import { listVerificationsForPrediction } from '@/lib/sfi/predictions/verificationService';
-import { runEvidenceStateAgent, runReturnWindowAgent, runVerificationAgent } from '@/lib/sfi/predictions/agents';
+import { requireRootActor } from '@/root/server';
+import { getPredictionEntry } from '@/methods/predictions/service';
+import { listVerificationsForPrediction } from '@/methods/predictions/verificationService';
+import { runEvidenceStateAgent, runReturnWindowAgent, runVerificationAgent } from '@/methods/predictions/agents';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

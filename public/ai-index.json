@@ -182,7 +182,7 @@
       "sourceRefs": [
         "public/ai-index.json",
         "public/llms-full.txt",
-        "src/lib/public/institutionProfile.ts"
+        "src/app/_shared/public/institutionProfile.ts"
       ]
     },
     {
@@ -191,8 +191,8 @@
       "definition": "The reconstructable path from the real world through signal, observation, evidence, inference, authority, execution and RETURN. It preserves chronology, provenance and the distinction between a claim, an authorized action and the outcome returned by reality.",
       "epistemicState": "DECLARED",
       "sourceRefs": [
-        "src/components/sfi/PublicInstrumentSurface.tsx",
-        "src/lib/graph/realityChainProjection.ts"
+        "src/app/_ui/sfi/PublicInstrumentSurface.tsx",
+        "src/core/graph/realityChainProjection.ts"
       ]
     },
     {
@@ -201,8 +201,8 @@
       "definition": "SFI's institutional discovery layer for canonical public objects. It distinguishes exposure, discovery, recognition, interaction, relation, propagation, PULL and RETURN, and does not infer an external stage without admissible evidence.",
       "epistemicState": "DECLARED",
       "sourceRefs": [
-        "src/lib/discovery/discoveryMesh.ts",
-        "src/lib/discovery/canonicalObjectRegistry.ts",
+        "src/core/discovery/discoveryMesh.ts",
+        "src/core/discovery/canonicalObjectRegistry.ts",
         "docs/program/workstreams/WS-03-DISCOVERY-MESH.md"
       ]
     },
@@ -212,8 +212,8 @@
       "definition": "A case-level reconstruction view that organizes what was knowable at a historical cutoff, including source, provenance, temporal state, authority, execution and RETURN. Its implementation does not imply complete coverage or empirical validation for every case.",
       "epistemicState": "DECLARED",
       "sourceRefs": [
-        "src/lib/graph/realityChainProjection.ts",
-        "src/lib/graph/knowledgeTimeContrast.ts"
+        "src/core/graph/realityChainProjection.ts",
+        "src/core/graph/knowledgeTimeContrast.ts"
       ]
     },
     {

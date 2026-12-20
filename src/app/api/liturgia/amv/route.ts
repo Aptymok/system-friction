@@ -1,8 +1,8 @@
 import { createHash } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
-import { ensureOwnedNode } from '@/lib/server/productionBackend';
-import { emitEpistemicEvent } from '@/core/memory/epistemicEventWriter';
-import { writeInstitutionalMemory } from '@/core/memory/InstitutionalMemoryWriter';
+import { ensureOwnedNode } from '@/integrations/server/productionBackend';
+import { emitEpistemicEvent } from '@/memory/epistemicEventWriter';
+import { writeInstitutionalMemory } from '@/memory/InstitutionalMemoryWriter';
 
 type LiturgiaContext = {
   entity?: string;

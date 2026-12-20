@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 
-import { readExternalEvidenceVector, recordExternalEvidence } from '@/lib/amv/externalEvidence';
-import { auditRootAction, requireRootActor } from '@/lib/root/server';
+import { readExternalEvidenceVector, recordExternalEvidence } from '@/memory/amv/externalEvidence';
+import { auditRootAction, requireRootActor } from '@/root/server';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

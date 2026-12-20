@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { requireRootViewer } from '@/lib/root/server';
-import { readMethodLabState } from '@/lib/method-lab/readModel';
+import { requireRootViewer } from '@/root/server';
+import { readMethodLabState } from '@/lab/readModel';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

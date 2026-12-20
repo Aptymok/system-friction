@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireRootActor } from '@/lib/root/server';
-import { buildScoreFrictionEvaluationContract } from '@/lib/scorefriction/evaluationContract';
-import { evaluateScoreFrictionCase, evaluateScoreFrictionObservation, recordScoreFrictionAudioObservation } from '@/lib/scorefriction/store';
-import { buildScoreFrictionOperationalReading } from '@/lib/scorefriction/python/pythonMihmToOperational';
+import { requireRootActor } from '@/root/server';
+import { buildScoreFrictionEvaluationContract } from '@/methods/scorefriction/evaluationContract';
+import { evaluateScoreFrictionCase, evaluateScoreFrictionObservation, recordScoreFrictionAudioObservation } from '@/methods/scorefriction/store';
+import { buildScoreFrictionOperationalReading } from '@/methods/scorefriction/python/pythonMihmToOperational';
 
 export const dynamic = 'force-dynamic';
 

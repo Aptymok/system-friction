@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
-import { normalizeProposalState } from '@/lib/governance/proposalLifecycle';
-import { classifyProposalDecision, controllerCanDecideProposal } from '@/lib/governance/proposalDecisionAuthority';
-import { resolveProposalReviewerAuthority } from '@/lib/governance/proposalReviewer';
-import { latestActionProposals } from '@/lib/operational/common';
-import { requireRootViewer } from '@/lib/root/server';
+import { normalizeProposalState } from '@/root/governance/proposalLifecycle';
+import { classifyProposalDecision, controllerCanDecideProposal } from '@/root/governance/proposalDecisionAuthority';
+import { resolveProposalReviewerAuthority } from '@/root/governance/proposalReviewer';
+import { latestActionProposals } from '@/core/operational/common';
+import { requireRootViewer } from '@/root/server';
 
 export const dynamic = 'force-dynamic';
 

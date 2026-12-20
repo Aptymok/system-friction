@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
-import { SFI_ROOT_DECISION_BOUNDARY } from '@/lib/governance/rootDecisionBoundary';
-import { SFI_HUMAN_INTERACTION_POLICY } from '@/lib/sfi/humanInteractionPolicy';
-import { SFI_ANALYSIS_LEARNING_POLICY } from '@/lib/sfi/analysisLearningPolicy';
-import { SFI_CASE_EXECUTION_POLICY } from '@/lib/sfi/caseExecutionPolicy';
-import { SFI_EXTERNAL_COGNITIVE_PEER_CONTRACT } from '@/lib/sfi/externalCognitivePeer';
+import { SFI_ROOT_DECISION_BOUNDARY } from '@/root/governance/rootDecisionBoundary';
+import { SFI_HUMAN_INTERACTION_POLICY } from '@/core/cycle/humanInteractionPolicy';
+import { SFI_ANALYSIS_LEARNING_POLICY } from '@/memory/amv/analysisLearningPolicy';
+import { SFI_CASE_EXECUTION_POLICY } from '@/core/case-platform/caseExecutionPolicy';
+import { SFI_EXTERNAL_COGNITIVE_PEER_CONTRACT } from '@/agents/runtime/externalCognitivePeer';
 
 export const dynamic = 'force-dynamic';
 

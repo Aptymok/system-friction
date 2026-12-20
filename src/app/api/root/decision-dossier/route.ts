@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { classifyProposalDecisionBoundary } from '@/lib/governance/rootDecisionBoundary';
-import { normalizeProposalState, proposalStateMeaning } from '@/lib/governance/proposalLifecycle';
-import { requireRootViewer } from '@/lib/root/server';
+import { classifyProposalDecisionBoundary } from '@/root/governance/rootDecisionBoundary';
+import { normalizeProposalState, proposalStateMeaning } from '@/root/governance/proposalLifecycle';
+import { requireRootViewer } from '@/root/server';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

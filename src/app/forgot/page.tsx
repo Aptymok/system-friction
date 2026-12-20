@@ -1,4 +1,4 @@
-import { forgotPasswordAction } from '@/lib/auth/actions';
+import { forgotPasswordAction } from '@/integrations/auth/actions';
 
 export default async function ForgotPasswordPage({
   searchParams,

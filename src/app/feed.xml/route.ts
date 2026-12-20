@@ -1,4 +1,4 @@
-import { discoveryRssXml } from '@/lib/discovery/discoveryEmitter';
+import { discoveryRssXml } from '@/core/discovery/discoveryEmitter';
 
 export async function GET() {
   return new Response(discoveryRssXml(), {

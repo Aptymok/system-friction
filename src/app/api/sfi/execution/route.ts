@@ -2,8 +2,8 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
 import { CanonicalPipelineRunner } from '@/core/runtime/pipeline';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
-import { AccessDeniedError, requireFounder } from '@/lib/system/access/server';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { AccessDeniedError, requireFounder } from '@/root/system/access/server';
 
 export const dynamic = 'force-dynamic';
 

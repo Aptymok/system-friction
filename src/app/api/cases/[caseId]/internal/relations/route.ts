@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { requireSfiMember } from '@/lib/system/access/server';
-import { recordOperationalEnterpriseRelation } from '@/lib/sfi/case-platform/enterpriseRepository';
-import { assertCaseReferenceIntegrity, assertTenantEnterpriseEntityRefs } from '@/lib/sfi/case-platform/integrity';
-import { sfiCaseApiFailure } from '@/lib/sfi/case-platform/http';
+import { requireSfiMember } from '@/root/system/access/server';
+import { recordOperationalEnterpriseRelation } from '@/core/case-platform/enterpriseRepository';
+import { assertCaseReferenceIntegrity, assertTenantEnterpriseEntityRefs } from '@/core/case-platform/integrity';
+import { sfiCaseApiFailure } from '@/core/case-platform/http';
 import type { SfiEnterpriseRelationDraft } from '@/core/case-platform';
 
 export const dynamic = 'force-dynamic'; export const runtime = 'nodejs';

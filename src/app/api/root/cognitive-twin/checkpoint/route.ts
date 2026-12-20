@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { auditRootAction, requireRootActor } from '@/lib/root/server';
+import { auditRootAction, requireRootActor } from '@/root/server';
 import { createLineageCheckpoint } from '@/core/cognitive-twin/reentry/checkpoint';
 
 export const dynamic = 'force-dynamic';

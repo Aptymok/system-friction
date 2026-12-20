@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server';
-import { requireRootViewer } from '@/lib/root/server';
-import { SFI_CONVERGED_COGNITIVE_AGENT_REGISTRY } from '@/lib/sfi/cognitive-runtime/convergedRegistry';
+import { requireRootViewer } from '@/root/server';
+import { SFI_CONVERGED_COGNITIVE_AGENT_REGISTRY } from '@/agents/runtime/convergedRegistry';
 import {
   compactExecutionContract,
   executionContractForAgent,
-} from '@/lib/sfi/cognitive-runtime/executionContracts';
-import { readAgentExecutionDossier } from '@/lib/sfi/cognitive-runtime/agentDossierRead';
+} from '@/agents/runtime/executionContracts';
+import { readAgentExecutionDossier } from '@/agents/runtime/agentDossierRead';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

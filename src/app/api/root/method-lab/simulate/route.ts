@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { auditRootAction, requireRootActor } from '@/lib/root/server';
-import { runMethodLabSimulation } from '@/lib/method-lab/simulationRun';
-import { runMihmFoundationDiagnostic } from '@/lib/method-lab/mihmFoundationDiagnosticRun';
+import { auditRootAction, requireRootActor } from '@/root/server';
+import { runMethodLabSimulation } from '@/lab/simulationRun';
+import { runMihmFoundationDiagnostic } from '@/lab/mihmFoundationDiagnosticRun';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

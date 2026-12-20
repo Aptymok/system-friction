@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
-import { requireRootActor } from '@/lib/root/server';
-import { appendEpistemicEvent } from '@/lib/events/eventStore';
-import { createActionProposal } from '@/lib/operational/common';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
-import { asRecord, textValue } from '@/lib/sfi/operationalConsole';
+import { requireRootActor } from '@/root/server';
+import { appendEpistemicEvent } from '@/memory/events/eventStore';
+import { createActionProposal } from '@/core/operational/common';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { asRecord, textValue } from '@/root/operationalConsole';
 
 export const dynamic = 'force-dynamic';
 

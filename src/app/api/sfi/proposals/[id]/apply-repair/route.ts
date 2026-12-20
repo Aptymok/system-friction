@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { requireRootActor } from '@/lib/root/server';
-import { applyProposalTraceRepair } from '@/lib/sfi/proposalTraceRepair';
+import { requireRootActor } from '@/root/server';
+import { applyProposalTraceRepair } from '@/root/governance/proposalTraceRepair';
 
 export const dynamic = 'force-dynamic';
 

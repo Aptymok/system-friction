@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { requireRootViewer } from '@/lib/root/server';
-import { buildOperationalCycle } from '@/lib/scorefriction/operationalCycle';
-import { answerAmvOperationalQuestion } from '@/lib/amv/experimentAnswer';
+import { requireRootViewer } from '@/root/server';
+import { buildOperationalCycle } from '@/methods/scorefriction/operationalCycle';
+import { answerAmvOperationalQuestion } from '@/memory/amv/experimentAnswer';
 
 export const dynamic = 'force-dynamic';
 

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { buildRootNeuralGraphLive } from '@/lib/root/neuralGraphLive';
-import { requireRootActor } from '@/lib/root/server';
+import { buildRootNeuralGraphLive } from '@/root/neuralGraphLive';
+import { requireRootActor } from '@/root/server';
 
 export const dynamic = 'force-dynamic';
 

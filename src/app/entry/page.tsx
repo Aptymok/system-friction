@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { getServerUserContext } from '@/lib/server/productionBackend';
+import { getServerUserContext } from '@/integrations/server/productionBackend';
 
 // Single bounded post-login resolver. It decides a destination from verified
 // access context; it does not create, persist or elevate institutional authority.

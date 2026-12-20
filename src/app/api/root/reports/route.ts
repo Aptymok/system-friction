@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 
-import { requireRootViewer } from '@/lib/root/server';
-import { humanReportText } from '@/lib/reports/humanReport';
-import { readRootReportHealth, readRootReportInbox } from '@/lib/reports/rootReportInbox';
+import { requireRootViewer } from '@/root/server';
+import { humanReportText } from '@/memory/reports/humanReport';
+import { readRootReportHealth, readRootReportInbox } from '@/memory/reports/rootReportInbox';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

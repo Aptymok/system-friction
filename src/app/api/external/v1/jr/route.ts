@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
 
-import { authorizeExternalRequest, externalActor, externalAuthError } from '@/lib/sfi/externalAuth';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
-import { runJrFieldCycle } from '@/lib/mihm/jrFieldCycle';
-import { SFI_SUPABASE_READ_BUDGET } from '@/lib/supabase/readBudget';
+import { authorizeExternalRequest, externalActor, externalAuthError } from '@/integrations/auth/externalAuth';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { runJrFieldCycle } from '@/methods/mihm/jrFieldCycle';
+import { SFI_SUPABASE_READ_BUDGET } from '@/integrations/supabase/readBudget';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

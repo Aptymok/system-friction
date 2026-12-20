@@ -1,9 +1,9 @@
-import { publicAgentSummary } from '@/lib/agents/finalProductAgents';
-import { SFI_CANONICAL_IDENTITY_FINGERPRINT } from '@/lib/public/institutionProfile';
-import { SFI_PUBLIC_CONCEPTS, SFI_PUBLIC_FOUNDER, SFI_PUBLIC_PROFILE, SFI_PUBLICATION_ARTICLE } from '@/lib/public/institutionProfile';
-import { discoveryMachineResources } from '@/lib/discovery/discoveryEmitter';
-import { discoveryExposurePlan } from '@/lib/discovery/exposureProjection';
-import { SFI_DISCOVERY_CRAWLER_POLICY } from '@/lib/discovery/crawlerPolicy';
+import { publicAgentSummary } from '@/agents/services/finalProductAgents';
+import { SFI_CANONICAL_IDENTITY_FINGERPRINT } from '@/app/_shared/public/institutionProfile';
+import { SFI_PUBLIC_CONCEPTS, SFI_PUBLIC_FOUNDER, SFI_PUBLIC_PROFILE, SFI_PUBLICATION_ARTICLE } from '@/app/_shared/public/institutionProfile';
+import { discoveryMachineResources } from '@/core/discovery/discoveryEmitter';
+import { discoveryExposurePlan } from '@/core/discovery/exposureProjection';
+import { SFI_DISCOVERY_CRAWLER_POLICY } from '@/core/discovery/crawlerPolicy';
 import {
   SFI_DISCOVERY_LENSES,
   SFI_DISCOVERY_LIFECYCLE,
@@ -11,8 +11,8 @@ import {
   SFI_PUBLICATION_MESH,
   SFI_REALITY_NODE_CLASSES,
   SFI_REALITY_RELATIONS,
-} from '@/lib/discovery/institutionalDiscoveryMesh';
-import { SCENES as PUBLIC_JOURNEY_SCENES } from '@/components/sfi/publicSceneManifest';
+} from '@/core/discovery/institutionalDiscoveryMesh';
+import { SCENES as PUBLIC_JOURNEY_SCENES } from '@/app/_ui/sfi/publicSceneManifest';
 
 export async function GET() {
   // Public machine canon is source-owned, never deployment-environment-owned.

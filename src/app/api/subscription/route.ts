@@ -1,8 +1,8 @@
 // src/app/api/subscription/route.ts
 import { NextRequest, NextResponse } from 'next/server';
-import { AccessDeniedError, requireFounder } from '@/lib/system/access/server';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
-import { getServerUserContext } from '@/lib/server/productionBackend';
+import { AccessDeniedError, requireFounder } from '@/root/system/access/server';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { getServerUserContext } from '@/integrations/server/productionBackend';
 
 export async function GET() {
   const context = await getServerUserContext();

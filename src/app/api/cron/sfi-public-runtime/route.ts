@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { buildSfiWorldInterfaceState } from '@/lib/sfi/worldInterfaceState';
-import { writePublicRuntimeSnapshot } from '@/lib/sfi/publicRuntimeSnapshot';
+import { buildSfiWorldInterfaceState } from '@/world/worldInterfaceState';
+import { writePublicRuntimeSnapshot } from '@/app/_shared/publicRuntimeSnapshot';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

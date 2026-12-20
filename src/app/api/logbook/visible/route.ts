@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireRootActor } from '@/lib/root/server';
-import { readVisibleLogbookEntries } from '@/lib/logbook/query';
-import type { LogbookScope, LogbookViewer } from '@/lib/logbook/permissions';
+import { requireRootActor } from '@/root/server';
+import { readVisibleLogbookEntries } from '@/memory/logbook/query';
+import type { LogbookScope, LogbookViewer } from '@/memory/logbook/permissions';
 
 export const dynamic = 'force-dynamic';
 

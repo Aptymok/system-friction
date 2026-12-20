@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
 
-import { AccessDeniedError, requireObjectOwner } from '@/lib/system/access/server';
+import { AccessDeniedError, requireObjectOwner } from '@/root/system/access/server';
 import {
   declareStudioAttractor,
   getStudioAttractor,
-} from '@/lib/studio/production/attractorDeclaration';
+} from '@/studio/production/attractorDeclaration';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

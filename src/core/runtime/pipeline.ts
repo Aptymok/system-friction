@@ -1,10 +1,10 @@
 import { randomUUID } from 'crypto';
 
-import { canonicalAgents } from '@/core/agents';
+import { canonicalAgents } from '@/agents/pipeline/registry';
 import { InMemoryEventBus } from '@/core/runtime';
-import { emitEpistemicEvent } from '@/core/memory/epistemicEventWriter';
-import { processEpistemicEvent } from '@/core/memory/institutionalEventPipeline';
-import { readInstitutionalPhiState } from '@/lib/mihm/institutionalPhiState';
+import { emitEpistemicEvent } from '@/memory/epistemicEventWriter';
+import { processEpistemicEvent } from '@/memory/institutionalEventPipeline';
+import { readInstitutionalPhiState } from '@/methods/mihm/institutionalPhiState';
 
 import type {
   AgentResult,

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { classifyProposalDecisionBoundary, isRootDecisionClass } from '@/lib/governance/rootDecisionBoundary';
-import { decideActionProposal, normalizeProposalState } from '@/lib/governance/proposalLifecycle';
-import { auditRootAction, requireRootActor } from '@/lib/root/server';
+import { classifyProposalDecisionBoundary, isRootDecisionClass } from '@/root/governance/rootDecisionBoundary';
+import { decideActionProposal, normalizeProposalState } from '@/root/governance/proposalLifecycle';
+import { auditRootAction, requireRootActor } from '@/root/server';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

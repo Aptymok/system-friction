@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getLatestWorldSpectSnapshot, snapshotRowToApiData } from '@/lib/worldspect/snapshotStore';
-import { buildWorldSpectOperatorState } from '@/lib/worldspect/operator-state';
+import { getLatestWorldSpectSnapshot, snapshotRowToApiData } from '@/world/spect/snapshotStore';
+import { buildWorldSpectOperatorState } from '@/world/spect/operator-state';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

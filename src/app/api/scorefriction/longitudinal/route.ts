@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireRootViewer } from '@/lib/root/server';
-import { listScoreFrictionLongitudinal } from '@/lib/scorefriction/longitudinal';
+import { requireRootViewer } from '@/root/server';
+import { listScoreFrictionLongitudinal } from '@/methods/scorefriction/longitudinal';
 
 export const dynamic = 'force-dynamic';
 

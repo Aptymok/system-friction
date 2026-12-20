@@ -1,8 +1,8 @@
 import { createHash } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
-import { runLlmTask } from '@/lib/ai/providerRouter';
-import { ensureOwnedNode } from '@/lib/server/productionBackend';
-import { emitEpistemicEvent } from '@/core/memory/epistemicEventWriter';
+import { runLlmTask } from '@/integrations/ai/providerRouter';
+import { ensureOwnedNode } from '@/integrations/server/productionBackend';
+import { emitEpistemicEvent } from '@/memory/epistemicEventWriter';
 
 type FieldContext = {
   regime: string;

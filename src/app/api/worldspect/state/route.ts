@@ -2,7 +2,7 @@
 import {
   buildCanonicalWorldSpectState,
   refreshCanonicalWorldSpectState,
-} from '@/lib/worldspect/canonicalState';
+} from '@/world/spect/canonicalState';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

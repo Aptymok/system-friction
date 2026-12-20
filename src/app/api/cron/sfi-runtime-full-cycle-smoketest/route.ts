@@ -1,7 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
-import { createKernelContext } from '@/lib/sfi/cognitive-runtime/createKernelContext';
-import { executeSfiRuntime } from '@/lib/sfi/cognitive-runtime/runtime';
+import { createKernelContext } from '@/agents/runtime/createKernelContext';
+import { executeSfiRuntime } from '@/agents/runtime/runtime';
 
 export const runtime = 'nodejs';
 

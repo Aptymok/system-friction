@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireRootViewer } from '@/lib/root/server';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
+import { requireRootViewer } from '@/root/server';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 
 export const dynamic = 'force-dynamic';
 

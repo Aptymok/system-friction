@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { AccessDeniedError, requireAuthenticatedUser, requireFounder } from '@/lib/system/access/server';
-import { fulfillPredictiveEvidence } from '@/lib/predictive-engine/evidence';
-import { getPredictiveRun } from '@/lib/predictive-engine/service';
+import { AccessDeniedError, requireAuthenticatedUser, requireFounder } from '@/root/system/access/server';
+import { fulfillPredictiveEvidence } from '@/methods/predictive-engine/evidence';
+import { getPredictiveRun } from '@/methods/predictive-engine/service';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

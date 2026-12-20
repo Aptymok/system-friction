@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { decideActionProposal } from '@/lib/governance/proposalLifecycle';
-import { requireGovernedActor } from '@/lib/operational/common';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
+import { decideActionProposal } from '@/root/governance/proposalLifecycle';
+import { requireGovernedActor } from '@/core/operational/common';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 
 export const dynamic = 'force-dynamic';
 

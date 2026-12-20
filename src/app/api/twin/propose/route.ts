@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { appendOperationalEvent, createActionProposal, requireGovernedActor, sha256 } from '@/lib/operational/common';
-import { readTwinSelfObservation } from '@/lib/operational/twinState';
+import { appendOperationalEvent, createActionProposal, requireGovernedActor, sha256 } from '@/core/operational/common';
+import { readTwinSelfObservation } from '@/core/operational/twinState';
 
 export const dynamic = 'force-dynamic';
 

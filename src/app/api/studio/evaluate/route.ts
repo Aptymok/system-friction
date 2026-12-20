@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createServerSupabaseClient, createServiceSupabaseClient } from '@/runtime/supabase/server';
-import { buildStudioEvaluationReport, type StudioEvaluateInput, type StudioObjectKind } from '@/lib/studio/evaluation';
-import { hasVerifiedEmail, isConfiguredFounderIdentity } from '@/lib/system/access/founderAuthority';
+import { createServerSupabaseClient, createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { buildStudioEvaluationReport, type StudioEvaluateInput, type StudioObjectKind } from '@/studio/evaluation';
+import { hasVerifiedEmail, isConfiguredFounderIdentity } from '@/root/system/access/founderAuthority';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

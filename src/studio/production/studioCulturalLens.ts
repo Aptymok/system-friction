@@ -1,0 +1,72 @@
+import 'server-only';
+import { getWorldVectorToday } from '@/world/vector/readModel';
+import { getWorldSpectPublicHistory, type WorldSpectPublicHistoryRow } from '@/world/spect/snapshotStore';
+import { selectPersistedDomainReading } from '@/world/spect/vector-aggregator';
+import type { WorldSpectDomain } from '@/world/spect/vector-contract';
+import type { StudioCulturalDomain, StudioCulturalLens, StudioCulturalTrend } from './hypothesisEngine';
+
+const RELEVANT_DOMAINS = ['CULTURAL', 'MEMETIC', 'AFFECTIVE'];
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+}
+
+function domainValueFromSnapshot(snapshot: WorldSpectPublicHistoryRow, domain: string): number | null {
+  const reading = selectPersistedDomainReading(
+    domain as WorldSpectDomain,
+    snapshot.sources.map(asRecord),
+  );
+  return reading?.value ?? null;
+}
+
+/** Regresión lineal simple sobre puntos reales (t, value). No inventa datos: si hay menos de 3 puntos válidos, no hay tendencia (sampleCount refleja esto y el motor de hipótesis lo respeta). */
+function linearSlope(points: Array<{ t: number; value: number }>): number {
+  const n = points.length;
+  const sumT = points.reduce((sum, p) => sum + p.t, 0);
+  const sumV = points.reduce((sum, p) => sum + p.value, 0);
+  const sumTT = points.reduce((sum, p) => sum + p.t * p.t, 0);
+  const sumTV = points.reduce((sum, p) => sum + p.t * p.value, 0);
+  const denominator = n * sumTT - sumT * sumT;
+  if (denominator === 0) return 0;
+  return Number(((n * sumTV - sumT * sumV) / denominator).toFixed(5));
+}
+
+function buildTrends(snapshots: WorldSpectPublicHistoryRow[]): StudioCulturalTrend[] {
+  const sorted = [...snapshots].sort((a, b) => new Date(a.observed_at).getTime() - new Date(b.observed_at).getTime());
+  return RELEVANT_DOMAINS.map((domain) => {
+    const points = sorted
+      .map((snapshot, index) => ({ t: index, value: domainValueFromSnapshot(snapshot, domain) }))
+      .filter((point): point is { t: number; value: number } => point.value !== null);
+    if (points.length < 3) return { domain, direction: 'stable' as const, slope: 0, sampleCount: points.length };
+    const slope = linearSlope(points);
+    const direction = slope > 0.01 ? 'rising' as const : slope < -0.01 ? 'falling' as const : 'stable' as const;
+    return { domain, direction, slope, sampleCount: points.length };
+  });
+}
+
+export async function buildStudioCulturalLens(): Promise<StudioCulturalLens> {
+  const [today, recent] = await Promise.all([
+    getWorldVectorToday(),
+    getWorldSpectPublicHistory({ days: 90, ingestMode: 'all', limit: 120 }),
+  ]);
+
+  const observation = today.observation;
+  const domainValues: StudioCulturalDomain[] = observation.domain_values
+    .filter((item) => RELEVANT_DOMAINS.includes(item.domain))
+    .map((item) => ({ domain: item.domain, value: item.value ?? 0, confidence: item.confidence, sourceCount: item.source_count }));
+
+  const trends = buildTrends(recent);
+  const hasAnyRealSignal = domainValues.length > 0 || trends.some((t) => t.sampleCount >= 3);
+
+  return {
+    dataClass: observation.status === 'failed' && !hasAnyRealSignal ? 'gated' : observation.status === 'observed' ? 'real' : 'derived',
+    observedAt: observation.observed_at,
+    status: observation.status,
+    confidence: observation.confidence,
+    dominantSignal: observation.dominant_signal,
+    interpretation: observation.interpretation,
+    domainValues,
+    trends,
+    warnings: observation.warnings,
+  };
+}

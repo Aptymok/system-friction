@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { requireSfiMember, AccessDeniedError } from '@/lib/system/access/server';
-import { getLlmProviderStatus, getLlmOperationPlan } from '@/lib/ai/providerRouter';
+import { requireSfiMember, AccessDeniedError } from '@/root/system/access/server';
+import { getLlmProviderStatus, getLlmOperationPlan } from '@/integrations/ai/providerRouter';
 
 export const runtime='nodejs';
 export const dynamic='force-dynamic';

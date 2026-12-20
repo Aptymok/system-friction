@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { requireAuthenticatedUser, requireSfiMember } from '@/lib/system/access/server';
-import { createCaseActionProposal, listCaseActionProposals } from '@/lib/sfi/case-platform/actionRepository';
-import { sfiCaseApiFailure } from '@/lib/sfi/case-platform/http';
+import { requireAuthenticatedUser, requireSfiMember } from '@/root/system/access/server';
+import { createCaseActionProposal, listCaseActionProposals } from '@/core/case-platform/actionRepository';
+import { sfiCaseApiFailure } from '@/core/case-platform/http';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

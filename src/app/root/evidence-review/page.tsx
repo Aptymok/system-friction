@@ -1,5 +1,5 @@
-import { requireFounderPage } from '@/lib/root/server';
-import { RootEvidenceReviewConsole } from '@/components/sfi/RootEvidenceReviewConsole';
+import { requireFounderPage } from '@/root/server';
+import { RootEvidenceReviewConsole } from '@/root/ui/RootEvidenceReviewConsole';
 
 export const dynamic = 'force-dynamic';
 

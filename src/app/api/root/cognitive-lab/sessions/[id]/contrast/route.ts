@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { NextResponse } from 'next/server';
-import { auditRootAction, requireRootActor } from '@/lib/root/server';
-import { runCognitiveLabFounderContrast } from '@/lib/cognitive-lab/service';
-import { METHOD_LAB_CONTRACT_VERSION } from '@/lib/method-lab/contracts';
+import { auditRootAction, requireRootActor } from '@/root/server';
+import { runCognitiveLabFounderContrast } from '@/lab/personal/service';
+import { METHOD_LAB_CONTRACT_VERSION } from '@/lab/contracts';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

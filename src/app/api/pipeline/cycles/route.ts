@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { requireRootActor, auditRootAction } from '@/lib/root/server';
-import { resolveMihmMethod } from '@/lib/mihm/methodSelectionResolver';
-import type { MihmEvidenceModality, MihmObservationSubject, MihmTemporalScope } from '@/lib/mihm/methodSelectionContract';
+import { requireRootActor, auditRootAction } from '@/root/server';
+import { resolveMihmMethod } from '@/methods/mihm/methodSelectionResolver';
+import type { MihmEvidenceModality, MihmObservationSubject, MihmTemporalScope } from '@/methods/mihm/methodSelectionContract';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

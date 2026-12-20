@@ -1,8 +1,8 @@
 import { randomUUID } from 'crypto';
 import { NextResponse } from 'next/server';
-import { requireRootActor, requireRootViewer } from '@/lib/root/server';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
-import { asRecord, textValue } from '@/lib/sfi/operationalConsole';
+import { requireRootActor, requireRootViewer } from '@/root/server';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { asRecord, textValue } from '@/root/operationalConsole';
 
 export const dynamic = 'force-dynamic';
 

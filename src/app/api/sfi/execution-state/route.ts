@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireRootViewer } from '@/lib/root/server';
-import { readSfiExecutionState } from '@/lib/sfi/persistence/sfiExecutionPersistence';
+import { requireRootViewer } from '@/root/server';
+import { readSfiExecutionState } from '@/memory/data-plane/sfiExecutionPersistence';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

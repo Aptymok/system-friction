@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getServerUserContext } from '@/lib/server/productionBackend';
+import { getServerUserContext } from '@/integrations/server/productionBackend';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

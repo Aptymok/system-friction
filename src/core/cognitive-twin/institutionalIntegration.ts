@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 import { syncRecentInstitutionalEvidenceToCognitiveTwin } from './evidenceIngestion';
 import { recordCognitiveTwinExperience } from './experience';
 

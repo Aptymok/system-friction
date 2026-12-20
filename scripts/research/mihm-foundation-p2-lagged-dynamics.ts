@@ -5,8 +5,8 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {assessMihmFoundationLaggedDynamics} from '../../src/lib/mihm/foundationLaggedDynamics';
-import type {MihmManhattanP1Archive} from '../../src/lib/mihm/foundationSourceMetrology';
+import {assessMihmFoundationLaggedDynamics} from '../../src/methods/mihm/foundationLaggedDynamics';
+import type {MihmManhattanP1Archive} from '../../src/methods/mihm/foundationSourceMetrology';
 
 const file='docs/research/evidence/MIHM-MANHATTAN-365D-2025-10-2026-09.json';
 const raw=readFileSync(file);

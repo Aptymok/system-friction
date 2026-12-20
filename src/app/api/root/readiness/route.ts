@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { readInstitutionalReadiness } from '@/lib/root/closure/readInstitutionalReadiness';
-import { recordTotalProofReceipt } from '@/lib/root/closure/totalProof';
-import { requireRootViewer } from '@/lib/root/server';
+import { readInstitutionalReadiness } from '@/root/closure/readInstitutionalReadiness';
+import { recordTotalProofReceipt } from '@/root/closure/totalProof';
+import { requireRootViewer } from '@/root/server';
 
 export const dynamic='force-dynamic';
 export const runtime='nodejs';

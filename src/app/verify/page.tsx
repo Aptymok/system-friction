@@ -1,4 +1,4 @@
-import { VerifyEmailSurface } from '@/components/sfi/VerifyEmailSurface';
+import { VerifyEmailSurface } from '@/app/_ui/sfi/VerifyEmailSurface';
 
 function value(input: string | string[] | undefined) {
   return Array.isArray(input) ? input[0] : input;

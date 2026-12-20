@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { runTemporalIssueRoutine } from '@/lib/publications/temporalIssueRoutine';
-import { scheduledEgressGuardResponse } from '@/lib/continuity/scheduledEgressGuard';
+import { runTemporalIssueRoutine } from '@/memory/publications/temporalIssueRoutine';
+import { scheduledEgressGuardResponse } from '@/core/continuity/scheduledEgressGuard';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

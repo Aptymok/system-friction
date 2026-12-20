@@ -1,32 +1,32 @@
-import { recordProposalOutcomeFromObservedReturn } from '@/lib/governance/proposalOutcome';
-import { appendOperationalEvent, updateActionProposalStatus } from '@/lib/operational/common';
+import { recordProposalOutcomeFromObservedReturn } from '@/root/governance/proposalOutcome';
+import { appendOperationalEvent, updateActionProposalStatus } from '@/core/operational/common';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
-import { recoverBlockedScheduledWorldReports } from '@/lib/reports/scheduledAgentReports';
-import { probeLlmProviders } from '@/lib/ai/providerRouter';
-import { persistDiscoveryObservation, runAutomaticDiscoveryObservationCycle, runBoundedGeminiDiscoveryProbe, runBoundedGeminiGroundedDiscoveryProbe } from '@/lib/discovery/discoveryRepository';
-import { humanReportText } from '@/lib/reports/humanReport';
-import { readRootReportHealth, readRootReportInbox } from '@/lib/reports/rootReportInbox';
-import { runRestrictedEvidenceReports } from '@/lib/reports/restrictedEvidenceReports';
-import { authorizeExternalRequest, externalAuthError } from '@/lib/sfi/externalAuth';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
-import { bootstrapSfiStudioPilot, importSfiStudioGenealogy, reviewSfiStudioPilotMorning } from '@/lib/studio/campaign/studioCampaignPilot';
-import { deliverInstitutionalInvitation } from '@/lib/auth/institutionalInvitationDelivery';
-import { readDataPlaneReconciliationStatus, attemptBoundedDataPlaneReconciliation } from '@/lib/persistence/dataPlaneReconciliationControl';
-import { replayVerifiedSourceObservations } from '@/lib/persistence/verifiedObservationReplay';
+import { recoverBlockedScheduledWorldReports } from '@/memory/reports/scheduledAgentReports';
+import { probeLlmProviders } from '@/integrations/ai/providerRouter';
+import { persistDiscoveryObservation, runAutomaticDiscoveryObservationCycle, runBoundedGeminiDiscoveryProbe, runBoundedGeminiGroundedDiscoveryProbe } from '@/core/discovery/discoveryRepository';
+import { humanReportText } from '@/memory/reports/humanReport';
+import { readRootReportHealth, readRootReportInbox } from '@/memory/reports/rootReportInbox';
+import { runRestrictedEvidenceReports } from '@/memory/reports/restrictedEvidenceReports';
+import { authorizeExternalRequest, externalAuthError } from '@/integrations/auth/externalAuth';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { bootstrapSfiStudioPilot, importSfiStudioGenealogy, reviewSfiStudioPilotMorning } from '@/studio/campaign/studioCampaignPilot';
+import { deliverInstitutionalInvitation } from '@/integrations/auth/institutionalInvitationDelivery';
+import { readDataPlaneReconciliationStatus, attemptBoundedDataPlaneReconciliation } from '@/memory/data-plane/dataPlaneReconciliationControl';
+import { replayVerifiedSourceObservations } from '@/memory/data-plane/verifiedObservationReplay';
 import {
   createPredictionEntry,
   listPredictionEntries,
   getPredictionEntry,
   normalizeCreatePredictionInput,
-} from '@/lib/sfi/predictions/service';
+} from '@/methods/predictions/service';
 import { createHash } from 'node:crypto';
-import { listVerificationsForPrediction, closeVerification } from '@/lib/sfi/predictions/verificationService';
-import { validateMihmP4IssuePacket, evaluateMihmP4ExistingRegistry } from '@/lib/mihm/foundationProspectiveScoring';
-import { readUniversalCycleHistory } from '@/lib/sfi/universalSignalCycle';
-import { assessUniversalClosure } from '@/lib/sfi/universalClosure';
-import { getCurrentUniversalClosureRecommendation, hasVerifiedLatestUniversalReturnCalibration } from '@/lib/sfi/universalCalibrationState';
+import { listVerificationsForPrediction, closeVerification } from '@/methods/predictions/verificationService';
+import { validateMihmP4IssuePacket, evaluateMihmP4ExistingRegistry } from '@/methods/mihm/foundationProspectiveScoring';
+import { readUniversalCycleHistory } from '@/core/cycle/universalSignalCycle';
+import { assessUniversalClosure } from '@/core/cycle/universalClosure';
+import { getCurrentUniversalClosureRecommendation, hasVerifiedLatestUniversalReturnCalibration } from '@/core/cycle/universalCalibrationState';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

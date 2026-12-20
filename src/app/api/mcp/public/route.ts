@@ -5,8 +5,8 @@ import {
   dispatchPublicMcpRequest,
   isPublicMcpRequest,
   validatePublicMcpHttpEnvelope,
-} from '@/lib/mcp/publicMcpServer';
-import { readGovernedPublicObservatoryState } from '@/lib/observatory/public/readGovernedPublicObservatoryState';
+} from '@/integrations/mcp/publicMcpServer';
+import { readGovernedPublicObservatoryState } from '@/world/observatory/public/readGovernedPublicObservatoryState';
 
 export const dynamic = 'force-dynamic';
 

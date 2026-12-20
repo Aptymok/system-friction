@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getSfiPhenotypeRegistry, SFI_PHENOTYPE_REGISTRY_BOUNDARY } from '@/lib/sfi/phenotypes/registry';
+import { getSfiPhenotypeRegistry, SFI_PHENOTYPE_REGISTRY_BOUNDARY } from '@/methods/phenotypes/registry';
 
 export const dynamic = 'force-static';
 

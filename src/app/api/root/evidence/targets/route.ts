@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireRootViewer } from '@/lib/root/server';
+import { requireRootViewer } from '@/root/server';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server';
-import { dispatchQueuedProposal } from '@/lib/execution/governedExecutionRouter';
-import { decideActionProposal } from '@/lib/governance/proposalLifecycle';
-import { controllerCanDecideProposal } from '@/lib/governance/proposalDecisionAuthority';
-import { resolveProposalReviewerAuthority } from '@/lib/governance/proposalReviewer';
-import { queueApprovedProposal } from '@/lib/governance/proposalQueue';
-import { requireGovernedActor } from '@/lib/operational/common';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
+import { dispatchQueuedProposal } from '@/core/execution/governedExecutionRouter';
+import { decideActionProposal } from '@/root/governance/proposalLifecycle';
+import { controllerCanDecideProposal } from '@/root/governance/proposalDecisionAuthority';
+import { resolveProposalReviewerAuthority } from '@/root/governance/proposalReviewer';
+import { queueApprovedProposal } from '@/root/governance/proposalQueue';
+import { requireGovernedActor } from '@/core/operational/common';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 
 export const dynamic = 'force-dynamic';
 

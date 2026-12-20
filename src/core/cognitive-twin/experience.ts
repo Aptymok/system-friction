@@ -1,7 +1,7 @@
 import 'server-only';
 
-import { emitEpistemicEvent } from '@/core/memory/epistemicEventWriter';
-import { processEpistemicEvent } from '@/core/memory/institutionalEventPipeline';
+import { emitEpistemicEvent } from '@/memory/epistemicEventWriter';
+import { processEpistemicEvent } from '@/memory/institutionalEventPipeline';
 import { evaluateCognitiveTwinAuthority } from './contract';
 import { assessCognitiveExperienceAgainstFounderCanon, FOUNDER_COGNITIVE_CANON_VERSION } from './founderCognitiveCanon';
 

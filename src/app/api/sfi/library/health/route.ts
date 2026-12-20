@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getSfiLibraryManifest } from '@/lib/sfi/library/manifest';
-import { runDocumentIntegrityAgent, runLibraryIndexAgent } from '@/lib/sfi/library/agents';
+import { getSfiLibraryManifest } from '@/memory/library/manifest';
+import { runDocumentIntegrityAgent, runLibraryIndexAgent } from '@/memory/library/agents';
 
 export const dynamic = 'force-static';
 

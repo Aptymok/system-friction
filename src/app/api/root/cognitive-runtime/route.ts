@@ -1,18 +1,18 @@
 import { NextResponse } from 'next/server';
-import { requireRootActor } from '@/lib/root/server';
-import { SFI_CONVERGED_COGNITIVE_AGENT_REGISTRY } from '@/lib/sfi/cognitive-runtime/convergedRegistry';
-import { listBoundedCognitiveMissions } from '@/lib/sfi/cognitive-runtime/missionCatalog';
-import { validateMissionDispatchRequest } from '@/lib/sfi/cognitive-runtime/missionDispatch';
+import { requireRootActor } from '@/root/server';
+import { SFI_CONVERGED_COGNITIVE_AGENT_REGISTRY } from '@/agents/runtime/convergedRegistry';
+import { listBoundedCognitiveMissions } from '@/agents/runtime/missionCatalog';
+import { validateMissionDispatchRequest } from '@/agents/runtime/missionDispatch';
 import {
   compactExecutionContract,
   listExecutionContracts,
-} from '@/lib/sfi/cognitive-runtime/executionContracts';
-import { executeManualCognitiveAgent } from '@/lib/sfi/cognitive-runtime/manualExecution';
-import { enqueueAuthorizedC07Mission, readOwnedC07Mission, readOwnedC07MissionSummary } from '@/lib/sfi/cognitive-runtime/queuedMissionIntake';
-import { runBoundedC07QueuedMission } from '@/lib/sfi/cognitive-runtime/queuedMissionWorker';
-import { readObservedSfiCognitiveRuntime } from '@/lib/sfi/cognitive-runtime/observedRuntime';
-import { planCognitiveQuestion } from '@/lib/sfi/cognitive-runtime/planning';
-import {listOperationalCases} from '@/lib/sfi/case-platform/repository';
+} from '@/agents/runtime/executionContracts';
+import { executeManualCognitiveAgent } from '@/agents/runtime/manualExecution';
+import { enqueueAuthorizedC07Mission, readOwnedC07Mission, readOwnedC07MissionSummary } from '@/agents/runtime/queuedMissionIntake';
+import { runBoundedC07QueuedMission } from '@/agents/runtime/queuedMissionWorker';
+import { readObservedSfiCognitiveRuntime } from '@/agents/runtime/observedRuntime';
+import { planCognitiveQuestion } from '@/agents/runtime/planning';
+import {listOperationalCases} from '@/core/case-platform/repository';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

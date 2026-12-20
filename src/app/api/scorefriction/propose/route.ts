@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireRootActor } from '@/lib/root/server';
-import { createScoreFrictionPrototype } from '@/lib/scorefriction/store';
+import { requireRootActor } from '@/root/server';
+import { createScoreFrictionPrototype } from '@/methods/scorefriction/store';
 
 export const dynamic = 'force-dynamic';
 

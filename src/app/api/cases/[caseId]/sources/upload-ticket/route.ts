@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { requireAuthenticatedUser } from '@/lib/system/access/server';
-import { sfiCaseApiFailure } from '@/lib/sfi/case-platform/http';
+import { requireAuthenticatedUser } from '@/root/system/access/server';
+import { sfiCaseApiFailure } from '@/core/case-platform/http';
 import {
   SFI_CASE_SOURCE_BUCKET,
   assertCaseSourceWriteAccess,
@@ -10,8 +10,8 @@ import {
   normalizeOptionalContentHash,
   safeCaseSourceFilename,
   uploadStrategyForSize,
-} from '@/lib/sfi/case-platform/directUpload';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
+} from '@/core/case-platform/directUpload';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

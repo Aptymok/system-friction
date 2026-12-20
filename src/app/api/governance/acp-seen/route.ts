@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { recordAcpSeen } from '@/lib/governance/governanceRuntime';
-import { auditRootAction, requireRootActor } from '@/lib/root/server';
+import { recordAcpSeen } from '@/root/governance/governanceRuntime';
+import { auditRootAction, requireRootActor } from '@/root/server';
 
 export const dynamic = 'force-dynamic';
 

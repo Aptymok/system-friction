@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireRootViewer } from '@/lib/root/server';
-import { listScoreFrictionCulturalHypotheses } from '@/lib/scorefriction/cultural-twin';
+import { requireRootViewer } from '@/root/server';
+import { listScoreFrictionCulturalHypotheses } from '@/methods/scorefriction/cultural-twin';
 
 export const dynamic = 'force-dynamic';
 

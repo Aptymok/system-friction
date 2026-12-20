@@ -1,16 +1,16 @@
 import { createHash } from 'node:crypto';
 import { NextResponse } from 'next/server';
-import { readMethodLabState } from '@/lib/method-lab/readModel';
-import { buildMethodLabPublicationPackage, methodLabResearchHubTarget, persistMethodLabResearchObject, readMethodLabResearchState, isResearchDisclosureRestricted, externallyDisclosableResearchState, METHOD_LAB_RESEARCH_RETURN_STATES } from '@/lib/method-lab/researchObjects';
-import { assessMethodLabResearchAssurance } from '@/lib/method-lab/researchAssurance';
-import { buildMethodLabIndependentReviewDossier } from '@/lib/method-lab/researchReviewDossier';
-import { runMethodLabSimulation } from '@/lib/method-lab/simulationRun';
-import { runMihmFoundationDiagnostic } from '@/lib/method-lab/mihmFoundationDiagnosticRun';
-import { previewMethodLabRealityPassport, SFI_RESEARCH_EDITORIAL_CONTRACT } from '@/lib/method-lab/researchPassportPreview';
-import { appendEpistemicEvent } from '@/lib/events/eventStore';
-import { appendOperationalEvent, createActionProposal, recordValue, sha256 } from '@/lib/operational/common';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
-import { authorizeExternalRequest, externalActor } from '@/lib/sfi/externalAuth';
+import { readMethodLabState } from '@/lab/readModel';
+import { buildMethodLabPublicationPackage, methodLabResearchHubTarget, persistMethodLabResearchObject, readMethodLabResearchState, isResearchDisclosureRestricted, externallyDisclosableResearchState, METHOD_LAB_RESEARCH_RETURN_STATES } from '@/lab/researchObjects';
+import { assessMethodLabResearchAssurance } from '@/lab/researchAssurance';
+import { buildMethodLabIndependentReviewDossier } from '@/lab/researchReviewDossier';
+import { runMethodLabSimulation } from '@/lab/simulationRun';
+import { runMihmFoundationDiagnostic } from '@/lab/mihmFoundationDiagnosticRun';
+import { previewMethodLabRealityPassport, SFI_RESEARCH_EDITORIAL_CONTRACT } from '@/lab/researchPassportPreview';
+import { appendEpistemicEvent } from '@/memory/events/eventStore';
+import { appendOperationalEvent, createActionProposal, recordValue, sha256 } from '@/core/operational/common';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { authorizeExternalRequest, externalActor } from '@/integrations/auth/externalAuth';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

@@ -6,8 +6,8 @@ import {
   listReturnCertificates,
   publishReturnCertificate,
   verifyReturnCertificate,
-} from '@/lib/returns/returnCertificateService';
-import { asRecord, auditRootAction, requireRootActor, stringValue } from '@/lib/root/server';
+} from '@/core/returns/returnCertificateService';
+import { asRecord, auditRootAction, requireRootActor, stringValue } from '@/root/server';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

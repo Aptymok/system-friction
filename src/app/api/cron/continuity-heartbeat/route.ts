@@ -1,21 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
-import { readC08MissionWorkRequirement, readContinuityActionableWorkGate } from '@/lib/continuity/actionableWorkGate';
-import { scheduledEgressGuardResponse } from '@/lib/continuity/scheduledEgressGuard';
-import { runBoundedContinuityCycleTrial, runContinuityHeartbeat, runOperationalTransitionWatchdog } from '@/lib/continuity/runtime';
-import { runOperationalAutoAdvance } from '@/lib/continuity/operationalAutoAdvance';
-import { runStudioAutonomyContinuation } from '@/lib/continuity/studioAutonomy';
-import { verifyGitHubActionsOidcToken } from '@/lib/continuity/githubActionsOidc';
-import { runGovernedExecutionRouter } from '@/lib/execution/governedExecutionRouter';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { readC08MissionWorkRequirement, readContinuityActionableWorkGate } from '@/core/continuity/actionableWorkGate';
+import { scheduledEgressGuardResponse } from '@/core/continuity/scheduledEgressGuard';
+import { runBoundedContinuityCycleTrial, runContinuityHeartbeat, runOperationalTransitionWatchdog } from '@/core/continuity/runtime';
+import { runOperationalAutoAdvance } from '@/core/continuity/operationalAutoAdvance';
+import { runStudioAutonomyContinuation } from '@/core/continuity/studioAutonomy';
+import { verifyGitHubActionsOidcToken } from '@/core/continuity/githubActionsOidc';
+import { runGovernedExecutionRouter } from '@/core/execution/governedExecutionRouter';
 import {
   deriveContinuityHeartbeatGateReceipt,
   runUniversalCycleContinuation,
   sanitizeUniversalContinuationError,
-} from '@/lib/sfi/universalCycleContinuation';
-import { runUniversalEmpiricalContinuation } from '@/lib/sfi/universalEmpiricalContinuation';
-import { runUniversalReturnPlanUpgrade } from '@/lib/sfi/universalReturnPlanUpgrade';
-import { readUniversalCycleHistory } from '@/lib/sfi/universalSignalCycle';
-import { runBoundedC07QueuedMission } from '@/lib/sfi/cognitive-runtime/queuedMissionWorker';
+} from '@/core/cycle/universalCycleContinuation';
+import { runUniversalEmpiricalContinuation } from '@/core/cycle/universalEmpiricalContinuation';
+import { runUniversalReturnPlanUpgrade } from '@/core/cycle/universalReturnPlanUpgrade';
+import { readUniversalCycleHistory } from '@/core/cycle/universalSignalCycle';
+import { runBoundedC07QueuedMission } from '@/agents/runtime/queuedMissionWorker';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

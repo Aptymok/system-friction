@@ -5,9 +5,9 @@ import {
   listEvidenceCandidates,
   readEvidenceReadiness,
   searchEvidenceCandidates,
-} from '@/lib/evidence/evidenceCandidates';
-import { resolveProposalReviewerAuthority } from '@/lib/governance/proposalReviewer';
-import { requireGovernedActor } from '@/lib/operational/common';
+} from '@/memory/evidence/evidenceCandidates';
+import { resolveProposalReviewerAuthority } from '@/root/governance/proposalReviewer';
+import { requireGovernedActor } from '@/core/operational/common';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

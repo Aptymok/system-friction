@@ -1,4 +1,4 @@
-import { SFI_ROOT_SCOPES } from '@/lib/sfi/oauthConfig';
+import { SFI_ROOT_SCOPES } from '@/integrations/auth/oauthConfig';
 
 export const dynamic = 'force-dynamic';
 

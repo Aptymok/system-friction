@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { runStudioCulturalPipeline } from '@/lib/studio/cultural-lab/pipeline';
-import { authorizeStudio } from '@/lib/studio/auth';
-import type { StudioArtifactInput } from '@/lib/studio/cultural-lab/types';
+import { runStudioCulturalPipeline } from '@/studio/cultural-lab/pipeline';
+import { authorizeStudio } from '@/studio/auth';
+import type { StudioArtifactInput } from '@/studio/cultural-lab/types';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

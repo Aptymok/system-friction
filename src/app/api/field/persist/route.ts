@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createHash } from 'crypto';
-import { ensureOwnedNode, getServerUserContext } from '@/lib/server/productionBackend';
-import { emitEpistemicEvent } from '@/core/memory/epistemicEventWriter';
-import { getLatestWorldSpectSnapshotRead } from '@/lib/worldspect/snapshotStore';
+import { ensureOwnedNode, getServerUserContext } from '@/integrations/server/productionBackend';
+import { emitEpistemicEvent } from '@/memory/epistemicEventWriter';
+import { getLatestWorldSpectSnapshotRead } from '@/world/spect/snapshotStore';
 
 function jsonOk(data?: unknown) {
   return NextResponse.json({ ok: true, mode: 'systemic_data_plane', data });

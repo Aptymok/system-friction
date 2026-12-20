@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
-import { authorizeExternalRequest, externalAuthError } from '@/lib/sfi/externalAuth';
+import { authorizeExternalRequest, externalAuthError } from '@/integrations/auth/externalAuth';
 import {
   deriveHypothesisIntakeFromNarrative,
   normalizeCasePlatformActionInput,
   resolveCasePlatformCreationIntake,
-} from '@/lib/sfi/caseIntakeResolver';
+} from '@/core/case-platform/caseIntakeResolver';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

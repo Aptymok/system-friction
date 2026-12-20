@@ -1,9 +1,9 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr'
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
-import { normalizeSupabaseUrl, supabaseCookieOptions } from '@/runtime/supabase/url'
-import { findInstitutionalMember } from '@/lib/system/access/institutionalMembers'
-import { hasVerifiedEmail, isConfiguredFounderIdentity } from '@/lib/system/access/founderAuthority'
+import { normalizeSupabaseUrl, supabaseCookieOptions } from '@/integrations/supabase/url'
+import { findInstitutionalMember } from '@/root/system/access/institutionalMembers'
+import { hasVerifiedEmail, isConfiguredFounderIdentity } from '@/root/system/access/founderAuthority'
 
 const ROOT_INTERNAL_FRAME_PREFIXES = [
   '/root/institutionalization',

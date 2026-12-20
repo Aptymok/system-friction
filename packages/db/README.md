@@ -10,6 +10,6 @@ Responsabilidad declarada:
 Limites:
 - no toca migraciones Supabase actuales durante FASE 2A;
 - no conecta DB;
-- no mueve `src/lib/supabase`;
+- no mueve `src/integrations/supabase`;
 - no introduce ORM nuevo.
 

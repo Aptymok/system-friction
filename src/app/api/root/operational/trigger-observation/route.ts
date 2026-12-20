@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server';
-import type { RootObservationJob } from '@/lib/root/rootObservationRunner';
-import { requireRootActor } from '@/lib/root/server';
+import type { RootObservationJob } from '@/root/rootObservationRunner';
+import { requireRootActor } from '@/root/server';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const DEFAULT_JOB: RootObservationJob = 'all';
-const RUNNER_PATH = '@/lib/root/rootObservationRunner';
+const RUNNER_PATH = '@/root/rootObservationRunner';
 const RUNNER_KEY = 'runRootObservationJob';
 
 function resolveJob(request: Request): RootObservationJob {

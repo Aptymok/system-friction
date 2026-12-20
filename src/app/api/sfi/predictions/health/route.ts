@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getPredictionRegistryHealth } from '@/lib/sfi/predictions/service';
+import { getPredictionRegistryHealth } from '@/methods/predictions/service';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

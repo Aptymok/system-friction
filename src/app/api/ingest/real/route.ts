@@ -1,7 +1,7 @@
 import { createHash } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
-import { ensureOwnedNode } from '@/lib/server/productionBackend';
-import { emitEpistemicEvent } from '@/core/memory/epistemicEventWriter';
+import { ensureOwnedNode } from '@/integrations/server/productionBackend';
+import { emitEpistemicEvent } from '@/memory/epistemicEventWriter';
 import type { ApiResult } from '../../../../../packages/api-contracts/src';
 import { sanitizeError } from '../../../../../packages/security/src';
 

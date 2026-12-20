@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 
-import { type ProspectRadarInput } from '@/lib/agents/autonomousProspectRadar';
-import { runNoKeyProspectRadar } from '@/lib/agents/noKeyProspectRadar';
-import { asRecord, auditRootAction, requireRootActor, stringValue } from '@/lib/root/server';
+import { type ProspectRadarInput } from '@/agents/services/autonomousProspectRadar';
+import { runNoKeyProspectRadar } from '@/agents/services/noKeyProspectRadar';
+import { asRecord, auditRootAction, requireRootActor, stringValue } from '@/root/server';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

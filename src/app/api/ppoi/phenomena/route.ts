@@ -4,15 +4,15 @@ import {
   createPhenomenon,
   listPhenomena,
   listPhenomenonIds,
-} from '@/lib/ppoi/ppoiService';
+} from '@/methods/ppoi/ppoiService';
 
 import {
   requireAuthenticatedUser,
-} from '@/lib/system/access/server';
+} from '@/root/system/access/server';
 
 import {
   resolvePhenomenonIdentityGlobal,
-} from '@/lib/phenomena/identity/phenomenonIdentityResolver';
+} from '@/world/phenomena/identity/phenomenonIdentityResolver';
 
 export const dynamic = 'force-dynamic';
 

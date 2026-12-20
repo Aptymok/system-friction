@@ -2,9 +2,9 @@ import { NextResponse } from 'next/server';
 import {
   createServerSupabaseClient,
   createServiceSupabaseClient,
-} from '@/runtime/supabase/server';
+} from '@/integrations/supabase/server';
 import { bootstrapWorldObservatory } from './bootstrap';
-import { SFI_SUPABASE_READ_BUDGET, supabaseReadBudgetExceeded } from '@/lib/supabase/readBudget';
+import { SFI_SUPABASE_READ_BUDGET, supabaseReadBudgetExceeded } from '@/integrations/supabase/readBudget';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

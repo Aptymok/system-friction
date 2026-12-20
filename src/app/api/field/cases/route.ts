@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
-import { listFieldCycles, type FieldVerificationWindow } from '@/lib/field/operationalCycle';
-import { createGovernedFieldCycle } from '@/lib/field/governedReturn';
-import { createGovernedFieldCycleFromCognitiveSpineProposal } from '@/lib/field/cognitiveSpineProposalLink';
-import type { StudioFieldHandoff } from '@/lib/studio/fieldHandoff';
-import { AccessDeniedError, requireAuthenticatedUser } from '@/lib/system/access/server';
+import { listFieldCycles, type FieldVerificationWindow } from '@/methods/field/operationalCycle';
+import { createGovernedFieldCycle } from '@/methods/field/governedReturn';
+import { createGovernedFieldCycleFromCognitiveSpineProposal } from '@/methods/field/cognitiveSpineProposalLink';
+import type { StudioFieldHandoff } from '@/studio/fieldHandoff';
+import { AccessDeniedError, requireAuthenticatedUser } from '@/root/system/access/server';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

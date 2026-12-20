@@ -1,6 +1,6 @@
 ﻿import { NextResponse } from 'next/server';
-import { requireRootViewer } from '@/lib/root/server';
-import { buildProposalTraceRepair } from '@/lib/sfi/proposalTraceRepair';
+import { requireRootViewer } from '@/root/server';
+import { buildProposalTraceRepair } from '@/root/governance/proposalTraceRepair';
 
 export const dynamic = 'force-dynamic';
 

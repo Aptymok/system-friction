@@ -3,16 +3,16 @@ import { NextResponse } from 'next/server';
 import {
   requireAuthenticatedUser,
   AccessDeniedError,
-} from '@/lib/system/access/server';
+} from '@/root/system/access/server';
 
 import {
   getPhenomenonState,
-} from '@/lib/ppoi/ppoiService';
+} from '@/methods/ppoi/ppoiService';
 
 import {
   promotePhenomenonCandidate,
   type PhenomenonCandidateInput,
-} from '@/lib/phenomena/phenomenon-engine';
+} from '@/world/phenomena/phenomenon-engine';
 
 
 export const dynamic = 'force-dynamic';

@@ -1,8 +1,8 @@
 import 'server-only';
 
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 import type { CognitiveTwinDevelopmentalEvent } from './types';
-import { SFI_SUPABASE_READ_BUDGET } from '@/lib/supabase/readBudget';
+import { SFI_SUPABASE_READ_BUDGET } from '@/integrations/supabase/readBudget';
 
 const ROLE = 'cognitive_twin_developmental_heartbeat';
 type Row = Record<string, unknown>;

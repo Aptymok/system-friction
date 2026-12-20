@@ -7,8 +7,8 @@ import {
   studioMcpProtocolVersionFor,
   studioMcpRequiredScope,
   type StudioOperation,
-} from '@/lib/mcp/studioMcpServer';
-import { authorizeExternalRequest, externalAuthError } from '@/lib/sfi/externalAuth';
+} from '@/integrations/mcp/studioMcpServer';
+import { authorizeExternalRequest, externalAuthError } from '@/integrations/auth/externalAuth';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

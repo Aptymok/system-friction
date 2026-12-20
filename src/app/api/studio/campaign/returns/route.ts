@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
-import { AccessDeniedError, requireSfiMember } from '@/lib/system/access/server';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
+import { AccessDeniedError, requireSfiMember } from '@/root/system/access/server';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 import {
   contrastCampaignObservations,type CampaignObserved,
-} from '@/components/studio/localCampaignContrast';
+} from '@/studio/ui/localCampaignContrast';
 
 export const runtime='nodejs';
 export const dynamic='force-dynamic';

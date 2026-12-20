@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { ZodError } from 'zod';
-import { auditRootAction, requireRootActor } from '@/lib/root/server';
-import { materializeDecisionTransferOperationalSpineBoundary } from '@/lib/lab/decisionTransferCognitiveSpineBoundary';
+import { auditRootAction, requireRootActor } from '@/root/server';
+import { materializeDecisionTransferOperationalSpineBoundary } from '@/lab/decisionTransferCognitiveSpineBoundary';
 import {
   executeBlindDecisionReconstruction,
   parseBlindDecisionRunInput,

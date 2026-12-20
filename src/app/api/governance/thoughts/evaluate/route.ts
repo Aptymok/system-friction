@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getServerUserContext } from '@/lib/server/productionBackend';
-import { evaluateThoughtClosure } from '@/lib/cognitive/thoughtClosure';
+import { getServerUserContext } from '@/integrations/server/productionBackend';
+import { evaluateThoughtClosure } from '@/core/cognitive/thoughtClosure';
 
 export const dynamic = 'force-dynamic';
 

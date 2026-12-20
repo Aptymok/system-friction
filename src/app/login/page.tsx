@@ -1,4 +1,4 @@
-import { LoginSurface } from '@/components/sfi/LoginSurface';
+import { LoginSurface } from '@/app/_ui/sfi/LoginSurface';
 
 function value(input: string | string[] | undefined) {
   return Array.isArray(input) ? input[0] : input;

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { requireRootActor, auditRootAction } from '@/lib/root/server';
+import { requireRootActor, auditRootAction } from '@/root/server';
 import { readCognitiveTwinState } from '@/core/cognitive-twin/readState';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

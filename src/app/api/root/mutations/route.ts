@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server';
-import { auditRootAction, requireRootActor, requireRootViewer } from '@/lib/root/server';
+import { auditRootAction, requireRootActor, requireRootViewer } from '@/root/server';
 import {
   attachSystemMutationEvidence,
   readSystemMutationLedger,
   recordSystemMutation,
   type MutationAttachmentKind,
-} from '@/lib/sfi/mutationEvidence';
+} from '@/memory/evidence/mutationEvidence';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

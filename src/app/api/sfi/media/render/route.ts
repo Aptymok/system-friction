@@ -1,10 +1,10 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { NextRequest, NextResponse } from 'next/server';
-import { requireRootActor } from '@/lib/root/server';
-import { appendLogbookEntry } from '@/lib/logbook/query';
-import { persistSfiMediaAssets } from '@/lib/sfi/persistence/sfiExecutionPersistence';
-import { generateAsset } from '@/lib/sfi/media/providers';
+import { requireRootActor } from '@/root/server';
+import { appendLogbookEntry } from '@/memory/logbook/query';
+import { persistSfiMediaAssets } from '@/memory/data-plane/sfiExecutionPersistence';
+import { generateAsset } from '@/studio/media/providers';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

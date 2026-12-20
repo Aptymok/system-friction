@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { SFI_PUBLIC_PROFILE } from '@/lib/public/institutionProfile';
+import { SFI_PUBLIC_PROFILE } from '@/app/_shared/public/institutionProfile';
 import './institution.css';
 
 export const metadata: Metadata = {

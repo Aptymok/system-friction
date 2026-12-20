@@ -1,7 +1,7 @@
 import 'server-only';
 
-import { emitEpistemicEvent } from '@/core/memory/epistemicEventWriter';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
+import { emitEpistemicEvent } from '@/memory/epistemicEventWriter';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 import {
   COGNITIVE_TWIN_LEARNING_LINEAGE_CONTRACT_VERSION,
   assertCognitiveTwinLearningCandidate,

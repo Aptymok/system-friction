@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { AccessDeniedError, requireSfiMember } from '@/lib/system/access/server';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
+import { AccessDeniedError, requireSfiMember } from '@/root/system/access/server';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 
 export const runtime='nodejs';
 export const dynamic='force-dynamic';

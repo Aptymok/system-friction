@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireRootActor } from '@/lib/root/server';
-import { createServiceSupabaseClient } from "@/runtime/supabase/server";
-import { analyzeSfiLabInput } from "@/lib/sfi-psi/analyzer";
-import type { SfiLabAnalyzeInput } from "@/lib/sfi-psi/types";
+import { requireRootActor } from '@/root/server';
+import { createServiceSupabaseClient } from "@/integrations/supabase/server";
+import { analyzeSfiLabInput } from "@/methods/sfi-psi/analyzer";
+import type { SfiLabAnalyzeInput } from "@/methods/sfi-psi/types";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";

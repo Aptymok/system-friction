@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { readTwinSelfObservation } from '@/lib/operational/twinState';
-import { buildRootScopeOverview } from '@/lib/root/rootScopeOverview';
+import { readTwinSelfObservation } from '@/core/operational/twinState';
+import { buildRootScopeOverview } from '@/root/rootScopeOverview';
 
 export const dynamic = 'force-dynamic';
 

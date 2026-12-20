@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
-import { runLlmTask } from '@/lib/ai/providerRouter';
+import { runLlmTask } from '@/integrations/ai/providerRouter';
 import { createCognitiveTwinEnvelope } from '@/core/cognitive-twin/contract';
-import type { KernelContext, KernelEvidence } from '@/lib/sfi/cognitive-runtime/kernelContext';
-import { executeSfiRuntime } from '@/lib/sfi/cognitive-runtime/runtime';
-import { createServerSupabaseClient, createServiceSupabaseClient } from '@/runtime/supabase/server';
+import type { KernelContext, KernelEvidence } from '@/agents/runtime/kernelContext';
+import { executeSfiRuntime } from '@/agents/runtime/runtime';
+import { createServerSupabaseClient, createServiceSupabaseClient } from '@/integrations/supabase/server';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

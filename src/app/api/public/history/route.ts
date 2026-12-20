@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { SFI_HISTORY_BOUNDARY, SFI_INSTITUTION_HISTORY } from '@/lib/public/institutionHistory';
+import { SFI_HISTORY_BOUNDARY, SFI_INSTITUTION_HISTORY } from '@/app/_shared/public/institutionHistory';
 
 export const dynamic = 'force-dynamic';
 

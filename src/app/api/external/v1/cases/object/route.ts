@@ -1,8 +1,8 @@
 import { isDeepStrictEqual } from 'node:util';
 import { NextResponse } from 'next/server';
-import { authorizeExternalRequest, externalAuthError } from '@/lib/sfi/externalAuth';
-import { recordOperationalCaseObject } from '@/lib/sfi/case-platform/repository';
-import { sfiCaseApiFailure } from '@/lib/sfi/case-platform/http';
+import { authorizeExternalRequest, externalAuthError } from '@/integrations/auth/externalAuth';
+import { recordOperationalCaseObject } from '@/core/case-platform/repository';
+import { sfiCaseApiFailure } from '@/core/case-platform/http';
 import type { SfiCanonicalRef, SfiEpistemicClass } from '@/core/contracts/sfi';
 import type { SfiCaseObjectKind } from '@/core/case-platform';
 

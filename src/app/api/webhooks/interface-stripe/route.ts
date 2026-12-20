@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import Stripe from 'stripe';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -29,7 +29,7 @@ async function activateCheckoutSession(session: Stripe.Checkout.Session) {
   // Payment Links do not always carry user_id/client_reference_id. Fall back
   // to the email Stripe collected, matched against profiles.email (the same
   // column account activation writes), instead of silently dropping a paid
-  // checkout. Pattern: src/lib/studio/audio/acoustic/productionInstrumentResolver.ts
+  // checkout. Pattern: src/studio/audio/acoustic/productionInstrumentResolver.ts
   // resolves owners via profiles.select('user_id,email').in('email', emails).
   if (!userId) {
     const email = (session.customer_details?.email || session.customer_email || '')

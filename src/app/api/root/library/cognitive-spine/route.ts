@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { inspectLibraryCognitiveSpineImpact } from '@/lib/sfi/library/cognitiveSpineImpactContext';
-import { requireRootViewer } from '@/lib/root/server';
+import { inspectLibraryCognitiveSpineImpact } from '@/memory/library/cognitiveSpineImpactContext';
+import { requireRootViewer } from '@/root/server';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

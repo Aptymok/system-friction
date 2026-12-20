@@ -2,8 +2,8 @@ import 'server-only';
 
 import { createHash, randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { runLlmTask, type LlmProviderId } from '@/lib/ai/providerRouter';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
+import { runLlmTask, type LlmProviderId } from '@/integrations/ai/providerRouter';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 import { canonicalJson, decisionTraceCommitmentMaterial } from './decisionCommitment';
 import { executeDecisionTransferEvaluation } from './decisionTransferRun';
 

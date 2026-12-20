@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server';
-import { authorizeExternalRequest, externalAuthError } from '@/lib/sfi/externalAuth';
+import { authorizeExternalRequest, externalAuthError } from '@/integrations/auth/externalAuth';
 import {
   normalizeCasePlatformActionInput,
   resolveCasePlatformCreationIntake,
-} from '@/lib/sfi/caseIntakeResolver';
-import { createOperationalCase } from '@/lib/sfi/case-platform/repository';
-import { sfiCaseApiFailure } from '@/lib/sfi/case-platform/http';
+} from '@/core/case-platform/caseIntakeResolver';
+import { createOperationalCase } from '@/core/case-platform/repository';
+import { sfiCaseApiFailure } from '@/core/case-platform/http';
 import type { SfiCanonicalRef, SfiServiceProfileId, SfiTemporalWindowV1 } from '@/core/contracts/sfi';
 
 export const dynamic = 'force-dynamic';

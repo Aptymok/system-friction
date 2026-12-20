@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createDailyContinuityReport } from '@/lib/continuity/runtime';
-import { runDiscoveryAutonomyCycle } from '@/lib/discovery/discoveryAutonomy';
-import { reviewSfiStudioPilotMorning } from '@/lib/studio/campaign/studioCampaignPilot';
-import { runGovernedExecutionRouter } from '@/lib/execution/governedExecutionRouter';
-import { runScheduledAgentReportCycle } from '@/lib/reports/scheduledAgentReports';
-import { runRestrictedEvidenceReports } from '@/lib/reports/restrictedEvidenceReports';
+import { createDailyContinuityReport } from '@/core/continuity/runtime';
+import { runDiscoveryAutonomyCycle } from '@/core/discovery/discoveryAutonomy';
+import { reviewSfiStudioPilotMorning } from '@/studio/campaign/studioCampaignPilot';
+import { runGovernedExecutionRouter } from '@/core/execution/governedExecutionRouter';
+import { runScheduledAgentReportCycle } from '@/memory/reports/scheduledAgentReports';
+import { runRestrictedEvidenceReports } from '@/memory/reports/restrictedEvidenceReports';
 import { runCognitiveTwinDevelopmentalHeartbeat } from '@/core/cognitive-twin/reentry/runtime';
 import { considerCognitiveTwinMutationProposal } from '@/core/cognitive-twin/reentry/experiments';
 import { syncSfiInstitutionalStateToCognitiveTwin } from '@/core/cognitive-twin/institutionalIntegration';
-import { scheduledEgressGuardResponse } from '@/lib/continuity/scheduledEgressGuard';
+import { scheduledEgressGuardResponse } from '@/core/continuity/scheduledEgressGuard';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server';
-import { requireWorldVectorSystemActor } from '@/lib/world-vector/systemActorAuth';
+import { requireWorldVectorSystemActor } from '@/world/vector/systemActorAuth';
 import {
   runAlertAgent,
   runDailyObservationAgent,
   runInternalReportAgent,
   runPersistenceAuditAgent,
   runPublicReportAgent,
-} from '@/lib/world-vector/agents';
+} from '@/world/vector/agents';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

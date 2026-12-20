@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { requireAuthenticatedUser, requireSfiMember } from '@/lib/system/access/server';
-import { generateOperationalReport, listOperationalReports, readOperationalRealityChain } from '@/lib/sfi/case-platform/repository';
-import { assertReportClaimsIntegrity } from '@/lib/sfi/case-platform/integrity';
+import { requireAuthenticatedUser, requireSfiMember } from '@/root/system/access/server';
+import { generateOperationalReport, listOperationalReports, readOperationalRealityChain } from '@/core/case-platform/repository';
+import { assertReportClaimsIntegrity } from '@/core/case-platform/integrity';
 import { renderSfiRealityPassportHtml } from '@/core/case-platform';
-import { readDataPlaneState } from '@/lib/persistence/dataPlaneContinuityStore';
-import { describePassportReadBoundary } from '@/lib/sfi/case-platform/passportReadBoundary';
-import { sfiCaseApiFailure } from '@/lib/sfi/case-platform/http';
+import { readDataPlaneState } from '@/memory/data-plane/dataPlaneContinuityStore';
+import { describePassportReadBoundary } from '@/core/case-platform/passportReadBoundary';
+import { sfiCaseApiFailure } from '@/core/case-platform/http';
 import {
   SFI_EPISTEMIC_OUTPUT_RELATIONS,
   type SfiReportClaimV1,

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { AccessDeniedError, requireFounder } from '@/lib/system/access/server';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
-import { asRecord, numericValue, textValue } from '@/lib/sfi/operationalConsole';
+import { AccessDeniedError, requireFounder } from '@/root/system/access/server';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { asRecord, numericValue, textValue } from '@/root/operationalConsole';
 
 export const dynamic = 'force-dynamic';
 

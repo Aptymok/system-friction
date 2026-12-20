@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { createServerSupabaseClient, createServiceSupabaseClient } from '@/runtime/supabase/server';
-import { buildStudioCulturalLens } from '@/lib/studio/culturalLens';
-import { hasVerifiedEmail, isConfiguredFounderIdentity } from '@/lib/system/access/founderAuthority';
+import { createServerSupabaseClient, createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { buildStudioCulturalLens } from '@/studio/culturalLens';
+import { hasVerifiedEmail, isConfiguredFounderIdentity } from '@/root/system/access/founderAuthority';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

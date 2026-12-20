@@ -1,13 +1,13 @@
 import { NextResponse } from 'next/server';
-import { getLatestWorldSpectSnapshot } from '@/lib/worldspect/snapshotStore';
-import { readWorldSpectVectorSnapshot } from '@/lib/worldspect/vector-store';
+import { getLatestWorldSpectSnapshot } from '@/world/spect/snapshotStore';
+import { readWorldSpectVectorSnapshot } from '@/world/spect/vector-store';
 import {
   WORLDSPECT_DOMAINS,
   type EvidenceLevel,
   type EvidenceTrace,
   type VectorEvidenceTrace,
   type WorldSpectDomain,
-} from '@/lib/worldspect/vector-contract';
+} from '@/world/spect/vector-contract';
 
 export const dynamic = 'force-dynamic';
 

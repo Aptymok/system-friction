@@ -1,5 +1,5 @@
 import { LongitudinalEngine, type LongitudinalAction } from '@/core/analysis/longitudinalEngine'
-import type { Audit, Metrics, MemoryFact } from '@/lib/types'
+import type { Audit, Metrics, MemoryFact } from '@/core/types'
 
 export interface AMVContext {
   nodeId: string

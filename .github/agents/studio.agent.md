@@ -57,7 +57,7 @@ Never allow Studio output to become reality automatically.
 
 Work with:
 
-src/lib/studio/
+src/studio/
 
 cultural-lab
 

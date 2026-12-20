@@ -6,7 +6,7 @@
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
-import {evaluateMihmP4ExistingRegistry} from '../../src/lib/mihm/foundationProspectiveScoring';
+import {evaluateMihmP4ExistingRegistry} from '../../src/methods/mihm/foundationProspectiveScoring';
 const p3=JSON.parse(readFileSync(
  'docs/research/evidence/MIHM-FOUNDATION-P3-VIABILITY-RECOVERY-2026-10-30.json','utf8'));
 const bytes=readFileSync('docs/research/evidence/MIHM-MANHATTAN-365D-2025-10-2026-09.json');

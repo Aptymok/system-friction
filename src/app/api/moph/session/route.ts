@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server'
-import { AccessDeniedError, requireAuthenticatedUser } from '@/lib/system/access/server'
-import { sanitizeMophSessionPayload } from '@/lib/moph/session-contract'
-import { getMophSession, saveMophSession } from '@/lib/moph/session-store'
-import { mophToInstrumentState } from '@/lib/mihm/adapters/mophInstrumentAdapter'
+import { AccessDeniedError, requireAuthenticatedUser } from '@/root/system/access/server'
+import { sanitizeMophSessionPayload } from '@/methods/moph/session-contract'
+import { getMophSession, saveMophSession } from '@/methods/moph/session-store'
+import { mophToInstrumentState } from '@/methods/mihm/adapters/mophInstrumentAdapter'
 
 export const dynamic = 'force-dynamic'
 

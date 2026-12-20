@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { analyzeOperationalInput } from '@/observatory/operational/analysis';
-import { getOperationalMemory, saveObjective } from '@/observatory/operational/storage';
+import { analyzeOperationalInput } from '@/world/observatory/operational/analysis';
+import { getOperationalMemory, saveObjective } from '@/world/observatory/operational/storage';
 
 export async function GET() {
   return NextResponse.json(getOperationalMemory());

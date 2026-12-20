@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { AccessDeniedError, requireSfiMember } from '@/lib/system/access/server';
-import { buildDerivedMihmRuntime } from '@/lib/evaluator/derivedMihmRuntime';
-import { getWorldVectorToday } from '@/lib/world-vector/readModel';
+import { AccessDeniedError, requireSfiMember } from '@/root/system/access/server';
+import { buildDerivedMihmRuntime } from '@/methods/evaluator/derivedMihmRuntime';
+import { getWorldVectorToday } from '@/world/vector/readModel';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

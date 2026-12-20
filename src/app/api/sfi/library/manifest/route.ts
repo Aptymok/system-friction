@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getSfiLibraryManifest } from '@/lib/sfi/library/manifest';
+import { getSfiLibraryManifest } from '@/memory/library/manifest';
 
 export const dynamic = 'force-static';
 

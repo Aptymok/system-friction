@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { appendOperationalEvent, recordValue, stringValue } from '@/lib/operational/common';
-import { normalizeProposalState } from '@/lib/governance/proposalLifecycle';
-import { auditRootAction, requireRootActor } from '@/lib/root/server';
+import { appendOperationalEvent, recordValue, stringValue } from '@/core/operational/common';
+import { normalizeProposalState } from '@/root/governance/proposalLifecycle';
+import { auditRootAction, requireRootActor } from '@/root/server';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

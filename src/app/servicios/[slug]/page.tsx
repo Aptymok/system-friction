@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { serviceBySlug, SFI_PUBLIC_SERVICES } from '@/lib/public/sfiServiceCatalog';
+import { serviceBySlug, SFI_PUBLIC_SERVICES } from '@/app/_shared/public/sfiServiceCatalog';
 import '../services.css';
 type Props={params:Promise<{slug:string}>};
 export function generateStaticParams(){return SFI_PUBLIC_SERVICES.map(s=>({slug:s.slug}));}

@@ -1,12 +1,12 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { TIMELINE_CLOCKS } from '@/lib/mihm/timelineClocks';
+import { TIMELINE_CLOCKS } from '@/methods/mihm/timelineClocks';
 import {
   projectRepositoryMihmTimeline, repositoryAxisAt,
   type RepositoryTemporalAxis,
-} from '@/lib/repository/repositoryTemporalProjection';
-import type { PublicPassportReading } from '@/lib/repository/publicPassportProjection';
+} from '@/memory/repository/repositoryTemporalProjection';
+import type { PublicPassportReading } from '@/memory/repository/publicPassportProjection';
 import type { RepositoryObject } from './RepositoryConsole';
 
 /**

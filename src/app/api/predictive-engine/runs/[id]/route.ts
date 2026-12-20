@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { AccessDeniedError, requireAuthenticatedUser, requireFounder } from '@/lib/system/access/server';
-import { getPredictiveRun } from '@/lib/predictive-engine/service';
+import { AccessDeniedError, requireAuthenticatedUser, requireFounder } from '@/root/system/access/server';
+import { getPredictiveRun } from '@/methods/predictive-engine/service';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

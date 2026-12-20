@@ -4,19 +4,19 @@ import {
   externalActor,
   externalAuthError,
   type ExternalCredential,
-} from '@/lib/sfi/externalAuth';
-import { SFI_CONVERGED_COGNITIVE_AGENT_REGISTRY } from '@/lib/sfi/cognitive-runtime/convergedRegistry';
+} from '@/integrations/auth/externalAuth';
+import { SFI_CONVERGED_COGNITIVE_AGENT_REGISTRY } from '@/agents/runtime/convergedRegistry';
 import {
   compactExecutionContract,
   executionContractForAgent,
   listExecutionContracts,
-} from '@/lib/sfi/cognitive-runtime/executionContracts';
-import { readAgentExecutionDossier } from '@/lib/sfi/cognitive-runtime/agentDossierRead';
+} from '@/agents/runtime/executionContracts';
+import { readAgentExecutionDossier } from '@/agents/runtime/agentDossierRead';
 import {
   executeManualCognitiveAgent,
   SFI_MANUAL_COGNITIVE_EXECUTION_VERSION,
-} from '@/lib/sfi/cognitive-runtime/manualExecution';
-import { readObservedSfiCognitiveRuntime } from '@/lib/sfi/cognitive-runtime/observedRuntime';
+} from '@/agents/runtime/manualExecution';
+import { readObservedSfiCognitiveRuntime } from '@/agents/runtime/observedRuntime';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

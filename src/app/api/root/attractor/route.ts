@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { auditRootAction, asRecord, requireRootActor, requireRootViewer, stringValue } from '@/lib/root/server';
-import { SFI_INSTITUTIONAL_ATTRACTOR_KEY } from '@/lib/institution/institutionalAttractor';
+import { auditRootAction, asRecord, requireRootActor, requireRootViewer, stringValue } from '@/root/server';
+import { SFI_INSTITUTIONAL_ATTRACTOR_KEY } from '@/core/institution/institutionalAttractor';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

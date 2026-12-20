@@ -1,6 +1,6 @@
 // src/app/api/gate/execute/route.ts
 import { NextResponse } from 'next/server';
-import { createServerSupabaseClient } from '@/runtime/supabase/server';
+import { createServerSupabaseClient } from '@/integrations/supabase/server';
 
 export async function POST() {
   const supabase = await createServerSupabaseClient();

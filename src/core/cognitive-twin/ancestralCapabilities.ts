@@ -1,7 +1,7 @@
 import 'server-only';
 
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
-import { readInstitutionalReadiness } from '@/lib/root/closure/readInstitutionalReadiness';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { readInstitutionalReadiness } from '@/root/closure/readInstitutionalReadiness';
 import { readCanonicalCognitiveTwinMemory } from './canonicalMemoryView';
 import { readCognitiveTwinLineageHealth } from './reentry/runtime';
 import { readCognitiveTwinMutationState } from './reentry/mutationState';

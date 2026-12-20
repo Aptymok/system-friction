@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { requireRootViewer } from '@/lib/root/server';
-import { readRootSovereignState } from '@/lib/root/sovereign/rootSovereignAdapter';
+import { requireRootViewer } from '@/root/server';
+import { readRootSovereignState } from '@/root/sovereign/rootSovereignAdapter';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

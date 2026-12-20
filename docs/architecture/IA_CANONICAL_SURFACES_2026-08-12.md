@@ -35,6 +35,25 @@ A new backend module, frontend component, API route, database object, registry, 
 
 A file is justified only when it owns a responsibility that cannot be represented coherently by an existing owner. File count is not progress.
 
+## Physical source ownership
+
+The ten domains below locate the existing code; they do not create ten applications or ten writers. HTTP routes and URLs are unchanged.
+
+| Directory | Responsibility |
+|---|---|
+| `src/core` | Institutional contracts, cycle, case platform, cognition, internal orchestration and safety. |
+| `src/root` | Sovereign authority, governance, institutional review and ROOT projection. |
+| `src/world` | WorldSpect, World Vector, observation, public World projection. |
+| `src/methods` | MIHM, ScoreFriction, MOP-H, calibration, prediction and instrument logic. |
+| `src/agents` | Governed capabilities, registry, execution and the existing founder-only pipeline contract. |
+| `src/lab` | Experimental, preregistered and controlled research execution; separate experimental mechanisms from live operation. |
+| `src/studio` | Material, audio, multimedia and specialist analysis. |
+| `src/memory` | Evidence, data planes, continuity records, AMV, institutional memory, atlas and documentary corpus. |
+| `src/integrations` | External providers, OAuth, MCP, SDKs, Supabase connection, Python and adapters. |
+| `src/app` | Next.js routes and shared presentation; institutional behavior stays in its domain. |
+
+The existing founder-only pipeline and governed cognitive runtime still expose distinct execution contracts. They share equivalent agent functions where compatible; divergent execution semantics remain explicit until the process consolidation. Neither acquires new authority. Historical evidence and receipts retain the paths they originally observed.
+
 ## Five operational surfaces
 
 ### `/root` — Authority and institutional work queue
@@ -138,7 +157,7 @@ The previous misplaced `.github/workflows/copilot_instructions.md` is not an arc
 | `AcpAttractorFieldView` | DELETE | unconsumed parallel attractor visualization |
 | `AcpFieldRegimeView` | DELETE | unconsumed parallel regime visualization |
 | `RootLogbookConsole` | DELETE | static explanatory component, not a logbook |
-| `LogbookSelectorPanel` | ABSORB into `src/components/root/logbook` | reads actual persisted logbook entries |
+| `LogbookSelectorPanel` | ABSORB into `src/root/ui/logbook` | reads actual persisted logbook entries |
 | `AttractorFieldConsole` | KEEP pending absorption | contains unique sovereign attractor/experiment controls |
 | `DynamicAttractorField` | KEEP pending Atlas merge | provides persisted longitudinal AMV view |
 | Apex pilot contract | KEEP / expose in Method Lab | existing bounded pilot contract, not a new app |

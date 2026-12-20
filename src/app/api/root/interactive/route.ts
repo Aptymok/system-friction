@@ -1,21 +1,21 @@
 import { NextResponse } from 'next/server';
-import { requireRootViewer } from '@/lib/root/server';
-import { readInteractiveOperationalNext } from '@/lib/root/interactiveOperationalNext';
-import { projectActionableHumanQueue } from '@/lib/root/actionableHumanQueue';
+import { requireRootViewer } from '@/root/server';
+import { readInteractiveOperationalNext } from '@/root/interactiveOperationalNext';
+import { projectActionableHumanQueue } from '@/root/actionableHumanQueue';
 import {
   readInteractiveCaseIndex,
   readInteractiveEvidenceTargetIndex,
-} from '@/lib/root/interactiveReadModel';
-import { readInteractiveCaseDossier, readInteractiveCycleDossier } from '@/lib/root/interactiveDossiers';
-import { readRootCognitiveSpineStatus } from '@/lib/root/cognitiveSpineStatus';
-import { readVisibleLogbookEntries } from '@/lib/logbook/query';
-import { readUniversalLearningQuarantine } from '@/lib/sfi/universalLearningQuarantine';
-import { readObservedSfiCognitiveRuntime } from '@/lib/sfi/cognitive-runtime/observedRuntime';
-import { SFI_CONVERGED_COGNITIVE_AGENT_REGISTRY } from '@/lib/sfi/cognitive-runtime/convergedRegistry';
+} from '@/root/interactiveReadModel';
+import { readInteractiveCaseDossier, readInteractiveCycleDossier } from '@/root/interactiveDossiers';
+import { readRootCognitiveSpineStatus } from '@/root/cognitiveSpineStatus';
+import { readVisibleLogbookEntries } from '@/memory/logbook/query';
+import { readUniversalLearningQuarantine } from '@/memory/amv/universalLearningQuarantine';
+import { readObservedSfiCognitiveRuntime } from '@/agents/runtime/observedRuntime';
+import { SFI_CONVERGED_COGNITIVE_AGENT_REGISTRY } from '@/agents/runtime/convergedRegistry';
 import {
   compactExecutionContract,
   listExecutionContracts,
-} from '@/lib/sfi/cognitive-runtime/executionContracts';
+} from '@/agents/runtime/executionContracts';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

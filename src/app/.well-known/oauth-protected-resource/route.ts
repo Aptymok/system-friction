@@ -1,4 +1,4 @@
-import { SFI_AUTHENTICATED_MCP_SCOPES } from '@/lib/mcp/authenticatedGatewayProjection';
+import { SFI_AUTHENTICATED_MCP_SCOPES } from '@/integrations/mcp/authenticatedGatewayProjection';
 
 export const dynamic = 'force-dynamic';
 

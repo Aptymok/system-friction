@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireGovernedActor } from '@/lib/operational/common';
+import { requireGovernedActor } from '@/core/operational/common';
 
 export const dynamic = 'force-dynamic';
 

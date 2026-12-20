@@ -1,13 +1,13 @@
 import { NextResponse } from 'next/server';
-import { AccessDeniedError, requireAuthenticatedUser } from '@/lib/system/access/server';
-import { runPrediction } from '@/lib/predictive-engine/service';
+import { AccessDeniedError, requireAuthenticatedUser } from '@/root/system/access/server';
+import { runPrediction } from '@/methods/predictive-engine/service';
 import type {
   PredictiveEvidenceInput,
   PredictiveFeatureInput,
   PredictiveReturnWindow,
   PredictiveTargetKind,
   PredictiveVerificationRule,
-} from '@/lib/predictive-engine/types';
+} from '@/methods/predictive-engine/types';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

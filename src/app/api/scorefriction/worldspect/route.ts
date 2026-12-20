@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireRootViewer } from '@/lib/root/server';
-import { readScoreFrictionWorldspect } from '@/lib/scorefriction/worldspect-convergence';
+import { requireRootViewer } from '@/root/server';
+import { readScoreFrictionWorldspect } from '@/methods/scorefriction/worldspect-convergence';
 
 export const dynamic = 'force-dynamic';
 

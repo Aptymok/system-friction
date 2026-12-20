@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ServiceInquiryForm } from '@/components/sfi/ServiceInquiryForm';
-import { SFI_PUBLIC_SERVICES } from '@/lib/public/sfiServiceCatalog';
+import { ServiceInquiryForm } from '@/app/_ui/sfi/ServiceInquiryForm';
+import { SFI_PUBLIC_SERVICES } from '@/app/_shared/public/sfiServiceCatalog';
 import '../services.css';
 
 export const metadata:Metadata={

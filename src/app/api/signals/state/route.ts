@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { buildPersistentSignalState } from '@/lib/signals/persistentSignalInstrument';
+import { buildPersistentSignalState } from '@/core/signals/persistentSignalInstrument';
 
 export const dynamic = 'force-dynamic';
 

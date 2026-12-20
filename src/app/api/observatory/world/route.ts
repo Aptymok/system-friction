@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
-import { isSfiContinuityConfigured, readContinuityPublicWorldBundle } from '@/lib/sfi/continuityPostgres';
-import { readDataPlaneState } from '@/lib/persistence/dataPlaneContinuityStore';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { isSfiContinuityConfigured, readContinuityPublicWorldBundle } from '@/memory/data-plane/continuityPostgres';
+import { readDataPlaneState } from '@/memory/data-plane/dataPlaneContinuityStore';
 
 export const runtime='nodejs';
 export const dynamic='force-dynamic';

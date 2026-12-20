@@ -1,6 +1,6 @@
 import type { MetadataRoute } from 'next';
-import { discoverySitemapEntries } from '@/lib/discovery/discoveryEmitter';
-import { SFI_PUBLIC_PROFILE } from '@/lib/public/institutionProfile';
+import { discoverySitemapEntries } from '@/core/discovery/discoveryEmitter';
+import { SFI_PUBLIC_PROFILE } from '@/app/_shared/public/institutionProfile';
 
 const BASE=SFI_PUBLIC_PROFILE.institution.canonicalUrl;
 

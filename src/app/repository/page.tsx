@@ -2,16 +2,16 @@ import type { Metadata } from 'next';
 import {
   SFI_CANONICAL_OBJECT_REGISTRY,
   canonicalPublicationDisposition,
-} from '@/lib/discovery/canonicalObjectRegistry';
-import { SFI_EDITORIAL_PUBLICATIONS } from '@/lib/publications/editorialContent';
+} from '@/core/discovery/canonicalObjectRegistry';
+import { SFI_EDITORIAL_PUBLICATIONS } from '@/memory/publications/editorialContent';
 import {
   SFI_DISCOVERY_CRAWLER_POLICY,
   SFI_PUBLIC_DISCOVERY_API_PATHS,
-} from '@/lib/discovery/crawlerPolicy';
-import { discoveryExposurePlan } from '@/lib/discovery/exposureProjection';
-import { discoveryMachineResources } from '@/lib/discovery/discoveryEmitter';
-import { SFI_DISCOVERY_LIFECYCLE } from '@/lib/discovery/institutionalDiscoveryMesh';
-import { readPublishedRepositoryPassports } from '@/lib/repository/publicPassportProjection';
+} from '@/core/discovery/crawlerPolicy';
+import { discoveryExposurePlan } from '@/core/discovery/exposureProjection';
+import { discoveryMachineResources } from '@/core/discovery/discoveryEmitter';
+import { SFI_DISCOVERY_LIFECYCLE } from '@/core/discovery/institutionalDiscoveryMesh';
+import { readPublishedRepositoryPassports } from '@/memory/repository/publicPassportProjection';
 import { RepositoryConsole, type RepositoryObject, type RepositoryDiscovery } from './RepositoryConsole';
 import './repository.css';
 

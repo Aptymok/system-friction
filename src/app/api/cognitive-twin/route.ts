@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireGovernedActor } from '@/lib/operational/common';
-import { analyzeOperationalInput } from '@/observatory/operational/analysis';
-import { logOperationalEvent } from '@/observatory/operational/storage';
+import { requireGovernedActor } from '@/core/operational/common';
+import { analyzeOperationalInput } from '@/world/observatory/operational/analysis';
+import { logOperationalEvent } from '@/world/observatory/operational/storage';
 
 export async function POST(req: NextRequest) {
   const gate = await requireGovernedActor('cognitive_twin.analyze');

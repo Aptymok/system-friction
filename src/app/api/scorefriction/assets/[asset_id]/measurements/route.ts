@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getServerUserContext } from '@/lib/server/productionBackend';
+import { getServerUserContext } from '@/integrations/server/productionBackend';
 
 export async function POST(_request: Request, { params }: { params: Promise<{ asset_id: string }> }) {
   const ctx = await getServerUserContext();

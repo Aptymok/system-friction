@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { SFI_PUBLIC_SERVICES, SFI_SERVICE_AREAS } from '@/lib/public/sfiServiceCatalog';
+import { SFI_PUBLIC_SERVICES, SFI_SERVICE_AREAS } from '@/app/_shared/public/sfiServiceCatalog';
 import './services.css';
 
 export const metadata:Metadata={title:'Services — System Friction Institute',description:'Research, diagnostic and evidence services. Ten clear profiles and an initial inquiry without creating an account.',alternates:{canonical:'/servicios'}};

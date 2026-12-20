@@ -23,7 +23,7 @@ assert.equal(p2.originalDataAtHistoricT0IndependentlyVerified,false);
 assert.equal(p3.scientificHomeostasisEstablished,false);
 assert.equal(p3.institutionalReturnVerified,false);
 const p4Source=readFileSync('scripts/research/mihm-foundation-p4-readiness.ts','utf8');
-const p4Scorer=readFileSync('src/lib/mihm/foundationProspectiveScoring.ts','utf8');
+const p4Scorer=readFileSync('src/methods/mihm/foundationProspectiveScoring.ts','utf8');
 assert(p4Source.includes("evaluateMihmP4ExistingRegistry([],[])"),'P4 offline probe must not imply registry was read');
 assert(p4Source.includes('prospectiveRegistryQueried:false'),'P4 must disclose no runtime registry query');
 assert(p4Scorer.includes('NO_PROSPECTIVE_PAIRS'),'P4 scorer must abstain when pairs are absent');

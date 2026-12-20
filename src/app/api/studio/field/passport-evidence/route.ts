@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { requireAuthenticatedUser, AccessDeniedError } from '@/lib/system/access/server';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
-import { studioFieldMetadataFromUnknown } from '@/lib/studio/field/studioFieldState';
+import { requireAuthenticatedUser, AccessDeniedError } from '@/root/system/access/server';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { studioFieldMetadataFromUnknown } from '@/studio/field/studioFieldState';
 
 export const runtime='nodejs';
 export const dynamic='force-dynamic';

@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 import { randomUUID } from 'node:crypto';
-import { requireAuthenticatedUser } from '@/lib/system/access/server';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
-import { studioFieldMetadataFromUnknown, type StudioFieldMetadata, type StudioPersistedFieldEdge, type StudioPersistedFieldNode } from '@/lib/studio/field/studioFieldState';
+import { requireAuthenticatedUser } from '@/root/system/access/server';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { studioFieldMetadataFromUnknown, type StudioFieldMetadata, type StudioPersistedFieldEdge, type StudioPersistedFieldNode } from '@/studio/field/studioFieldState';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

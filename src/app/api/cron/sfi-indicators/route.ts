@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { buildSfiWorldInterfaceState } from '@/lib/sfi/worldInterfaceState';
-import { persistIndicatorSnapshot } from '@/lib/sfi/indicatorSnapshot';
-import { buildWorldVectorOperationalState } from '@/lib/world-vector/operationalState';
-import { scheduledEgressGuardResponse } from '@/lib/continuity/scheduledEgressGuard';
+import { buildSfiWorldInterfaceState } from '@/world/worldInterfaceState';
+import { persistIndicatorSnapshot } from '@/methods/indicatorSnapshot';
+import { buildWorldVectorOperationalState } from '@/world/vector/operationalState';
+import { scheduledEgressGuardResponse } from '@/core/continuity/scheduledEgressGuard';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

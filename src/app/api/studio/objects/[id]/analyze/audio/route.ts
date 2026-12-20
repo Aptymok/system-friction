@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
-import { AccessDeniedError, requireObjectOwner } from '@/lib/system/access/server';
-import { analyzeStudioAudioObject } from '@/lib/studio/audio/analyzeStudioAudioObject';
-import { isStudioAudioError, toStudioAudioApiError } from '@/lib/studio/audio/audioErrors';
-import { runStudioCanonicalMihm } from '@/lib/studio/audio/mihmCanonicalRuntime';
-import { evaluateStudioFadStructuralContrast } from '@/lib/studio/audio/fadStructuralEvaluator';
+import { AccessDeniedError, requireObjectOwner } from '@/root/system/access/server';
+import { analyzeStudioAudioObject } from '@/studio/audio/analyzeStudioAudioObject';
+import { isStudioAudioError, toStudioAudioApiError } from '@/studio/audio/audioErrors';
+import { runStudioCanonicalMihm } from '@/studio/audio/mihmCanonicalRuntime';
+import { evaluateStudioFadStructuralContrast } from '@/studio/audio/fadStructuralEvaluator';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

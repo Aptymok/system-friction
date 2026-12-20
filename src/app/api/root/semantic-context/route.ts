@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
-import { requireRootViewer } from '@/lib/root/server';
-import { getCurrentWorldVectorCycleDay } from '@/lib/world-vector/sectorCycle';
-import { deriveWorldVectorObservation } from '@/lib/world-vector/deriveObservation';
-import { getLatestWorldSpectSnapshot, getWorldSpectSnapshotAtOrBefore } from '@/lib/worldspect/snapshotStore';
+import { requireRootViewer } from '@/root/server';
+import { getCurrentWorldVectorCycleDay } from '@/world/vector/sectorCycle';
+import { deriveWorldVectorObservation } from '@/world/vector/deriveObservation';
+import { getLatestWorldSpectSnapshot, getWorldSpectSnapshotAtOrBefore } from '@/world/spect/snapshotStore';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

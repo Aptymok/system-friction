@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { createAmvSession } from '@/lib/amv/core/amvRuntime'
+import { createAmvSession } from '@/memory/amv/core/amvRuntime'
 
 export const dynamic = 'force-dynamic'
 

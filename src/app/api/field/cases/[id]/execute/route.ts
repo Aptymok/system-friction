@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { acknowledgeFieldInterventionExecution } from '@/lib/field/interventionExecution';
-import { AccessDeniedError, requireAuthenticatedUser } from '@/lib/system/access/server';
+import { acknowledgeFieldInterventionExecution } from '@/methods/field/interventionExecution';
+import { AccessDeniedError, requireAuthenticatedUser } from '@/root/system/access/server';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

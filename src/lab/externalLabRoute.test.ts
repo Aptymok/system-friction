@@ -1,0 +1,359 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { createRequire } from 'node:module';
+import vm from 'node:vm';
+import ts from 'typescript';
+import { buildAuthenticatedGatewayRequest } from '../integrations/mcp/authenticatedGatewayProjection';
+
+// Execute the actual route with in-memory dependency boundaries; no live DB or API writes.
+function harness(runError?: string) {
+  const events: Record<string, any>[] = [];
+  const runs: Record<string, any>[] = [];
+  const hash = (input: unknown) => createHash('sha256').update(JSON.stringify(input)).digest('hex');
+  const mocks: Record<string, unknown> = {
+    'next/server': { NextResponse: { json: (body: unknown, init?: ResponseInit) => Response.json(body, init) } },
+    '@/lab/readModel': { readMethodLabState: async () => ({}) },
+    '@/lab/mihmFoundationDiagnosticRun': { runMihmFoundationDiagnostic: async (input: Record<string, any>) => {
+      if (runError) throw new Error(runError);
+      runs.push({ ...input, protocolId: 'mihm_foundation_diagnostic' });
+      return { labAnalysisId: 'qa-mihm-analysis', run: { labRunId: 'qa-mihm-run', resultHash: 'qa-mihm-hash', epistemicClass: 'SIMULATED' } };
+    } },
+    '@/lab/researchPassportPreview': { previewMethodLabRealityPassport: (object: Record<string, any>) => ({ representation: 'READ_ONLY_METHOD_LAB_PREVIEW', sourceObjectId: object.objectId, graphPersisted: false, canonicalAuthority: false }) },
+    '@/lab/simulationRun': { runMethodLabSimulation: async (input: Record<string, any>) => {
+      if (runError) throw new Error(runError);
+      runs.push(input);
+      return { labAnalysisId: 'qa-analysis', run: { labRunId: 'qa-run', resultHash: 'qa-hash', epistemicClass: 'SIMULATED' } };
+    } },
+    '@/core/operational/common': { sha256: hash, recordValue: (v: unknown) => v && typeof v === 'object' && !Array.isArray(v) ? v : {}, appendOperationalEvent: async (input: unknown) => ({ ok: true, data: input }) },
+    '@/integrations/auth/externalAuth': {
+      authorizeExternalRequest: (req: Request, scope: string) => ({ credential: req.headers.get('x-test-scope') === scope ? { label: 'qa', role: 'root_delegate', subjectId: 'qa-subject', tenantId: 'sfi', authMethod: 'oauth' } : null }),
+      externalActor: () => 'external:qa',
+    },
+    '@/memory/events/eventStore': { appendEpistemicEvent: async (input: Record<string, any>) => {
+      const event = { event_id: input.eventId, event_name: input.eventName, payload: input.payload, confidence: input.confidence, occurred_at: input.occurredAt, lineage: input.lineage, uncertainty: input.uncertainty ?? null, checksum: hash(input.payload), hash_prev: 'previous-event-hash', hash_self: hash(input), schema_version: '1.0', logbook_id: input.logbookId };
+      events.push(event);
+      return { ok: true, data: event };
+    } },
+    '@/integrations/supabase/server': { createServiceSupabaseClient: () => ({ from: (table: string) => {
+      let commandId = '';
+      let projection = '*';
+      const query = { select: (columns: string) => { projection = columns; return query; }, eq: () => query, in: () => query, order: () => query, limit: () => query,
+        then: (resolve: (value: unknown) => unknown) => Promise.resolve({ data: table === 'epistemic_events' ? [...events].reverse() : [], error: null }).then(resolve),
+        contains: (_: string, input: { commandId: string }) => { commandId = input.commandId; return query; },
+        maybeSingle: async () => {
+          const event = events.find(e => e.payload.commandId === commandId);
+          return { data: !event ? null : projection === '*' ? event : Object.fromEntries(projection.split(',').map(key => [key, event[key]])), error: null };
+        },
+      };
+      return query;
+    } }) },
+  };
+  const source = readFileSync('src/app/api/external/v1/lab/route.ts', 'utf8');
+  const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const exports: Record<string, any> = {};
+  const require = createRequire(import.meta.url);
+  const load = (path: string) => {
+    const moduleExports: Record<string, any> = {};
+    const code = ts.transpileModule(readFileSync(path, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+    vm.runInNewContext(code, { exports: moduleExports, require: (id: string) => id === 'server-only' ? {} : id in mocks ? mocks[id] : ['@/core/cycle/humanInteractionPolicy', '@/memory/amv/analysisLearningPolicy', '@/core/case-platform/caseExecutionPolicy', '@/agents/runtime/externalCognitivePeer'].includes(id) || id.startsWith('@/root/governance/') ? {} : require(id), Response, Date });
+    return moduleExports;
+  };
+  mocks['../core/graph/realityChainProjection'] = { buildRealityPassport: () => ({}) };
+  const editorial = load('src/lab/researchPassportPreview.ts');
+  mocks['./researchPassportPreview'] = editorial;
+  mocks['@/lab/researchPassportPreview'] = { ...editorial, ...(mocks['@/lab/researchPassportPreview'] as object) };
+  mocks['@/lab/researchObjects'] = load('src/lab/researchObjects.ts');
+  mocks['@/lab/researchAssurance'] = load('src/lab/researchAssurance.ts');
+  mocks['@/lab/researchReviewDossier'] = load('src/lab/researchReviewDossier.ts');
+  vm.runInNewContext(compiled, { exports, require: (id: string) => id in mocks ? mocks[id] : require(id), Response, Date });
+  return { events, runs, manifest: async () => (await load('src/app/api/external/v1/manifest/route.ts').GET()).json(), post: async (body: unknown, scope = 'lab:write') => exports.POST(new Request('https://sfi.test/api/external/v1/lab', { method: 'POST', headers: { 'x-test-scope': scope, 'content-type': 'application/json' }, body: JSON.stringify(body) })) as Promise<Response> };
+}
+
+test('restricted audit is absent from external state even when an internal bootstrap record exists', async () => {
+  const h = harness();
+  const response = await h.post({ operation: 'state' }, 'lab:read');
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.ok(!body.research.objects.some((o: Record<string, unknown>) => o.objectId === 'SFI-AUDIT-0001'));
+});
+
+test('restricted audit cannot be exported or promoted with lab credentials', async () => {
+  const h = harness();
+  for (const operation of ['report', 'promote']) {
+    const response = await h.post({ operation, objectId: 'SFI-AUDIT-0001' },
+      operation === 'report' ? 'lab:read' : 'lab:write');
+    assert.equal(response.status, 403, operation);
+    assert.equal((await response.json()).error, 'research_disclosure_restricted');
+  }
+  assert.equal(h.events.length, 0);
+});
+
+test('restricted audit cannot be reintroduced into the external event ledger through metadata', async () => {
+  const h = harness();
+  const response = await h.post({
+    operation: 'persist', title: 'Unapproved study snapshot', content: 'Do not publish',
+    metadata: { kind: 'METHOD_LAB_RESEARCH_OBJECT', researchObject: {
+      objectId: 'SFI-AUDIT-0001', publicationState: 'PUBLIC_DERIVATIVE_READY',
+    } },
+  });
+  assert.equal(response.status, 403);
+  assert.equal((await response.json()).error, 'research_disclosure_restricted');
+  assert.equal(h.events.length, 0);
+});
+
+test('all-research report excludes restricted audit while preserving ordinary operation', async () => {
+  const h = harness();
+  const response = await h.post({ operation: 'report' }, 'lab:read');
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.ok(!body.data.research.objects.some((o: Record<string, unknown>) => o.objectId === 'SFI-AUDIT-0001'));
+});
+
+test('ROOT report and promotion enforce restricted study gate without erasing internal research', () => {
+  const route = readFileSync('src/app/api/root/method-lab/research/route.ts', 'utf8');
+  assert.ok(route.includes("if (isResearchDisclosureRestricted(objectId))"));
+  assert.ok(route.includes("object.publicationState !== 'PRIVATE'"));
+  const registry = readFileSync('src/lab/researchObjects.ts','utf8');
+  assert.ok(registry.includes("objectId: 'SFI-AUDIT-0001'"));
+  assert.ok(registry.includes("publicationState: 'PRIVATE'"));
+  assert.ok(!registry.includes('2458'), 'no unverified institutional sample count in public bootstrap code');
+  assert.ok(!registry.includes('INEGI warranty workflow'), 'institutional source label not in public bootstrap');
+});
+
+test('research promotion rejects a Lab-write-only credential without creating authority', async () => {
+  const h = harness();
+  const result = await h.post({
+    operation: 'promote', objectId: 'SFI-KNIGHT-2012-TRIPLE-RESEARCH-001',
+    expectedVersion: '0.4.0', expectedPackageHash: 'a'.repeat(64),
+  }, 'lab:write');
+  assert.equal(result.status, 403);
+  assert.equal((await result.json()).error, 'institutional_root_oauth_and_propose_scope_required');
+  assert.equal(h.events.length, 0);
+});
+
+test('research promotion scope stays lab:write; governance and ROOT checks are additional server-side gates', () => {
+  const request = buildAuthenticatedGatewayRequest({
+    operationId: 'operateSfiLab',
+    body: { operation: 'promote', objectId: 'SFI-KNIGHT-2012-TRIPLE-RESEARCH-001',
+      expectedVersion: '0.4.0', expectedPackageHash: 'a'.repeat(64) },
+  });
+  assert.equal(request.scope, 'lab:write');
+  assert.equal(request.body.operation, 'promote');
+});
+
+test('persist rejects non-string title/content without coercing objects into evidence', async () => {
+  for (const body of [{ title: {}, content: 'text' }, { title: 'title', content: { text: 'nested' } }]) {
+    const h = harness();
+    assert.equal((await h.post({ operation: 'persist', ...body })).status, 400);
+    assert.equal(h.events.length, 0);
+  }
+});
+
+test('research persist rejects unsupported returnState before writing an event', async () => {
+  const h = harness();
+  const bad = await h.post({
+    operation: 'persist', title: 'SFI Corrigibility Test 001', content: 'Readback regression',
+    metadata: { kind: 'METHOD_LAB_RESEARCH_OBJECT', researchObject: {
+      objectId: 'SFI-CORRIGIBILITY-TEST-001',
+      returnState: 'OCTOBER_NOT_OBSERVED',
+    } },
+  });
+  assert.equal(bad.status, 400);
+  const error = await bad.json();
+  assert.equal(error.error, 'method_lab_research_return_state_invalid');
+  assert.ok(error.acceptedReturnStates.includes('PENDING'));
+  assert.equal(h.events.length, 0, 'invalid return state must not leave a persisted event');
+
+  const good = await h.post({
+    operation: 'persist', title: 'SFI Corrigibility Test 001', content: 'Valid successor event',
+    metadata: { kind: 'METHOD_LAB_RESEARCH_OBJECT', researchObject: {
+      objectId: 'SFI-CORRIGIBILITY-TEST-001',
+      returnState: 'PENDING',
+      state: 'OCTOBER_BLOCKED_DATA_HISTORICAL_REPRODUCED',
+    } },
+  });
+  assert.equal(good.status, 201);
+  assert.equal(h.events.length, 1);
+  assert.equal(h.events[0].payload.metadata.researchObject.returnState, 'PENDING');
+});
+
+test('persist and report(commandId) preserve retrospective provenance with idempotency', async () => {
+  const h = harness();
+  const body = { operation: 'persist', commandId: 'qa-retrospective', title: 'External research', content: 'Bounded source reconstruction', source: 'outside_sfi_method_lab', confidence: 0, refs: ['pdf:sha256:qa'], metadata: { origin: 'outside_sfi_method_lab', conductedAt: '2026-09-21', registrationType: 'RETROSPECTIVE', state: 'EXPERIMENTAL', canonicalPromotion: false, independentReproducibility: 'PENDING' } };
+  const created = await h.post(body);
+  assert.equal(created.status, 201);
+  const receipt = await created.json();
+  const replay = await h.post(body);
+  assert.equal((await replay.json()).idempotent, true);
+  assert.equal(h.events.length, 1);
+  const report = await h.post({ operation: 'report', commandId: body.commandId }, 'lab:read');
+  assert.equal(report.status, 200);
+  const read = await report.json();
+  assert.equal(read.event.event_id, receipt.event.event_id);
+  assert.deepEqual(read.event, receipt.event, 'read-back must preserve the complete original receipt, including chain verification fields');
+  assert.deepEqual(read.event.payload.metadata, body.metadata);
+  assert.notEqual(read.event.occurred_at.slice(0, 10), body.metadata.conductedAt);
+  assert.equal((await h.post({ ...body, content: 'changed' })).status, 409);
+  assert.equal(h.events.length, 1);
+});
+
+test('receipt read requires lab:read and returns missing honestly', async () => {
+  const h = harness();
+  assert.equal((await h.post({ operation: 'report', commandId: 'absent' }, 'lab:write')).status, 401);
+  assert.equal((await h.post({ operation: 'report', commandId: 'absent' }, 'lab:read')).status, 404);
+});
+
+test('published Lab run example passes MCP projection and runtime; every required field is enforced', async () => {
+  const h = harness();
+  const manifest = await h.manifest();
+  const published = manifest.operations.find((op: any) => op.id === 'lab-run');
+  assert.ok(published.body.example, 'manifest must publish the accepted payload');
+  const schema = JSON.parse(readFileSync('public/openapi.json', 'utf8')).components.schemas.LabRequest;
+  const required = schema.oneOf.find((branch: any) => branch.properties.operation.enum.includes('run')).required;
+  assert.deepEqual(published.body.required, required);
+  assert.deepEqual(published.body.protocolIds, schema.properties.protocolId.enum);
+  for (const protocolId of published.body.protocolIds) {
+    const request = buildAuthenticatedGatewayRequest({ operationId: 'operateSfiLab', body: { ...published.body.example, protocolId } });
+    assert.equal(request.scope, 'lab:run');
+    assert.equal((await h.post(request.body, request.scope)).status, 200);
+  }
+  for (const field of required) {
+    const body = { ...published.body.example };
+    delete body[field];
+    assert.equal((await h.post(body, 'lab:run')).status, 400);
+  }
+  assert.equal((await h.post(published.body.example, 'lab:write')).status, 401);
+  assert.equal(h.runs.length, published.body.protocolIds.length);
+});
+
+test('run rejects unsupported protocols and mixed/blank evidence IDs rather than dropping invalid entries', async () => {
+  const h = harness();
+  for (const evidenceIds of [[], [' '], ['valid', 7]]) {
+    assert.equal((await h.post({ operation: 'run', protocolId: 'economic_simulation', evidenceIds }, 'lab:run')).status, 400);
+  }
+  const invalid = await h.post({ operation: 'run', protocolId: 'chronos_olympics', evidenceIds: ['valid'] }, 'lab:run');
+  assert.equal(invalid.status, 400);
+  assert.deepEqual((await invalid.json()).acceptedProtocolIds, ['sociotechnical_simulation', 'economic_simulation', 'mihm_foundation_diagnostic']);
+  assert.equal(h.runs.length, 0);
+});
+
+test('Lab evidence resolver rejects missing persisted evidence instead of accepting caller IDs', async () => {
+  const exports: Record<string, any> = {};
+  const query = { select: () => query, in: async () => ({ data: [], error: null }) };
+  const code = ts.transpileModule(readFileSync('src/lab/persistedEvidenceResolver.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  vm.runInNewContext(code, { exports, require: (id: string) => id === 'server-only' ? {} : { createServiceSupabaseClient: () => ({ from: () => query }) } });
+  await assert.rejects(exports.resolveMethodLabEvidence(['missing-row']), /METHOD_LAB_PERSISTED_EVIDENCE_NOT_FOUND:missing-row/);
+  await assert.rejects(exports.resolveMethodLabEvidence([]), /METHOD_LAB_EVIDENCE_IDS_REQUIRED/);
+});
+
+test('Method Lab evidence resolver rejects unassessed confidence instead of converting it to zero', async () => {
+  const loadResolver = (tables: Record<string, Record<string, unknown>[]>) => {
+    const exports: Record<string, any> = {};
+    const code = ts.transpileModule(readFileSync('src/lab/persistedEvidenceResolver.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+    const db = { from: (table: string) => {
+      const query = {
+        select: () => query,
+        in: async () => ({ data: tables[table] ?? [], error: null }),
+      };
+      return query;
+    } };
+    vm.runInNewContext(code, { exports, require: (id: string) => id === 'server-only' ? {} : { createServiceSupabaseClient: () => db } });
+    return exports.resolveMethodLabEvidence as (ids: string[]) => Promise<Array<{ confidence: number }>>;
+  };
+
+  const rootResolver = loadResolver({
+    root_evidence_entries: [{ id: 'root-evidence-null', evidence_type: 'test', epistemic_event_id: 'event-null', created_at: '2026-12-05T00:00:00.000Z' }],
+    sfi_evidence_ledger: [],
+    epistemic_events: [{ event_id: 'event-null', confidence: null, epistemic_class: 'observed', occurred_at: '2026-12-05T00:00:00.000Z' }],
+  });
+  await assert.rejects(rootResolver(['root-evidence-null']), /METHOD_LAB_EVIDENCE_CONFIDENCE_UNASSESSED/);
+
+  const ledgerResolver = loadResolver({
+    root_evidence_entries: [],
+    sfi_evidence_ledger: [{ id: 'ledger-evidence-null', evidence_kind: 'test', trust_score: null, created_at: '2026-12-05T00:00:00.000Z' }],
+  });
+  await assert.rejects(ledgerResolver(['ledger-evidence-null']), /METHOD_LAB_EVIDENCE_CONFIDENCE_UNASSESSED/);
+
+  const zeroResolver = loadResolver({
+    root_evidence_entries: [],
+    sfi_evidence_ledger: [{ id: 'ledger-evidence-zero', evidence_kind: 'test', trust_score: 0, created_at: '2026-12-05T00:00:00.000Z' }],
+  });
+  const [zero] = await zeroResolver(['ledger-evidence-zero']);
+  assert.equal(zero.confidence, 0, 'an explicitly assessed zero remains distinct from unassessed null');
+});
+
+test('published research metadata survives MCP, receipt and real object projection without duplicate creation', async () => {
+  const h = harness();
+  const researchMetadata = { kind: 'METHOD_LAB_RESEARCH_OBJECT', origin: 'outside_sfi_method_lab', conductedAt: '2026-09-21', registration: 'retrospective', canonicalPromotion: false, researchObject: { objectId: 'qa-research', title: 'Bounded research', state: 'EXPERIMENTAL', returnState: 'PENDING', evidenceRefs: ['source-pdf'], limitations: ['Independent reproducibility NOT ESTABLISHED'] } };
+  const body = { operation: 'persist', commandId: 'qa-research-registration', title: 'Bounded research', content: 'Source reconstruction', researchMetadata };
+  const projected = buildAuthenticatedGatewayRequest({ operationId: 'operateSfiLab', body });
+  const schema = JSON.parse(readFileSync('public/openapi.json', 'utf8')).components.schemas.LabRequest;
+  assert.equal(schema.properties.researchMetadata.type, 'object', 'legacy manifest payload must also be documented in OpenAPI');
+  assert.deepEqual(schema.not.required, ['metadata', 'researchMetadata']);
+  assert.equal((await h.post(projected.body, projected.scope)).status, 201);
+  const receipt = await (await h.post({ operation: 'report', commandId: body.commandId }, 'lab:read')).json();
+  assert.deepEqual(receipt.event.payload.metadata, { ...researchMetadata, researchObject: { ...researchMetadata.researchObject, editorialContract: 'SFI-RESEARCH-EDITORIAL-1.0' } });
+  const report = await h.post({ operation: 'report', objectId: 'qa-research' }, 'lab:read');
+  assert.equal(report.status, 200);
+  const object = (await report.json()).researchObject;
+  assert.equal(object.state, 'EXPERIMENTAL');
+  assert.equal(object.source, 'EXTERNAL_AGENT');
+  assert.equal(object.returnState, 'PENDING');
+  const passportReport = await (await h.post({ operation: 'report', objectId: 'qa-research' }, 'lab:read')).json();
+  assert.equal(passportReport.researchPassportPreview?.representation, 'READ_ONLY_METHOD_LAB_PREVIEW');
+  assert.equal(passportReport.researchAssurance?.p3CertificationStatus, 'NOT_CERTIFIED');
+  assert.equal(passportReport.researchReviewDossier?.certificationStatus, 'NOT_CERTIFIED');
+  assert.equal(passportReport.researchReviewDossier?.transportAuthorized, false);
+  assert.equal(passportReport.researchReviewDossier?.independentReviewStatus, 'PENDING');
+  assert.equal(passportReport.researchReviewDossier?.p0FreshIntegrityReceipt, 'NOT_ATTACHED_MUST_BE_CAPTURED_AT_APPROVAL');
+  assert.equal(passportReport.researchAssurance?.p5PublicationStatus, 'NOT_PUBLISHED_BY_ASSESSMENT');
+  assert.equal(passportReport.researchAssurance?.eligibleForGovernedReview, false, 'a private research object cannot pass a public assurance boundary');
+  assert.equal(passportReport.researchPassportPreview?.graphPersisted, false);
+  assert.equal(passportReport.publicationPackage.manifest.schema, 'SFI-METHOD-LAB-RESEARCH-PACKAGE-1.1');
+  assert.equal(passportReport.publicationPackage.files.length, 8);
+  const editorialFile = passportReport.publicationPackage.files.find((file: {path:string})=>file.path==='REALITY_PASSPORT.html');
+  assert.ok(editorialFile.content.includes('PUBLIC CLAIM BOUNDARY'));
+  assert.ok(editorialFile.content.includes('NOT REPRESENTED'));
+  assert.ok(!editorialFile.content.includes('Bounded research'), 'private title must not be silently exposed');
+  assert.ok(!editorialFile.content.includes('source-pdf'), 'raw source references must stay internal');
+  const { researchMetadata: ignored, ...canonical } = body;
+  assert.equal((await h.post({ ...canonical, metadata: researchMetadata })).status, 200);
+  assert.equal(h.events.length, 1);
+  assert.equal((await h.post({ ...canonical, metadata: { ...researchMetadata, conductedAt: '2026-09-22' } })).status, 409, 'metadata correction cannot silently rewrite an existing command');
+  assert.equal(h.events.length, 1);
+});
+
+test('explicit null research confidence survives source normalization and public package as NOT_ASSESSED', async () => {
+  const h = harness();
+  const objectId = 'qa-confidence-null';
+  const initial = { objectId, objectClass: 'RESEARCH', title: 'Confidence boundary',
+    publicationState: 'PUBLIC_DERIVATIVE_READY', confidence: 0,
+    epistemicState: 'NOT_TESTED', returnState: 'NOT_APPLICABLE', version: '1.0.0' };
+  assert.equal((await h.post({operation:'persist',commandId:'qa-confidence-zero',title:'Confidence boundary',
+    content:'Explicitly calibrated zero in test fixture',metadata:{kind:'METHOD_LAB_RESEARCH_OBJECT',researchObject:initial}})).status, 201);
+  const corrected = { ...initial, version:'1.0.1', confidence:null };
+  assert.equal((await h.post({operation:'persist',commandId:'qa-confidence-null',title:'Confidence boundary',
+    content:'Explicitly unassessed confidence, not zero',metadata:{kind:'METHOD_LAB_RESEARCH_OBJECT',researchObject:corrected}})).status, 201);
+  const result = await h.post({operation:'report',objectId},'lab:read');
+  assert.equal(result.status,200);
+  const json = await result.json();
+  assert.equal(json.researchObject.version,'1.0.1');
+  assert.equal(json.researchObject.confidence,null,'null must override earlier assessed zero');
+  assert.equal(json.publicationPackage.manifest.object.confidence,null);
+  const trace = json.publicationPackage.files.find((f: {path:string})=>f.path==='PUBLIC_TRACE.md');
+  assert.ok(trace.content.includes('## Confidence\nNOT_ASSESSED\n'));
+  assert.ok(!trace.content.includes('## Confidence\n0\n'));
+});
+
+test('malformed or ambiguous metadata is rejected instead of silently discarded', async () => {
+  for (const metadata of [[], 'text', null]) {
+    const h = harness();
+    assert.equal((await h.post({ operation: 'persist', title: 't', content: 'c', metadata })).status, 400);
+    assert.equal(h.events.length, 0);
+  }
+  const h = harness();
+  assert.equal((await h.post({ operation: 'persist', title: 't', content: 'c', metadata: { origin: 'one' }, researchMetadata: { origin: 'two' } })).status, 400);
+  assert.equal(h.events.length, 0);
+});

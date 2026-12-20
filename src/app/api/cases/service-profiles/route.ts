@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { SFI_SERVICE_PROFILES } from '@/core/case-platform';
-import { requireAuthenticatedUser } from '@/lib/system/access/server';
-import { sfiCaseApiFailure } from '@/lib/sfi/case-platform/http';
+import { requireAuthenticatedUser } from '@/root/system/access/server';
+import { sfiCaseApiFailure } from '@/core/case-platform/http';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

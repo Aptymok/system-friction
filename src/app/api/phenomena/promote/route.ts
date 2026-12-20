@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
-import { AccessDeniedError, requireFounder } from '@/lib/system/access/server'
-import { promotePhenomenonCandidate, type PhenomenonCandidateInput } from '@/lib/phenomena/phenomenon-engine'
+import { AccessDeniedError, requireFounder } from '@/root/system/access/server'
+import { promotePhenomenonCandidate, type PhenomenonCandidateInput } from '@/world/phenomena/phenomenon-engine'
 
 export const dynamic = 'force-dynamic'
 

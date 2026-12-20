@@ -1,9 +1,9 @@
 'use client';
 
 import { useMemo, useRef, useState, type ReactNode } from 'react';
-import type { PublicPassportReading } from '@/lib/repository/publicPassportProjection';
-import { projectRepositoryMihmTimeline } from '@/lib/repository/repositoryTemporalProjection';
-import { TIMELINE_CLOCKS } from '@/lib/mihm/timelineClocks';
+import type { PublicPassportReading } from '@/memory/repository/publicPassportProjection';
+import { projectRepositoryMihmTimeline } from '@/memory/repository/repositoryTemporalProjection';
+import { TIMELINE_CLOCKS } from '@/methods/mihm/timelineClocks';
 import { RepositoryMihmTimeline } from './RepositoryMihmTimeline';
 
 export type RepositoryEditorial={

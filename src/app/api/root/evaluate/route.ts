@@ -1,13 +1,13 @@
 import { NextResponse } from 'next/server';
 
-import { readExternalEvidenceVector } from '@/lib/amv/externalEvidence';
-import { AmvEpistemicGateError, buildAmvPredictionGate } from '@/lib/amv/epistemicGate';
-import { upsertStudioEvaluationCase } from '@/lib/amv/referenceBank';
-import { requireRootActor, auditRootAction } from '@/lib/root/server';
-import { synthesizeStudioObject } from '@/lib/studio/production/objectContextSynthesis';
-import { projectStudioObjectField } from '@/lib/studio/production/objectFieldProjection';
-import { predictStudioFieldResponse } from '@/lib/predictive-engine/adapters/studio';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
+import { readExternalEvidenceVector } from '@/memory/amv/externalEvidence';
+import { AmvEpistemicGateError, buildAmvPredictionGate } from '@/memory/amv/epistemicGate';
+import { upsertStudioEvaluationCase } from '@/memory/amv/referenceBank';
+import { requireRootActor, auditRootAction } from '@/root/server';
+import { synthesizeStudioObject } from '@/studio/production/objectContextSynthesis';
+import { projectStudioObjectField } from '@/studio/production/objectFieldProjection';
+import { predictStudioFieldResponse } from '@/methods/predictive-engine/adapters/studio';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

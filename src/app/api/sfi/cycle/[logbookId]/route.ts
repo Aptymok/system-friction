@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
-import { requireRootViewer } from '@/lib/root/server';
+import { requireRootViewer } from '@/root/server';
 import type { NextRequest } from "next/server";
 
 import {
   streamEpistemicEvents
-} from "@/lib/events/eventStore";
+} from "@/memory/events/eventStore";
 
 
 export async function GET(

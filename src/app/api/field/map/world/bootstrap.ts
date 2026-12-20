@@ -1,8 +1,8 @@
 import 'server-only';
 
-import { runWorldObservationCycle } from '@/lib/world-observatory/worldCycle';
-import { runWorldCalibrationCycle } from '@/lib/world-observatory/hypothesisCalibration';
-import { runWorldHypothesisCycle } from '@/lib/world-observatory/hypothesisCycle';
+import { runWorldObservationCycle } from '@/world/observatory/worldCycle';
+import { runWorldCalibrationCycle } from '@/world/observatory/hypothesisCalibration';
+import { runWorldHypothesisCycle } from '@/world/observatory/hypothesisCycle';
 
 let inFlight: Promise<{
   observation: Awaited<ReturnType<typeof runWorldObservationCycle>>;

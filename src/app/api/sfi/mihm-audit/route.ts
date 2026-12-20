@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { requireRootActor } from '@/lib/root/server';
-import { readMihmOperationalShadow, readMihmRegistryInventory } from '@/lib/mihm/operationalShadowRead';
+import { requireRootActor } from '@/root/server';
+import { readMihmOperationalShadow, readMihmRegistryInventory } from '@/methods/mihm/operationalShadowRead';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

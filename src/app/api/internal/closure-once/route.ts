@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
-import { normalizeSupabaseUrl } from '@/runtime/supabase/url';
+import { normalizeSupabaseUrl } from '@/integrations/supabase/url';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -137,9 +137,9 @@ export async function GET(request: NextRequest) {
       { recoverPrimaryDataPlane },
       { readDataPlaneState },
     ] = await Promise.all([
-      import('@/lib/persistence/primaryMirror'),
-      import('@/lib/persistence/continuityRecovery'),
-      import('@/lib/persistence/dataPlaneContinuityStore'),
+      import('@/memory/data-plane/primaryMirror'),
+      import('@/memory/data-plane/continuityRecovery'),
+      import('@/memory/data-plane/dataPlaneContinuityStore'),
     ]);
 
     const mirrorBeforeRuntime = await flushPrimaryMirror({ maxTransactions: 32 });
@@ -158,7 +158,7 @@ export async function GET(request: NextRequest) {
     }
 
     const [{ runMethodLabSimulation }, { runIntegratedInstitutionalCycle }] = await Promise.all([
-      import('@/lib/method-lab/simulationRun'),
+      import('@/lab/simulationRun'),
       import('@/core/cognitive-twin/integratedInstitutionalCycle'),
     ]);
 

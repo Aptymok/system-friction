@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getServerUserContext } from '@/lib/server/productionBackend';
+import { getServerUserContext } from '@/integrations/server/productionBackend';
 
 const retired = {
   error: 'legacy_scorefriction_asset_plane_retired',

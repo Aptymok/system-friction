@@ -1,4 +1,4 @@
-import { SFI_DISCOVERY_CRAWLER_POLICY } from '@/lib/discovery/crawlerPolicy';
+import { SFI_DISCOVERY_CRAWLER_POLICY } from '@/core/discovery/crawlerPolicy';
 
 export async function GET() {
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://systemfriction.org';

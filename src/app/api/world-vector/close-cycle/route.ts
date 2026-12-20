@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
-import { requireGovernedActor } from '@/lib/operational/common';
-import { getWorldVectorToday } from '@/lib/world-vector/readModel';
-import { buildWorldVectorCycleCloseReport } from '@/lib/world-vector/reportBuilder';
-import { closeWorldVectorCycle } from '@/lib/world-vector/persistence';
+import { requireGovernedActor } from '@/core/operational/common';
+import { getWorldVectorToday } from '@/world/vector/readModel';
+import { buildWorldVectorCycleCloseReport } from '@/world/vector/reportBuilder';
+import { closeWorldVectorCycle } from '@/world/vector/persistence';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

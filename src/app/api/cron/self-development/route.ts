@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-import { verifyGitHubActionsOidcToken } from '@/lib/continuity/githubActionsOidc';
-import { appendEpistemicEvent } from '@/lib/events/eventStore';
-import { dispatchQueuedProposal } from '@/lib/execution/governedExecutionRouter';
-import { recordProposalOutcomeFromObservedReturn } from '@/lib/governance/proposalOutcome';
-import { latestActionProposals, recordValue, stringValue } from '@/lib/operational/common';
+import { verifyGitHubActionsOidcToken } from '@/core/continuity/githubActionsOidc';
+import { appendEpistemicEvent } from '@/memory/events/eventStore';
+import { dispatchQueuedProposal } from '@/core/execution/governedExecutionRouter';
+import { recordProposalOutcomeFromObservedReturn } from '@/root/governance/proposalOutcome';
+import { latestActionProposals, recordValue, stringValue } from '@/core/operational/common';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -12,13 +12,13 @@ export const dynamic = 'force-dynamic';
 const EXECUTOR = 'sfi_self_development_v1';
 const PROPOSAL_TYPE = 'institutional_mutation_candidate';
 const SAFE_PATHS = new Set([
-  'src/lib/sfi/cognitive-runtime/registry.ts',
-  'src/lib/sfi/cognitive-runtime/convergedRegistry.ts',
-  'src/lib/sfi/cognitive-runtime/agentExecutionMap.ts',
-  'src/lib/sfi/cognitive-runtime/agentPassports.ts',
-  'src/lib/continuity/runtime.ts',
-  'src/lib/continuity/operationalAutoAdvance.ts',
-  'src/lib/continuity/studioAutonomy.ts',
+  'src/agents/runtime/registry.ts',
+  'src/agents/runtime/convergedRegistry.ts',
+  'src/agents/runtime/agentExecutionMap.ts',
+  'src/agents/runtime/agentPassports.ts',
+  'src/core/continuity/runtime.ts',
+  'src/core/continuity/operationalAutoAdvance.ts',
+  'src/core/continuity/studioAutonomy.ts',
 ]);
 
 type Row = Record<string, unknown>;

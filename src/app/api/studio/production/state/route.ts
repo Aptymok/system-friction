@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
-import { requireAuthenticatedUser, requireFounder } from '@/lib/system/access/server';
-import { studioApiAccessError } from '@/lib/studio/production/studioApiAuth';
-import { readStudioProductionState } from '@/lib/studio/production/studioProductionAdapter';
-import { scopeStudioStateForMember } from '@/lib/studio/production/scopeStudioStateForMember';
+import { requireAuthenticatedUser, requireFounder } from '@/root/system/access/server';
+import { studioApiAccessError } from '@/studio/production/studioApiAuth';
+import { readStudioProductionState } from '@/studio/production/studioProductionAdapter';
+import { scopeStudioStateForMember } from '@/studio/production/scopeStudioStateForMember';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

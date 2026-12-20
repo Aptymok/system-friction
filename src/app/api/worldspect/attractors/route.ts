@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { loadWorldAttractors } from '@/lib/worldspect/attractors';
+import { loadWorldAttractors } from '@/world/spect/attractors';
 
 export const dynamic = 'force-dynamic';
 

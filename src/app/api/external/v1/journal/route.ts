@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { NextResponse } from 'next/server';
-import { appendEpistemicEvent } from '@/lib/events/eventStore';
-import { authorizeExternalRequest, externalActor } from '@/lib/sfi/externalAuth';
+import { appendEpistemicEvent } from '@/memory/events/eventStore';
+import { authorizeExternalRequest, externalActor } from '@/integrations/auth/externalAuth';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -96,7 +96,7 @@ export async function POST(request: Request) {
 
   const fingerprint = sha256(stable({ eventType, payload }));
   const eventId = `well-here-we-are:${sha256(commandId)}`;
-  const { createServiceSupabaseClient } = await import('@/runtime/supabase/server');
+  const { createServiceSupabaseClient } = await import('@/integrations/supabase/server');
   const db = createServiceSupabaseClient();
   const existing = await db.from('epistemic_events')
     .select('*')

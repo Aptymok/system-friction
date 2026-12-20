@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { createActionProposal, latestActionProposals } from '@/lib/operational/common';
-import { requireRootActor } from '@/lib/root/server';
+import { createActionProposal, latestActionProposals } from '@/core/operational/common';
+import { requireRootActor } from '@/root/server';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

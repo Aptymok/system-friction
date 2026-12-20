@@ -6,9 +6,9 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {assessMihmFoundationProxyRecovery} from '../../src/lib/mihm/foundationViabilityRecovery';
-import type {MihmManhattanP1Archive} from '../../src/lib/mihm/foundationSourceMetrology';
-import type {MihmP3NwsArchive} from '../../src/lib/mihm/foundationViabilityRecovery';
+import {assessMihmFoundationProxyRecovery} from '../../src/methods/mihm/foundationViabilityRecovery';
+import type {MihmManhattanP1Archive} from '../../src/methods/mihm/foundationSourceMetrology';
+import type {MihmP3NwsArchive} from '../../src/methods/mihm/foundationViabilityRecovery';
 
 const archiveFile='docs/research/evidence/MIHM-MANHATTAN-365D-2025-10-2026-09.json';
 const eventFile='docs/research/evidence/MIHM-MANHATTAN-FOUR-NWS-EVENT-CONTRAST-2026-10-25.json';

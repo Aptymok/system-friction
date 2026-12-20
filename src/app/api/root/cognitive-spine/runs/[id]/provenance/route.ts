@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { reconstructCognitiveSpineDecisionPath } from '@/lib/institution/cognitiveSpineProvenanceReconstruction';
-import { requireGovernedActor } from '@/lib/operational/common';
+import { reconstructCognitiveSpineDecisionPath } from '@/core/institution/cognitiveSpineProvenanceReconstruction';
+import { requireGovernedActor } from '@/core/operational/common';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

@@ -1,4 +1,4 @@
-import type { AuditRequest, AuditResult } from '@/lib/types'
+import type { AuditRequest, AuditResult } from '@/core/types'
 
 // CognitiveTwin real – extrae sesgos mediante análisis semántico básico
 // En el futuro se puede reemplazar por embeddings + LLM.

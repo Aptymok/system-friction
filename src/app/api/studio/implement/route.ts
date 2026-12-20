@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { NextResponse } from 'next/server';
-import { runStudioCulturalPipeline } from '@/lib/studio/cultural-lab/pipeline';
-import type { InterventionCandidate, StudioArtifactInput } from '@/lib/studio/cultural-lab/types';
-import { createStudioFieldHandoff } from '@/lib/studio/fieldHandoff';
+import { runStudioCulturalPipeline } from '@/studio/cultural-lab/pipeline';
+import type { InterventionCandidate, StudioArtifactInput } from '@/studio/cultural-lab/types';
+import { createStudioFieldHandoff } from '@/studio/fieldHandoff';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

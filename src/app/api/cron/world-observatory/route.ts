@@ -1,15 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getLlmProviderStatus } from '@/lib/ai/providerRouter';
-import { runWorldCalibrationCycle } from '@/lib/world-observatory/hypothesisCalibration';
-import { runWorldHypothesisCycle } from '@/lib/world-observatory/hypothesisCycle';
-import { runWorldInstrumentSweep } from '@/lib/world-observatory/instrumentSweep';
-import { executeWorldSignalObserverAgent } from '@/lib/world-observatory/worldSignalObserverAgent';
-import { scheduledEgressGuardResponse } from '@/lib/continuity/scheduledEgressGuard';
-import { persistWorldHypothesisClosureReport } from '@/lib/reports/worldHypothesisClosureReport';
-import { runJrFieldCycle } from '@/lib/mihm/jrFieldCycle';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
-import { appendEpistemicEvent } from '@/lib/events/eventStore';
-import { SFI_SUPABASE_READ_BUDGET } from '@/lib/supabase/readBudget';
+import { getLlmProviderStatus } from '@/integrations/ai/providerRouter';
+import { runWorldCalibrationCycle } from '@/world/observatory/hypothesisCalibration';
+import { runWorldHypothesisCycle } from '@/world/observatory/hypothesisCycle';
+import { runWorldInstrumentSweep } from '@/world/observatory/instrumentSweep';
+import { executeWorldSignalObserverAgent } from '@/world/observatory/worldSignalObserverAgent';
+import { scheduledEgressGuardResponse } from '@/core/continuity/scheduledEgressGuard';
+import { persistWorldHypothesisClosureReport } from '@/memory/reports/worldHypothesisClosureReport';
+import { runJrFieldCycle } from '@/methods/mihm/jrFieldCycle';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { appendEpistemicEvent } from '@/memory/events/eventStore';
+import { SFI_SUPABASE_READ_BUDGET } from '@/integrations/supabase/readBudget';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server';
-import { authorizeExternalRequest, externalActor, externalAuthError } from '@/lib/sfi/externalAuth';
+import { authorizeExternalRequest, externalActor, externalAuthError } from '@/integrations/auth/externalAuth';
 import {
   createPersonalCase,
   persistPersonalEvidence,
   readPersonalCognitiveWorkspace,
   runPersonalLab,
-} from '@/lib/sfi/personal/cognitiveWorkspace';
+} from '@/lab/personal/cognitiveWorkspace';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

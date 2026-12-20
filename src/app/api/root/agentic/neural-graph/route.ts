@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { runNeuralGraphAgent, type NeuralGraphFilter } from '@/lib/agents/neuralGraphAgent';
-import { requireRootActor } from '@/lib/root/server';
+import { runNeuralGraphAgent, type NeuralGraphFilter } from '@/agents/services/neuralGraphAgent';
+import { requireRootActor } from '@/root/server';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

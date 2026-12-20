@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { requireRootActor, requireRootViewer } from '@/lib/root/server';
-import { appendEpistemicEvent, streamEpistemicEvents } from '@/lib/events/eventStore';
+import { requireRootActor, requireRootViewer } from '@/root/server';
+import { appendEpistemicEvent, streamEpistemicEvents } from '@/memory/events/eventStore';
 import { isEpistemicClass } from '../../../../../packages/events/src/schema';
 
 export const dynamic = 'force-dynamic';

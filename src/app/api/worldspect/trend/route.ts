@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { getWorldSpectPublicHistoryRead } from '@/lib/worldspect/snapshotStore';
-import { aggregateWorldSpect, selectPersistedDomainReading } from '@/lib/worldspect/vector-aggregator';
-import { WORLDSPECT_DOMAINS, type WorldSpectDomain } from '@/lib/worldspect/vector-contract';
+import { getWorldSpectPublicHistoryRead } from '@/world/spect/snapshotStore';
+import { aggregateWorldSpect, selectPersistedDomainReading } from '@/world/spect/vector-aggregator';
+import { WORLDSPECT_DOMAINS, type WorldSpectDomain } from '@/world/spect/vector-contract';
 import type { WorldSpectIngestMode } from '../../../../../packages/api-contracts/src';
 
 export const runtime = 'nodejs';

@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { readContinuityDashboard, runContinuityHeartbeat, runOperationalTransitionWatchdog } from '@/lib/continuity/runtime';
-import { runStudioAutonomyContinuation } from '@/lib/continuity/studioAutonomy';
-import type { ContinuityMode } from '@/lib/continuity/contracts';
-import { runGovernedExecutionRouter } from '@/lib/execution/governedExecutionRouter';
-import { auditRootAction, requireRootActor } from '@/lib/root/server';
-import { runUniversalCycleContinuation } from '@/lib/sfi/universalCycleContinuation';
-import { runUniversalEmpiricalContinuation } from '@/lib/sfi/universalEmpiricalContinuation';
-import { runUniversalReturnPlanUpgrade } from '@/lib/sfi/universalReturnPlanUpgrade';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
+import { readContinuityDashboard, runContinuityHeartbeat, runOperationalTransitionWatchdog } from '@/core/continuity/runtime';
+import { runStudioAutonomyContinuation } from '@/core/continuity/studioAutonomy';
+import type { ContinuityMode } from '@/core/continuity/contracts';
+import { runGovernedExecutionRouter } from '@/core/execution/governedExecutionRouter';
+import { auditRootAction, requireRootActor } from '@/root/server';
+import { runUniversalCycleContinuation } from '@/core/cycle/universalCycleContinuation';
+import { runUniversalEmpiricalContinuation } from '@/core/cycle/universalEmpiricalContinuation';
+import { runUniversalReturnPlanUpgrade } from '@/core/cycle/universalReturnPlanUpgrade';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

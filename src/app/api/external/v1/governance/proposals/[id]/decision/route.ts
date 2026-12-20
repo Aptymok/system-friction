@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
-import { dispatchQueuedProposal } from '@/lib/execution/governedExecutionRouter';
-import { decideActionProposal } from '@/lib/governance/proposalLifecycle';
-import { queueApprovedProposal } from '@/lib/governance/proposalQueue';
-import { authorizeExternalRequest, externalAuthError } from '@/lib/sfi/externalAuth';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
+import { dispatchQueuedProposal } from '@/core/execution/governedExecutionRouter';
+import { decideActionProposal } from '@/root/governance/proposalLifecycle';
+import { queueApprovedProposal } from '@/root/governance/proposalQueue';
+import { authorizeExternalRequest, externalAuthError } from '@/integrations/auth/externalAuth';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 
 export const dynamic = 'force-dynamic';
 

@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireRootActor } from '@/lib/root/server';
-import { appendLogbookEntry } from '@/lib/logbook/query';
-import { analyzeSfiLabInput } from '@/lib/sfi-psi/analyzer';
-import { buildSfiLabReport } from '@/lib/sfi-psi/report';
-import { getSfiLabAnalysis } from '@/lib/sfi-psi/store';
-import type { SfiLabAnalysis } from '@/lib/sfi-psi/types';
+import { requireRootActor } from '@/root/server';
+import { appendLogbookEntry } from '@/memory/logbook/query';
+import { analyzeSfiLabInput } from '@/methods/sfi-psi/analyzer';
+import { buildSfiLabReport } from '@/methods/sfi-psi/report';
+import { getSfiLabAnalysis } from '@/methods/sfi-psi/store';
+import type { SfiLabAnalysis } from '@/methods/sfi-psi/types';
 
 export const dynamic = 'force-dynamic';
 

@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
-import { createServerSupabaseClient, createServiceSupabaseClient } from '@/runtime/supabase/server';
-import { runWorldCalibrationCycle } from '@/lib/world-observatory/hypothesisCalibration';
-import { runWorldHypothesisCycle } from '@/lib/world-observatory/hypothesisCycle';
-import { executeWorldSignalObserverAgent } from '@/lib/world-observatory/worldSignalObserverAgent';
+import { createServerSupabaseClient, createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { runWorldCalibrationCycle } from '@/world/observatory/hypothesisCalibration';
+import { runWorldHypothesisCycle } from '@/world/observatory/hypothesisCycle';
+import { executeWorldSignalObserverAgent } from '@/world/observatory/worldSignalObserverAgent';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

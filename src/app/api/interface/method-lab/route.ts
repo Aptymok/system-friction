@@ -1,14 +1,14 @@
 import { NextResponse } from 'next/server';
-import { AccessDeniedError, requireUserProfile } from '@/lib/system/access/server';
+import { AccessDeniedError, requireUserProfile } from '@/root/system/access/server';
 import {
   persistMethodLabUiPreregistration,
   readMethodLabUiProjection,
   type MethodLabUiPreregistrationInput,
-} from '@/lib/method-lab/uiProjection';
-import { executeMethodLabUiSimulation, type MethodLabUiSimulationProtocol } from '@/lib/method-lab/uiExecution';
-import { METHOD_LAB_EXPERIMENT_TYPES, type MethodLabExperimentType } from '@/lib/method-lab/experimentContract';
-import { readOwnedMethodLabExperimentPreregistration } from '@/lib/method-lab/experimentPersistence';
-import { buildMethodLabPreregistrationExport } from '@/lib/method-lab/preregistrationExport';
+} from '@/lab/uiProjection';
+import { executeMethodLabUiSimulation, type MethodLabUiSimulationProtocol } from '@/lab/uiExecution';
+import { METHOD_LAB_EXPERIMENT_TYPES, type MethodLabExperimentType } from '@/lab/experimentContract';
+import { readOwnedMethodLabExperimentPreregistration } from '@/lab/experimentPersistence';
+import { buildMethodLabPreregistrationExport } from '@/lab/preregistrationExport';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

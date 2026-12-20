@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
-import { AccessDeniedError, requireAuthenticatedUser } from '@/lib/system/access/server'
-import { createAmvResponse, type AmvInput } from '@/lib/amv/amv-core'
-import { listAmvMemoryReferences, saveAmvMemory } from '@/lib/amv/amv-memory'
+import { AccessDeniedError, requireAuthenticatedUser } from '@/root/system/access/server'
+import { createAmvResponse, type AmvInput } from '@/memory/amv/amv-core'
+import { listAmvMemoryReferences, saveAmvMemory } from '@/memory/amv/amv-memory'
 
 export const dynamic = 'force-dynamic'
 

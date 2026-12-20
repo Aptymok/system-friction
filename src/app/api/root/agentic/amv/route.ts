@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { ingestAmvEvidence, readAmvOperationalMemory } from '@/lib/agents/amvAgent';
-import { auditRootAction, requireRootActor } from '@/lib/root/server';
+import { ingestAmvEvidence, readAmvOperationalMemory } from '@/agents/services/amvAgent';
+import { auditRootAction, requireRootActor } from '@/root/server';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

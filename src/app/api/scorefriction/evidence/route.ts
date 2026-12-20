@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireRootViewer } from '@/lib/root/server';
-import { readScoreFrictionEvidence } from '@/lib/scorefriction/store';
+import { requireRootViewer } from '@/root/server';
+import { readScoreFrictionEvidence } from '@/methods/scorefriction/store';
 
 export const dynamic = 'force-dynamic';
 

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { recordProposalOutcomeFromObservedReturn } from '@/lib/governance/proposalOutcome';
-import { requireGovernedActor } from '@/lib/operational/common';
+import { recordProposalOutcomeFromObservedReturn } from '@/root/governance/proposalOutcome';
+import { requireGovernedActor } from '@/core/operational/common';
 
 export const dynamic = 'force-dynamic';
 

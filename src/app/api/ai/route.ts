@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { runAiTask } from '@/observatory/ai/aiProviderRouter';
-import type { AiTask } from '@/observatory/ai/aiProviderTypes';
-import { AccessDeniedError, requireAuthenticatedUser } from '@/lib/system/access/server';
-import { checkRateLimit, rateLimitKey } from '@/lib/auth/rateLimit';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
+import { runAiTask } from '@/world/observatory/ai/aiProviderRouter';
+import type { AiTask } from '@/world/observatory/ai/aiProviderTypes';
+import { AccessDeniedError, requireAuthenticatedUser } from '@/root/system/access/server';
+import { checkRateLimit, rateLimitKey } from '@/integrations/auth/rateLimit';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 
 export const dynamic = 'force-dynamic';
 

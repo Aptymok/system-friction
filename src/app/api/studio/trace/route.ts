@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { authorizeStudio } from '@/lib/studio/auth';
+import { authorizeStudio } from '@/studio/auth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { requireSfiMember, AccessDeniedError } from '@/lib/system/access/server';
-import { runZeroKeyDiscoveryResearch } from '@/lib/agents/publicResearch';
-import { resolveMihmMethod } from '@/lib/mihm/methodSelectionResolver';
+import { requireSfiMember, AccessDeniedError } from '@/root/system/access/server';
+import { runZeroKeyDiscoveryResearch } from '@/agents/services/publicResearch';
+import { resolveMihmMethod } from '@/methods/mihm/methodSelectionResolver';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { requireRootViewer } from '@/lib/root/server';
-import { evaluateSfi } from '@/lib/sfi/math';
+import { requireRootViewer } from '@/root/server';
+import { evaluateSfi } from '@/methods/math';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

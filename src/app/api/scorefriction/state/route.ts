@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { requireRootViewer } from '@/lib/root/server';
-import { buildScoreFrictionScopeState } from '@/lib/amv/scopes/scorefriction/scorefrictionStateConnector';
-import { publicAmvStateProjection } from '@/lib/amv/core/publicAmvStateProjection';
+import { requireRootViewer } from '@/root/server';
+import { buildScoreFrictionScopeState } from '@/memory/amv/scopes/scorefriction/scorefrictionStateConnector';
+import { publicAmvStateProjection } from '@/memory/amv/core/publicAmvStateProjection';
 
 export const dynamic = 'force-dynamic';
 

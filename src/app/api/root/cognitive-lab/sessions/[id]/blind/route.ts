@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { auditRootAction, requireRootActor } from '@/lib/root/server';
-import { runCognitiveLabBlindTwin } from '@/lib/cognitive-lab/service';
+import { auditRootAction, requireRootActor } from '@/root/server';
+import { runCognitiveLabBlindTwin } from '@/lab/personal/service';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { analyzeOperationalInput, contrastWithSpectrum } from '@/observatory/operational/analysis';
-import { logOperationalEvent } from '@/observatory/operational/storage';
+import { analyzeOperationalInput, contrastWithSpectrum } from '@/world/observatory/operational/analysis';
+import { logOperationalEvent } from '@/world/observatory/operational/storage';
 
 export async function POST(req: NextRequest) {
   const body = await req.json();

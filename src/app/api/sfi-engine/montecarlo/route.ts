@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { evaluateWithSfiEngine, type SfiEngineInput } from '@/lib/sfi-engine/client';
+import { evaluateWithSfiEngine, type SfiEngineInput } from '@/integrations/sfi-engine/client';
 
 export async function POST(request: Request) {
   const body = await request.json().catch(() => ({}));

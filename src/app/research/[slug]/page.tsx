@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { PublicResearchLandingView } from '@/components/research/PublicResearchLandingView';
-import { publicResearchLandingForSlug } from '@/lib/research/publicResearchLanding';
+import { PublicResearchLandingView } from '@/lab/ui/research/PublicResearchLandingView';
+import { publicResearchLandingForSlug } from '@/lab/research/publicResearchLanding';
 
 type PageProps = { params: Promise<{ slug: string }> };
 

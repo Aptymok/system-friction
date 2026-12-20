@@ -1,16 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
 
-import { appendEpistemicEvent } from '@/lib/events/eventStore';
+import { appendEpistemicEvent } from '@/memory/events/eventStore';
 import {
   SFI_EXTERNAL_COGNITIVE_PEER_CONTRACT,
   SFI_EXTERNAL_COGNITIVE_PEER_POLICY,
   findForbiddenCognitivePeerKey,
   projectExternalCognitivePeerModel,
   projectExternalCognitivePeerResponse,
-} from '@/lib/sfi/externalCognitivePeer';
-import { buildSfiCognitiveBootstrap } from '@/lib/sfi/cognitiveBootstrap';
-import { authorizeExternalRequest, externalActor, externalAuthError } from '@/lib/sfi/externalAuth';
+} from '@/agents/runtime/externalCognitivePeer';
+import { buildSfiCognitiveBootstrap } from '@/agents/runtime/cognitiveBootstrap';
+import { authorizeExternalRequest, externalActor, externalAuthError } from '@/integrations/auth/externalAuth';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { submitGovernedFieldReturn } from '@/lib/field/governedReturn';
-import { AccessDeniedError, requireAuthenticatedUser } from '@/lib/system/access/server';
+import { submitGovernedFieldReturn } from '@/methods/field/governedReturn';
+import { AccessDeniedError, requireAuthenticatedUser } from '@/root/system/access/server';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
-import type { SourceObservation } from '@/lib/worldspect/source-adapter-contract'
-import { buildCulturalSourceObservation } from '@/lib/worldspect/cultural-vector'
-import { persistWorldSpectObservations, runWorldSpectAdapters } from '@/lib/worldspect/runAdapters'
+import type { SourceObservation } from '@/world/spect/source-adapter-contract'
+import { buildCulturalSourceObservation } from '@/world/spect/cultural-vector'
+import { persistWorldSpectObservations, runWorldSpectAdapters } from '@/world/spect/runAdapters'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'

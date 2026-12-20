@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
-import { AccessDeniedError, requireObjectOwner } from '@/lib/system/access/server';
+import { AccessDeniedError, requireObjectOwner } from '@/root/system/access/server';
 import {
   getPersistedStudioObjectSynthesis,
   synthesizeStudioObject,
-} from '@/lib/studio/production/objectContextSynthesis';
+} from '@/studio/production/objectContextSynthesis';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

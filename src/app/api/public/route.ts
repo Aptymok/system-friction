@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { SFI_PUBLIC_CONCEPTS, SFI_PUBLIC_FOUNDER, SFI_PUBLIC_PROFILE, SFI_PUBLICATION_ARTICLE, SFI_EXTERNAL_IDENTITY_NODES } from '@/lib/public/institutionProfile';
+import { SFI_PUBLIC_CONCEPTS, SFI_PUBLIC_FOUNDER, SFI_PUBLIC_PROFILE, SFI_PUBLICATION_ARTICLE, SFI_EXTERNAL_IDENTITY_NODES } from '@/app/_shared/public/institutionProfile';
 export const dynamic = 'force-dynamic';
 const BASE = SFI_PUBLIC_PROFILE.institution.canonicalUrl;
 export async function GET() {

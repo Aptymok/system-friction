@@ -1,12 +1,12 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { NextResponse } from 'next/server';
-import { requireAuthenticatedUser } from '@/lib/system/access/server';
-import { appendEpistemicEvent } from '@/lib/events/eventStore';
-import { sha256 } from '@/lib/operational/common';
-import { recordOperationalCaseObject } from '@/lib/sfi/case-platform/repository';
-import { sfiCaseApiFailure } from '@/lib/sfi/case-platform/http';
-import { assertCaseSourceStoragePath, assertCaseSourceWriteAccess, SFI_CASE_SOURCE_BUCKET } from '@/lib/sfi/case-platform/directUpload';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
+import { requireAuthenticatedUser } from '@/root/system/access/server';
+import { appendEpistemicEvent } from '@/memory/events/eventStore';
+import { sha256 } from '@/core/operational/common';
+import { recordOperationalCaseObject } from '@/core/case-platform/repository';
+import { sfiCaseApiFailure } from '@/core/case-platform/http';
+import { assertCaseSourceStoragePath, assertCaseSourceWriteAccess, SFI_CASE_SOURCE_BUCKET } from '@/core/case-platform/directUpload';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

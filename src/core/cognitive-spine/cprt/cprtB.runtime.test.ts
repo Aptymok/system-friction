@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { MetaOrchestratorAgent } from '../../agents/metaOrchestrator';
+import { MetaOrchestratorAgent } from '../../../agents/pipeline/metaOrchestrator';
 import type { KernelContext } from '../../contracts';
 import { COGNITIVE_TWIN_CONTRACT_VERSION } from '../../cognitive-twin/contract';
 import { materializeCognitiveSnapshot } from '../projector/cognitiveStateProjector';

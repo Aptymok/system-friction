@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { appendOperationalEvent, createActionProposal, readOperationalContext, requireGovernedActor, sha256 } from '@/lib/operational/common';
+import { appendOperationalEvent, createActionProposal, readOperationalContext, requireGovernedActor, sha256 } from '@/core/operational/common';
 
 export const dynamic = 'force-dynamic';
 

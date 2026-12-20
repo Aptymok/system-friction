@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { requireRootActor } from '@/lib/root/server';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
-import { runMophAgent } from '@/lib/agents/sfiAgents';
+import { requireRootActor } from '@/root/server';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { runMophAgent } from '@/agents/services/sfiAgents';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

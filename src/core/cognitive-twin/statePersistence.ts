@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { emitEpistemicEvent } from '@/core/memory/epistemicEventWriter';
+import { emitEpistemicEvent } from '@/memory/epistemicEventWriter';
 import {
   COGNITIVE_TWIN_STATE_CONTRACT_VERSION,
   assertCognitiveTwinStateTransition,

@@ -1,14 +1,14 @@
 import { NextResponse } from 'next/server';
-import { runLlmTask } from '@/lib/ai/providerRouter';
+import { runLlmTask } from '@/integrations/ai/providerRouter';
 import { createCognitiveTwinEnvelope, evaluateCognitiveTwinAuthority } from '@/core/cognitive-twin/contract';
 import { readCognitiveTwinState } from '@/core/cognitive-twin/readState';
 import { recordCognitiveTwinExperience } from '@/core/cognitive-twin/experience';
-import { runNeuralGraphAgent } from '@/lib/agents/neuralGraphAgent';
-import { readAmvOperationalMemory } from '@/lib/agents/amvAgent';
-import { buildWorldVectorOperationalState } from '@/lib/world-vector/operationalState';
-import { readRootSovereignState } from '@/lib/root/sovereign/rootSovereignAdapter';
-import { auditRootAction, requireRootActor } from '@/lib/root/server';
-import { readContinuityDashboard } from '@/lib/continuity/runtime';
+import { runNeuralGraphAgent } from '@/agents/services/neuralGraphAgent';
+import { readAmvOperationalMemory } from '@/agents/services/amvAgent';
+import { buildWorldVectorOperationalState } from '@/world/vector/operationalState';
+import { readRootSovereignState } from '@/root/sovereign/rootSovereignAdapter';
+import { auditRootAction, requireRootActor } from '@/root/server';
+import { readContinuityDashboard } from '@/core/continuity/runtime';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

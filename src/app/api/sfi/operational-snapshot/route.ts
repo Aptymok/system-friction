@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { requireRootActor } from '@/lib/root/server';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
-import { readOperationalConsoleState } from '@/lib/sfi/operationalConsole';
+import { requireRootActor } from '@/root/server';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { readOperationalConsoleState } from '@/root/operationalConsole';
 
 export const dynamic = 'force-dynamic';
 

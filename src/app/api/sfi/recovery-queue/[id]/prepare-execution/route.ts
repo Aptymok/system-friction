@@ -1,9 +1,9 @@
 ﻿import { NextResponse } from 'next/server';
-import { requireRootActor, requireRootViewer } from '@/lib/root/server';
+import { requireRootActor, requireRootViewer } from '@/root/server';
 import {
   buildPrepareExecutionDiagnostic,
   prepareInternalExecutionLedger,
-} from '@/lib/sfi/prepareExecution';
+} from '@/core/runtime/prepareExecution';
 
 export const dynamic = 'force-dynamic';
 

@@ -1,17 +1,17 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
-import { mintExternalAccessToken } from '@/lib/sfi/externalSessionToken';
-import { isSfiOAuthServerConfigured } from '@/lib/sfi/oauthConfig';
+import { mintExternalAccessToken } from '@/integrations/auth/externalSessionToken';
+import { isSfiOAuthServerConfigured } from '@/integrations/auth/oauthConfig';
 import {
   isAllowedSfiOAuthRedirect,
   resolveSfiOAuthClient,
   touchSfiOAuthClient,
   validateSfiOAuthClientSecret,
-} from '@/lib/sfi/oauthClientRegistry';
+} from '@/integrations/auth/oauthClientRegistry';
 import {
   consumeSfiOAuthAuthorizationCode,
   findSfiOAuthAuthorizationCode,
-} from '@/lib/sfi/oauthAuthorizationCodeStore';
+} from '@/integrations/auth/oauthAuthorizationCodeStore';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

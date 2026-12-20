@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { requireRootActor, auditRootAction } from '@/lib/root/server';
-import { createPredictionEntry } from '@/lib/sfi/predictions/service';
-import type { ScoreFrictionPredictionDraft } from '@/lib/scorefriction/predictionDraft';
+import { requireRootActor, auditRootAction } from '@/root/server';
+import { createPredictionEntry } from '@/methods/predictions/service';
+import type { ScoreFrictionPredictionDraft } from '@/methods/scorefriction/predictionDraft';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

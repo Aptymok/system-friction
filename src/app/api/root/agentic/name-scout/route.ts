@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { runProspectScout } from '@/lib/agents/prospectScout';
-import { auditRootAction, requireRootActor } from '@/lib/root/server';
+import { runProspectScout } from '@/agents/services/prospectScout';
+import { auditRootAction, requireRootActor } from '@/root/server';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

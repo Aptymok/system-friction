@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 
-import { auditRootAction, requireRootActor } from '@/lib/root/server';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
+import { auditRootAction, requireRootActor } from '@/root/server';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

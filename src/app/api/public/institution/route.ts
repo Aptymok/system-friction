@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { SFI_PUBLIC_PROFILE } from '@/lib/public/institutionProfile';
+import { SFI_PUBLIC_PROFILE } from '@/app/_shared/public/institutionProfile';
 
 export const dynamic = 'force-dynamic';
 

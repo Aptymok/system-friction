@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { appendLogbookEntry } from '@/lib/logbook/query';
-import { runRootSelfObservability } from '@/lib/root/selfObservability';
-import { auditRootAction, requireRootActor } from '@/lib/root/server';
+import { appendLogbookEntry } from '@/memory/logbook/query';
+import { runRootSelfObservability } from '@/root/selfObservability';
+import { auditRootAction, requireRootActor } from '@/root/server';
 
 export const dynamic = 'force-dynamic';
 

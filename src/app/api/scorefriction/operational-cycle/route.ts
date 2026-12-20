@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireRootActor, requireRootViewer } from '@/lib/root/server';
-import { buildOperationalCycle, persistOperationalCycle, normalizeScope } from '@/lib/scorefriction/operationalCycle';
-import type { AnalysisMode } from '@/lib/scorefriction/contracts/operationalCycle';
+import { requireRootActor, requireRootViewer } from '@/root/server';
+import { buildOperationalCycle, persistOperationalCycle, normalizeScope } from '@/methods/scorefriction/operationalCycle';
+import type { AnalysisMode } from '@/methods/scorefriction/contracts/operationalCycle';
 
 export const dynamic = 'force-dynamic';
 

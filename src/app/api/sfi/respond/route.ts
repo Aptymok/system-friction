@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { requireRootViewer } from '@/lib/root/server';
-import { generateSfiOperationalResponse } from '@/lib/sfi/responseEngine';
+import { requireRootViewer } from '@/root/server';
+import { generateSfiOperationalResponse } from '@/core/runtime/responseEngine';
 
 export const dynamic = 'force-dynamic';
 

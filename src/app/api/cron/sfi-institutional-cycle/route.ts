@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { runIntegratedInstitutionalCycle } from '@/core/cognitive-twin/integratedInstitutionalCycle';
-import { readInstitutionalAttractor } from '@/lib/institution/institutionalAttractor';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
-import { scheduledEgressGuardResponse } from '@/lib/continuity/scheduledEgressGuard';
+import { readInstitutionalAttractor } from '@/core/institution/institutionalAttractor';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { scheduledEgressGuardResponse } from '@/core/continuity/scheduledEgressGuard';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

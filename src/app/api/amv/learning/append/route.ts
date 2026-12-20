@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireRootActor } from '@/lib/root/server';
-import { appendAmvLearning } from '@/lib/amv/learning';
+import { requireRootActor } from '@/root/server';
+import { appendAmvLearning } from '@/memory/amv/learning';
 
 export const dynamic = 'force-dynamic';
 

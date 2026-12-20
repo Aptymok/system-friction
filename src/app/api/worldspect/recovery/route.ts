@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
-import { createServiceSupabaseClient } from '@/runtime/supabase/server'
+import { createServiceSupabaseClient } from '@/integrations/supabase/server'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'

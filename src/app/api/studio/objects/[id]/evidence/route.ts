@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 import { randomUUID } from 'node:crypto';
-import { AccessDeniedError, requireObjectOwner } from '@/lib/system/access/server';
-import { createServiceSupabaseClient } from '@/runtime/supabase/server';
-import { STUDIO_OBJECT_BUCKET, ensureStudioObjectBucket } from '@/lib/studio/multimodal/storage';
+import { AccessDeniedError, requireObjectOwner } from '@/root/system/access/server';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { STUDIO_OBJECT_BUCKET, ensureStudioObjectBucket } from '@/studio/multimodal/storage';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

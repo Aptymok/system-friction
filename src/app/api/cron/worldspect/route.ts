@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { runWorldSpectAdapters } from '@/lib/worldspect/runAdapters'
-import { scheduledEgressGuardResponse } from '@/lib/continuity/scheduledEgressGuard'
+import { runWorldSpectAdapters } from '@/world/spect/runAdapters'
+import { scheduledEgressGuardResponse } from '@/core/continuity/scheduledEgressGuard'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'

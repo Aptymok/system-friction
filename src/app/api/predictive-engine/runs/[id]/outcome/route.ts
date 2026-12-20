@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
-import { AccessDeniedError, requireAuthenticatedUser, requireFounder } from '@/lib/system/access/server';
-import { registerGovernedPredictiveOutcome } from '@/lib/predictive-engine/governedOutcome';
-import { getPredictiveRun } from '@/lib/predictive-engine/service';
-import type { PredictiveReturnWindow } from '@/lib/predictive-engine/types';
+import { AccessDeniedError, requireAuthenticatedUser, requireFounder } from '@/root/system/access/server';
+import { registerGovernedPredictiveOutcome } from '@/methods/predictive-engine/governedOutcome';
+import { getPredictiveRun } from '@/methods/predictive-engine/service';
+import type { PredictiveReturnWindow } from '@/methods/predictive-engine/types';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireRootViewer } from '@/lib/root/server';
-import { readAmvThoughts } from '@/lib/amv/learning';
+import { requireRootViewer } from '@/root/server';
+import { readAmvThoughts } from '@/memory/amv/learning';
 
 export const dynamic = 'force-dynamic';
 

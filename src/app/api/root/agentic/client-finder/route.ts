@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { runClientFinderAgent } from '@/lib/agents/sfiAgents';
-import { auditRootAction, requireRootActor } from '@/lib/root/server';
+import { runClientFinderAgent } from '@/agents/services/sfiAgents';
+import { auditRootAction, requireRootActor } from '@/root/server';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

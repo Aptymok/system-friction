@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { reconcilePredictiveRuns } from '@/lib/predictive-engine/service';
-import { scheduledEgressGuardResponse } from '@/lib/continuity/scheduledEgressGuard';
+import { reconcilePredictiveRuns } from '@/methods/predictive-engine/service';
+import { scheduledEgressGuardResponse } from '@/core/continuity/scheduledEgressGuard';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

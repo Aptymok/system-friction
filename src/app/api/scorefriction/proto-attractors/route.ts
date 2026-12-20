@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireRootViewer } from '@/lib/root/server';
-import { listScoreFrictionProtoAttractors } from '@/lib/scorefriction/proto-attractors';
+import { requireRootViewer } from '@/root/server';
+import { listScoreFrictionProtoAttractors } from '@/methods/scorefriction/proto-attractors';
 
 export const dynamic = 'force-dynamic';
 

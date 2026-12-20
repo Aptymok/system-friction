@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
-import { runLlmTask } from '@/lib/ai/providerRouter';
+import { runLlmTask } from '@/integrations/ai/providerRouter';
 import { createCognitiveTwinEnvelope, evaluateCognitiveTwinAuthority } from '@/core/cognitive-twin/contract';
 import { syncSfiInstitutionalStateToCognitiveTwin } from '@/core/cognitive-twin/institutionalIntegration';
-import { materializeRootCognitiveSpineContext } from '@/lib/root/cognitiveSpineRootContext';
-import { auditRootAction, requireRootActor } from '@/lib/root/server';
+import { materializeRootCognitiveSpineContext } from '@/root/cognitiveSpineRootContext';
+import { auditRootAction, requireRootActor } from '@/root/server';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

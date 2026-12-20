@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { buildReadingPersistenceContract } from '@/lib/amv/core/readingPersistenceTypes'
+import { buildReadingPersistenceContract } from '@/memory/amv/core/readingPersistenceTypes'
 
 export const dynamic = 'force-dynamic'
 

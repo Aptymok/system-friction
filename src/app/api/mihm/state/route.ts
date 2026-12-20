@@ -1,8 +1,8 @@
-import { assessMihmInstrumentCompatibility } from '@/lib/mihm/instrumentContract';
+import { assessMihmInstrumentCompatibility } from '@/methods/mihm/instrumentContract';
 import { NextResponse } from 'next/server';
-import { buildDerivedMihmRuntime } from '@/lib/evaluator/derivedMihmRuntime';
-import { scoreFrictionToInstrumentState } from '@/lib/mihm/adapters/scoreFrictionInstrumentAdapter';
-import { worldVectorToInstrumentState } from '@/lib/mihm/adapters/worldVectorInstrumentAdapter';
+import { buildDerivedMihmRuntime } from '@/methods/evaluator/derivedMihmRuntime';
+import { scoreFrictionToInstrumentState } from '@/methods/mihm/adapters/scoreFrictionInstrumentAdapter';
+import { worldVectorToInstrumentState } from '@/methods/mihm/adapters/worldVectorInstrumentAdapter';
 
 export const dynamic = 'force-dynamic';
 

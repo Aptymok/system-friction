@@ -1,10 +1,10 @@
 import { redirect } from 'next/navigation';
-import { AccessDeniedError, requireUserProfile } from '@/lib/system/access/server';
-import { SFI_CANONICAL_OBJECT_REGISTRY, canonicalPublicationDisposition } from '@/lib/discovery/canonicalObjectRegistry';
-import { readPublicWorldSnapshotTimeline } from '@/lib/observatory/public/worldSnapshotTimeline';
-import { OperationalTimeline, type TimelineItem } from '@/components/sfi/OperationalTimeline';
-import { readHypothesisConditionalBranches } from '@/lib/world-observatory/hypothesisConditionalBranches';
-import { HypothesisConditionalLab } from '@/components/sfi/HypothesisConditionalLab';
+import { AccessDeniedError, requireUserProfile } from '@/root/system/access/server';
+import { SFI_CANONICAL_OBJECT_REGISTRY, canonicalPublicationDisposition } from '@/core/discovery/canonicalObjectRegistry';
+import { readPublicWorldSnapshotTimeline } from '@/world/observatory/public/worldSnapshotTimeline';
+import { OperationalTimeline, type TimelineItem } from '@/app/_ui/sfi/OperationalTimeline';
+import { readHypothesisConditionalBranches } from '@/world/observatory/hypothesisConditionalBranches';
+import { HypothesisConditionalLab } from '@/world/ui/HypothesisConditionalLab';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

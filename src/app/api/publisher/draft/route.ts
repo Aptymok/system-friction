@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { buildPublisherDraftRuntime } from '@/lib/publisher/publisherRuntime';
+import { buildPublisherDraftRuntime } from '@/integrations/publisher/publisherRuntime';
 
 export const dynamic = 'force-dynamic';
 
