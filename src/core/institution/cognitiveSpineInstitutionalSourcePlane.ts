@@ -7,14 +7,12 @@ import type {
 } from '@/core/cognitive-spine/contracts/snapshot';
 import { canonicalSha256, normalizeTimestamp, sortedUnique } from '@/core/cognitive-spine/serialization/canonicalSerialize';
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { readCanonicalCognitiveTwinMemory } from '@/core/cognitive-twin/canonicalMemoryView';
 import { readAdditionalInstitutionalCognitiveSpineSources } from './cognitiveSpineAdditionalSources';
 
-const CANONICAL_MEMORY_MODULE = 'institutionalEventPipeline';
-const MEMORY_PAGE_SIZE = 128;
 const MAX_MEMORY_ROWS = 48;
 const MAX_DECISION_ROWS = 24;
 const MAX_EVIDENCE_ROWS = 64;
-const CONSUMABLE_MEMORY_STATUSES = new Set(['CANDIDATE', 'VERIFIED', 'CANONICAL']);
 
 type Row = Record<string, unknown>;
 
@@ -70,19 +68,6 @@ function strings(value: unknown): string[] {
     : [];
 }
 
-function memoryStatus(content: Row) {
-  const lifecycle = text(content.lifecycleStatus);
-  if (lifecycle === 'REJECTED' || lifecycle === 'OBSOLETE' || lifecycle === 'FOUNDER_RESERVED') return lifecycle;
-  if (lifecycle === 'INSTITUTIONALIZED') return 'CANONICAL';
-  if (lifecycle === 'REPRODUCIBLE') return 'VERIFIED';
-
-  const declared = text(content.memoryStatus) ?? text(content.status);
-  if (declared && ['CANDIDATE', 'VERIFIED', 'CANONICAL', 'REJECTED', 'OBSOLETE', 'FOUNDER_RESERVED'].includes(declared)) {
-    return declared;
-  }
-  return 'CANDIDATE';
-}
-
 function assessedClass(value: unknown): AssessedEpistemicClass | null {
   const normalized = text(value)?.toLowerCase() ?? null;
   if (normalized === 'observed') return 'OBSERVED';
@@ -99,60 +84,26 @@ async function readCanonicalMemoryAtCutoff(sourceCutoff: string): Promise<{
   rows: InstitutionalCognitiveSpineMemory[];
   warnings: string[];
 }> {
-  const db = createServiceSupabaseClient();
-  const latestByKey = new Map<string, InstitutionalCognitiveSpineMemory>();
-  const seenKeys = new Set<string>();
+  const result = await readCanonicalCognitiveTwinMemory(MAX_MEMORY_ROWS, {
+    cutoff: sourceCutoff,
+    includeCandidates: true,
+  });
   const warnings: string[] = [];
-  let offset = 0;
-
-  while (latestByKey.size < MAX_MEMORY_ROWS) {
-    const page = await db.from('sfi_amv_memory')
-      .select('id,module,memory_delta,created_at')
-      .eq('module', CANONICAL_MEMORY_MODULE)
-      .not('memory_delta->raw->>memoryKey', 'is', null)
-      .lte('created_at', sourceCutoff)
-      .order('created_at', { ascending: false })
-      .range(offset, offset + MEMORY_PAGE_SIZE - 1);
-
-    if (page.error) {
-      warnings.push(`cognitive_spine_memory_unavailable:${page.error.message}`);
-      break;
-    }
-
-    const pageRows = page.data ?? [];
-    for (const item of pageRows) {
-      const row = record(item);
-      const delta = record(row.memory_delta);
-      const raw = record(delta.raw);
-      const key = text(raw.memoryKey);
-      const type = text(raw.memoryType);
-      const id = text(row.id);
-      const createdAt = text(row.created_at);
-      if (!key || !type || !id || !createdAt || seenKeys.has(key)) continue;
-
-      seenKeys.add(key);
-      const content = record(raw.content);
-      const status = memoryStatus(content);
-      if (!CONSUMABLE_MEMORY_STATUSES.has(status)) continue;
-
-      latestByKey.set(key, {
-        id,
-        key,
-        type,
-        status,
-        content: raw.content ?? null,
-        evidenceRefs: sortedUnique(strings(raw.evidenceRefs)),
-        version: text(content.cognitiveTwinExperienceContract) ?? 'SFI-CT-EXPERIENCE-2.0',
-        createdAt: normalizeTimestamp(createdAt),
-      });
-      if (latestByKey.size >= MAX_MEMORY_ROWS) break;
-    }
-
-    if (pageRows.length < MEMORY_PAGE_SIZE) break;
-    offset += MEMORY_PAGE_SIZE;
-  }
-
-  return { rows: [...latestByKey.values()], warnings };
+  if (result.error) warnings.push(`cognitive_spine_memory_unavailable:${result.error}`);
+  if (result.scanTruncated) warnings.push('cognitive_spine_memory_scan_truncated');
+  return {
+    rows: result.rows.map(memory => ({
+      id: memory.id,
+      key: memory.memory_key,
+      type: memory.memory_type,
+      status: memory.status,
+      content: memory.content,
+      evidenceRefs: sortedUnique(memory.evidence_refs),
+      version: memory.version,
+      createdAt: normalizeTimestamp(memory.created_at!),
+    })),
+    warnings,
+  };
 }
 
 async function readApprovedDecisionsAtCutoff(sourceCutoff: string): Promise<{

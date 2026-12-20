@@ -3,6 +3,7 @@ import 'server-only';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { readCanonicalCognitiveTwinMemory } from '../canonicalMemoryView';
 import { canonicalJson } from './decisionCommitment';
 import {
   decisionTransferArmSchema,
@@ -14,10 +15,7 @@ import {
 const providerSchema = z.enum(['openai', 'anthropic', 'gemini', 'groq', 'ollama', 'huggingface']);
 const dispositionValues = new Set(['PROPOSE', 'REQUEST_EVIDENCE', 'ESCALATE', 'WITHHOLD', 'ARCHIVE_ONLY']);
 const traceClassValues = new Set(['OBSERVED', 'VERIFIED_CONTRAST', 'DERIVED', 'INFERRED', 'SIMULATED']);
-const terminalMemoryStatuses = new Set(['REJECTED', 'OBSOLETE', 'FOUNDER_RESERVED']);
-const verifiedMemoryStatuses = new Set(['VERIFIED', 'CANONICAL']);
 const patternMaturities = new Set(['RECURRENT', 'CROSS_DOMAIN', 'CONTRASTED', 'STABLE_PATTERN', 'RULE_CANDIDATE']);
-const PAGE_SIZE = 128;
 
 const currentCaseRequestSchema = z.object({
   situation: z.string().trim().min(5).max(16000),
@@ -88,15 +86,6 @@ function sha256(value: string) {
 }
 function containsTarget(value: unknown, targetTraceId: string) {
   try { return canonicalJson(value).includes(targetTraceId); } catch { return false; }
-}
-function memoryStatus(content: Row) {
-  const lifecycle = text(content.lifecycleStatus);
-  if (lifecycle === 'REJECTED' || lifecycle === 'OBSOLETE' || lifecycle === 'FOUNDER_RESERVED') return lifecycle;
-  if (lifecycle === 'INSTITUTIONALIZED') return 'CANONICAL';
-  if (lifecycle === 'REPRODUCIBLE') return 'VERIFIED';
-  const declared = text(content.memoryStatus) ?? text(content.status);
-  if (declared && ['CANDIDATE', 'VERIFIED', 'CANONICAL', 'REJECTED', 'OBSOLETE', 'FOUNDER_RESERVED'].includes(declared)) return declared;
-  return 'CANDIDATE';
 }
 function safeEpistemicClass(value: unknown) {
   const normalized = text(value)?.toUpperCase();
@@ -199,43 +188,22 @@ async function loadRawHistory(targetTraceId: string, cutoffIso: string) {
 }
 
 async function loadVerifiedMemory(targetTraceId: string, cutoffIso: string) {
-  const db = createServiceSupabaseClient();
-  const latestByKey = new Map<string, { key: string; content: unknown; status: string; evidenceRefs: string[] }>();
-  const seenKeys = new Set<string>();
-  let offset = 0;
-  let excluded = 0;
-  while (latestByKey.size < 120) {
-    const page = await db.from('sfi_amv_memory')
-      .select('id,module,memory_delta,created_at')
-      .eq('module', 'institutionalEventPipeline')
-      .not('memory_delta->raw->>memoryKey', 'is', null)
-      .lte('created_at', cutoffIso)
-      .order('created_at', { ascending: false })
-      .range(offset, offset + PAGE_SIZE - 1);
-    if (page.error) throw new Error(`DT_CONTEXT_MEMORY_READ_FAILED:${page.error.message}`);
-    const rows = (page.data ?? []) as Row[];
-    for (const item of rows) {
-      const delta = record(item.memory_delta);
-      const raw = record(delta.raw);
-      const key = text(raw.memoryKey);
-      if (!key || seenKeys.has(key)) continue;
-      seenKeys.add(key);
-      const content = record(raw.content);
-      const status = memoryStatus(content);
-      if (terminalMemoryStatuses.has(status) || !verifiedMemoryStatuses.has(status)) continue;
-      if (containsTarget(raw, targetTraceId)) { excluded += 1; continue; }
-      latestByKey.set(key, {
-        key,
-        content: raw.content ?? null,
-        status,
-        evidenceRefs: strings(raw.evidenceRefs),
-      });
-      if (latestByKey.size >= 120) break;
-    }
-    if (rows.length < PAGE_SIZE) break;
-    offset += PAGE_SIZE;
+  const result = await readCanonicalCognitiveTwinMemory(120, {
+    cutoff: cutoffIso,
+    excludeRaw: raw => containsTarget(raw, targetTraceId),
+  });
+  if (result.error || result.scanTruncated) {
+    throw new Error(`DT_CONTEXT_MEMORY_READ_FAILED:${result.error ?? 'scan_truncated'}`);
   }
-  return { rows: [...latestByKey.values()], excluded };
+  return {
+    rows: result.rows.map(memory => ({
+      key: memory.memory_key,
+      content: memory.content,
+      status: memory.status,
+      evidenceRefs: memory.evidence_refs,
+    })),
+    excluded: result.excluded,
+  };
 }
 
 async function loadDecisionTransferHistory(targetTraceId: string, cutoffIso: string) {

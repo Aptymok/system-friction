@@ -102,6 +102,7 @@ async function buildCognitiveTwinState() {
   const providerRouterReady = providerConfigured && providerExecutionObserved;
 
   const warnings = [
+    canonicalMemory.scanTruncated ? 'cognitive_memory_scan_truncated' : null,
     canonicalMemory.primaryDiagnostic
       ? `cognitive_memory_primary_read_degraded:${canonicalMemory.primaryDiagnostic};served=${canonicalMemory.readPlane}`
       : null,
@@ -140,6 +141,7 @@ async function buildCognitiveTwinState() {
     storage,
     counts: {
       memory: canonicalMemory.eventCount,
+      memoryCountExact: canonicalMemory.eventCountExact,
       decisions: null,
       approvedDecisions: approvedDecisionCorpusReady ? 1 : 0,
       models: null,

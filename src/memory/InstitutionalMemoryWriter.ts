@@ -217,7 +217,7 @@ export async function writeInstitutionalMemory(
 
 
 
-    if (result.error) {
+    if (result.error || !result.data?.id || !result.data?.created_at) {
 
       return {
 
@@ -226,7 +226,7 @@ export async function writeInstitutionalMemory(
         success:false,
 
         error:
-          result.error.message
+          result.error?.message ?? 'memory_persistence_receipt_missing'
 
       };
 
