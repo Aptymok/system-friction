@@ -5,7 +5,8 @@ import { appendEpistemicEvent } from '@/memory/events/eventStore';
 import { evaluateUniversalAnalysisSufficiency } from '@/core/case-platform/epistemicSufficiency';
 import { resolveUniversalCaseIntake } from '@/core/case-platform/caseIntakeResolver';
 import { acquireUniversalWebEvidence, resolveUniversalEvidenceRequirements } from '@/core/case-platform/evidenceRequirementResolver';
-import { assessUniversalClosure, contrastLatestUniversalReturn } from '@/core/cycle/universalClosure';
+import { assessUniversalClosure } from '@/core/cycle/universalClosure';
+import { contrastLatestUniversalReturn } from '@/core/cycle/universalEmpiricalContinuation';
 import { synthesizeUniversalCycleWithAi } from '@/core/cycle/universalAiSynthesis';
 import { hydrateUniversalCycleInput } from '@/core/cycle/universalObservationHydrator';
 import { resolveUniversalResumeIdentity } from '@/core/cycle/universalResumeIdentity';
@@ -163,7 +164,6 @@ export async function POST(req: Request) {
           cycleId,
           actorId,
           tenantId,
-          classification: typeof body.classification === 'string' ? body.classification : null,
         })
       : { ok: false as const, error: 'HISTORY_UNAVAILABLE_FOR_CONTRAST' };
     const history = await readUniversalCycleHistory(cycleId);
@@ -174,6 +174,9 @@ export async function POST(req: Request) {
       eventId: String(event.data.event_id ?? ''),
       event: event.data,
       contrast,
+      returnPersisted: true,
+      contrastPersisted: contrast.ok && Boolean(eventId(contrast)),
+      calibrated: history.ok && history.state === 'CALIBRATED',
       reread: compactCycleHistory(history),
       next: 'Review the contrast. If prediction or calibration is missing, keep the cycle open; otherwise prepare the closure envelope.',
     }, { status: 201 });

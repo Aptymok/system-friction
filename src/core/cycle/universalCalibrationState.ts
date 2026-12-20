@@ -32,6 +32,27 @@ function latestNamed(indexed: IndexedCalibrationEvent[], eventName: string) {
     .at(-1) ?? null;
 }
 
+export function isVerifiedUniversalContrastPayload(value: unknown) {
+  const payload = record(value);
+  const confidence = (value: unknown) => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1;
+  const nonempty = (value: unknown) => Array.isArray(value) && value.length > 0;
+  const prior = record(payload.primaryHypothesis).confidence;
+  // Legacy gateway contrasts lacked preregistration and could invent a prior.
+  // Preserve their events but never treat them as permission to close or learn.
+  return ['SFI-RETURN-CONTRAST-1.2', 'SFI-RETURN-CONTRAST-1.3'].includes(String(payload.contract))
+    && nonempty(payload.predictions)
+    && nonempty(payload.discriminatingObservations)
+    && nonempty(payload.expectedSignals)
+    && nonempty(payload.contradictionSignals)
+    && nonempty(payload.observationWindows)
+    && record(payload.primaryHypothesis).confidenceAssessment !== 'UNASSESSED' && confidence(prior) && payload.priorConfidence === prior && confidence(payload.updatedConfidence)
+    && payload.calibrationStatus === 'CONTRAST_RECORDED'
+    && ['CONFIRMED', 'PARTIAL', 'CONTRADICTED'].includes(String(payload.classification))
+    && payload.returnTraceability === 'VERIFIED_EVIDENCE_LINKED'
+    && Array.isArray(payload.returnEvidenceRefs)
+    && payload.returnEvidenceRefs.length > 0;
+}
+
 function verifiedLatestReturnCalibration(indexed: IndexedCalibrationEvent[]) {
   const latestReturn = latestNamed(indexed, 'SFI_UNIVERSAL_RETURN_RECORDED');
   const returnEventId = latestReturn && typeof latestReturn.event.event_id === 'string' ? latestReturn.event.event_id : null;
@@ -46,12 +67,7 @@ function verifiedLatestReturnCalibration(indexed: IndexedCalibrationEvent[]) {
     .sort((a, b) => compareOrder(a.order, b.order))
     .at(-1) ?? null;
 
-  const payload = record(latestContrast?.event.payload);
-  const valid = payload.calibrationStatus === 'CONTRAST_RECORDED'
-    && ['CONFIRMED', 'PARTIAL', 'CONTRADICTED'].includes(String(payload.classification))
-    && payload.returnTraceability === 'VERIFIED_EVIDENCE_LINKED'
-    && Array.isArray(payload.returnEvidenceRefs)
-    && payload.returnEvidenceRefs.length > 0;
+  const valid = isVerifiedUniversalContrastPayload(latestContrast?.event.payload);
   return valid && latestContrast ? { latestReturn, latestContrast } : null;
 }
 

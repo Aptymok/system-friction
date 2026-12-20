@@ -538,19 +538,20 @@ export async function runUniversalCognitiveCycle(input: UniversalCycleInput, act
   }
 
   const knownHypotheses = new Set<string>();
-  const pushHypothesis = (value: unknown, fallbackConfidence = 0.5) => {
+  const pushHypothesis = (value: unknown) => {
     const item = record(value);
     const valueStatement = statement(value);
     if (!valueStatement) return;
     const key = valueStatement.toLowerCase();
     if (knownHypotheses.has(key)) return;
     knownHypotheses.add(key);
-    context.hypotheses.push({ id: text(item.id) ?? randomUUID(), statement: valueStatement, confidence: clamp01(item.confidence, fallbackConfidence) });
+    const assessed = typeof item.confidence === 'number' && Number.isFinite(item.confidence) && item.confidence >= 0 && item.confidence <= 1;
+    context.hypotheses.push({ id: text(item.id) ?? randomUUID(), statement: valueStatement, confidence: assessed ? item.confidence as number : 0, confidenceAssessment: assessed ? 'SUPPLIED_ESTIMATE' : 'UNASSESSED' });
   };
-  for (const hypothesis of Array.isArray(input.hypotheses) ? input.hypotheses : []) pushHypothesis(hypothesis, 0.5);
-  for (const hypothesis of records(extracted.hypotheses).slice(0, 12)) pushHypothesis(hypothesis, 0.55);
-  for (const rival of records(extracted.rivals).slice(0, 12)) pushHypothesis(rival, 0.5);
-  for (const inferred of records(partition.inferred).slice(0, 12)) pushHypothesis(inferred, 0.5);
+  for (const hypothesis of Array.isArray(input.hypotheses) ? input.hypotheses : []) pushHypothesis(hypothesis);
+  for (const hypothesis of records(extracted.hypotheses).slice(0, 12)) pushHypothesis(hypothesis);
+  for (const rival of records(extracted.rivals).slice(0, 12)) pushHypothesis(rival);
+  for (const inferred of records(partition.inferred).slice(0, 12)) pushHypothesis(inferred);
 
   const resolvedAgentPlan = agentPlan(input);
   context.metadata = {

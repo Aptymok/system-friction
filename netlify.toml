@@ -1,4 +1,7 @@
 [build]
+  # SFI production releases are controlled through the existing Vercel gate.
+  # Skip Git-triggered duplicate builds; explicit Netlify build hooks remain available.
+  ignore = "exit 0"
   command = "next build"
   publish = ".next"
 

@@ -18,6 +18,8 @@ export interface KernelHypothesis {
 
   confidence: number;
 
+  confidenceAssessment?: 'UNASSESSED' | 'SUPPLIED_ESTIMATE';
+
 }
 
 export interface KernelPrediction {

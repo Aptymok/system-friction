@@ -1,7 +1,9 @@
 import 'server-only';
 
+import { getVerifiedLatestUniversalReturnContrast, isVerifiedUniversalContrastPayload } from '@/core/cycle/universalCalibrationState';
 import { appendEpistemicEvent } from '@/memory/events/eventStore';
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { readUniversalCycleHistory } from '@/core/cycle/universalSignalCycle';
 
 export const SFI_UNIVERSAL_LEARNING_QUARANTINE_CONTRACT = 'SFI-UNIVERSAL-LEARNING-QUARANTINE-1.1' as const;
 
@@ -99,24 +101,9 @@ function lastClosureEnvelope(history: UniversalCycleHistory) {
 }
 
 function calibratedReturnEligibility(history: UniversalCycleHistory) {
-  const contrastEvent = latest(history.returnContrasts);
-  const returnEvent = latest(history.returns);
-  if (!contrastEvent || !returnEvent) {
-    return { eligible: false, reason: 'RETURN_OR_CONTRAST_MISSING' };
-  }
-  const contrast = payload(contrastEvent);
-  const predictionCount = Array.isArray(contrast.predictions) ? contrast.predictions.length : 0;
-  const expectedSignals = strings(contrast.expectedSignals);
-  const contradictionSignals = strings(contrast.contradictionSignals);
-  const returnEvidenceRefs = strings(contrast.returnEvidenceRefs);
-  const updatedConfidence = Number(contrast.updatedConfidence);
-  if (text(contrast.calibrationStatus) !== 'CONTRAST_RECORDED') return { eligible: false, reason: 'CALIBRATION_NOT_RECORDED' };
-  if (text(contrast.classification) === 'INCONCLUSIVE' || !text(contrast.classification)) return { eligible: false, reason: 'CONTRAST_INCONCLUSIVE' };
-  if (!predictionCount) return { eligible: false, reason: 'PREDICTION_MISSING' };
-  if (!expectedSignals.length || !contradictionSignals.length) return { eligible: false, reason: 'DISCRIMINATING_SIGNALS_MISSING' };
-  if (!returnEvidenceRefs.length) return { eligible: false, reason: 'RETURN_EVIDENCE_UNLINKED' };
-  if (text(contrast.returnTraceability) !== 'VERIFIED_EVIDENCE_LINKED') return { eligible: false, reason: 'RETURN_EVIDENCE_UNVERIFIED' };
-  if (!Number.isFinite(updatedConfidence)) return { eligible: false, reason: 'UPDATED_CONFIDENCE_MISSING' };
+  const contrastEvent = getVerifiedLatestUniversalReturnContrast((history.events ?? []).map(row));
+  if (!contrastEvent) return { eligible: false, reason: 'LATEST_RETURN_NOT_VERIFIABLY_CALIBRATED' };
+
   return { eligible: true, reason: 'EVIDENCE_COMPLETE_CALIBRATED_RETURN' };
 }
 
@@ -146,7 +133,8 @@ export function buildUniversalLearningCandidate(input: {
   const aiLearning = lastAiLearning(input.history);
   const closure = lastClosureEnvelope(input.history);
   const latestReturn = latest(input.history.returns);
-  const latestContrast = latest(input.history.returnContrasts);
+  const verifiedContrast = getVerifiedLatestUniversalReturnContrast((input.history.events ?? []).map(row));
+  const latestContrast = verifiedContrast ?? latest(input.history.returnContrasts);
   const latestRun = latest(input.history.cognitiveRuns);
   const latestContrastPayload = payload(latestContrast);
   const latestReturnPayload = payload(latestReturn);
@@ -163,10 +151,10 @@ export function buildUniversalLearningCandidate(input: {
     eligibleForRootPromotion: promotionState === 'ELIGIBLE_FOR_ROOT_PROMOTION' && eligibility.eligible,
     eligibilityBasis: eligibility.reason,
     learning: {
-      primaryHypothesis: closure.primaryHypothesis ?? aiLearning.primaryHypothesis ?? null,
-      rivalHypotheses: Array.isArray(closure.rivalHypotheses) ? closure.rivalHypotheses : aiLearning.rivalHypotheses ?? [],
-      prediction: closure.prediction ?? (Array.isArray(aiLearning.predictions) ? aiLearning.predictions[0] ?? null : null),
-      predictions: aiLearning.predictions ?? [],
+      primaryHypothesis: verifiedContrast ? latestContrastPayload.primaryHypothesis ?? null : closure.primaryHypothesis ?? aiLearning.primaryHypothesis ?? null,
+      rivalHypotheses: verifiedContrast ? latestContrastPayload.rivalHypotheses ?? [] : Array.isArray(closure.rivalHypotheses) ? closure.rivalHypotheses : aiLearning.rivalHypotheses ?? [],
+      prediction: verifiedContrast ? (Array.isArray(latestContrastPayload.predictions) ? latestContrastPayload.predictions[0] ?? null : null) : closure.prediction ?? (Array.isArray(aiLearning.predictions) ? aiLearning.predictions[0] ?? null : null),
+      predictions: verifiedContrast ? latestContrastPayload.predictions ?? [] : aiLearning.predictions ?? [],
       expectedSignals: latestContrast ? latestContrastPayload.expectedSignals ?? [] : Array.isArray(closure.expectedSignals) ? closure.expectedSignals : aiLearning.expectedSignals ?? [],
       contradictionSignals: latestContrast ? latestContrastPayload.contradictionSignals ?? [] : Array.isArray(closure.contradictionSignals) ? closure.contradictionSignals : aiLearning.contradictionSignals ?? [],
       observedReturn: latestReturn ? latestReturnPayload.outcome ?? null : closure.observedReturn ?? null,
@@ -327,13 +315,7 @@ function persistedCandidateEvidenceEligible(candidatePayload: Row) {
   return candidatePayload.eligibleForRootPromotion === true
     && text(candidatePayload.classification) === 'CALIBRATED_RETURN'
     && text(candidatePayload.eligibilityBasis) === 'EVIDENCE_COMPLETE_CALIBRATED_RETURN'
-    && text(contrast.calibrationStatus) === 'CONTRAST_RECORDED'
-    && text(contrast.classification) !== 'INCONCLUSIVE'
-    && text(contrast.returnTraceability) === 'VERIFIED_EVIDENCE_LINKED'
-    && strings(contrast.returnEvidenceRefs).length > 0
-    && strings(contrast.expectedSignals).length > 0
-    && strings(contrast.contradictionSignals).length > 0
-    && Number.isFinite(Number(contrast.updatedConfidence));
+    && isVerifiedUniversalContrastPayload(contrast);
 }
 
 export async function promoteUniversalLearningCandidate(input: {
@@ -361,6 +343,14 @@ export async function promoteUniversalLearningCandidate(input: {
       promotionState: candidatePayload.promotionState ?? null,
       eligibilityBasis: candidatePayload.eligibilityBasis ?? null,
     };
+  }
+  const cycleId = text(candidatePayload.cycleId);
+  const history = cycleId ? await readUniversalCycleHistory(cycleId) : null;
+  const currentContrast = history?.ok ? getVerifiedLatestUniversalReturnContrast(history.events) : null;
+  const candidateLineage = row(candidatePayload.lineage);
+  if (!history?.ok || !history.closures?.some(event => event.event_id === candidateLineage.closureEventId)
+      || !currentContrast || currentContrast.event_id !== candidateLineage.contrastEventId) {
+    return { ok: false as const, error: 'LEARNING_CANDIDATE_CANONICAL_LINEAGE_NOT_VERIFIED' };
   }
   const lineage = Array.isArray(candidateRead.event.lineage)
     ? candidateRead.event.lineage.filter((item): item is string => typeof item === 'string')

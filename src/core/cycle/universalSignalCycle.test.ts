@@ -25,7 +25,7 @@ async function readHistory(events: Event[]) {
 const returned = (id = 'return-1'): Event => ({ event_id: id, event_name: 'SFI_UNIVERSAL_RETURN_RECORDED', payload: {} });
 const contrasted = (status = 'CONTRAST_RECORDED', returnId = 'return-1', extra: Record<string, unknown> = {}): Event => ({
   event_id: 'contrast-1', event_name: 'SFI_UNIVERSAL_RETURN_CONTRASTED', lineage: [returnId, 'evidence-1'],
-  payload: { calibrationStatus: status, classification: 'CONFIRMED', returnTraceability: 'VERIFIED_EVIDENCE_LINKED', returnEvidenceRefs: ['evidence-1'], ...extra },
+  payload: { contract: 'SFI-RETURN-CONTRAST-1.3', primaryHypothesis: { confidence: 0.4 }, priorConfidence: 0.4, updatedConfidence: 0.8, predictions: ['prediction'], discriminatingObservations: ['measure'], expectedSignals: ['expected'], contradictionSignals: ['contradiction'], observationWindows: ['T+1'], calibrationStatus: status, classification: 'CONFIRMED', returnTraceability: 'VERIFIED_EVIDENCE_LINKED', returnEvidenceRefs: ['evidence-1'], ...extra },
 });
 const recommended = (contrastId = 'contrast-1', id = 'recommendation-1'): Event => ({
   event_id: id, event_name: 'SFI_UNIVERSAL_CLOSURE_RECOMMENDED', lineage: [contrastId], payload: {},
@@ -48,7 +48,7 @@ test('linked successful contrast of latest RETURN projects CALIBRATED', async ()
 });
 
 test('legacy or internally inconsistent contrasts do not imply calibration', async () => {
-  for (const extra of [{ calibrationStatus: undefined }, { classification: 'INCONCLUSIVE' }, { classification: 'UNKNOWN' }, { returnTraceability: 'UNLINKED_OBSERVATION' }, { returnEvidenceRefs: [] }]) {
+  for (const extra of [{ calibrationStatus: undefined }, { contract: 'SFI-RETURN-CONTRAST-1.1' }, { primaryHypothesis: {} }, { updatedConfidence: null }, { discriminatingObservations: [] }, { classification: 'INCONCLUSIVE' }, { classification: 'UNKNOWN' }, { returnTraceability: 'UNLINKED_OBSERVATION' }, { returnEvidenceRefs: [] }]) {
     assert.equal((await readHistory([returned(), contrasted('CONTRAST_RECORDED', 'return-1', extra)])).state, 'RETURN_RECORDED');
   }
 });
@@ -102,4 +102,157 @@ test('a post-denial revised contrast requires a new linked recommendation', () =
     getCurrentUniversalClosureRecommendation([...base, recommended('contrast-2', 'recommendation-2')])?.event_id,
     'recommendation-2',
   );
+});
+
+// This isolated SQL integration exercises the gateway and the existing
+// autonomous continuation against the actual append-only ledger / RPC.
+import { PGlite } from '@electric-sql/pglite';
+import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
+import { createRequire } from 'node:module';
+import { dirname, resolve } from 'node:path';
+import { existsSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+
+test('O05: shared gateway and autonomous RETURN, closure, learning and preregistration gates on real isolated SQL', async () => {
+  const db = new PGlite({ extensions: { pgcrypto } });
+  const nodeRequire = createRequire(import.meta.url);
+  let modelCalls = 0;
+  const tenant = 'test-o05';
+  try {
+    await db.exec('create extension pgcrypto; create role anon; create role authenticated; create role service_role;');
+    await db.exec(readFileSync('supabase/migrations/20260527082000_create_epistemic_events.sql', 'utf8'));
+    await db.exec('alter table epistemic_events add column actor_id text, add column node_id uuid;');
+    await db.exec(readFileSync('supabase/migrations/20261014193000_mem002_atomic_epistemic_append.sql', 'utf8'));
+
+    // A transport adapter only: every operation executes SQL against the
+    // original migration; actual event writer, history, gate and route run.
+    const client = {
+      async rpc(name: string, args: Record<string, unknown>) {
+        assert.equal(name, 'sfi_append_epistemic_event_v2');
+        const types = ['text','text','text','text','text','jsonb','text','uuid','numeric','jsonb','text','text[]','text','timestamptz','jsonb','text','boolean'];
+        const values = Object.values(args).map((value,i) => types[i] === 'jsonb' ? JSON.stringify(value) : value);
+        try {
+          const result = await db.query<{receipt: unknown}>('select sfi_append_epistemic_event_v2('+types.map((t,i)=>'$'+(i+1)+'::'+t).join(',')+') as receipt', values);
+          return {data:result.rows[0].receipt,error:null};
+        } catch (error) { return {data:null,error:{message:String(error)}}; }
+      },
+      from(table: string) {
+        assert.equal(table, 'epistemic_events');
+        const filters: string[] = [], params: unknown[] = [];
+        let ascending = true, max = 5000, offset = 0, single = false;
+        const column = (key: string) => key.startsWith('payload->>') ? "payload->>'"+key.slice(10)+"'" : '"'+key+'"';
+        const parameter = (value: unknown) => { params.push(value); return '$'+params.length; };
+        const query: any = {
+          select: () => query,
+          eq: (key: string,value: unknown) => { filters.push(column(key)+'='+parameter(value)); return query; },
+          in: (key: string,values: unknown[]) => { filters.push(column(key)+' in ('+values.map(parameter).join(',')+')'); return query; },
+          or: (value: string) => { filters.push('('+value.split(',').map(entry=>{const [key,...rest]=entry.split('.eq.'); return column(key)+'='+parameter(rest.join('.eq.'));}).join(' or ')+')'); return query; },
+          order: (_key: string,options: {ascending: boolean}) => { ascending=options.ascending; return query; },
+          limit: (n: number) => { max=n; return query; },
+          range: (from: number,to: number) => { offset=from;max=to-from+1;return query; },
+          maybeSingle: () => { single=true;return query; },
+          then: (done: (value: unknown)=>unknown, fail: (error: unknown)=>unknown) =>
+            db.query('select * from epistemic_events'+(filters.length?' where '+filters.join(' and '):'')+' order by sequence '+(ascending?'asc':'desc')+' limit '+max+' offset '+offset,params)
+              .then(r=>({data:single?r.rows[0]??null:r.rows,error:null}), e=>({data:null,error:{message:String(e)}})).then(done,fail),
+        };
+        return query;
+      },
+    };
+    const mocks: Record<string,unknown> = {
+      'server-only': {},
+      '@/integrations/supabase/server': {createServiceSupabaseClient:()=>client},
+      '@/integrations/ai/providerRouter': {runLlmTask:async()=>{modelCalls++;return {ok:true,result:'{"classification":"CONFIRMED","reason":"test observation","confidence":0.6}',provider:'isolated-test',model:'fixture',warnings:[]};}},
+      'next/server': {NextResponse:{json:(body:unknown,options: {status?:number}={})=>({body,status:options.status??200})}},
+      '@/integrations/auth/externalAuth': {authorizeExternalRequest:()=>({credential:{tenantId:tenant}}),externalActor:()=> 'test-root',externalAuthError:()=>({})},
+      '@/integrations/mcp/authenticatedGatewayProjection': {gatewayOperationScope:()=> 'lab:write'},
+    };
+    const real = new Set([
+      'src/core/cycle/universalSignalCycle.ts','src/core/cycle/universalEmpiricalContinuation.ts',
+      'src/core/cycle/universalClosure.ts','src/core/cycle/universalCalibrationState.ts',
+      'src/core/cycle/universalReturnContrastIdempotency.ts','src/memory/amv/universalLearningQuarantine.ts',
+      'src/memory/events/eventStore.ts','src/memory/events/atomicAppend.ts','packages/events/src/schema.ts',
+      'src/app/api/external/v1/signal/route.ts',
+    ].map(p=>resolve(p)));
+    const cache = new Map<string,any>();
+    function load(file: string): any {
+      const full=resolve(file);
+      if(cache.has(full))return cache.get(full);
+      const exports: any={};cache.set(full,exports);
+      const code=ts.transpileModule(readFileSync(full,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+      vm.runInNewContext(code,{exports,require:(id: string)=>{
+        if(Object.hasOwn(mocks,id))return mocks[id];
+        if(id==='crypto'||id==='node:crypto')return nodeRequire(id);
+        const base=id.startsWith('@/')?resolve('src',id.slice(2)):resolve(dirname(full),id);
+        const path=[base,base+'.ts',resolve(base,'index.ts')].find(p=>real.has(p)&&existsSync(p));
+        if(path)return load(path);
+        return new Proxy({}, {get:()=>()=>{throw new Error('Unexpected dependency: '+id);}});
+      }});
+      return exports;
+    }
+    const {appendEpistemicEvent:append}=load('src/memory/events/eventStore.ts');
+    const {readUniversalCycleHistory:history}=load('src/core/cycle/universalSignalCycle.ts');
+    const {runUniversalEmpiricalContinuation:continueCycle}=load('src/core/cycle/universalEmpiricalContinuation.ts');
+    const {assessUniversalClosure:assess}=load('src/core/cycle/universalClosure.ts');
+    const {promoteUniversalLearningCandidate:promote}=load('src/memory/amv/universalLearningQuarantine.ts');
+    const {POST:post}=load('src/app/api/external/v1/signal/route.ts');
+    async function record(cycleId: string,eventName: string,body: Record<string,unknown>,epistemicClass='derived'){
+      const result=await append({eventName,epistemicClass,confidence:0.6,logbookId:'universal-cycle:'+cycleId,
+        payload:{cycleId,tenantId:tenant,...body},occurredAt:new Date().toISOString()});
+      assert.equal(result.ok,true,JSON.stringify(result));
+      return result.data.event_id as string;
+    }
+    async function open(preregister=true,confidence: number|null=0.6){
+      const cycleId=randomUUID();
+      await record(cycleId,'SFI_UNIVERSAL_CYCLE_OPENED',{objectKey:'isolated-test'});
+      const run=()=>record(cycleId,'SFI_UNIVERSAL_COGNITIVE_CYCLE_EXECUTED',{hypotheses:[{statement:'H1',confidence},{statement:'H2',confidence:0.4}],
+        predictions:[{statement:'P1',expectedSignals:['A'],contradictionSignals:['B'],observationWindow:'T+1'}],
+        discriminatingObservations:['Read measurement A']});
+      if(preregister)await run();
+      const evidenceRef=await record(cycleId,'TEST_MEASUREMENT',{measurement:'A'},'observed');
+      const submit=async(refs=[evidenceRef],classification:string|null='CONFIRMED')=>post(new Request('https://test.invalid',{method:'POST',body:JSON.stringify({
+        operation:'return',cycleId,outcome:{result:'A'},evidenceRefs:refs,classification,
+      })}));
+      return {cycleId,run,submit,evidenceRef};
+    }
+    const good=await open();
+    const first=await good.submit();
+    assert.equal(first.status,201);assert.equal(first.body.returnPersisted,true);
+    assert.equal(first.body.calibrated,true);assert.equal(first.body.contrastPersisted,true);
+    const before=await history(good.cycleId);
+    assert.equal(before.returnContrasts.length,1);assert.equal(before.returnContrasts[0].payload.contract,'SFI-RETURN-CONTRAST-1.3');
+    // A later analysis cannot change the predictive snapshot used in closure.
+    await record(good.cycleId,'SFI_UNIVERSAL_COGNITIVE_CYCLE_EXECUTED',{hypotheses:[{statement:'later claim'}],predictions:[{statement:'later prediction'}]});
+    const closed=await continueCycle({cycleId:good.cycleId});
+    assert.equal(closed.results[0].state,'CLOSED_AUTONOMOUSLY',JSON.stringify(closed));
+    const after=await history(good.cycleId);
+    assert.equal(after.state,'CLOSED');assert.equal(after.returnContrasts.length,1);
+    assert.equal(after.events.filter((e:any)=>e.event_name==='SFI_UNIVERSAL_LEARNING_CANDIDATE_RECORDED').length,1);
+    const candidate=after.events.find((e:any)=>e.event_name==='SFI_UNIVERSAL_LEARNING_CANDIDATE_RECORDED');
+    assert.equal(candidate.payload.eligibleForRootPromotion,true);
+    assert.equal(candidate.payload.learning.prediction.statement,'P1');
+    assert.equal(after.events.filter((e:any)=>e.event_name==='SFI_UNIVERSAL_LEARNING_PROMOTED').length,0);
+    assert.equal((await promote({candidateEventId:candidate.event_id,actorId:'test-root'})).ok,true);
+    assert.equal((await history(good.cycleId)).events.filter((e:any)=>e.event_name==='SFI_UNIVERSAL_LEARNING_PROMOTED').length,1);
+
+    const late=await open(false);
+    assert.equal((await late.submit()).body.calibrated,false);await late.run();
+    const lateResult=await continueCycle({cycleId:late.cycleId});
+    assert.equal(lateResult.results[0].calibrationStatus,'PREDICTION_MISSING');
+    assert.equal((await history(late.cycleId)).returnContrasts.length,1);
+    assert.equal(assess({history:await history(late.cycleId),requested:{closureClass:'EMPIRICAL_CONTRAST',updatedConfidence:1}}).ready,false);
+    const missing=await open(true,null);
+    const absent=await missing.submit();
+    assert.equal(absent.body.calibrated,false);
+    assert.equal(absent.body.contrast.data.payload.priorConfidence,null);
+    assert.equal(absent.body.contrast.data.payload.updatedConfidence,null);
+    assert.equal(absent.body.contrast.data.payload.calibrationStatus,'PRIOR_CONFIDENCE_MISSING');
+    const unlinked=await open();
+    assert.equal((await unlinked.submit([])).body.contrast.data.payload.calibrationStatus,'RETURN_EVIDENCE_UNLINKED');
+    assert.equal((await unlinked.submit([good.evidenceRef])).body.contrast.data.payload.calibrationStatus,'RETURN_EVIDENCE_UNVERIFIED');
+    assert.equal(modelCalls,0,'declared or blocked contrasts need no model');
+    const inferred=await open();
+    assert.equal((await inferred.submit([inferred.evidenceRef],null)).body.calibrated,true);
+    await continueCycle({cycleId:inferred.cycleId});
+    assert.equal(modelCalls,1,'unchanged RETURN reuses the persisted AI contrast');
+  } finally { await db.close(); }
 });

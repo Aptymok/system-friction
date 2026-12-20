@@ -48,12 +48,6 @@ function row(value: unknown): Row {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Row : {};
 }
 
-function rows(value: unknown): Row[] {
-  return Array.isArray(value)
-    ? value.filter((item): item is Row => Boolean(item) && typeof item === 'object' && !Array.isArray(item))
-    : [];
-}
-
 function text(value: unknown, max = 4000) {
   return typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : null;
 }
@@ -179,7 +173,7 @@ async function validateReturnEvidenceRefs(input: {
 }) {
   const declaredRefs = [...new Set(input.refs)].slice(0, 50);
   const refs = [...new Set(declaredRefs.map(normalizeReturnEvidenceRef))];
-  if (!refs.length) return { ok: true as const, verified: [] as string[], rejected: [] as string[], warning: null as string | null };
+  if (!refs.length) return { ok: true as const, verified: [] as string[], rejected: declaredRefs, warning: null as string | null };
   const db = createServiceSupabaseClient();
   const result = await db.from('epistemic_events')
     .select('event_id,event_name,epistemic_class,payload,logbook_id')
@@ -219,7 +213,7 @@ function parseAiClassification(value: string): { classification: Classification;
     const parsed = row(JSON.parse(clean));
     const classification = text(parsed.classification, 40)?.toUpperCase();
     if (!['CONFIRMED', 'PARTIAL', 'CONTRADICTED', 'INCONCLUSIVE'].includes(classification ?? '')) return null;
-    const rawConfidence = Number(parsed.confidence);
+    const rawConfidence = typeof parsed.confidence === 'number' ? parsed.confidence : NaN;
     const confidence = Number.isFinite(rawConfidence) ? Math.max(0, Math.min(1, rawConfidence > 1 ? rawConfidence / 100 : rawConfidence)) : null;
     return {
       classification: classification as Classification,
@@ -281,7 +275,7 @@ async function classifyReturnWithAi(history: UniversalCycleHistory, cycleId: str
     requirements: { reasoning: true, structuredOutput: true, priority: 'quality' },
     maxTokens: 650,
   });
-  const parsed = parseAiClassification(llm.result) ?? {
+  const parsed = (llm.ok ? parseAiClassification(llm.result) : null) ?? {
     classification: 'INCONCLUSIVE' as const,
     reason: 'AI contrast classification schema was invalid.',
     confidence: null,
@@ -307,16 +301,23 @@ async function classifyReturnWithAi(history: UniversalCycleHistory, cycleId: str
       epistemicBoundary: 'AI classification proposes the contrast direction. Verified evidence linkage and persisted preregistration remain mandatory before calibration can be recorded.',
     },
   });
+  const eventId = classificationEvent.ok ? String(classificationEvent.data.event_id ?? '') || null : null;
   return {
     ...parsed,
+    ...(!eventId ? { classification: 'INCONCLUSIVE' as const, confidence: null, reason: 'AI classification persistence not confirmed.' } : {}),
     source: 'AI_GOVERNED_RETURN_CONTRAST' as const,
-    eventId: classificationEvent.ok ? String(classificationEvent.data.event_id ?? '') || null : null,
+    eventId,
     provider: llm.ok ? llm.provider : null,
     model: llm.ok ? llm.model : null,
   };
 }
 
-async function contrastLatestReturn(history: UniversalCycleHistory, cycleId: string, tenantId: string) {
+export async function contrastLatestUniversalReturn(input: { history: UniversalCycleHistory; cycleId: string; tenantId: string; actorId: string }) {
+  const { history, cycleId, tenantId, actorId } = input;
+  const opening = payload(history.opened);
+  if (!history.ok || history.cycleId !== cycleId || text(opening.cycleId) !== cycleId || text(opening.tenantId) !== tenantId || history.closures?.length) {
+    return { ok: false as const, error: 'CONTRAST_CYCLE_NOT_WRITABLE' };
+  }
   const lastReturn = row(latest(history.returns));
   if (!Object.keys(lastReturn).length) return { ok: false as const, error: 'RETURN_REQUIRED_FOR_CONTRAST' };
   // Predictions and hypotheses appearing after a RETURN cannot retrospectively
@@ -329,6 +330,9 @@ async function contrastLatestReturn(history: UniversalCycleHistory, cycleId: str
   const signals = predictionSignals(predictions);
   const returnPayload = payload(lastReturn);
   const returnEventId = text(lastReturn.event_id) ?? '';
+  if (!returnEventId || text(returnPayload.cycleId) !== cycleId || text(returnPayload.tenantId) !== tenantId) {
+    return { ok: false as const, error: 'CONTRAST_RETURN_IDENTITY_MISMATCH' };
+  }
 
   const linkedContrasts = (history.returnContrasts ?? []).filter((value) => strings(row(value).lineage).includes(returnEventId));
   const existingContrast = linkedContrasts.length ? linkedContrasts[linkedContrasts.length - 1] : null;
@@ -341,7 +345,7 @@ async function contrastLatestReturn(history: UniversalCycleHistory, cycleId: str
 
   const declaredReturnEvidenceRefs = [
     ...strings(returnPayload.evidenceRefs),
-    ...strings(lastReturn.lineage),
+    ...strings(lastReturn.lineage).filter(ref => ref !== text(row(history.opened).event_id)),
   ].filter((value, index, values) => values.indexOf(value) === index);
   const evidenceValidation = await validateReturnEvidenceRefs({ refs: declaredReturnEvidenceRefs, cycleId, tenantId, history });
   const returnTraceability = evidenceValidation.verified.length > 0
@@ -369,12 +373,14 @@ async function contrastLatestReturn(history: UniversalCycleHistory, cycleId: str
   };
   // After checking CURRENT evidence, the same immutable RETURN with the
   // same inputs must not call another model or append another contrast.
-  if (existingContrast && reusableReturnContrast(existingContrast, contrastInputs)) {
+  if (existingContrast && payload(existingContrast).calibrationStatus !== 'CONTRAST_RECORDED' && reusableReturnContrast(existingContrast, contrastInputs)) {
     return { ok: true as const, reused: true as const, event: existingContrast, data: existingContrast };
   }
   // No chargeable classification when preregistration, measurable criteria or
   // admissible evidence are absent. The missing prerequisite is the result.
-  const blockedReason = empiricalContrastPrerequisite(contrastInputs);
+  const rawPriorConfidence = row(hypotheses[0]).confidence;
+  const priorConfidence = row(hypotheses[0]).confidenceAssessment !== 'UNASSESSED' && typeof rawPriorConfidence === 'number' && Number.isFinite(rawPriorConfidence) && rawPriorConfidence >= 0 && rawPriorConfidence <= 1 ? rawPriorConfidence : null;
+  const blockedReason = empiricalContrastPrerequisite(contrastInputs) ?? (priorConfidence === null ? 'PRIOR_CONFIDENCE_MISSING' : null);
   const classification = blockedReason
     ? {
         classification: 'INCONCLUSIVE' as const,
@@ -389,8 +395,7 @@ async function contrastLatestReturn(history: UniversalCycleHistory, cycleId: str
   const calibrationStatus = blockedReason
     ?? (classification.classification === 'INCONCLUSIVE' ? 'REQUIRES_REVIEW' : 'CONTRAST_RECORDED');
   const accepted: Classification = calibrationStatus === 'CONTRAST_RECORDED' ? classification.classification : 'INCONCLUSIVE';
-  const priorConfidence = typeof row(hypotheses[0]).confidence === 'number' ? Number(row(hypotheses[0]).confidence) : 0.5;
-  const updatedConfidence = accepted === 'CONFIRMED'
+  const updatedConfidence = priorConfidence === null ? null : accepted === 'CONFIRMED'
     ? Math.min(0.95, Math.max(priorConfidence, 0.7) + 0.1)
     : accepted === 'PARTIAL'
       ? Math.min(0.8, Math.max(0.5, priorConfidence))
@@ -401,11 +406,12 @@ async function contrastLatestReturn(history: UniversalCycleHistory, cycleId: str
   return appendEpistemicEvent({
     eventName: 'SFI_UNIVERSAL_RETURN_CONTRASTED',
     epistemicClass: 'derived',
-    confidence: calibrationStatus === 'CONTRAST_RECORDED' ? 0.8 : 0.5,
+    confidence: calibrationStatus === 'CONTRAST_RECORDED' ? updatedConfidence ?? 0 : 0,
+    uncertainty: calibrationStatus !== 'CONTRAST_RECORDED' ? 'No confirmed calibration; numeric ledger projection zero.' : undefined,
     payload: {
-      contract: 'SFI-RETURN-CONTRAST-1.2',
+      contract: 'SFI-RETURN-CONTRAST-1.3',
       cycleId,
-      actorId: 'sfi_empirical_continuation',
+      actorId,
       tenantId,
       primaryHypothesis: hypotheses[0] ?? null,
       rivalHypotheses: hypotheses.slice(1),
@@ -435,6 +441,7 @@ async function contrastLatestReturn(history: UniversalCycleHistory, cycleId: str
       updatedConfidence,
       calibrationStatus,
       calibrationHeuristic: 'BOUNDED_DIRECTIONAL_V1',
+      confidenceBoundary: priorConfidence === null ? 'NO_EVALUATED_PRIOR_CONFIDENCE_NUMERIC_LEDGER_PROJECTION_ZERO' : 'PERSISTED_PRIOR_BOUNDED_HEURISTIC_NOT_TRUTH_PROBABILITY',
       epistemicBoundary: 'AI proposes classification only. Contrast becomes calibrated only when a preregistered discriminating observation and discriminating prediction signals exist and the RETURN links to verified evidence-bearing events. Updated confidence is bounded operational calibration, not truth probability or canon.',
     },
     occurredAt: new Date().toISOString(),
@@ -468,14 +475,15 @@ async function continueOne(cycleId: string) {
   if (!history.ok) return { cycleId, state: 'HISTORY_UNAVAILABLE', error: history.error };
   const latestReturn = row(latest(history.returns));
   if (!Object.keys(latestReturn).length) return { cycleId, state: 'RETURN_NOT_RECORDED' };
-  const tenantId = text(payload(latestReturn).tenantId) ?? 'sfi';
+  const tenantId = text(payload(history.opened).tenantId);
+  if (!tenantId || text(payload(latestReturn).tenantId) !== tenantId || text(payload(latestReturn).cycleId) !== cycleId) return { cycleId, state: 'RETURN_IDENTITY_NOT_AUTHORIZED' };
 
   if (history.closures?.length) {
     const learning = await finalizeLearningIfEligible(cycleId, tenantId, history);
     return { cycleId, state: learning.state, learning };
   }
 
-  const contrast = await contrastLatestReturn(history, cycleId, tenantId);
+  const contrast = await contrastLatestUniversalReturn({ history, cycleId, tenantId, actorId: 'sfi_empirical_continuation' });
   if (!contrast.ok) return { cycleId, state: 'CONTRAST_FAILED', contrast };
   history = await readUniversalCycleHistory(cycleId);
   if (!history.ok) return { cycleId, state: 'POST_CONTRAST_HISTORY_UNAVAILABLE', error: history.error };
