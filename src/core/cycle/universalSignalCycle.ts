@@ -8,7 +8,7 @@ import { getLatestWorldSpectSnapshot, snapshotRowToApiData } from '@/world/spect
 import { createKernelContext } from '@/agents/runtime/createKernelContext';
 import { executeCognitiveCycle, type CognitiveCycleResult } from '@/agents/runtime/cognitiveCycle';
 import { SFI_CONVERGED_COGNITIVE_AGENT_REGISTRY } from '@/agents/runtime/convergedRegistry';
-import { hasVerifiedLatestUniversalReturnCalibration } from '@/core/cycle/universalCalibrationState';
+import { getCurrentUniversalClosureRecommendation, hasVerifiedLatestUniversalReturnCalibration } from '@/core/cycle/universalCalibrationState';
 
 export const SFI_UNIVERSAL_SIGNAL_CONTRACT = 'SFI-UNIVERSAL-SIGNAL-1.1';
 export const SFI_UNIVERSAL_CYCLE_CONTRACT = 'SFI-UNIVERSAL-REASONING-CYCLE-1.2';
@@ -565,20 +565,70 @@ export async function runUniversalCognitiveCycle(input: UniversalCycleInput, act
   return { signal, cycleId, taskId, logbookId, resumed, methodPlan: methodPlan(input), agentPlan: resolvedAgentPlan, worldSnapshot: worldSnapshot ? snapshotRowToApiData(worldSnapshot) : null, result, opened: lifecycleEvent, lifecycleEvent, completedEvent };
 }
 
+// The canonical lifecycle writer checks persisted identity before emitting RETURN or closure.
+async function readWritableCycle(cycleId: string, tenantId: string, objectKey?: string) {
+  const history = await readUniversalCycleHistory(cycleId);
+  if (!history.ok) return { ok: false as const, error: history.error ?? 'CYCLE_HISTORY_UNAVAILABLE' };
+  const opening = record(history.opened);
+  const identity = record(opening.payload);
+  const openingId = text(opening.event_id);
+  const knownObject = text(identity.objectKey);
+  if (!openingId || text(identity.cycleId) !== cycleId) return { ok: false as const, error: 'CYCLE_OPENING_NOT_OBSERVED' };
+  if (text(identity.tenantId) !== tenantId) return { ok: false as const, error: 'CYCLE_TENANT_NOT_AUTHORIZED' };
+  if (objectKey && knownObject !== objectKey) return { ok: false as const, error: 'CYCLE_OBJECT_IDENTITY_MISMATCH' };
+  if (history.closures?.length) return { ok: false as const, error: 'CYCLE_ALREADY_CLOSED' };
+  return { ok: true as const, history, openingId, knownObject };
+}
+
 export async function recordUniversalReturn(input: { cycleId: string; objectKey?: string; outcome: unknown; evidenceRefs?: string[]; classification?: string; notes?: string }, actorId: string, tenantId: string) {
+  const admission = await readWritableCycle(input.cycleId, tenantId, input.objectKey);
+  if (!admission.ok) return admission;
   const evidenceRefs = Array.isArray(input.evidenceRefs) ? input.evidenceRefs.filter((item) => typeof item === 'string' && item.trim().length > 0) : [];
   return appendEpistemicEvent({
     eventName: 'SFI_UNIVERSAL_RETURN_RECORDED', epistemicClass: 'observed', confidence: 1,
-    payload: { cycleId: input.cycleId, objectKey: input.objectKey ?? null, actorId, tenantId, outcome: input.outcome, classification: text(input.classification), notes: text(input.notes), evidenceRefs, returnTraceability: evidenceRefs.length ? 'EVIDENCE_LINKED' : 'ACTOR_OBSERVED_UNLINKED', instruction: 'Return must be contrasted against preregistered prediction, rival hypotheses, invariants, secondary effects and stop conditions before sedimentation.' },
-    occurredAt: new Date().toISOString(), source: { sourceId: actorId, sourceType: 'external_return' }, logbookId: `universal-cycle:${input.cycleId}`, lineage: evidenceRefs,
+    payload: { cycleId: input.cycleId, objectKey: admission.knownObject, actorId, tenantId, outcome: input.outcome, classification: text(input.classification), notes: text(input.notes), evidenceRefs, returnTraceability: evidenceRefs.length ? 'EVIDENCE_LINKED' : 'ACTOR_OBSERVED_UNLINKED', instruction: 'Return must be contrasted against preregistered prediction, rival hypotheses, invariants, secondary effects and stop conditions before sedimentation.' },
+    occurredAt: new Date().toISOString(), source: { sourceId: actorId, sourceType: 'external_return' }, logbookId: `universal-cycle:${input.cycleId}`, lineage: [...new Set([admission.openingId, ...evidenceRefs])],
   });
 }
 
-export async function closeUniversalCycle(input: { cycleId: string; objectKey?: string; reason: string; evidenceRefs?: string[] }, actorId: string, tenantId: string) {
+export async function closeUniversalCycle(input: { cycleId: string; objectKey?: string; reason: string; evidenceRefs?: string[]; closureReceiptId: string }, actorId: string, tenantId: string) {
+  const admission = await readWritableCycle(input.cycleId, tenantId, input.objectKey);
+  if (!admission.ok) return admission;
+  const { history, openingId, knownObject } = admission;
+  const receiptIndex = history.events.findIndex(event => event.event_id === input.closureReceiptId);
+  const receipt = history.events[receiptIndex];
+  const receiptPayload = record(receipt?.payload);
+  if (!receipt || text(receiptPayload.cycleId) !== input.cycleId || text(receiptPayload.tenantId) !== tenantId) {
+    return { ok: false as const, error: 'CLOSURE_RECEIPT_NOT_OBSERVED' };
+  }
+  const closureClass = text(record(receiptPayload.closure).closureClass);
+  if (!closureClass || !['DESCRIPTIVE_DELIMITED', 'EMPIRICAL_CONTRAST', 'LONGITUDINAL', 'INTERVENTION'].includes(closureClass)) {
+    return { ok: false as const, error: 'CLOSURE_RECEIPT_CLASS_MISSING' };
+  }
+  if (receipt.event_name === 'SFI_UNIVERSAL_CLOSURE_RECOMMENDED') {
+    if (getCurrentUniversalClosureRecommendation(history.events)?.event_id !== input.closureReceiptId) {
+      return { ok: false as const, error: 'CLOSURE_RECOMMENDATION_STALE_OR_UNVERIFIED' };
+    }
+  } else if (receipt.event_name === 'SFI_UNIVERSAL_CLOSURE_ENVELOPE_ACCEPTED') {
+    const checkpoint = text(receiptPayload.assessedThroughEventId);
+    if (!checkpoint || history.events[receiptIndex - 1]?.event_id !== checkpoint || !strings(receipt.lineage).includes(checkpoint)) {
+      return { ok: false as const, error: 'CLOSURE_ENVELOPE_CHECKPOINT_MISMATCH' };
+    }
+    const supersedingNames = new Set(['SFI_UNIVERSAL_RETURN_RECORDED', 'SFI_UNIVERSAL_RETURN_CONTRASTED', 'SFI_UNIVERSAL_REPORT_DENIED_BY_USER', 'SFI_UNIVERSAL_CYCLE_RESUMED', 'SFI_UNIVERSAL_COGNITIVE_CYCLE_EXECUTED', 'SFI_STRUCTURED_ANALYSIS_RESULT_RECEIVED', 'SFI_UNIVERSAL_AI_SYNTHESIS_COMPLETED']);
+    if (history.events.slice(receiptIndex + 1).some(event => supersedingNames.has(String(event.event_name)))) {
+      return { ok: false as const, error: 'CLOSURE_ENVELOPE_SUPERSEDED' };
+    }
+    if (closureClass !== 'DESCRIPTIVE_DELIMITED' && !hasVerifiedLatestUniversalReturnCalibration(history.events)) {
+      return { ok: false as const, error: 'CLOSURE_RETURN_NOT_CALIBRATED' };
+    }
+  } else {
+    return { ok: false as const, error: 'CLOSURE_RECEIPT_WRONG_EVENT_TYPE' };
+  }
+  const evidenceRefs = strings(input.evidenceRefs);
   return appendEpistemicEvent({
     eventName: 'SFI_UNIVERSAL_CYCLE_CLOSED', epistemicClass: 'derived', confidence: 1,
-    payload: { cycleId: input.cycleId, objectKey: input.objectKey ?? null, actorId, tenantId, reason: input.reason, evidenceRefs: Array.isArray(input.evidenceRefs) ? input.evidenceRefs : [], closureBoundary: 'Closure means the methodological question has sufficient disposition; it does not mean the observed system is permanently resolved.' },
-    occurredAt: new Date().toISOString(), source: { sourceId: actorId, sourceType: 'external_cycle_closure' }, logbookId: `universal-cycle:${input.cycleId}`, lineage: Array.isArray(input.evidenceRefs) ? input.evidenceRefs : [],
+    payload: { cycleId: input.cycleId, objectKey: knownObject, actorId, tenantId, reason: input.reason, closureReceiptId: input.closureReceiptId, openingEventId: openingId, closureClass, evidenceRefs, closureBoundary: 'Closure means the methodological question has sufficient disposition; it does not mean the observed system is permanently resolved or canon promoted.' },
+    occurredAt: new Date().toISOString(), source: { sourceId: actorId, sourceType: 'external_cycle_closure' }, logbookId: `universal-cycle:${input.cycleId}`, lineage: [...new Set([openingId, input.closureReceiptId, ...evidenceRefs])],
   });
 }
 

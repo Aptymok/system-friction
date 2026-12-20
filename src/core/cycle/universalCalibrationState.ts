@@ -55,6 +55,10 @@ function verifiedLatestReturnCalibration(indexed: IndexedCalibrationEvent[]) {
   return valid && latestContrast ? { latestReturn, latestContrast } : null;
 }
 
+export function getVerifiedLatestUniversalReturnContrast(events: CalibrationEvent[]) {
+  return verifiedLatestReturnCalibration(indexEvents(events))?.latestContrast.event ?? null;
+}
+
 export function hasVerifiedLatestUniversalReturnCalibration(events: CalibrationEvent[]) {
   return Boolean(verifiedLatestReturnCalibration(indexEvents(events)));
 }
