@@ -448,8 +448,8 @@ export function buildEcosystemContext(config: AmvEcosystemInstrumentConfig, requ
       {
         id: `${config.id}-agent`,
         label: `${config.name} Agent`,
-        source: `src/memory/amv/agents${config.id}Agent.ts`,
-        status: 'available',
+        source: 'src/memory/amv/core/ecosystemInstrumentFactory.ts',
+        status: 'adapter',
         trust,
       },
     ],

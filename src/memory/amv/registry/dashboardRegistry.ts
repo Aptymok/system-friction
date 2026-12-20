@@ -1,19 +1,18 @@
 import { rootDashboardSpec } from '../scopes/root/rootDashboardSpec'
-import { governanceRealityDashboardSpec } from '../scopes/governance-reality/governance-realityDashboardSpec'
-import { scorefrictionDashboardSpec } from '../scopes/scorefriction/scorefrictionDashboardSpec'
-import { clusterAtlasDashboardSpec } from '../scopes/cluster-atlas/cluster-atlasDashboardSpec'
-import { signalVaneDashboardSpec } from '../scopes/signal-vane/signal-vaneDashboardSpec'
-import { cognitiveTwinEngineDashboardSpec } from '../scopes/cognitive-twin-engine/cognitive-twin-engineDashboardSpec'
+import { AMV_ECOSYSTEM_INSTRUMENTS, buildEcosystemDashboardSpec } from '../core/ecosystemInstrumentFactory'
 import type { AmvDashboardSpec } from '../core/dashboardSpecTypes'
 
-const AMV_DASHBOARDS: Record<string, AmvDashboardSpec> = {
-  [rootDashboardSpec.id]: rootDashboardSpec,
-  [governanceRealityDashboardSpec.id]: governanceRealityDashboardSpec,
-  [scorefrictionDashboardSpec.id]: scorefrictionDashboardSpec,
-  [clusterAtlasDashboardSpec.id]: clusterAtlasDashboardSpec,
-  [signalVaneDashboardSpec.id]: signalVaneDashboardSpec,
-  [cognitiveTwinEngineDashboardSpec.id]: cognitiveTwinEngineDashboardSpec,
-}
+export const scorefrictionDashboardSpec = buildEcosystemDashboardSpec(AMV_ECOSYSTEM_INSTRUMENTS.scorefriction)
+
+const dashboards: AmvDashboardSpec[] = [
+  rootDashboardSpec,
+  buildEcosystemDashboardSpec(AMV_ECOSYSTEM_INSTRUMENTS['governance-reality']),
+  scorefrictionDashboardSpec,
+  buildEcosystemDashboardSpec(AMV_ECOSYSTEM_INSTRUMENTS['cluster-atlas']),
+  buildEcosystemDashboardSpec(AMV_ECOSYSTEM_INSTRUMENTS['signal-vane']),
+  buildEcosystemDashboardSpec(AMV_ECOSYSTEM_INSTRUMENTS['cognitive-twin-engine']),
+]
+const AMV_DASHBOARDS: Record<string, AmvDashboardSpec> = Object.fromEntries(dashboards.map((dashboard) => [dashboard.id, dashboard]))
 
 export function getAmvDashboard(id: string) {
   return AMV_DASHBOARDS[id]
