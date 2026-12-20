@@ -83,8 +83,11 @@ export async function writeInstitutionalMemory(
 
 
     const confidence =
-      intent.confidence ??
-      0.5;
+      intent.confidence;
+
+    if (typeof confidence !== 'number' || !Number.isFinite(confidence) || confidence < 0 || confidence > 1) {
+      return { ok: false, success: false, error: 'memory_confidence_unassessed' };
+    }
 
 
     const payload =
@@ -110,8 +113,7 @@ export async function writeInstitutionalMemory(
           .insert({
 
             session_id:
-              payload.caseId ??
-              `institutional_${Date.now()}`,
+              payload.caseId ?? null,
 
 
             module:
@@ -233,6 +235,10 @@ export async function writeInstitutionalMemory(
     }
 
 
+
+    if (!result.data?.id || !result.data?.created_at) {
+      return { ok: false, success: false, error: 'memory_insert_missing_receipt' };
+    }
 
     return {
 

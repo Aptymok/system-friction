@@ -22,6 +22,8 @@ export type CanonicalEvidenceObject = {
   observedAt: string | null;
   epistemicClass: EpistemicClass;
   confidence: number;
+  // Preserve each source's assertion; the aggregate is not a new observation.
+  sourceAssertions: Array<{ source: 'root_evidence_entries' | 'sfi_evidence_ledger'; id: string; epistemicClass: EpistemicClass; confidence: number | null }>;
   provenance: Array<'root_evidence_entries' | 'sfi_evidence_ledger'>;
   metadata: EvidenceRow;
 };
@@ -38,10 +40,9 @@ function unique(values: Array<string | null | undefined>) {
   return [...new Set(values.filter((value): value is string => Boolean(value && value.trim())))];
 }
 
-function number01(value: unknown, fallback = 1) {
+function number01(value: unknown): number | null {
   const parsed = typeof value === 'number' ? value : typeof value === 'string' && value.trim() ? Number(value) : Number.NaN;
-  if (!Number.isFinite(parsed)) return fallback;
-  return Math.max(0, Math.min(1, parsed));
+  return Number.isFinite(parsed) && parsed >= 0 && parsed <= 1 ? parsed : null;
 }
 
 function normalizeEpistemicClass(value: unknown, fallback: EpistemicClass): EpistemicClass {
@@ -52,24 +53,15 @@ function normalizeEpistemicClass(value: unknown, fallback: EpistemicClass): Epis
   return fallback;
 }
 
-const EPISTEMIC_RANK: Record<EpistemicClass, number> = {
-  canonical: 12,
-  observed: 11,
-  imported: 10,
-  extracted: 9,
-  derived: 8,
-  declared: 7,
-  inferred: 6,
-  simulated: 5,
-  proposed: 4,
-  degraded: 3,
-  conflicted: 2,
-  missing: 1,
-  rejected: 0,
-};
-
-function strongerEpistemicClass(a: EpistemicClass, b: EpistemicClass) {
-  return EPISTEMIC_RANK[b] > EPISTEMIC_RANK[a] ? b : a;
+function aggregateAssertions(assertions: CanonicalEvidenceObject['sourceAssertions']) {
+  const classes = new Set(assertions.map(source => source.epistemicClass));
+  const epistemicClass: EpistemicClass = classes.size === 1 ? assertions[0].epistemicClass : 'conflicted';
+  const scores = assertions.map(source => source.confidence);
+  // The existing graph contract requires a number. Zero is the conservative
+  // unassessed projection; sourceAssertions keeps actual missingness intact.
+  const confidence = scores.some(score => score === null) || epistemicClass === 'conflicted'
+    ? 0 : Math.min(...scores.map(score => score ?? 0));
+  return { sourceAssertions: assertions, epistemicClass, confidence };
 }
 
 function earlierDate(a: string | null, b: string | null) {
@@ -109,8 +101,9 @@ function blank(key: string, hash: string | null): CanonicalEvidenceObject {
     epistemicEventIds: [],
     targetNodeIds: [],
     observedAt: null,
-    epistemicClass: 'imported',
+    epistemicClass: 'missing',
     confidence: 0,
+    sourceAssertions: [],
     provenance: [],
     metadata: {},
   };
@@ -127,8 +120,8 @@ export function canonicalizeEvidenceRows(rootRows: EvidenceRow[], ledgerRows: Ev
     const payload = record(row.payload);
     const metadata = record(payload.metadata);
     const current = objects.get(key) ?? blank(key, hash);
-    const epistemicClass = normalizeEpistemicClass(metadata.epistemicClass ?? payload.epistemicClass, 'observed');
-    const observedAt = text(metadata.sourceObservedAt ?? payload.sourceObservedAt ?? row.created_at);
+    const epistemicClass = normalizeEpistemicClass(metadata.epistemicClass ?? payload.epistemicClass, 'missing');
+    const observedAt = text(metadata.sourceObservedAt ?? payload.sourceObservedAt);
     const label = text(row.title) ?? current.label;
 
     objects.set(key, {
@@ -146,8 +139,7 @@ export function canonicalizeEvidenceRows(rootRows: EvidenceRow[], ledgerRows: Ev
       epistemicEventIds: unique([...current.epistemicEventIds, text(row.epistemic_event_id)]),
       targetNodeIds: unique([...current.targetNodeIds, text(row.target_node_id)]),
       observedAt: earlierDate(current.observedAt, observedAt),
-      epistemicClass: strongerEpistemicClass(current.epistemicClass, epistemicClass),
-      confidence: Math.max(current.confidence, 1),
+      ...aggregateAssertions([...current.sourceAssertions, { source: 'root_evidence_entries', id, epistemicClass, confidence: number01(metadata.confidence ?? payload.confidence) }]),
       provenance: current.provenance.includes('root_evidence_entries') ? current.provenance : [...current.provenance, 'root_evidence_entries'],
       metadata: { ...current.metadata, ...metadata },
     });
@@ -160,8 +152,8 @@ export function canonicalizeEvidenceRows(rootRows: EvidenceRow[], ledgerRows: Ev
     const key = canonicalKey('ledger', id, hash);
     const summary = record(row.public_summary);
     const current = objects.get(key) ?? blank(key, hash);
-    const epistemicClass = normalizeEpistemicClass(summary.epistemicClass ?? row.trust_level, 'imported');
-    const observedAt = text(row.observed_at ?? row.created_at);
+    const epistemicClass = normalizeEpistemicClass(summary.epistemicClass ?? row.trust_level, 'missing');
+    const observedAt = text(row.observed_at);
     const label = text(summary.title) ?? text(row.source_name) ?? text(row.evidence_kind) ?? current.label;
 
     objects.set(key, {
@@ -177,8 +169,7 @@ export function canonicalizeEvidenceRows(rootRows: EvidenceRow[], ledgerRows: Ev
       privateRefs: unique([...current.privateRefs, text(row.private_ref)]),
       ledgerEvidenceIds: unique([...current.ledgerEvidenceIds, id]),
       observedAt: earlierDate(current.observedAt, observedAt),
-      epistemicClass: strongerEpistemicClass(current.epistemicClass, epistemicClass),
-      confidence: Math.max(current.confidence, number01(row.trust_score, 1)),
+      ...aggregateAssertions([...current.sourceAssertions, { source: 'sfi_evidence_ledger', id, epistemicClass, confidence: number01(row.trust_score) }]),
       provenance: current.provenance.includes('sfi_evidence_ledger') ? current.provenance : [...current.provenance, 'sfi_evidence_ledger'],
       metadata: { ...current.metadata, publicSummary: summary },
     });
@@ -206,6 +197,7 @@ export function canonicalEvidenceRow(object: CanonicalEvidenceObject): EvidenceR
     epistemic_class: object.epistemicClass,
     confidence: object.confidence,
     provenance: object.provenance,
+    source_assertions: object.sourceAssertions,
     source_urls: object.sourceUrls,
     private_refs: object.privateRefs,
     root_evidence_ids: object.rootEvidenceIds,
