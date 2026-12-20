@@ -6,8 +6,6 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const DEFAULT_JOB: RootObservationJob = 'all';
-const RUNNER_PATH = '@/root/rootObservationRunner';
-const RUNNER_KEY = 'runRootObservationJob';
 
 function resolveJob(request: Request): RootObservationJob {
   const url = new URL(request.url);
@@ -25,8 +23,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const gate = await requireRootActor('root.operational.observe');
   if (!gate.ok) return NextResponse.json(gate.body, { status: gate.status });
-  const mod = await import(RUNNER_PATH);
-  const handler = mod[RUNNER_KEY] as (job: RootObservationJob) => Promise<{ status: number; body: unknown }>;
-  const output = await handler(resolveJob(request));
+  const { runRootObservationJob } = await import('@/root/rootObservationRunner');
+  const output = await runRootObservationJob(resolveJob(request));
   return NextResponse.json(output.body, { status: output.status });
 }

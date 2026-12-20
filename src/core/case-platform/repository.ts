@@ -32,6 +32,7 @@ import { projectCaseAuthorityEvidence } from './authorityEvidenceReadModel';
 import { projectCaseTrajectoryContrast } from './trajectoryContrastReadModel';
 import { projectCaseReturnLearning } from './returnLearningReadModel';
 import { evaluateCaseInactivity, type CaseReviewCycle } from '@/core/case-platform/closurePolicy';
+import { resolveCaseProjectAssignment } from './caseProjectAssignment';
 import { computeCaseSourceReadiness } from './sourceProtocolReadiness';
 
 export type SfiTenantRole = 'OWNER' | 'ADMIN' | 'OPERATOR' | 'VIEWER' | 'AUDITOR';
@@ -133,6 +134,7 @@ function caseFromRow(row: Row): SfiCaseV1 {
     id: text(row.id),
     version: text(row.version) || '1.0',
     tenantId: text(row.tenant_id),
+    projectId: nullableText(row.project_id),
     clientId: nullableText(row.client_id),
     serviceProfileId: text(row.service_profile_id) as SfiServiceProfileId,
     subject: text(row.subject),
@@ -361,6 +363,7 @@ export async function createOperationalCase(input: {
   userId: string;
   userEmail?: string | null;
   tenantId?: string | null;
+  projectId?: string | null;
   clientId?: string | null;
   serviceProfileId: SfiServiceProfileId;
   subject: string;
@@ -368,10 +371,22 @@ export async function createOperationalCase(input: {
   systemBoundaryRef: SfiCanonicalRef;
   temporalWindow: SfiTemporalWindowV1;
 }) {
-  const tenantId = input.tenantId?.trim() || await ensurePersonalTenant(input.userId, input.userEmail);
-  await assertTenantAccess(tenantId, input.userId, 'WRITE');
+  const service = createServiceSupabaseClient();
+  const requestedProjectId = input.projectId?.trim();
+  let project = null;
+  if (requestedProjectId) {
+    const result = await service.from('sfi_projects').select('id,tenant_id,status').eq('id', requestedProjectId).maybeSingle();
+    if (result.error) throw new Error(`SFI_PROJECT_READ_FAILED:${result.error.message}`);
+    if (result.data) {
+      project = { id: text(result.data.id), tenantId: text(result.data.tenant_id), status: text(result.data.status) };
+      await assertTenantAccess(project.tenantId, input.userId, 'WRITE');
+    }
+  }
+  const assignment = resolveCaseProjectAssignment(input.tenantId, input.projectId, project);
+  const tenantId = assignment.tenantId || await ensurePersonalTenant(input.userId, input.userEmail);
+  if (!project) await assertTenantAccess(tenantId, input.userId, 'WRITE');
   const createdAt = new Date().toISOString();
-  const caseRecord = createSfiCaseV1({
+  const caseRecord = { ...createSfiCaseV1({
     id: randomUUID(),
     tenantId,
     clientId: input.clientId ?? null,
@@ -381,12 +396,12 @@ export async function createOperationalCase(input: {
     systemBoundaryRef: input.systemBoundaryRef,
     temporalWindow: input.temporalWindow,
     createdAt,
-  });
-  const service = createServiceSupabaseClient();
+  }), projectId: assignment.projectId };
   const inserted = await service.from('sfi_cases').insert({
     id: caseRecord.id,
     owner_id: input.userId,
     tenant_id: tenantId,
+    ...(caseRecord.projectId ? { project_id: caseRecord.projectId } : {}),
     client_id: caseRecord.clientId,
     contract_version: caseRecord.contract,
     version: caseRecord.version,
