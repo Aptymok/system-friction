@@ -1,3 +1,4 @@
+import { ROOT_OBSERVATION_EVENT } from '../../../packages/events/src/schema';
 import type {
   EntityContextProvenance,
   EntityGraphLimitation,
@@ -73,6 +74,9 @@ export class EntityGraphBuilder {
     sourcesSkipped: string[],
     resolver?: EntityTypeResolver
   ): EntityGraphIdentityResult {
+    if (resolver?.entityType === "OBSERVATION") {
+      rows = rows.filter(row => row.sourceTable !== "epistemic_events" || row.payload.event_name === ROOT_OBSERVATION_EVENT);
+    }
     if (rows.length === 0) {
       return {
         ok: false,
@@ -96,8 +100,11 @@ export class EntityGraphBuilder {
       };
     }
 
-    const activeResolver = resolver ?? resolverForEntityType(inferEntityTypeFromSource(this.selectPrimaryRow(rows, resolver).sourceTable));
-    const primary = this.selectPrimaryRow(rows, activeResolver);
+    const selected = this.selectPrimaryRow(rows, resolver);
+    const activeResolver = resolver ?? resolverForEntityType(selected.sourceTable === "epistemic_events" && selected.payload.event_name === ROOT_OBSERVATION_EVENT
+      ? "OBSERVATION" : inferEntityTypeFromSource(selected.sourceTable));
+    const primary = this.selectPrimaryRow(activeResolver.entityType === "OBSERVATION"
+      ? rows.filter(row => row.sourceTable !== "epistemic_events" || row.payload.event_name === ROOT_OBSERVATION_EVENT) : rows, activeResolver);
     const entity: SfiEntity = {
       entityId,
       type: activeResolver.entityType,

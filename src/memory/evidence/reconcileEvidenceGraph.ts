@@ -12,7 +12,7 @@ const PAGE_SIZE = 500;
 const LEGACY_NODE_STORAGE_TYPE = 'INF';
 const LEGACY_EDGE_STORAGE_TYPE = 'structural_inferred';
 const EDGE_CONFLICT = 'source_node_key,target_node_key,relation_type';
-const PROJECTION_VERSION = 'canonical-evidence-v2';
+const PROJECTION_VERSION = 'canonical-evidence-v3';
 const MANAGED_NODE_ORIGINS = [
   'root_evidence',
   'evidence_ledger',
@@ -327,6 +327,7 @@ export async function reconcilePersistedEvidenceGraph() {
       rootEvidenceIds: object.rootEvidenceIds,
       ledgerEvidenceIds: object.ledgerEvidenceIds,
       provenance: object.provenance,
+      sourceAssertions: object.sourceAssertions,
       sourceObservedAt: object.observedAt,
       epistemicClass: object.epistemicClass.toUpperCase(),
       sourcePayloadMetadata: object.metadata,

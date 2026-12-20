@@ -123,6 +123,8 @@ export async function POST(req: NextRequest) {
       message,
       context,
       reading,
+      assistantMessage,
+      observed_loop: loop.includes('insuficiente') ? null : loop,
     },
     uncertainty: tension === 'tension no medida' ? 'MIHM actor metrics unavailable' : null,
   });
@@ -148,11 +150,13 @@ export async function POST(req: NextRequest) {
     },
     payload: {
       caseId: body.session_id || `actor:${ctx.user.id}`,
-      message,
-      context,
-      reading,
-      assistantMessage,
-      observed_loop: loop.includes('insuficiente') ? null : loop,
+      epistemicEventId: emitted.event.id,
+      epistemicEventName: emitted.event.event_name,
+      logbookId: emitted.event.logbook_id,
+      hashSelf: emitted.event.hash_self,
+      epistemicClass: emitted.event.epistemic_class,
+      derivedFrom: 'epistemic_events',
+      storagePolicy: 'REFERENCE_ONLY',
     },
   });
 

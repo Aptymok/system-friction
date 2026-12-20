@@ -67,6 +67,11 @@ export async function POST(request: Request) {
     );
   }
 
+  const memoryConfidence = record.memory_confidence;
+  if (memoryConfidence != null && (typeof memoryConfidence !== 'number' || !Number.isFinite(memoryConfidence) || memoryConfidence < 0 || memoryConfidence > 1)) {
+    return NextResponse.json({ ok: false, error: 'memory_confidence_out_of_range' }, { status: 400 });
+  }
+
   if (!draft.case_id) {
     return NextResponse.json(
       { ok: false, error: 'draft_missing_case_id', hint: 'regenerate the draft through /api/scorefriction/evaluate with case_id in the body' },
@@ -88,6 +93,7 @@ export async function POST(request: Request) {
       : draft.prediction,
     prediccion_explicita: draft.prediction,
     probabilidad_estimativa: probabilidad,
+    memory_confidence: typeof memoryConfidence === 'number' ? memoryConfidence : null,
     operator_mode: typeof record.operator_mode === 'string' ? record.operator_mode : 'scorefriction_root_approval',
     created_by: gate.ctx.user.id,
   });
@@ -116,6 +122,10 @@ export async function POST(request: Request) {
     ok: true,
     prediction_entry: result.data,
     persistence: 'persisted',
+    prediction_persisted: true,
+    memory_persisted: result.memory_persisted,
+    memory_error: result.memory_error,
+    warnings: result.warnings,
     source: 'scorefriction_draft_approved_by_root',
   });
 }

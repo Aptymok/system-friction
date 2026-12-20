@@ -121,7 +121,7 @@ export const SOURCE_CAPABILITIES: Record<EntityGraphSourceTable, EntitySourceCap
   },
   epistemic_events: {
     table: "epistemic_events",
-    entityTypes: ["EVENT", "AGENT", "PHENOMENON", "PREDICTION", "MEMORY"],
+    entityTypes: ["EVENT", "AGENT", "PHENOMENON", "PREDICTION", "MEMORY", "OBSERVATION"],
     knownColumns: ["id", "event_id", "entity_id", "agent_id", "logbook_id", "event_name", "timestamp", "occurred_at", "created_at"],
     temporalFields: ["timestamp", "occurred_at", "created_at"],
     derivableRelations: ["GENERATED_BY", "UPDATES"],
@@ -198,7 +198,6 @@ export const ENTITY_RESOLVER_DEFINITIONS: Record<string, EntityTypeResolverDefin
     entityType: "PHENOMENON",
     primarySources: ["sfi_phenomena"],
     contextSources: [
-      "root_observation_events",
       "root_evidence_entries",
       "sfi_evidence_ledger",
       "sfi_prediction_entries",
@@ -226,7 +225,7 @@ export const ENTITY_RESOLVER_DEFINITIONS: Record<string, EntityTypeResolverDefin
   },
   OBSERVATION: {
     entityType: "OBSERVATION",
-    primarySources: ["root_observation_events", "world_vector_observations", "worldspect_snapshots"],
+    primarySources: ["epistemic_events", "world_vector_observations", "worldspect_snapshots"],
     contextSources: ["root_evidence_entries", "sfi_evidence_ledger"],
     relationSources: ["root_evidence_entries", "sfi_evidence_ledger"],
     optionalSources: [],
@@ -315,8 +314,8 @@ export const ENTITY_RESOLVER_DEFINITIONS: Record<string, EntityTypeResolverDefin
   ORGANIZATION: {
     entityType: "ORGANIZATION",
     primarySources: ["field_cases"],
-    contextSources: ["root_observation_events", "root_evidence_entries"],
-    relationSources: ["root_observation_events", "root_evidence_entries"],
+    contextSources: ["epistemic_events", "root_evidence_entries"],
+    relationSources: ["epistemic_events", "root_evidence_entries"],
     optionalSources: [],
     acceptedIdFields: ["id", "organization_id", "entity_id"],
     relations: ["CONTAINS", "IMPACTS"],

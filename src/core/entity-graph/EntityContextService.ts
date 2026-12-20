@@ -1,3 +1,4 @@
+import { ROOT_OBSERVATION_EVENT } from '../../../packages/events/src/schema';
 import { randomUUID } from "node:crypto";
 import type {
   AgentDefinition,
@@ -428,7 +429,8 @@ export class EntityContextService {
   }
 
   private isObservation(row: EntityGraphRow): boolean {
-    return ["root_observation_events", "world_vector_observations", "worldspect_snapshots"].includes(row.sourceTable);
+    return ["root_observation_events", "world_vector_observations", "worldspect_snapshots"].includes(row.sourceTable)
+      || (row.sourceTable === "epistemic_events" && row.payload.event_name === ROOT_OBSERVATION_EVENT);
   }
 
   private isEvidence(row: EntityGraphRow): boolean {
@@ -444,17 +446,19 @@ export class EntityContextService {
   }
 
   private toObservation(row: EntityGraphRow, entity: SfiEntity, readTrace: SfiTraceContext): Observation {
+    const payload = row.sourceTable === "epistemic_events" ? asRecord(row.payload.payload) : row.payload;
     return {
       id: row.sourceId,
       phenomenonId:
-        stringValue(row.payload.phenomenon_id) ??
-        stringValue(row.payload.phenomenonId) ??
+        stringValue(payload.phenomenon_id) ??
+        stringValue(payload.phenomenonId) ??
         entity.entityId,
       source: row.sourceTable,
-      signal: row.payload.signal ?? row.payload.payload ?? row.payload,
+      signal: payload.signal ?? payload.payload ?? payload,
       observedAt:
         stringValue(row.payload.observedAt) ??
         stringValue(row.payload.observed_at) ??
+        stringValue(row.payload.occurred_at) ??
         row.createdAt ??
         readTrace.createdAt,
       confidence: row.confidence,

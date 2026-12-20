@@ -38,6 +38,7 @@ export async function processEpistemicEvent(
       epistemicEventName: event.event_name,
       logbookId: event.logbook_id,
       hashSelf: event.hash_self,
+      epistemicClass: event.epistemic_class,
       derivedFrom: 'epistemic_events',
       policySourceId: decision.policySourceId,
       storagePolicy: 'REFERENCE_ONLY',

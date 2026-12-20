@@ -209,6 +209,7 @@ export async function POST(request: Request) {
       publicSummary: ledger ? compact(ledger.public_summary) : null,
       sourceUrls: object.sourceUrls,
       provenance: object.provenance,
+      sourceAssertions: object.sourceAssertions,
     };
   });
 

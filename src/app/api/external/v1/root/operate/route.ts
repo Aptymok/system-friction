@@ -815,6 +815,8 @@ export async function POST(req: Request) {
     if(!issued.ok)return NextResponse.json({ok:false,operation,error:issued.error,
       details:issued.details??null},{status:issued.status??503});
     return NextResponse.json({ok:true,operation,entry:issued.data,
+      prediction_persisted:true,memory_persisted:issued.memory_persisted,
+      memory_error:issued.memory_error,warnings:issued.warnings,
       source:'EXISTING_SFI_PREDICTION_SERVICE',
       sourceAvailabilityAttestedByGateway:false,
       providerResponseBytesIndependentlyReverified:false,

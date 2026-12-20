@@ -4,7 +4,7 @@ import { requireRootActor } from '@/root/server';
 import { createEvidenceEnvelope } from '@/memory/evidence/evidence'
 import { createServiceSupabaseClient } from '@/integrations/supabase/server'
 import { randomUUID } from 'crypto';
-import { InstitutionalMemoryWriter } from '@/memory/InstitutionalMemoryWriter';
+import { writeInstitutionalMemory } from '@/memory/InstitutionalMemoryWriter';
 
 export const dynamic = 'force-dynamic'
 
@@ -54,29 +54,35 @@ export async function POST(request: Request) {
     if (error) throw new Error(error.message)
 
     const evidenceId = data?.id
+    if (!evidenceId) throw new Error('ledger_insert_missing_receipt')
 
-    // 2. Registrar admisión en memoria institucional (ADR-017)
-    if (evidenceId) {
-      const writer = new InstitutionalMemoryWriter()
-      await writer.write({
-        entityType: 'EVIDENCE',
-        entityId: evidenceId,
-        source: {
-          component: 'EvidenceService',
-        },
-        provenance: {
-          originTable: 'sfi_evidence_ledger',
-          originId: evidenceId,
-        },
-        authorization: {
-          rule: 'EVIDENCE_ADMISSION',
-        },
-      })
-    }
+    // 2. Registrar admisión en memoria institucional (ADR-017).
+    // The existing evidence scorer supplies the assessment; no default trust.
+    const memory = await writeInstitutionalMemory({
+      entityType: 'EVIDENCE',
+      entityId: evidenceId,
+      confidence: envelope.trustScore,
+      source: {
+        component: 'EvidenceService',
+      },
+      provenance: {
+        originTable: 'sfi_evidence_ledger',
+        originId: evidenceId,
+        confidenceBasis: 'calculateEvidenceTrust',
+        trustLevel: envelope.trustLevel,
+      },
+      authorization: {
+        rule: 'EVIDENCE_ADMISSION',
+      },
+      payload: { caseId, originId: evidenceId, originTable: 'sfi_evidence_ledger', storagePolicy: 'REFERENCE_ONLY' },
+    })
 
     return NextResponse.json({
       ok: true,
-      status: 'ACTIVE',
+      status: memory.ok ? 'ACTIVE' : 'DEGRADED_BLOCKING',
+      evidence_persisted: true,
+      memory_persisted: memory.ok,
+      memory_error: memory.ok ? null : memory.error ?? 'memory_admission_failed',
       evidence: { ...envelope, id: evidenceId, caseId }
     })
 

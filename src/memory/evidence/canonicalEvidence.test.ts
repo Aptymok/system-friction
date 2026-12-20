@@ -60,3 +60,34 @@ test('persistence duplication does not increase evidence object count', () => {
   assert.equal(objects[0].rootEvidenceIds.length, 2);
   assert.equal(objects[0].ledgerEvidenceIds.length, 1);
 });
+
+test('missing evidence metadata is not observation or full confidence', () => {
+  const [object] = canonicalizeEvidenceRows([{ id: 'root-1', title: 'Unassessed', payload: {}, created_at: '2026-12-03T00:00:00Z' }], []);
+  assert.equal(object.epistemicClass, 'missing');
+  assert.equal(object.confidence, 0);
+  assert.equal(object.observedAt, null);
+  assert.equal(object.sourceAssertions[0].confidence, null);
+});
+
+test('same hash preserves incompatible assertions without upgrading simulation', () => {
+  const hash = 'b'.repeat(64);
+  const [object] = canonicalizeEvidenceRows(
+    [{ id: 'root-1', evidence_hash: hash, payload: { metadata: { epistemicClass: 'simulated', confidence: 0.3 } } }],
+    [{ id: 'ledger-1', evidence_hash: hash, public_summary: { epistemicClass: 'observed' }, trust_score: 0.9 }],
+  );
+  assert.equal(object.epistemicClass, 'conflicted');
+  assert.equal(object.confidence, 0);
+  assert.deepEqual(object.sourceAssertions.map(source => [source.id, source.epistemicClass, source.confidence]), [
+    ['root-1', 'simulated', 0.3], ['ledger-1', 'observed', 0.9],
+  ]);
+});
+
+test('matching explicit assertions do not inflate trust', () => {
+  const hash = 'c'.repeat(64);
+  const [object] = canonicalizeEvidenceRows(
+    [{ id: 'root-1', evidence_hash: hash, payload: { metadata: { epistemicClass: 'declared', confidence: 0.4 } } }],
+    [{ id: 'ledger-1', evidence_hash: hash, public_summary: { epistemicClass: 'declared' }, trust_score: 0.8 }],
+  );
+  assert.equal(object.epistemicClass, 'declared');
+  assert.equal(object.confidence, 0.4);
+});

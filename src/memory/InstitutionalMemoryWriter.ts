@@ -16,7 +16,7 @@ export type InstitutionalMemoryIntent = {
 
   eventType?: string;
 
-  confidence?: number;
+  confidence?: number | null;
 
   payload?: Record<string, any>;
 };
@@ -69,6 +69,11 @@ export async function writeInstitutionalMemory(
   try {
 
 
+    const confidence = intent.confidence;
+    if (typeof confidence !== 'number' || !Number.isFinite(confidence) || confidence < 0 || confidence > 1) {
+      return { ok: false, success: false, error: 'memory_confidence_unassessed' };
+    }
+
     const service = createServiceSupabaseClient();
 
 
@@ -80,11 +85,6 @@ export async function writeInstitutionalMemory(
       intent.eventType ??
       intent.entityType ??
       'INSTITUTIONAL_MEMORY_EVENT';
-
-
-    const confidence =
-      intent.confidence ??
-      0.5;
 
 
     const payload =
@@ -110,8 +110,7 @@ export async function writeInstitutionalMemory(
           .insert({
 
             session_id:
-              payload.caseId ??
-              `institutional_${Date.now()}`,
+              payload.caseId ?? null,
 
 
             module:
@@ -271,21 +270,5 @@ export async function writeInstitutionalMemory(
     };
 
   }
-
-}
-
-
-
-export class InstitutionalMemoryWriter {
-
-
-  async write(
-    intent: InstitutionalMemoryIntent
-  ): Promise<InstitutionalMemoryResult> {
-
-    return writeInstitutionalMemory(intent);
-
-  }
-
 
 }
