@@ -28,7 +28,8 @@
     "db:retire:unconsumed:safe": "node scripts/db/run-retirement-with-snapshot.mjs",
     "db:reset:sfi": "node scripts/db/reset-sfi-operational-tables.mjs",
     "db:seed:sfi": "node scripts/db/seed-sfi-canonical-history.mjs",
-    "db:verify:sfi": "node scripts/db/verify-sfi-database.mjs"
+    "db:verify:sfi": "node scripts/db/verify-sfi-database.mjs",
+    "build": "npm run typecheck && node scripts/merge-openapi-cases.mjs && node scripts/merge-openapi-universal-cycle.mjs && node scripts/merge-openapi-person-ct.mjs && node scripts/merge-openapi-sovereign-gates.mjs && node scripts/merge-openapi-authenticated-machine.mjs && next build"
   },
   "dependencies": {
     "@headlessui/react": "^2.0.0",
