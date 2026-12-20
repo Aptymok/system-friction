@@ -2,6 +2,7 @@ import type { RootRow } from '@/root/sovereign/rootSovereignState';
 import type { CanonicalGraphEdge, CanonicalGraphNode } from '../../../packages/graph/src';
 import type { MihmEvidenceModality, MihmMethodSelectionInput, MihmMethodSelectionResult, MihmObservationSubject, MihmTemporalScope } from './methodSelectionContract';
 import { resolveMihmMethod } from './methodSelectionResolver';
+import { normalizeMihmSubject } from './methodSelectionContract';
 
 function text(row: RootRow, keys: string[]): string | null {
   for (const key of keys) {
@@ -478,16 +479,8 @@ export function resolveCanonicalFieldMethodology(
 ): CanonicalFieldMethodResolution {
   const adjacent = edges.filter((edge) => edge.sourceNodeId === node.nodeId || edge.targetNodeId === node.nodeId);
   const attrs = node.attributes ?? {};
-  const explicitSubject = graphText(attrs, ['subject','subjectType','subject_type'])?.toUpperCase();
-  const declaredSubject: MihmObservationSubject | null =
-    explicitSubject === 'WORLD_CONTEXT' ? 'WORLD_CONTEXT'
-      : explicitSubject === 'SFI_SYSTEM' ? 'SFI_SYSTEM'
-        : explicitSubject === 'ORGANIZATION' ? 'ORGANIZATION'
-          : explicitSubject === 'PERSON' || explicitSubject === 'SESSION' ? 'PERSON'
-            : explicitSubject === 'OBJECT' || explicitSubject === 'SIGNAL' || explicitSubject === 'ARTIFACT' ? 'ARTIFACT'
-              : explicitSubject === 'CASE' ? 'CASE'
-                : explicitSubject === 'PHENOMENON' ? 'PHENOMENON'
-                  : null;
+  const explicitSubject = normalizeMihmSubject(graphText(attrs, ['subject','subjectType','subject_type']));
+  const declaredSubject = explicitSubject === 'UNKNOWN' ? null : explicitSubject;
   const subjectProposal: MihmObservationSubject | null = declaredSubject
     ? null
     : signal.requiresTrajectory || signal.requiresRivalHypothesis
@@ -542,7 +535,8 @@ export type RootCaseMethodology = {
 };
 
 export function resolveRootCaseMethodology(row: RootRow, index = 0): RootCaseMethodology {
-  const caseId = text(row, ['id', 'case_id', 'opportunity_id', 'proposal_id']) ?? `root-case-${index + 1}`;
+  const observedCaseId = text(row, ['id', 'case_id', 'opportunity_id', 'proposal_id']);
+  const caseId = observedCaseId ?? `root-case-${index + 1}`;
   const title = text(row, ['title', 'name', 'company', 'entity_name', 'label']) ?? `Caso ${index + 1}`;
   const subject = subjectFor(row);
   const temporalScope = temporalScopeFor(row, subject);
@@ -554,9 +548,9 @@ export function resolveRootCaseMethodology(row: RootRow, index = 0): RootCaseMet
     subject,
     temporalScope,
     evidenceModalities: evidenceModalities(row, evidenceCount),
-    subjectId: text(row, ['subject_id', 'object_id', 'entity_id', 'client_id']) ?? caseId,
+    subjectId: text(row, ['subject_id', 'object_id', 'entity_id', 'client_id']) ?? observedCaseId,
     ownerId: text(row, ['owner_id', 'created_by']),
-    caseId,
+    caseId: observedCaseId,
     phenomenonId,
     sessionId: text(row, ['session_id', 'moph_session_id']),
     worldContextRequested: subject === 'ORGANIZATION' || subject === 'CASE' || Boolean(row.world_context_requested) || questionSignals.worldContext,
@@ -568,7 +562,7 @@ export function resolveRootCaseMethodology(row: RootRow, index = 0): RootCaseMet
     isSfiInternal: subject === 'SFI_SYSTEM',
   };
   const resolution = resolveMihmMethod(input);
-  const nextAction = resolution.blockers.length
+  const nextAction = resolution.status !== 'READY'
     ? 'RESOLVE_BLOCKERS'
     : resolution.primary?.methodId === 'PPOI'
       ? phenomenonId ? 'LINK_EXISTING_PPOI' : 'CREATE_PPOI'

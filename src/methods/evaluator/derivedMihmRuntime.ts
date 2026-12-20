@@ -1,3 +1,4 @@
+import { getMihmPhiDefinition } from '@/methods/mihm/phiContract';
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 import type { MihmRuntimeMatrix } from '@/world/observatory/field/catalog/fieldMatrixBuilder';
 import { evaluateSfi } from '@/methods/math';
@@ -63,7 +64,7 @@ export async function buildDerivedMihmRuntime(): Promise<MihmRuntimeMatrix & {
           : 'scorefriction_vectors_missing_p11_derived'],
       sourceOrigin: 'scorefriction_vectors',
       derivationConfidence: 0,
-      formulaVersion: '2026-08-06.phi-s.v2',
+      formulaVersion: getMihmPhiDefinition('PHI_S').formulaVersion,
     };
   }
 
@@ -97,6 +98,6 @@ export async function buildDerivedMihmRuntime(): Promise<MihmRuntimeMatrix & {
     ],
     sourceOrigin: 'scorefriction_vectors',
     derivationConfidence: clamp01(contributingEvidence.length / Math.max(rows.length, 1)),
-    formulaVersion: '2026-08-06.phi-s.v2',
+    formulaVersion: getMihmPhiDefinition('PHI_S').formulaVersion,
   };
 }

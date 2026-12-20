@@ -7,42 +7,27 @@ export type MihmMethodId =
   | 'PPOI'
   | 'SFI_INSTITUTIONAL';
 
-export type MihmObservationSubject =
-  | 'PERSON'
-  | 'SESSION'
-  | 'OBJECT'
-  | 'SIGNAL'
-  | 'ARTIFACT'
-  | 'WORLD_CONTEXT'
-  | 'PHENOMENON'
-  | 'CASE'
-  | 'ORGANIZATION'
-  | 'SFI_SYSTEM'
-  | 'UNKNOWN';
+export const MIHM_OBSERVATION_SUBJECTS = ['PERSON','SESSION','OBJECT','SIGNAL','ARTIFACT','WORLD_CONTEXT','PHENOMENON','CASE','ORGANIZATION','SFI_SYSTEM','UNKNOWN'] as const;
+export const MIHM_TEMPORAL_SCOPES = ['POINT_IN_TIME','SESSION','BOUNDED_WINDOW','LONGITUDINAL','CURRENT_WORLD_STATE','UNKNOWN'] as const;
+export const MIHM_EVIDENCE_MODALITIES = ['TEXT','AUDIO','VIDEO','IMAGE','SOFTWARE','DATASET','INTERVIEW','FIELD','MODEL','PAPER','CONVERSATION','INSTITUTIONAL_RECORD','TELEMETRY','UNKNOWN'] as const;
+export type MihmObservationSubject = typeof MIHM_OBSERVATION_SUBJECTS[number];
+export type MihmTemporalScope = typeof MIHM_TEMPORAL_SCOPES[number];
+export type MihmEvidenceModality = typeof MIHM_EVIDENCE_MODALITIES[number];
 
-export type MihmTemporalScope =
-  | 'POINT_IN_TIME'
-  | 'SESSION'
-  | 'BOUNDED_WINDOW'
-  | 'LONGITUDINAL'
-  | 'CURRENT_WORLD_STATE'
-  | 'UNKNOWN';
-
-export type MihmEvidenceModality =
-  | 'TEXT'
-  | 'AUDIO'
-  | 'VIDEO'
-  | 'IMAGE'
-  | 'SOFTWARE'
-  | 'DATASET'
-  | 'INTERVIEW'
-  | 'FIELD'
-  | 'MODEL'
-  | 'PAPER'
-  | 'CONVERSATION'
-  | 'INSTITUTIONAL_RECORD'
-  | 'TELEMETRY'
-  | 'UNKNOWN';
+export function normalizeMihmSubject(value: unknown): MihmObservationSubject {
+  const candidate = typeof value === 'string' ? value.trim().toUpperCase() : '';
+  return MIHM_OBSERVATION_SUBJECTS.includes(candidate as MihmObservationSubject) ? candidate as MihmObservationSubject : 'UNKNOWN';
+}
+export function normalizeMihmTemporalScope(value: unknown): MihmTemporalScope {
+  const candidate = typeof value === 'string' ? value.trim().toUpperCase() : '';
+  return MIHM_TEMPORAL_SCOPES.includes(candidate as MihmTemporalScope) ? candidate as MihmTemporalScope : 'UNKNOWN';
+}
+export function normalizeMihmEvidenceModalities(values: unknown): MihmEvidenceModality[] {
+  return Array.isArray(values) ? [...new Set(values.flatMap(value => {
+    const candidate = typeof value === 'string' ? value.trim().toUpperCase() as MihmEvidenceModality : 'UNKNOWN';
+    return MIHM_EVIDENCE_MODALITIES.includes(candidate) ? [candidate] : [];
+  }))] : [];
+}
 
 export type MihmMethodSelectionInput = {
   subject: MihmObservationSubject;
@@ -77,11 +62,15 @@ export type MihmMethodSelectionReasonCode =
   | 'SUPPORTING_PERSONAL_IMPACT'
   | 'REQUESTED_METHOD_COMPATIBLE'
   | 'REQUESTED_METHOD_INCOMPATIBLE'
+  | 'REQUESTED_METHOD_NOT_PRIMARY'
   | 'INSUFFICIENT_CLASSIFICATION';
 
 export type MihmMethodSelectionBlocker = {
   code:
     | 'SUBJECT_UNKNOWN'
+    | 'SUBJECT_SCOPE_INCOMPATIBLE'
+    | 'TEMPORAL_SCOPE_REQUIRED'
+    | 'TEMPORAL_SCOPE_INCOMPATIBLE'
     | 'SESSION_ID_REQUIRED'
     | 'OBJECT_ID_REQUIRED'
     | 'WORLD_SOURCE_REQUIRED'
@@ -116,5 +105,7 @@ export type MihmMethodSelectionResult = {
   blockers: MihmMethodSelectionBlocker[];
   rationale: string[];
   confidence: number;
+  confidenceBasis: 'HEURISTIC_INPUT_COMPLETENESS_NOT_EMPIRICAL_CONFIDENCE';
+  executionBoundary: 'SELECTION_ONLY_NOT_AUTHORIZATION_OR_RETURN';
   requiresGovernanceReview: boolean;
 };

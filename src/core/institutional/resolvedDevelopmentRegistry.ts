@@ -53,12 +53,44 @@ export const SFI_UNIVERSAL_METHOD_REFS = {
   CONFIGURATION_AND_RESPONSE_LIBRARY:'configuration-response-library',
 } as const;
 
+const ADDITIONAL_METHOD_REFS = [
+    {id:'reality-chain', label:'Reality Chain', status:'CODE_PROJECTION_LOCATED', source:'src/core/graph/realityChainProjection.ts'},
+    {id:'reality-passport', label:'Reality Passport', status:'CODE_PROJECTION_LOCATED', source:'src/core/graph/realityChainProjection.ts'},
+    {id:'mihm-t', label:'MIHM-T', status:'RESEARCH_NOT_VALIDATED', source:'docs/research/SFI-MIHM-T-TIMELINE-OBSERVATORY-V01.md'},
+    {id:'mihm-foundation', label:'MIHM Foundation P1–P4', status:'RESEARCH_CONTRACT_LOCATED', source:'docs/research/SFI-MIHM-FOUNDATION-RESEARCH-PROGRAM-001.md'},
+    {id:'felt-world', label:'The Felt World', status:'RESEARCH_DOCUMENT_LOCATED', source:'docs/research/THE-FELT-WORLD-EVIDENCE-APPLICATION-001.md'},
+    {id:'i2e', label:'I²E', status:'DECLARED_SCOPE_CONTRACT_UNVERIFIED', source:'Founder-declared scope; executable contract not verified'},
+    {id:'prm', label:'PRM / Perceptual Response Map', status:'DOCUMENTED_EXECUTABLE_CONTRACT_UNVERIFIED', source:'docs/research/THE-FELT-WORLD-EVIDENCE-APPLICATION-001.md'},
+    {id:'sfi-psi', label:'SFI-PSI', status:'CODE_LOCATED_RUNTIME_UNVERIFIED', source:'src/methods/sfi-psi/analyzer.ts'},
+    {id:'sft', label:'SFT', status:'THEORY_CANDIDATE', source:'src/core/cycle/universalSignalCycle.ts'},
+  ];
+
+// Resolve existing source identities, including the WVS spelling used in The
+// Felt World, without creating another development or upgrading research status.
+const METHOD_ALIASES: Record<string, string> = {
+  WORLD_VECTOR:'worldspect', WVS:'worldspect', WORLDSPECT:'worldspect',
+  MIHM:'mihm', I2E:'i2e', 'I²E':'i2e', PRM:'prm', 'MIHM-T':'mihm-t',
+  REALITY_CHAIN:'reality-chain', REALITY_PASSPORT:'reality-passport',
+};
 export function resolveUniversalMethodReferences(methods: string[]) {
-  return [...new Set(methods)].map(method => ({
-    method,
-    developmentId: SFI_UNIVERSAL_METHOD_REFS[method as keyof typeof SFI_UNIVERSAL_METHOD_REFS] ?? null,
-    status: 'CANDIDATE_NOT_EXECUTION' as const,
-  }));
+  return [...new Set(methods)].map(method => {
+    const normalized = method.trim().toUpperCase();
+    const identity = SFI_UNIVERSAL_METHOD_REFS[normalized as keyof typeof SFI_UNIVERSAL_METHOD_REFS]
+      ?? METHOD_ALIASES[normalized] ?? method.trim().toLowerCase();
+    const development = SFI_RESOLVED_DEVELOPMENT_REGISTRY.find(entry => entry.id === identity);
+    const reference = ADDITIONAL_METHOD_REFS.find(entry => entry.id === identity);
+    return {
+      method,
+      developmentId: development?.id ?? null,
+      referenceId: development?.id ?? reference?.id ?? null,
+      declaredState: development?.state ?? reference?.status ?? null,
+      status: development
+        ? ['LAB_ONLY','PROGRAM','ARCHIVED','ABSORBED'].includes(development.classification)
+          ? 'RESEARCH_OR_GENEALOGY_NOT_EXECUTION' as const
+          : 'CANDIDATE_NOT_EXECUTION' as const
+        : reference ? 'SOURCE_REFERENCE_NOT_EXECUTION' as const : 'UNREGISTERED_REFERENCE' as const,
+    };
+  });
 }
 
 // Read-only reconciliation of the existing owners. Entries are not promoted;
@@ -85,19 +117,8 @@ export function readInstitutionalMethodInventory() {
   }));
   // Documented or code-located items missing from the older development register.
   // These are reconciliation references, not additions to the canonical corpus.
-  const additionalRefs = [
-    {id:'reality-chain', label:'Reality Chain', status:'CODE_PROJECTION_LOCATED', source:'src/core/graph/realityChainProjection.ts'},
-    {id:'reality-passport', label:'Reality Passport', status:'CODE_PROJECTION_LOCATED', source:'src/core/graph/realityChainProjection.ts'},
-    {id:'mihm-t', label:'MIHM-T', status:'RESEARCH_NOT_VALIDATED', source:'docs/research/SFI-MIHM-T-TIMELINE-OBSERVATORY-V01.md'},
-    {id:'mihm-foundation', label:'MIHM Foundation P1–P4', status:'RESEARCH_CONTRACT_LOCATED', source:'docs/research/SFI-MIHM-FOUNDATION-RESEARCH-PROGRAM-001.md'},
-    {id:'felt-world', label:'The Felt World', status:'RESEARCH_DOCUMENT_LOCATED', source:'docs/research/THE-FELT-WORLD-EVIDENCE-APPLICATION-001.md'},
-    {id:'i2e', label:'I²E', status:'DECLARED_SCOPE_CONTRACT_UNVERIFIED', source:'Founder-declared scope; executable contract not verified'},
-    {id:'prm', label:'PRM / Perceptual Response Map', status:'DOCUMENTED_EXECUTABLE_CONTRACT_UNVERIFIED', source:'docs/research/THE-FELT-WORLD-EVIDENCE-APPLICATION-001.md'},
-    {id:'sfi-psi', label:'SFI-PSI', status:'CODE_LOCATED_RUNTIME_UNVERIFIED', source:'src/methods/sfi-psi/analyzer.ts'},
-    {id:'sft', label:'SFT', status:'THEORY_CANDIDATE', source:'src/core/cycle/universalSignalCycle.ts'},
-  ];
   return {
-    developments, mihm, lab, mops, additionalRefs,
+    developments, mihm, lab, mops, additionalRefs: ADDITIONAL_METHOD_REFS,
     phiSymbols: Object.keys(MIHM_PHI_REGISTRY),
     realityPassportStages: [...REALITY_PASSPORT_STAGES],
     boundary: 'Source inventory only; actual evidence, authority, runtime, validation and RETURN must be checked per method. Distinct source records may refer to the same development.',

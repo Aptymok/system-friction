@@ -2,7 +2,7 @@ import 'server-only';
 
 import { resolveUniversalMethodReferences } from '@/core/institutional/resolvedDevelopmentRegistry';
 import { resolveMihmMethod } from '@/methods/mihm/methodSelectionResolver';
-import type { MihmObservationSubject, MihmEvidenceModality, MihmTemporalScope } from '@/methods/mihm/methodSelectionContract';
+import { normalizeMihmSubject, normalizeMihmTemporalScope, normalizeMihmEvidenceModalities, type MihmObservationSubject, type MihmEvidenceModality } from '@/methods/mihm/methodSelectionContract';
 import { randomUUID } from 'crypto';
 import { appendEpistemicEvent } from '@/memory/events/eventStore';
 import { sha256 } from '@/core/operational/common';
@@ -202,16 +202,14 @@ function methodPlan(input: UniversalCycleInput) {
   const signal = normalizeUniversalSignal(input.signal);
   const declaredFunction = (text(input.declaredFunction) ?? '').toLowerCase();
   const question = `${text(input.question) ?? ''} ${text(input.objective) ?? ''}`.toLowerCase();
-  const systemType = (text(input.systemType) ?? '').toLowerCase();
   const methods = new Set<string>(['SFI_INFERENCE','DIOL_SF','MIHM_V3','MINIMAL_FIELD_PERTURBATION','OBSERVATION_AND_RESULT_CONTRAST','CONFIGURATION_AND_RESPONSE_LIBRARY']);
-  if (requiresWorldContext(input)) methods.add('WSV');
   if (signal.kind === 'audio' || /song|music|canci|sonor|audio/.test(declaredFunction)) methods.add('FAD');
-  if (signal.kind === 'conversation' || systemType === 'human' || /person|human|relaci|conduct|conversation/.test(`${declaredFunction} ${question}`)) methods.add('MOP_H');
   if (/persist|platform|carrier|transmission|señal|signal|publica|repost|distribu/.test(`${declaredFunction} ${question}`)) methods.add('MOP_S');
   if (signal.kind === 'composite' || /audio.*video|video.*imagen|imagen.*texto|cross.media|transdimensional|identidad visual/.test(`${declaredFunction} ${question}`)) methods.add('TRANSDIMENSIONAL_COHERENCE');
   const context = record(input.context);
   const sessionId = text(context.sessionId);
-  const subject: MihmObservationSubject = signal.kind === 'person' ? 'PERSON'
+  const declaredSubject = normalizeMihmSubject(context.subject);
+  const subject: MihmObservationSubject = declaredSubject !== 'UNKNOWN' ? declaredSubject : signal.kind === 'person' ? 'PERSON'
     : signal.kind === 'conversation' && sessionId ? 'SESSION'
     : signal.kind === 'organization' ? 'ORGANIZATION'
     : signal.kind === 'unknown' ? 'UNKNOWN' : 'SIGNAL';
@@ -221,24 +219,34 @@ function methodPlan(input: UniversalCycleInput) {
     code:'SOFTWARE', sensor:'TELEMETRY', web_page:'TEXT',
   };
   const modality = modalityByKind[signal.kind];
-  const declaredScope = text(context.temporalScope)?.toUpperCase();
-  const temporalScope: MihmTemporalScope = declaredScope && ['POINT_IN_TIME','SESSION','BOUNDED_WINDOW','LONGITUDINAL','CURRENT_WORLD_STATE'].includes(declaredScope)
-    ? declaredScope as MihmTemporalScope : 'UNKNOWN';
+  const temporalScope = normalizeMihmTemporalScope(context.temporalScope);
+  const worldRequested = subject === 'WORLD_CONTEXT' || context.worldContextRequested === true || requiresWorldContext(input);
   const instrumentSelection = resolveMihmMethod({
-    subject, temporalScope, evidenceModalities: modality ? [modality] : [],
-    subjectId: signal.objectKey, sessionId,
+    subject, temporalScope, evidenceModalities: normalizeMihmEvidenceModalities([...(modality ? [modality] : []), ...normalizeMihmEvidenceModalities(context.evidenceModalities)]),
+    subjectId: text(context.subjectId) ?? (['SIGNAL','OBJECT','ARTIFACT'].includes(subject) ? signal.objectKey : null),
+    sessionId,
     caseId: text(context.caseId), phenomenonId: text(context.phenomenonId),
-    worldContextRequested: requiresWorldContext(input),
+    worldContextRequested: worldRequested,
+    requiresTrajectory: context.requiresTrajectory === true,
+    requiresRivalHypothesis: context.requiresRivalHypothesis === true,
+    requiresInterventionTracking: context.requiresInterventionTracking === true,
+    isSfiInternal: subject === 'SFI_SYSTEM',
   });
-  if (instrumentSelection.primary?.methodId === 'WORLD_VECTOR') methods.add('WSV');
-  else if (instrumentSelection.primary) methods.add(instrumentSelection.primary.methodId);
+  // A planned method is not an authorization: incompatible candidates remain
+  // visible with their blockers, but are not advertised as selected methods.
+  if (worldRequested) methods.add('WSV');
+  if (instrumentSelection.status === 'READY' && instrumentSelection.primary) {
+    for (const selected of [instrumentSelection.primary, ...instrumentSelection.supporting]) {
+      methods.add(selected.methodId === 'WORLD_VECTOR' ? 'WSV' : selected.methodId);
+    }
+  }
   return {
     instrumentSelection,
     instrumentSelectionBoundary: 'Planning only. Signal identity is a reference and declared temporal/session context requires verification; no measurement, consent or execution is certified.',
     methodReferences: resolveUniversalMethodReferences([...methods]),
     theoryBoundary: 'SFT is treated as a theory candidate/in-development layer; operational conclusions remain evidence-bound to SFI methods and protocols.',
     methods: [...methods],
-    worldContext: requiresWorldContext(input) ? 'RELEVANT' : 'NOT_REQUIRED',
+    worldContext: worldRequested ? 'RELEVANT' : 'NOT_REQUIRED',
     terms: {
       attractor: 'Dynamic region inferred from observed system behavior; not automatically an operator preference.',
       ejector: 'Repelling region inferred from dynamics.',
@@ -441,8 +449,10 @@ export async function runUniversalCognitiveCycle(input: UniversalCycleInput, act
   const cycleId = resumeCycleId ?? randomUUID();
   const taskId = randomUUID();
   const logbookId = `universal-cycle:${cycleId}`;
-  const useWorldContext = requiresWorldContext(input);
-  const worldSnapshot = useWorldContext ? await getLatestWorldSpectSnapshot() : null;
+  const resolvedMethodPlan = methodPlan(input);
+  const worldContextRequested = resolvedMethodPlan.worldContext === 'RELEVANT';
+  const worldSnapshot = worldContextRequested ? await getLatestWorldSpectSnapshot() : null;
+  const useWorldContext = Boolean(worldSnapshot);
   const inputContext = record(input.context);
   const acquiredWebEvidence = record(inputContext.acquiredWebEvidence);
   const webEvidenceEventId = text(acquiredWebEvidence.eventId);
@@ -557,7 +567,7 @@ export async function runUniversalCognitiveCycle(input: UniversalCycleInput, act
   context.metadata = {
     actorId, tenantId, question: text(input.question), objective: text(input.objective), declaredFunction: text(input.declaredFunction), systemType: text(input.systemType),
     signal: canonicalExtraction ? signal : { ...signal, extracted: {} },
-    universalSignalContract: SFI_UNIVERSAL_SIGNAL_CONTRACT, universalCycleContract: SFI_UNIVERSAL_CYCLE_CONTRACT, methods: methodPlan(input), declaredTarget: input.declaredTarget ?? null,
+    universalSignalContract: SFI_UNIVERSAL_SIGNAL_CONTRACT, universalCycleContract: SFI_UNIVERSAL_CYCLE_CONTRACT, methods: resolvedMethodPlan, declaredTarget: input.declaredTarget ?? null,
     declaredExclusions: Array.isArray(input.declaredExclusions) ? input.declaredExclusions : [], invariants: Array.isArray(input.invariants) ? input.invariants : [], constraints: Array.isArray(input.constraints) ? input.constraints : [],
     caseContext: inputContext,
     caseClass: text(inputContext.caseClass),
@@ -569,14 +579,14 @@ export async function runUniversalCognitiveCycle(input: UniversalCycleInput, act
     hydrationEventId,
     resumedCycle: resumed,
     resumeReason: text(options.resumeReason),
-    worldSpect: worldSnapshot ? snapshotRowToApiData(worldSnapshot) : null, worldContextUsed: useWorldContext, requestedAgents: resolvedAgentPlan.requested, llmAugmentation: input.llmAugmentation === true,
+    worldSpect: worldSnapshot ? snapshotRowToApiData(worldSnapshot) : null, worldContextRequested, worldContextUsed: useWorldContext, requestedAgents: resolvedAgentPlan.requested, llmAugmentation: input.llmAugmentation === true,
     epistemicBoundary: 'Observed/declaration/derived/inferred/simulated states remain distinct. Direct signal content remains available as bounded supplied material. Extracted measurements become derived/observed only with canonical hydration provenance; caller-supplied extraction remains declared. Structured inferences remain hypotheses rather than evidence. Rival hypotheses are not collapsed by narrative coherence.',
   };
 
   const lifecycleLineage = [signal.objectHash, hydrationEventId, webEvidenceEventId, text(options.resumeLineageEventId)].filter((value): value is string => Boolean(value));
   const lifecycleEvent = await appendEpistemicEvent({
     eventName: resumed ? 'SFI_UNIVERSAL_CYCLE_RESUMED' : 'SFI_UNIVERSAL_CYCLE_OPENED', epistemicClass: 'derived', confidence: 1,
-    payload: { cycleId, taskId, resumed, resumeReason: text(options.resumeReason), objectKey: signal.objectKey, objectHash: signal.objectHash, referenceHash: signal.referenceHash, objectHashBasis: signal.objectHashBasis, actorId, tenantId, question: text(input.question), objective: text(input.objective), methodPlan: methodPlan(input), agentPlan: resolvedAgentPlan, hydrationEventId, webEvidenceEventId, worldSnapshotId: worldSnapshot?.id ?? null, worldContextUsed: useWorldContext },
+    payload: { cycleId, taskId, resumed, resumeReason: text(options.resumeReason), objectKey: signal.objectKey, objectHash: signal.objectHash, referenceHash: signal.referenceHash, objectHashBasis: signal.objectHashBasis, actorId, tenantId, question: text(input.question), objective: text(input.objective), methodPlan: resolvedMethodPlan, agentPlan: resolvedAgentPlan, hydrationEventId, webEvidenceEventId, worldSnapshotId: worldSnapshot?.id ?? null, worldContextRequested, worldContextUsed: useWorldContext },
     occurredAt: new Date().toISOString(), source: { sourceId: 'universal_signal_gateway', sourceType: resumed ? 'cognitive_runtime_resume' : 'cognitive_runtime' }, logbookId, lineage: lifecycleLineage,
   });
 
@@ -592,7 +602,7 @@ export async function runUniversalCognitiveCycle(input: UniversalCycleInput, act
     lineage: [signal.objectHash, hydrationEventId, webEvidenceEventId, String(lifecycleEvent.data.event_id)].filter((value): value is string => Boolean(value)),
   });
 
-  return { signal, cycleId, taskId, logbookId, resumed, methodPlan: methodPlan(input), agentPlan: resolvedAgentPlan, worldSnapshot: worldSnapshot ? snapshotRowToApiData(worldSnapshot) : null, result, opened: lifecycleEvent, lifecycleEvent, completedEvent };
+  return { signal, cycleId, taskId, logbookId, resumed, methodPlan: resolvedMethodPlan, agentPlan: resolvedAgentPlan, worldSnapshot: worldSnapshot ? snapshotRowToApiData(worldSnapshot) : null, result, opened: lifecycleEvent, lifecycleEvent, completedEvent };
 }
 
 // The canonical lifecycle writer checks persisted identity before emitting RETURN or closure.

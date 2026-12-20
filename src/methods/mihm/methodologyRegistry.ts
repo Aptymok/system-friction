@@ -1,5 +1,5 @@
 import type { MihmInstrumentType } from './instrumentContract';
-import type { MihmPhiSymbol } from './phiContract';
+import { getMihmPhiDefinition, type MihmPhiSymbol } from './phiContract';
 import type { MihmMethodId, MihmObservationSubject, MihmTemporalScope } from './methodSelectionContract';
 
 export type MihmMethodDefinition = {
@@ -25,14 +25,18 @@ export type MihmMethodDefinition = {
   formulaVersion: string;
 };
 
+function formulaFor(symbol: MihmPhiSymbol) {
+  const definition = getMihmPhiDefinition(symbol);
+  return { homeostaticSymbol: symbol, dimension: definition.dimension, formulaAuthority: definition.formulaAuthority, formulaVersion: definition.formulaVersion };
+}
+
 export const MIHM_METHOD_REGISTRY: Record<MihmMethodId, MihmMethodDefinition> = {
   MOP_H: {
     id: 'MOP_H',
     label: 'MOP-H',
     instrument: 'MOP-H',
     instrumentType: 'PERSONAL',
-    homeostaticSymbol: 'PHI_H',
-    dimension: 'human_session',
+    ...formulaFor('PHI_H'),
     purpose: 'Observar el estado de una persona dentro de una sesión identificada y permitir contraste antes/después.',
     validSubjects: ['PERSON', 'SESSION'],
     validTemporalScopes: ['SESSION', 'POINT_IN_TIME', 'BOUNDED_WINDOW'],
@@ -48,16 +52,13 @@ export const MIHM_METHOD_REGISTRY: Record<MihmMethodId, MihmMethodDefinition> = 
     falsificationOrContrast: ['Compare the bounded before/after session observations; preserve disagreement instead of averaging it away.'],
     computationalCost: 'LOW',
     epistemicOutput: 'DERIVED',
-    formulaAuthority: 'src/methods/moph/moph-math.ts#calculateMophPhi',
-    formulaVersion: '2026-08-06.phi-h.v1',
   },
   SCOREFRICTION: {
     id: 'SCOREFRICTION',
     label: 'ScoreFriction',
     instrument: 'SCOREFRICTION',
     instrumentType: 'SYSTEMIC',
-    homeostaticSymbol: 'PHI_S',
-    dimension: 'bounded_system_or_object',
+    ...formulaFor('PHI_S'),
     purpose: 'Medir continuidad y fricción formal, estructural, semántica, memética o longitudinal en un objeto delimitado.',
     validSubjects: ['OBJECT', 'SIGNAL', 'ARTIFACT'],
     validTemporalScopes: ['POINT_IN_TIME', 'BOUNDED_WINDOW'],
@@ -73,16 +74,13 @@ export const MIHM_METHOD_REGISTRY: Record<MihmMethodId, MihmMethodDefinition> = 
     falsificationOrContrast: ['Recompute from the same bounded evidence under the declared formula and compare against an independently observed object state.'],
     computationalCost: 'MEDIUM',
     epistemicOutput: 'DERIVED',
-    formulaAuthority: 'src/methods/math.ts#evaluateSfi',
-    formulaVersion: '2026-08-06.phi-s.v2',
   },
   WORLD_VECTOR: {
     id: 'WORLD_VECTOR',
     label: 'World Vector / WorldSpect',
     instrument: 'WORLD_VECTOR',
     instrumentType: 'WORLD',
-    homeostaticSymbol: 'PHI_W',
-    dimension: 'world_context',
+    ...formulaFor('PHI_W'),
     purpose: 'Observar el contexto exterior multidominio y su presión sobre casos, fenómenos y decisiones.',
     validSubjects: ['WORLD_CONTEXT'],
     validTemporalScopes: ['CURRENT_WORLD_STATE', 'BOUNDED_WINDOW', 'LONGITUDINAL'],
@@ -98,16 +96,13 @@ export const MIHM_METHOD_REGISTRY: Record<MihmMethodId, MihmMethodDefinition> = 
     falsificationOrContrast: ['Reobserve the same declared domains at a later comparable window and contrast the vector without backdating knowledge.'],
     computationalCost: 'MEDIUM',
     epistemicOutput: 'DERIVED',
-    formulaAuthority: 'src/world/spect/vector-aggregator.ts#aggregateWorldSpect',
-    formulaVersion: '2026-08-06.phi-w.wsi-alias.v1',
   },
   PPOI: {
     id: 'PPOI',
     label: 'PPOI',
     instrument: 'PPOI',
     instrumentType: 'PHENOMENOLOGICAL',
-    homeostaticSymbol: 'PHI_F',
-    dimension: 'longitudinal_phenomenon',
+    ...formulaFor('PHI_F'),
     purpose: 'Mantener y recalibrar un fenómeno o caso longitudinal con evidencia acumulada, trayectoria e hipótesis rival.',
     validSubjects: ['PHENOMENON', 'CASE', 'ORGANIZATION'],
     validTemporalScopes: ['LONGITUDINAL', 'BOUNDED_WINDOW'],
@@ -123,16 +118,13 @@ export const MIHM_METHOD_REGISTRY: Record<MihmMethodId, MihmMethodDefinition> = 
     falsificationOrContrast: ['Freeze primary/rival hypotheses and acquire an independent discriminating observation or RETURN before recalibration.'],
     computationalCost: 'MEDIUM',
     epistemicOutput: 'INFERRED',
-    formulaAuthority: 'src/methods/mihm/phiContract.ts#normalizePpoiComposite',
-    formulaVersion: '2026-08-06.phi-f.v1',
   },
   SFI_INSTITUTIONAL: {
     id: 'SFI_INSTITUTIONAL',
     label: 'SFI Institutional State',
     instrument: 'SFI_INSTITUTIONAL',
     instrumentType: 'INSTITUTIONAL',
-    homeostaticSymbol: 'PHI_SFI',
-    dimension: 'sfi_institution',
+    ...formulaFor('PHI_SFI'),
     purpose: 'Observar la capacidad de SFI para cerrar longitudinalmente observación, decisión, ejecución, resultado y memoria.',
     validSubjects: ['SFI_SYSTEM'],
     validTemporalScopes: ['POINT_IN_TIME', 'BOUNDED_WINDOW', 'LONGITUDINAL'],
@@ -148,8 +140,6 @@ export const MIHM_METHOD_REGISTRY: Record<MihmMethodId, MihmMethodDefinition> = 
     falsificationOrContrast: ['Replay the institutional cycle from persisted events and verify that the same closure/RETURN boundary is reconstructable.'],
     computationalCost: 'MEDIUM',
     epistemicOutput: 'DERIVED',
-    formulaAuthority: 'src/methods/math.ts#evaluateSfi',
-    formulaVersion: '2026-08-06.phi-sfi.v1',
   },
 };
 

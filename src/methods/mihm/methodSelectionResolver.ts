@@ -44,9 +44,18 @@ function uniqueMethods(methods: MihmSelectedMethod[]): MihmSelectedMethod[] {
   });
 }
 
+function boundedObject(input: MihmMethodSelectionInput) {
+  return ['OBJECT','SIGNAL','ARTIFACT'].includes(input.subject);
+}
+function effectiveSubject(methodId: MihmMethodId, input: MihmMethodSelectionInput) {
+  if (methodId === 'PPOI' && boundedObject(input)) {
+    return input.phenomenonId ? 'PHENOMENON' as const : input.caseId ? 'CASE' as const : input.subject;
+  }
+  return input.subject;
+}
 function compatible(methodId: MihmMethodId, input: MihmMethodSelectionInput): boolean {
   const definition = getMihmMethodDefinition(methodId);
-  return definition.validSubjects.includes(input.subject)
+  return definition.validSubjects.includes(effectiveSubject(methodId, input))
     && definition.validTemporalScopes.includes(input.temporalScope);
 }
 
@@ -105,6 +114,19 @@ function blockersFor(
     });
   }
 
+  if (primaryMethod) {
+    const definition = getMihmMethodDefinition(primaryMethod);
+    if (!definition.validSubjects.includes(effectiveSubject(primaryMethod, input))) {
+      blockers.push({ code: 'SUBJECT_SCOPE_INCOMPATIBLE', field: 'subject',
+        message: 'El instrumento requiere otro ámbito de observación o un contenedor de caso/fenómeno identificado.' });
+    }
+    if (input.temporalScope === 'UNKNOWN') {
+      blockers.push({ code: 'TEMPORAL_SCOPE_REQUIRED', field: 'temporalScope', message: 'La ventana de observación todavía no está delimitada.' });
+    } else if (!definition.validTemporalScopes.includes(input.temporalScope)) {
+      blockers.push({ code: 'TEMPORAL_SCOPE_INCOMPATIBLE', field: 'temporalScope', message: 'La ventana declarada no es compatible con el instrumento seleccionado.' });
+    }
+  }
+
   if (primaryMethod === 'MOP_H' && !input.sessionId) {
     blockers.push({
       code: 'SESSION_ID_REQUIRED',
@@ -121,7 +143,7 @@ function blockersFor(
     });
   }
 
-  if (primaryMethod === 'WORLD_VECTOR' && input.evidenceModalities.length === 0) {
+  if (primaryMethod === 'WORLD_VECTOR' && !input.evidenceModalities.some(modality => modality !== 'UNKNOWN')) {
     blockers.push({
       code: 'WORLD_SOURCE_REQUIRED',
       field: 'evidenceModalities',
@@ -129,7 +151,7 @@ function blockersFor(
     });
   }
 
-  if (primaryMethod === 'PPOI' && !input.phenomenonId && !input.caseId && !input.subjectId) {
+  if (primaryMethod === 'PPOI' && !input.phenomenonId && !input.caseId && (boundedObject(input) || !input.subjectId)) {
     blockers.push({
       code: 'PHENOMENON_ID_OR_CREATION_REQUIRED',
       field: 'phenomenonId',
@@ -137,7 +159,7 @@ function blockersFor(
     });
   }
 
-  if (primaryMethod === 'SFI_INSTITUTIONAL' && input.subject !== 'SFI_SYSTEM' && input.isSfiInternal !== true) {
+  if (primaryMethod === 'SFI_INSTITUTIONAL' && input.subject !== 'SFI_SYSTEM') {
     blockers.push({
       code: 'INSTITUTIONAL_SCOPE_REQUIRED',
       field: 'isSfiInternal',
@@ -171,7 +193,7 @@ function supportingFor(
     const hasObjectEvidence = input.evidenceModalities.some((modality) =>
       ['TEXT', 'AUDIO', 'VIDEO', 'IMAGE', 'SOFTWARE', 'DATASET'].includes(modality),
     );
-    if (hasObjectEvidence) {
+    if (hasObjectEvidence && boundedObject(input) && input.subjectId) {
       methods.push(selected('SCOREFRICTION', 'SUPPORTING', ['SUPPORTING_OBJECT_ANALYSIS'], input.subjectId ?? null));
     }
 
@@ -217,13 +239,13 @@ export function resolveMihmMethod(input: MihmMethodSelectionInput): MihmMethodSe
   if (normalized.requestedMethod && normalized.requestedMethod === resolution.methodId && requestedCompatible) {
     primaryReasons.push('REQUESTED_METHOD_COMPATIBLE');
   } else if (normalized.requestedMethod && normalized.requestedMethod !== resolution.methodId) {
-    primaryReasons.push('REQUESTED_METHOD_INCOMPATIBLE');
+    primaryReasons.push(requestedCompatible ? 'REQUESTED_METHOD_NOT_PRIMARY' : 'REQUESTED_METHOD_INCOMPATIBLE');
   }
 
   const objectId = resolution.methodId === 'MOP_H'
     ? normalized.sessionId ?? null
     : resolution.methodId === 'PPOI'
-      ? normalized.phenomenonId ?? normalized.caseId ?? normalized.subjectId ?? null
+      ? normalized.phenomenonId ?? normalized.caseId ?? (boundedObject(normalized) ? null : normalized.subjectId ?? null)
       : normalized.subjectId ?? null;
 
   const primary = resolution.methodId
@@ -252,6 +274,8 @@ export function resolveMihmMethod(input: MihmMethodSelectionInput): MihmMethodSe
     blockers,
     rationale,
     confidence: confidenceFor(normalized, blockers),
+    confidenceBasis: 'HEURISTIC_INPUT_COMPLETENESS_NOT_EMPIRICAL_CONFIDENCE',
+    executionBoundary: 'SELECTION_ONLY_NOT_AUTHORIZATION_OR_RETURN',
     requiresGovernanceReview: blockers.some((blocker) => blocker.code === 'REQUESTED_METHOD_CONFLICT')
       || normalized.subject === 'ORGANIZATION'
       || normalized.isSfiInternal === true,
