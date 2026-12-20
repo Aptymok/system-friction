@@ -125,11 +125,11 @@ export function SfiGenerativeDay() {
         <div className="sfiDayVeil" />
       </div>
       <div className="sfiDayFrame" aria-hidden />
-      <button className="sfiDayLogo" onClick={() => setMenu(!menu)} aria-label="Menú SFI">
+      <button className="sfiDayLogo" type="button" aria-expanded={menu} aria-controls="sfi-day-menu" onClick={() => setMenu(!menu)} aria-label="Menú SFI">
         <b>SFI</b><span>SYSTEM FRICTION INSTITUTE</span>
       </button>
       {menu && (
-        <nav className="sfiDayMenu">
+        <nav id="sfi-day-menu" className="sfiDayMenu" aria-label="Navegación de SFI">
           {MENU.map((g) => (
             <div key={g.group}>
               <h3>{g.group}</h3>
@@ -138,8 +138,8 @@ export function SfiGenerativeDay() {
               ))}
             </div>
           ))}
-          <p>Distancia a Manhattan · {FOOTPRINTS_VERIFIED} huellas verificadas de {FOOTPRINTS_TOTAL}.
-             El movimiento sin retorno no acerca.</p>
+          <p>Distancia a Manhattan · {FOOTPRINTS_VERIFIED} huellas declaradas de {FOOTPRINTS_TOTAL}.
+             La verificación de cada huella requiere evidencia y RETURN.</p>
         </nav>
       )}
       {!underIce && PUBLIC.test(path) && (
