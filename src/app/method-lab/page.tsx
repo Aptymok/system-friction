@@ -7,6 +7,7 @@ import { readMethodLabResearchState } from '@/lab/researchObjects';
 import { SFI_CANONICAL_OBJECT_REGISTRY, canonicalPublicationDisposition } from '@/core/discovery/canonicalObjectRegistry';
 import { PersonalCognitiveLabWorkspace } from '@/lab/ui/PersonalCognitiveLabWorkspace';
 import { MethodLabExperimentWorkbench } from '@/lab/ui/MethodLabExperimentWorkbench';
+import { readInstitutionalMethodInventory } from '@/core/institutional/resolvedDevelopmentRegistry';
 import { readMethodLabState } from '@/lab/readModel';
 import { readMihmOperationalShadow, readMihmRegistryInventory } from '@/methods/mihm/operationalShadowRead';
 import { readHypothesisConditionalBranches } from '@/world/observatory/hypothesisConditionalBranches';
@@ -57,6 +58,7 @@ export default async function MethodLabPage() {
     </>
   );
 
+  const methodologyInventory = isRoot ? readInstitutionalMethodInventory() : null;
   const mihmShadow = isRoot
     ? await readMihmOperationalShadow().catch(() => ({
         ok: false as const,
@@ -142,6 +144,25 @@ export default async function MethodLabPage() {
       {conditional.model ? <HypothesisConditionalLab model={conditional.model} context="METHOD_LAB" />
         : <section role="status">Hypothesis conditional laboratory unavailable: {conditional.error}. No conditional branches have been inferred.</section>}
       </details>
+      {methodologyInventory && <details className="sfi-lab-operations">
+        <summary>Institutional methods and developments · {methodologyInventory.developments.length} registered developments</summary>
+        <section className="mlh-section" aria-label="Institutional method inventory">
+          <p>{methodologyInventory.boundary}</p>
+          <ul>{methodologyInventory.developments.map(item => <li key={item.id}>
+            <strong>{item.name}</strong> · {item.classification} · Declared {item.state} · {item.nextGate}
+          </li>)}</ul>
+          <h3>MIHM instruments</h3>
+          <ul>{methodologyInventory.mihm.map(item => <li key={item.id}>{item.label} · {item.version} · {item.status} · {item.source}</li>)}</ul>
+          <p>Phi: {methodologyInventory.phiSymbols.join(', ')}</p>
+          <h3>Method Lab contracts</h3>
+          <ul>{methodologyInventory.lab.map(item => <li key={item.id}>{item.label} · {item.version} · {item.status} · Maximum validation level: {item.maximumValidationLevel}</li>)}</ul>
+          <h3>MOP-S protocols</h3>
+          <ul>{methodologyInventory.mops.map(item => <li key={item.id}>{item.label} · {item.version} · {item.status}</li>)}</ul>
+          <h3>Additional sources and unresolved contracts</h3>
+          <ul>{methodologyInventory.additionalRefs.map(item => <li key={item.id}>{item.label} · {item.status} · {item.source}</li>)}</ul>
+          <p>Reality Passport stages: {methodologyInventory.realityPassportStages.join(' → ')}</p>
+        </section>
+      </details>}
       <details className="sfi-lab-operations">
         <summary>MIHM diagnostics · Observations and records</summary>
         {mihmShadow ? (

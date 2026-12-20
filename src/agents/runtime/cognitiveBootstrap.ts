@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { materializeInstitutionalCognitiveSpineProfile } from '@/core/institution/cognitiveSpineProfileMaterializer';
 import { buildBoundedTwinContextFromCognitiveSpine } from '@/core/institution/cognitiveSpineTwinContextAdapter';
+import { SFI_UNIVERSAL_METHOD_REFS } from '@/core/institutional/resolvedDevelopmentRegistry';
 import { readUniversalOpenCycles } from '@/core/cycle/universalSignalCycle';
 import { readUniversalLearningQuarantine } from '@/memory/amv/universalLearningQuarantine';
 import { SFI_CONVERGED_COGNITIVE_AGENT_REGISTRY } from '@/agents/runtime/convergedRegistry';
@@ -143,7 +144,9 @@ export async function buildSfiCognitiveBootstrap(input: {
       humanMachineBoundary: 'The AI is a cognitive client/executor inside SFI contracts, not an independent epistemic or institutional sovereign.',
     },
     methodology: {
-      methods: ['SFI_INFERENCE', 'DIOL_SF', 'MIHM_V3', 'PPOI', 'MOP_H', 'MOP_S', 'FAD', 'WSV', 'MINIMAL_FIELD_PERTURBATION', 'TRANSDIMENSIONAL_COHERENCE', 'OBSERVATION_AND_RESULT_CONTRAST', 'CONFIGURATION_AND_RESPONSE_LIBRARY'],
+      methods: Object.keys(SFI_UNIVERSAL_METHOD_REFS),
+      methodReferences: SFI_UNIVERSAL_METHOD_REFS,
+      methodBoundary: 'Candidate vocabulary only; no authorization or validation is implied. Full source inventory in institutional Method Lab.',
       selectionRule: 'Select the minimum method/automation set required by the observed object, question, temporal structure and evidence debt; do not run every role by default.',
     },
     semanticInterpretation: amvIntegration,

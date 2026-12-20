@@ -1,5 +1,8 @@
 import 'server-only';
 
+import { resolveUniversalMethodReferences } from '@/core/institutional/resolvedDevelopmentRegistry';
+import { resolveMihmMethod } from '@/methods/mihm/methodSelectionResolver';
+import type { MihmObservationSubject, MihmEvidenceModality, MihmTemporalScope } from '@/methods/mihm/methodSelectionContract';
 import { randomUUID } from 'crypto';
 import { appendEpistemicEvent } from '@/memory/events/eventStore';
 import { sha256 } from '@/core/operational/common';
@@ -206,7 +209,33 @@ function methodPlan(input: UniversalCycleInput) {
   if (signal.kind === 'conversation' || systemType === 'human' || /person|human|relaci|conduct|conversation/.test(`${declaredFunction} ${question}`)) methods.add('MOP_H');
   if (/persist|platform|carrier|transmission|señal|signal|publica|repost|distribu/.test(`${declaredFunction} ${question}`)) methods.add('MOP_S');
   if (signal.kind === 'composite' || /audio.*video|video.*imagen|imagen.*texto|cross.media|transdimensional|identidad visual/.test(`${declaredFunction} ${question}`)) methods.add('TRANSDIMENSIONAL_COHERENCE');
+  const context = record(input.context);
+  const sessionId = text(context.sessionId);
+  const subject: MihmObservationSubject = signal.kind === 'person' ? 'PERSON'
+    : signal.kind === 'conversation' && sessionId ? 'SESSION'
+    : signal.kind === 'organization' ? 'ORGANIZATION'
+    : signal.kind === 'unknown' ? 'UNKNOWN' : 'SIGNAL';
+  const modalityByKind: Partial<Record<SfiSignalKind, MihmEvidenceModality>> = {
+    audio:'AUDIO', video:'VIDEO', image:'IMAGE', text:'TEXT', document:'TEXT',
+    dataset:'DATASET', csv:'DATASET', json:'DATASET', conversation:'CONVERSATION',
+    code:'SOFTWARE', sensor:'TELEMETRY', web_page:'TEXT',
+  };
+  const modality = modalityByKind[signal.kind];
+  const declaredScope = text(context.temporalScope)?.toUpperCase();
+  const temporalScope: MihmTemporalScope = declaredScope && ['POINT_IN_TIME','SESSION','BOUNDED_WINDOW','LONGITUDINAL','CURRENT_WORLD_STATE'].includes(declaredScope)
+    ? declaredScope as MihmTemporalScope : 'UNKNOWN';
+  const instrumentSelection = resolveMihmMethod({
+    subject, temporalScope, evidenceModalities: modality ? [modality] : [],
+    subjectId: signal.objectKey, sessionId,
+    caseId: text(context.caseId), phenomenonId: text(context.phenomenonId),
+    worldContextRequested: requiresWorldContext(input),
+  });
+  if (instrumentSelection.primary?.methodId === 'WORLD_VECTOR') methods.add('WSV');
+  else if (instrumentSelection.primary) methods.add(instrumentSelection.primary.methodId);
   return {
+    instrumentSelection,
+    instrumentSelectionBoundary: 'Planning only. Signal identity is a reference and declared temporal/session context requires verification; no measurement, consent or execution is certified.',
+    methodReferences: resolveUniversalMethodReferences([...methods]),
     theoryBoundary: 'SFT is treated as a theory candidate/in-development layer; operational conclusions remain evidence-bound to SFI methods and protocols.',
     methods: [...methods],
     worldContext: requiresWorldContext(input) ? 'RELEVANT' : 'NOT_REQUIRED',
