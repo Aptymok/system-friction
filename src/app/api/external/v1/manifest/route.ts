@@ -1,3 +1,5 @@
+import { SFI_AUTHENTICATED_MCP_SCOPES } from '@/integrations/mcp/authenticatedGatewayProjection';
+import { SFI_ROOT_SCOPES } from '@/integrations/auth/oauthConfig';
 import { NextResponse } from 'next/server';
 import { SFI_ROOT_DECISION_BOUNDARY } from '@/root/governance/rootDecisionBoundary';
 import { SFI_HUMAN_INTERACTION_POLICY } from '@/core/cycle/humanInteractionPolicy';
@@ -102,7 +104,7 @@ export async function GET() {
       },
       authenticated: {
         contract: 'SFI-AUTHENTICATED-GOVERNED-MACHINE-ADAPTER-1.0', serverId: 'org.systemfriction/authenticated', endpoint: '/api/mcp/authenticated', protocolVersion: '2026-07-28',
-        oauth: { userBoundRequired: true, clientBindingRequired: true, institutionalTenantRequired: true, staticTokenAllowed: false, scopeMode: 'PER_TOOL_CANONICAL_SCOPE', authenticatedMcpScopes: ['observe','propose','execute','governance:decide','root:operate','world:read','world:run','cases:read','cases:write','lab:read','lab:write','lab:run'], pluginAggregateRootScopes: ['observe','propose','execute','governance:decide','root:operate','world:read','world:run','cases:read','cases:write','lab:read','lab:write','lab:run','studio:read','studio:content','studio:run'] },
+        oauth: { userBoundRequired: true, clientBindingRequired: true, institutionalTenantRequired: true, staticTokenAllowed: false, scopeMode: 'PER_TOOL_CANONICAL_SCOPE', authenticatedMcpScopes: SFI_AUTHENTICATED_MCP_SCOPES, pluginAggregateRootScopes: SFI_ROOT_SCOPES },
         grant: { contract: 'SFI-CAPABILITY-GRANT-1.0', activeRequiredFor: 'invoke_cognitive_capability', possessionProofRequiredFor: 'invoke_cognitive_capability', possessionProof: 'X-SFI-Capability-Grant-Nonce -> SHA256 -> persisted nonceHash comparison', parentCannotBeExpanded: true, rawNonceAcceptedOnlyAsTransientMachineHeader: true, rawNonceInJson: false, rawNoncePersisted: false, rawNonceInBrowserOrModelContext: false, replayAllowed: false },
         observation: { resource: 'sfi://institutional/context', scope: 'observe', contract: 'SFI-CHATGPT-INSTITUTIONAL-CONTEXT-1.0', sources: ['sfi_continuity_state', 'sfi_continuity_runs', 'sfi_capability_health_checks', 'sfi_institutional_incidents', 'sfi_founder_decision_queue', 'epistemic_events', 'observed cognitive runtime', 'universal open cycles'], compactProjection: true, authorityExpansionAllowed: false, rawSecretsIncluded: false },
         execution: { owner: 'SFI-MANUAL-COGNITIVE-EXECUTION-1.1 -> runtimeAgentExecutor -> agentExecutionMap', eventOwner: 'epistemic_events', cognitiveExternalSideEffects: false, canonicalPromotionAllowed: false, modelCapabilityImpliesAuthority: false, returnFabricationAllowed: false },

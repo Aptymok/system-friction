@@ -1,4 +1,4 @@
-import { gatewayOperationScope } from '@/integrations/mcp/authenticatedGatewayProjection';
+import { readGatewayOperation, gatewaySuboperations } from '@/integrations/mcp/authenticatedGatewayProjection';
 import { randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { authorizeExternalRequest, externalAuthError } from '@/integrations/auth/externalAuth';
@@ -36,12 +36,9 @@ export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
 type Row = Record<string, unknown>;
-type Operation = 'list' | 'read' | 'intake_plan' | 'create' | 'add_source' | 'add_object' | 'transition' | 'reports';
 
 type SourceInput = Parameters<typeof normalizeAndRegisterOperationalCaseSource>[0]['source'];
 
-const READ_OPERATIONS = new Set<Operation>(['list', 'read', 'reports', 'intake_plan']);
-const WRITE_OPERATIONS = new Set<Operation>(['create', 'add_source', 'add_object', 'transition']);
 const SAFE_OBJECT_KINDS = new Set<SfiCaseObjectKind>([
   'RECORD',
   'OBSERVATION',
@@ -110,11 +107,6 @@ function epistemicRoleFor(kind: SfiCaseObjectKind): SfiEpistemicClass {
   return 'INFERENCE';
 }
 
-function operationScope(operation: Operation) {
-  const scope = gatewayOperationScope('operateSfiCaseWorkspace', operation);
-  if (!scope) throw new Error('SFI_GATEWAY_SCOPE_UNRESOLVED');
-  return scope;
-}
 
 function requireCaseId(body: Row) {
   const caseId = text(body.caseId);
@@ -123,17 +115,9 @@ function requireCaseId(body: Row) {
 }
 
 export async function POST(request: Request) {
-  const body = await request.json().catch(() => ({})) as Row;
-  const operation = text(body.operation) as Operation;
-  if (!READ_OPERATIONS.has(operation) && !WRITE_OPERATIONS.has(operation)) {
-    return NextResponse.json({
-      ok: false,
-      error: 'unsupported_case_operation',
-      allowed: [...READ_OPERATIONS, ...WRITE_OPERATIONS],
-    }, { status: 400 });
-  }
-
-  const scope = operationScope(operation);
+  const selected = await readGatewayOperation(request, 'operateSfiCaseWorkspace');
+  if (!selected) return NextResponse.json({ ok: false, error: 'unsupported_case_operation', allowed: gatewaySuboperations('operateSfiCaseWorkspace') }, { status: 400 });
+  const { body, operation, scope } = selected;
   const auth = authorizeExternalRequest(request, scope);
   if (!auth.credential) return NextResponse.json(externalAuthError(auth, scope), { status: 401 });
 

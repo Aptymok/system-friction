@@ -75,7 +75,7 @@ function requestedScope(value: unknown) {
     const args = row(params.arguments);
     const invocation: SfiAuthenticatedGatewayInvocation = {
       operationId: text(args.operationId),
-      body: row(args.body),
+      body: args.body as SfiAuthenticatedGatewayInvocation['body'],
       query: row(args.query) as Record<string, string | number | boolean | null | undefined>,
       pathParams: row(args.pathParams) as Record<string, string>,
     };

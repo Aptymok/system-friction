@@ -1,4 +1,4 @@
-import { gatewayOperationScope } from '@/integrations/mcp/authenticatedGatewayProjection';
+import { readGatewayOperation, gatewaySuboperations } from '@/integrations/mcp/authenticatedGatewayProjection';
 import { NextResponse } from 'next/server';
 import { authorizeExternalRequest, externalActor, externalAuthError } from '@/integrations/auth/externalAuth';
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
@@ -20,13 +20,7 @@ export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 export const maxDuration = 300;
 
-type WorldOperation = 'state' | 'run' | 'measure_worldspect' | 'recover_worldspect_history' | 'close_hypotheses' | 'regenerate_world_vector';
 
-function requiredScope(operation: WorldOperation) {
-  const scope = gatewayOperationScope('operateSfiWorld', operation);
-  if (!scope) throw new Error('SFI_GATEWAY_SCOPE_UNRESOLVED');
-  return scope;
-}
 
 async function readWorldState() {
   const db = createServiceSupabaseClient();
@@ -56,13 +50,9 @@ async function readWorldState() {
 }
 
 export async function POST(req: Request) {
-  const body = await req.json().catch(() => ({})) as Record<string, unknown>;
-  const operation = String(body.operation || 'state') as WorldOperation;
-  if (!['state', 'run', 'measure_worldspect', 'recover_worldspect_history', 'close_hypotheses', 'regenerate_world_vector'].includes(operation)) {
-    return NextResponse.json({ ok: false, error: 'unsupported_world_operation', supported: ['state', 'run', 'measure_worldspect', 'recover_worldspect_history', 'close_hypotheses', 'regenerate_world_vector'] }, { status: 400 });
-  }
-
-  const scope = requiredScope(operation);
+  const selected = await readGatewayOperation(req, 'operateSfiWorld');
+  if (!selected) return NextResponse.json({ ok: false, error: 'unsupported_world_operation', supported: gatewaySuboperations('operateSfiWorld') }, { status: 400 });
+  const { body, operation, scope } = selected;
   const auth = authorizeExternalRequest(req, scope);
   if (!auth.credential) return NextResponse.json(externalAuthError(auth, scope), { status: 401 });
   if (auth.credential.authMethod !== 'oauth' || !auth.credential.subjectId || auth.credential.tenantId !== 'sfi') {

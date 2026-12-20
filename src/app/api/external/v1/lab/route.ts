@@ -1,4 +1,4 @@
-import { gatewayOperationScope } from '@/integrations/mcp/authenticatedGatewayProjection';
+import { readGatewayOperation, type GatewaySuboperation } from '@/integrations/mcp/authenticatedGatewayProjection';
 import { createHash } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { readMethodLabState } from '@/lab/readModel';
@@ -17,7 +17,7 @@ export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 export const maxDuration = 60;
 
-type LabOperation = 'state' | 'report' | 'persist' | 'run' | 'promote';
+type LabOperation = GatewaySuboperation<'operateSfiLab'>;
 type PersistSemanticInput = {
   title: string;
   content: string;
@@ -27,11 +27,6 @@ type PersistSemanticInput = {
   confidence: number;
 };
 
-function operationScope(operation: LabOperation) {
-  const scope = gatewayOperationScope('operateSfiLab', operation);
-  if (!scope) throw new Error('SFI_GATEWAY_SCOPE_UNRESOLVED');
-  return scope;
-}
 
 function normalizedCommandId(value: unknown) {
   return typeof value === 'string' ? value.trim().slice(0, 240) : '';
@@ -92,13 +87,10 @@ function idempotentPersistResponse(input: {
 }
 
 export async function POST(req: Request) {
-  const body = await req.json().catch(() => ({})) as Record<string, unknown>;
-  const operation = String(body.operation || 'state') as LabOperation;
-  if (!['state', 'report', 'persist', 'run', 'promote'].includes(operation)) {
-    return NextResponse.json({ ok: false, error: 'unsupported_lab_operation' }, { status: 400 });
-  }
-
-  const auth = authorizeExternalRequest(req, operationScope(operation));
+  const selected = await readGatewayOperation(req, 'operateSfiLab');
+  if (!selected) return NextResponse.json({ ok: false, error: 'unsupported_lab_operation' }, { status: 400 });
+  const { body, operation, scope } = selected;
+  const auth = authorizeExternalRequest(req, scope);
   const cred = auth.credential;
   if (!cred) {
     return NextResponse.json({
@@ -383,8 +375,16 @@ export async function POST(req: Request) {
     const result = protocolId === 'mihm_foundation_diagnostic'
       ? await runMihmFoundationDiagnostic({ actorId, evidenceIds, parameters: { ...parameters, externalLabBridge: true, credentialLabel: cred.label ?? null } })
       : await runMethodLabSimulation({ protocolId, evidenceIds, actorId, parameters: { ...parameters, externalLabBridge: true, credentialLabel: cred.label ?? null }, cognitiveSpineContextRefs });
-    const trace = await appendOperationalEvent({ eventName: 'external.method_lab.runtime.executed', actorId, confidence: 1, payload: { labAnalysisId: result.labAnalysisId, labRunId: result.run.labRunId, resultHash: result.run.resultHash, protocolId, evidenceIds, credentialLabel: cred.label ?? null, delegatedRole: cred.role, duplicateHumanConfirmationRequired: false }, lineage: [result.labAnalysisId, ...evidenceIds] });
-    return NextResponse.json({ ok: true, operation, actor: actorId, result, trace: trace.ok ? trace.data : trace, authorityBoundary: { labRunScopeRequired: true, duplicateHumanConfirmationRequired: false, canonicalPromotionAllowed: false } });
+    const trace = await appendOperationalEvent({ eventName: 'external.method_lab.runtime.executed', actorId, confidence: 1, payload: { labAnalysisId: result.labAnalysisId, labRunId: result.run.labRunId, resultHash: result.run.resultHash, protocolId, evidenceIds, credentialLabel: cred.label ?? null, delegatedRole: cred.role, duplicateHumanConfirmationRequired: false }, lineage: [result.labAnalysisId, ...evidenceIds] })
+      .catch(() => ({ ok: false as const, error: 'external_method_lab_trace_unconfirmed' }));
+    // The Lab runner already persisted its SIMULATED analysis. A failed
+    // bridge receipt is a partial outcome, not permission to repeat the run.
+    return NextResponse.json({
+      ok: trace.ok, operation, actor: actorId, result, trace: trace.ok ? trace.data : trace,
+      analysisPersisted: true, tracePersisted: trace.ok,
+      ...(!trace.ok ? { outcome: 'LAB_ANALYSIS_PERSISTED_TRACE_UNCONFIRMED', retryAllowed: false } : {}),
+      authorityBoundary: { labRunScopeRequired: true, duplicateHumanConfirmationRequired: false, canonicalPromotionAllowed: false },
+    });
   } catch (error) {
     return NextResponse.json({ ok: false, error: 'external_method_lab_runtime_failed', details: error instanceof Error ? error.message : String(error) }, { status: 503 });
   }

@@ -1,4 +1,4 @@
-import { gatewayOperationScope } from '@/integrations/mcp/authenticatedGatewayProjection';
+import { readGatewayOperation } from '@/integrations/mcp/authenticatedGatewayProjection';
 import { NextResponse } from 'next/server';
 import { authorizeExternalRequest, externalActor, externalAuthError } from '@/integrations/auth/externalAuth';
 import { appendEpistemicEvent } from '@/memory/events/eventStore';
@@ -27,16 +27,10 @@ export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 export const maxDuration = 60;
 
-type SignalOperation = 'status' | 'intake' | 'run' | 'return' | 'close';
 type UniversalCycleHistory = Awaited<ReturnType<typeof readUniversalCycleHistory>>;
 
 function record(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
-}
-function operationScope(operation: SignalOperation) {
-  const scope = gatewayOperationScope('processSfiSignal', operation);
-  if (!scope) throw new Error('SFI_GATEWAY_SCOPE_UNRESOLVED');
-  return scope;
 }
 function text(value: unknown) { return typeof value === 'string' && value.trim() ? value.trim() : null; }
 function eventId(value: unknown) {
@@ -115,13 +109,9 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const body = await req.json().catch(() => ({})) as Record<string, unknown>;
-  const operation = String(body.operation || 'intake') as SignalOperation;
-  if (!['status', 'intake', 'run', 'return', 'close'].includes(operation)) {
-    return NextResponse.json({ ok: false, error: 'unsupported_signal_operation' }, { status: 400 });
-  }
-
-  const requiredScope = operationScope(operation);
+  const selected = await readGatewayOperation(req, 'processSfiSignal');
+  if (!selected) return NextResponse.json({ ok: false, error: 'unsupported_signal_operation' }, { status: 400 });
+  const { body, operation, scope: requiredScope } = selected;
   const auth = authorizeExternalRequest(req, requiredScope);
   const credential = auth.credential;
   if (!credential) return NextResponse.json(externalAuthError(auth, requiredScope), { status: 401 });

@@ -8,7 +8,7 @@ import ts from 'typescript';
 import { buildAuthenticatedGatewayRequest } from '../integrations/mcp/authenticatedGatewayProjection';
 
 // Execute the actual route with in-memory dependency boundaries; no live DB or API writes.
-function harness(runError?: string) {
+function harness(runError?: string, traceFailure?: "rejected" | "thrown") {
   const events: Record<string, any>[] = [];
   const runs: Record<string, any>[] = [];
   const hash = (input: unknown) => createHash('sha256').update(JSON.stringify(input)).digest('hex');
@@ -26,7 +26,11 @@ function harness(runError?: string) {
       runs.push(input);
       return { labAnalysisId: 'qa-analysis', run: { labRunId: 'qa-run', resultHash: 'qa-hash', epistemicClass: 'SIMULATED' } };
     } },
-    '@/core/operational/common': { sha256: hash, recordValue: (v: unknown) => v && typeof v === 'object' && !Array.isArray(v) ? v : {}, appendOperationalEvent: async (input: unknown) => ({ ok: true, data: input }) },
+    '@/core/operational/common': { sha256: hash, recordValue: (v: unknown) => v && typeof v === 'object' && !Array.isArray(v) ? v : {}, appendOperationalEvent: async (input: unknown) => {
+      if (traceFailure === "thrown") throw new Error("trace unavailable");
+      if (traceFailure === "rejected") return { ok: false, error: "trace rejected" };
+      return { ok: true, data: input };
+    } },
     '@/integrations/auth/externalAuth': {
       authorizeExternalRequest: (req: Request, scope: string) => ({ credential: req.headers.get('x-test-scope') === scope ? { label: 'qa', role: 'root_delegate', subjectId: 'qa-subject', tenantId: 'sfi', authMethod: 'oauth' } : null }),
       externalActor: () => 'external:qa',
@@ -356,4 +360,21 @@ test('malformed or ambiguous metadata is rejected instead of silently discarded'
   const h = harness();
   assert.equal((await h.post({ operation: 'persist', title: 't', content: 'c', metadata: { origin: 'one' }, researchMetadata: { origin: 'two' } })).status, 400);
   assert.equal(h.events.length, 0);
+});
+
+test('a persisted simulated run with an unconfirmed external receipt reports a partial outcome without inviting a rerun', async () => {
+  for (const failure of ['rejected', 'thrown'] as const) {
+    const h = harness(undefined, failure);
+    const response = await h.post({operation:'run',protocolId:'economic_simulation',evidenceIds:['qa-evidence']},'lab:run');
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(body.ok, false);
+    assert.equal(body.analysisPersisted, true);
+    assert.equal(body.tracePersisted, false);
+    assert.equal(body.outcome, 'LAB_ANALYSIS_PERSISTED_TRACE_UNCONFIRMED');
+    assert.equal(body.retryAllowed, false);
+    assert.equal(body.result.labAnalysisId, 'qa-analysis');
+    assert.equal(body.result.run.epistemicClass, 'SIMULATED');
+    assert.equal(h.runs.length, 1);
+  }
 });

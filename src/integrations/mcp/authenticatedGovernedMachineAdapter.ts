@@ -707,7 +707,7 @@ export async function dispatchAuthenticatedMachineRequest(
     }
     const invocation: SfiAuthenticatedGatewayInvocation = {
       operationId: text(args.operationId),
-      body: row(args.body),
+      body: args.body as SfiAuthenticatedGatewayInvocation['body'],
       query: row(args.query) as Record<string, string | number | boolean | null | undefined>,
       pathParams: row(args.pathParams) as Record<string, string>,
     };
@@ -748,13 +748,14 @@ export async function dispatchAuthenticatedMachineRequest(
             operationId: invocation.operationId,
             requiredScope: requestSpec.scope,
             httpStatus: gatewayResult.status,
+            explicitOwnerSuccess: gatewayResult.body.ok === true,
             canonicalGatewayReused: true,
             arbitraryUrlAllowed: false,
             authorityExpansionAllowed: false,
             canonicalPromotionAllowed: false,
           },
         },
-        isError: gatewayResult.status < 200 || gatewayResult.status >= 300 || gatewayResult.body.ok === false,
+        isError: gatewayResult.status < 200 || gatewayResult.status >= 300 || gatewayResult.body.ok !== true,
       }),
     };
   }

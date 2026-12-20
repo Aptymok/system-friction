@@ -164,14 +164,13 @@ test('O05: shared gateway and autonomous RETURN, closure, learning and preregist
       '@/integrations/ai/providerRouter': {runLlmTask:async()=>{modelCalls++;return {ok:true,result:'{"classification":"CONFIRMED","reason":"test observation","confidence":0.6}',provider:'isolated-test',model:'fixture',warnings:[]};}},
       'next/server': {NextResponse:{json:(body:unknown,options: {status?:number}={})=>({body,status:options.status??200})}},
       '@/integrations/auth/externalAuth': {authorizeExternalRequest:()=>({credential:{tenantId:tenant}}),externalActor:()=> 'test-root',externalAuthError:()=>({})},
-      '@/integrations/mcp/authenticatedGatewayProjection': {gatewayOperationScope:()=> 'lab:write'},
     };
     const real = new Set([
       'src/core/cycle/universalSignalCycle.ts','src/core/cycle/universalEmpiricalContinuation.ts',
       'src/core/cycle/universalClosure.ts','src/core/cycle/universalCalibrationState.ts',
       'src/core/cycle/universalReturnContrastIdempotency.ts','src/memory/amv/universalLearningQuarantine.ts',
       'src/memory/events/eventStore.ts','src/memory/events/atomicAppend.ts','packages/events/src/schema.ts',
-      'src/app/api/external/v1/signal/route.ts',
+      'src/app/api/external/v1/signal/route.ts','src/integrations/mcp/authenticatedGatewayProjection.ts',
     ].map(p=>resolve(p)));
     const cache = new Map<string,any>();
     function load(file: string): any {

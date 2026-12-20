@@ -32,6 +32,10 @@ import type { SfiPublicCapabilityGrant } from '../../agents/runtime/capabilityGr
 import {
   SFI_AUTHENTICATED_GATEWAY_TOOL_NAME,
   requiredScopeForAuthenticatedGatewayInvocation,
+  authenticatedGatewayCatalog,
+  buildAuthenticatedGatewayRequest,
+  readGatewayOperation,
+  SFI_AUTHENTICATED_MCP_SCOPES,
 } from './authenticatedGatewayProjection';
 
 const NOW = new Date('2026-09-07T01:00:00.000Z');
@@ -468,4 +472,70 @@ test('authenticated MCP tool catalog advertises OAuth security schemes for ChatG
   assert.ok(gateway.securitySchemes[0].scopes.includes('cases:write'));
   assert.ok(gateway.securitySchemes[0].scopes.includes('lab:run'));
   assert.deepEqual(gateway._meta.securitySchemes, gateway.securitySchemes);
+});
+
+test('all 26 governed suboperations use the same scope and operation in MCP and the HTTP owner', async () => {
+  const expected = {
+    processSfiSignal: { status:'observe', intake:'lab:write', run:'lab:write', return:'lab:write', close:'lab:write' },
+    operateSfiLab: { state:'lab:read', report:'lab:read', persist:'lab:write', promote:'lab:write', run:'lab:run' },
+    operateSfiWorld: { state:'world:read', run:'world:run', measure_worldspect:'world:run', recover_worldspect_history:'world:run', close_hypotheses:'world:run', regenerate_world_vector:'world:run' },
+    operateSfiJr: { state:'jr:read', run:'jr:run' },
+    operateSfiCaseWorkspace: { list:'cases:read', read:'cases:read', reports:'cases:read', intake_plan:'cases:read', create:'cases:write', add_source:'cases:write', add_object:'cases:write', transition:'cases:write' },
+  } as const;
+  let count = 0;
+  for (const id of Object.keys(expected) as Array<keyof typeof expected>) {
+    assert.deepEqual(authenticatedGatewayCatalog().find(item => item.operationId === id)?.operationScopes, expected[id]);
+    for (const [operation, scope] of Object.entries(expected[id])) {
+      count++;
+      const body = { operation: ' ' + operation + ' ' };
+      assert.equal(buildAuthenticatedGatewayRequest({ operationId: id, body }).scope, scope);
+      const selection = await readGatewayOperation(new Request('https://example.invalid', {method:'POST',body:JSON.stringify(body)}), id);
+      assert.equal(selection?.operation, operation);
+      assert.equal(selection?.scope, scope);
+      assert.ok(SFI_AUTHENTICATED_MCP_SCOPES.includes(scope as typeof SFI_AUTHENTICATED_MCP_SCOPES[number]));
+      const h = harness([]);
+      let calls = 0;
+      h.deps.invokeGateway = async () => { calls++; return {status:200,body:{ok:true}}; };
+      const denied = await dispatchAuthenticatedMachineRequest(gatewayCall(id, body), principal({scopes:[]}), h.deps);
+      assert.equal(denied.status, 403);
+      assert.equal(calls, 0);
+      const allowed = await dispatchAuthenticatedMachineRequest(gatewayCall(id, body), principal({scopes:[scope]}), h.deps);
+      assert.equal(allowed.status, 200);
+      assert.equal((allowed.body as any).result.isError, false);
+      assert.equal(calls, 1);
+    }
+  }
+  assert.equal(count, 26);
+});
+
+test('malformed explicit operations and malformed request bodies never select a default or delegate', async () => {
+  const id = 'processSfiSignal';
+  const allowed = await readGatewayOperation(new Request('https://example.invalid',{method:'POST',body:'{}'}),id);
+  assert.equal(allowed?.operation,'intake');
+  assert.equal(requiredScopeForAuthenticatedGatewayInvocation({operationId:id}), 'lab:write');
+  const h = harness([]);
+  h.deps.invokeGateway = async () => { assert.fail('invalid requests must not be delegated'); };
+  for (const operation of [null, false, 0, '', ' ', ['run'], {}, 'toString', 'unknown']) {
+    const body = {operation};
+    assert.equal(requiredScopeForAuthenticatedGatewayInvocation({operationId:id,body}),null);
+    assert.equal(await readGatewayOperation(new Request('https://example.invalid',{method:'POST',body:JSON.stringify(body)}),id),null);
+    const result = await dispatchAuthenticatedMachineRequest(gatewayCall(id,body),principal({scopes:['lab:write']}),h.deps);
+    assert.equal(result.status,400);
+  }
+  for (const body of [null, false, [], 'run']) {
+    const result = await dispatchAuthenticatedMachineRequest(gatewayCall(id,body as any),principal({scopes:['lab:write']}),h.deps);
+    assert.equal(result.status,400);
+    assert.equal(await readGatewayOperation(new Request('https://example.invalid',{method:'POST',body:JSON.stringify(body)}),id),null);
+  }
+  assert.equal(await readGatewayOperation(new Request('https://example.invalid',{method:'POST',body:'{'}),id),null);
+});
+
+test('a 2xx transport response without explicit owner success is not a successful gateway operation', async () => {
+  for (const body of [{}, {ok:false}, {ok:'true'}, {error:'unknown'}]) {
+    const h = harness([]);
+    h.deps.invokeGateway = async () => ({status:200,body});
+    const result = await dispatchAuthenticatedMachineRequest(gatewayCall('readSfiConsole'),principal(),h.deps);
+    assert.equal((result.body as any).result.isError,true);
+    assert.equal((result.body as any).result.structuredContent.machineGateway.explicitOwnerSuccess,false);
+  }
 });

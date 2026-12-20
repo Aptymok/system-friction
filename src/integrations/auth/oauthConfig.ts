@@ -1,20 +1,9 @@
 import 'server-only';
 
+import { SFI_AUTHENTICATED_MCP_SCOPES } from '../mcp/authenticatedGatewayProjection';
+
 export const SFI_ROOT_SCOPES = [
-  'observe',
-  'propose',
-  'execute',
-  'governance:decide',
-  'root:operate',
-  'world:read',
-  'world:run',
-  'jr:read',
-  'jr:run',
-  'cases:read',
-  'cases:write',
-  'lab:read',
-  'lab:write',
-  'lab:run',
+  ...SFI_AUTHENTICATED_MCP_SCOPES,
   'studio:read',
   'studio:content',
   'studio:run',

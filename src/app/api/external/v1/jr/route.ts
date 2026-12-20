@@ -1,4 +1,4 @@
-import { gatewayOperationScope } from '@/integrations/mcp/authenticatedGatewayProjection';
+import { readGatewayOperation, gatewaySuboperations } from '@/integrations/mcp/authenticatedGatewayProjection';
 import { NextResponse } from 'next/server';
 
 import { authorizeExternalRequest, externalActor, externalAuthError } from '@/integrations/auth/externalAuth';
@@ -10,17 +10,10 @@ export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 export const maxDuration = 300;
 
-type JrOperation = 'state' | 'run';
 type Row = Record<string, unknown>;
 
 const JR_READ_SCOPE = 'jr:read' as const;
-const JR_RUN_SCOPE = 'jr:run' as const;
 
-function requiredScope(operation: JrOperation) {
-  const scope = gatewayOperationScope('operateSfiJr', operation);
-  if (!scope) throw new Error('SFI_GATEWAY_SCOPE_UNRESOLVED');
-  return scope;
-}
 
 function boundedNodeRefs(value: unknown) {
   if (!Array.isArray(value)) return [];
@@ -89,13 +82,9 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const body = await req.json().catch(() => ({})) as Record<string, unknown>;
-  const operation = String(body.operation || 'state') as JrOperation;
-  if (!['state', 'run'].includes(operation)) {
-    return NextResponse.json({ ok: false, error: 'unsupported_jr_operation', supported: ['state', 'run'] }, { status: 400 });
-  }
-
-  const scope = requiredScope(operation);
+  const selected = await readGatewayOperation(req, 'operateSfiJr');
+  if (!selected) return NextResponse.json({ ok: false, error: 'unsupported_jr_operation', supported: gatewaySuboperations('operateSfiJr') }, { status: 400 });
+  const { body, operation, scope } = selected;
   const auth = authorizeExternalRequest(req, scope);
   if (!auth.credential) return NextResponse.json(externalAuthError(auth, scope), { status: 401 });
   if (auth.credential.authMethod !== 'oauth' || !auth.credential.subjectId || auth.credential.tenantId !== 'sfi') {

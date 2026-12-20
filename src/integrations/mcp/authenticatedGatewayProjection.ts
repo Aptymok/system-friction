@@ -37,7 +37,7 @@ type GatewayOperationDefinition = {
 
 // Shared by the gateway projection and the existing canonical route owners.
 // Scope resolution never substitutes for tenant, ROOT, grant or effect checks.
-const OPERATION_SCOPES: Record<string, { defaultOperation: string | null; scopes: Record<string, string> }> = {
+const OPERATION_SCOPES = {
   processSfiSignal: { defaultOperation: 'intake', scopes: {
     status:'observe', intake:'lab:write', run:'lab:write', return:'lab:write', close:'lab:write',
   } },
@@ -53,17 +53,36 @@ const OPERATION_SCOPES: Record<string, { defaultOperation: string | null; scopes
     list:'cases:read', read:'cases:read', reports:'cases:read', intake_plan:'cases:read',
     create:'cases:write', add_source:'cases:write', add_object:'cases:write', transition:'cases:write',
   } },
-};
+} as const satisfies Record<string, { defaultOperation: string | null; scopes: Record<string, string> }>;
 
-export function gatewayOperationScope(operationId: string, operation: unknown): string | null {
-  const rule = OPERATION_SCOPES[operationId];
-  if (!rule) return null;
-  const name = typeof operation === 'string' ? operation.trim() : !operation ? rule.defaultOperation : null;
-  const selected = name || (!operation ? rule.defaultOperation : null);
-  return selected && Object.prototype.hasOwnProperty.call(rule.scopes, selected) ? rule.scopes[selected] : null;
+type ScopedGatewayId = keyof typeof OPERATION_SCOPES;
+export type GatewaySuboperation<Id extends ScopedGatewayId> = keyof (typeof OPERATION_SCOPES)[Id]['scopes'] & string;
+
+export function gatewaySuboperations(id: ScopedGatewayId) {
+  return Object.keys(OPERATION_SCOPES[id].scopes);
 }
 
-const scoped = (id: string) => (input: SfiAuthenticatedGatewayInvocation) => gatewayOperationScope(id, input.body?.operation);
+// An omitted operation may use the published default; malformed explicit
+// values must never silently become a different (possibly effectful) operation.
+export function resolveGatewayOperation<Id extends ScopedGatewayId>(id: Id, operation: unknown) {
+  const rule = OPERATION_SCOPES[id];
+  const selected = operation === undefined ? rule.defaultOperation : typeof operation === 'string' ? operation.trim() : null;
+  if (!selected || !Object.prototype.hasOwnProperty.call(rule.scopes, selected)) return null;
+  return { operation: selected as GatewaySuboperation<Id>, scope: (rule.scopes as Record<string, string>)[selected] };
+}
+
+export function isGatewayJsonObject(value: unknown): value is JsonObject {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+export async function readGatewayOperation<Id extends ScopedGatewayId>(request: Request, id: Id) {
+  const body: unknown = await request.json().catch(() => null);
+  if (!isGatewayJsonObject(body)) return null;
+  const resolved = resolveGatewayOperation(id, body.operation);
+  return resolved ? { body, ...resolved } : null;
+}
+
+const scoped = (id: ScopedGatewayId) => (input: SfiAuthenticatedGatewayInvocation) => resolveGatewayOperation(id, input.body?.operation)?.scope ?? null;
 
 const DEFINITIONS = [
   { operationId: 'getSfiManifest', method: 'GET', path: '/api/external/v1/manifest', scope: 'observe', summary: 'Discover the current SFI gateway, OAuth and machine-interface contract.' },
@@ -148,7 +167,7 @@ export function authenticatedGatewayOperationDefinition(operationId: string) {
 
 export function requiredScopeForAuthenticatedGatewayInvocation(input: SfiAuthenticatedGatewayInvocation) {
   const definition = authenticatedGatewayOperationDefinition(input.operationId);
-  if (!definition) return null;
+  if (!definition || (input.body !== undefined && !isGatewayJsonObject(input.body))) return null;
   return typeof definition.scope === 'function' ? definition.scope(input) : definition.scope;
 }
 
@@ -198,8 +217,8 @@ export function authenticatedGatewayCatalog() {
     path: definition.path,
     scope: typeof definition.scope === 'function' ? 'OPERATION_DEPENDENT' : definition.scope,
     summary: definition.summary,
-    operationScopes: OPERATION_SCOPES[definition.operationId]?.scopes ?? null,
-    defaultOperation: OPERATION_SCOPES[definition.operationId]?.defaultOperation ?? null,
+    operationScopes: OPERATION_SCOPES[definition.operationId as ScopedGatewayId]?.scopes ?? null,
+    defaultOperation: OPERATION_SCOPES[definition.operationId as ScopedGatewayId]?.defaultOperation ?? null,
     authorityBoundary: 'SCOPE_IS_NOT_EFFECT_AUTHORITY',
   }));
 }
