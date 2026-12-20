@@ -57,6 +57,10 @@ export async function POST(request: Request) {
   return NextResponse.json({
     ok: true,
     entry: result.data,
+    prediction_persisted: true,
+    memory_persisted: result.memory_persisted,
+    memory_error: result.memory_error,
+    warnings: result.warnings,
     agents: {
       evidenceStateAgent: runEvidenceStateAgent(result.data),
       returnWindowAgent: runReturnWindowAgent(result.data),

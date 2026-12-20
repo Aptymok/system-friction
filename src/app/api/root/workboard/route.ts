@@ -365,6 +365,7 @@ export async function POST(request: NextRequest) {
   const closed = await closeUniversalCycle({
     cycleId,
     reason: 'REPORT_ACCEPTED_BY_AUTHENTICATED_USER',
+    closureReceiptId: text(recommendation.event_id) ?? '',
     evidenceRefs,
   }, gate.ctx.user.id, tenantId);
   if (!closed.ok) return NextResponse.json(closed, { status: 500 });

@@ -1,3 +1,4 @@
+import { gatewayOperationScope } from '@/integrations/mcp/authenticatedGatewayProjection';
 import { NextResponse } from 'next/server';
 import { authorizeExternalRequest, externalActor, externalAuthError } from '@/integrations/auth/externalAuth';
 import { appendEpistemicEvent } from '@/memory/events/eventStore';
@@ -31,7 +32,11 @@ type UniversalCycleHistory = Awaited<ReturnType<typeof readUniversalCycleHistory
 function record(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
 }
-function operationScope(operation: SignalOperation) { return operation === 'status' ? 'observe' : 'lab:write'; }
+function operationScope(operation: SignalOperation) {
+  const scope = gatewayOperationScope('processSfiSignal', operation);
+  if (!scope) throw new Error('SFI_GATEWAY_SCOPE_UNRESOLVED');
+  return scope;
+}
 function text(value: unknown) { return typeof value === 'string' && value.trim() ? value.trim() : null; }
 function eventId(value: unknown) {
   const event = record(value);
@@ -189,6 +194,20 @@ export async function POST(req: Request) {
         history: compactCycleHistory(historyBefore),
       }, { status: 503 });
     }
+    const opening = record(record(historyBefore.opened).payload);
+    if (!historyBefore.opened || text(opening.cycleId) !== cycleId || text(opening.tenantId) !== tenantId) {
+      return NextResponse.json({ ok: false, error: 'cycle_opening_not_authorized' }, { status: 403 });
+    }
+    if (historyBefore.closures?.length) {
+      return NextResponse.json({ ok: false, error: 'cycle_already_closed' }, { status: 409 });
+    }
+    if (typeof body.objectKey === 'string' && text(opening.objectKey) !== body.objectKey) {
+      return NextResponse.json({ ok: false, error: 'cycle_object_identity_mismatch' }, { status: 409 });
+    }
+    const assessedThroughEventId = text(historyBefore.events.at(-1)?.event_id);
+    if (!assessedThroughEventId) {
+      return NextResponse.json({ ok: false, error: 'cycle_checkpoint_missing' }, { status: 409 });
+    }
     const evidenceRefs = Array.isArray(body.evidenceRefs) ? body.evidenceRefs.filter((value): value is string => typeof value === 'string') : [];
     const closureAssessment = assessUniversalClosure({ history: historyBefore, requested: body.closure, evidenceRefs });
     if (!closureAssessment.ready) {
@@ -211,12 +230,13 @@ export async function POST(req: Request) {
         tenantId,
         reason,
         closure: closureAssessment.envelope,
+        assessedThroughEventId,
         epistemicBoundary: 'Acceptance means the closure contract is complete enough to dispose the methodological question. It does not canonize the conclusion as permanent truth.',
       },
       occurredAt: new Date().toISOString(),
       source: { sourceId: actorId, sourceType: 'closure_gate' },
       logbookId: `universal-cycle:${cycleId}`,
-      lineage: evidenceRefs,
+      lineage: [...new Set([assessedThroughEventId, ...evidenceRefs])],
     });
     if (!envelopeEvent.ok) return NextResponse.json(envelopeEvent, { status: 500 });
 
@@ -225,6 +245,7 @@ export async function POST(req: Request) {
       objectKey: typeof body.objectKey === 'string' ? body.objectKey : undefined,
       reason,
       evidenceRefs,
+      closureReceiptId: String(envelopeEvent.data.event_id ?? ''),
     }, actorId, tenantId);
     const history = event.ok ? await readUniversalCycleHistory(cycleId) : null;
     return NextResponse.json(event.ok ? {

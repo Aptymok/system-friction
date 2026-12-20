@@ -545,6 +545,7 @@ async function continueOne(cycleId: string) {
   const closed = await closeUniversalCycle({
     cycleId,
     reason: 'EMPIRICAL_RETURN_CONTRAST_COMPLETE_AUTO_CLOSE',
+    closureReceiptId: recommendationEventId ?? '',
     evidenceRefs: [recommendationEventId, text(latestContrast.event_id), ...evidenceRefs].filter((item): item is string => Boolean(item)),
   }, 'sfi_empirical_continuation', tenantId);
   if (!closed.ok) return { cycleId, state: 'CLOSURE_FAILED', error: closed.error, closureAssessment };

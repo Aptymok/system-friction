@@ -31,38 +31,39 @@ type GatewayOperationDefinition = {
   operationId: string;
   method: HttpMethod;
   path: string;
-  scope: string | ((input: SfiAuthenticatedGatewayInvocation) => string);
+  scope: string | ((input: SfiAuthenticatedGatewayInvocation) => string | null);
   summary: string;
 };
 
-function bodyOperation(input: SfiAuthenticatedGatewayInvocation) {
-  const value = input.body?.operation;
-  return typeof value === 'string' ? value.trim() : '';
+// Shared by the gateway projection and the existing canonical route owners.
+// Scope resolution never substitutes for tenant, ROOT, grant or effect checks.
+const OPERATION_SCOPES: Record<string, { defaultOperation: string | null; scopes: Record<string, string> }> = {
+  processSfiSignal: { defaultOperation: 'intake', scopes: {
+    status:'observe', intake:'lab:write', run:'lab:write', return:'lab:write', close:'lab:write',
+  } },
+  operateSfiLab: { defaultOperation: 'state', scopes: {
+    state:'lab:read', report:'lab:read', persist:'lab:write', promote:'lab:write', run:'lab:run',
+  } },
+  operateSfiWorld: { defaultOperation: 'state', scopes: {
+    state:'world:read', run:'world:run', measure_worldspect:'world:run',
+    recover_worldspect_history:'world:run', close_hypotheses:'world:run', regenerate_world_vector:'world:run',
+  } },
+  operateSfiJr: { defaultOperation:'state', scopes:{state:'jr:read',run:'jr:run'} },
+  operateSfiCaseWorkspace: { defaultOperation:null, scopes:{
+    list:'cases:read', read:'cases:read', reports:'cases:read', intake_plan:'cases:read',
+    create:'cases:write', add_source:'cases:write', add_object:'cases:write', transition:'cases:write',
+  } },
+};
+
+export function gatewayOperationScope(operationId: string, operation: unknown): string | null {
+  const rule = OPERATION_SCOPES[operationId];
+  if (!rule) return null;
+  const name = typeof operation === 'string' ? operation.trim() : !operation ? rule.defaultOperation : null;
+  const selected = name || (!operation ? rule.defaultOperation : null);
+  return selected && Object.prototype.hasOwnProperty.call(rule.scopes, selected) ? rule.scopes[selected] : null;
 }
 
-function labScope(input: SfiAuthenticatedGatewayInvocation) {
-  const operation = bodyOperation(input);
-  if (operation === 'state' || operation === 'report') return 'lab:read';
-  if (operation === 'persist' || operation === 'promote') return 'lab:write';
-  if (operation === 'run') return 'lab:run';
-  return 'lab:read';
-}
-
-function worldScope(input: SfiAuthenticatedGatewayInvocation) {
-  const operation = bodyOperation(input);
-  return operation === 'run' || operation === 'measure_worldspect' || operation === 'recover_worldspect_history' || operation === 'close_hypotheses' || operation === 'regenerate_world_vector' ? 'world:run' : 'world:read';
-}
-
-function jrScope(input: SfiAuthenticatedGatewayInvocation) {
-  return bodyOperation(input) === 'run' ? 'jr:run' : 'jr:read';
-}
-
-function caseScope(input: SfiAuthenticatedGatewayInvocation) {
-  const operation = bodyOperation(input);
-  if (['list', 'read', 'reports', 'intake_plan'].includes(operation)) return 'cases:read';
-  if (['create', 'add_source', 'add_object', 'transition'].includes(operation)) return 'cases:write';
-  return 'cases:read';
-}
+const scoped = (id: string) => (input: SfiAuthenticatedGatewayInvocation) => gatewayOperationScope(id, input.body?.operation);
 
 const DEFINITIONS = [
   { operationId: 'getSfiManifest', method: 'GET', path: '/api/external/v1/manifest', scope: 'observe', summary: 'Discover the current SFI gateway, OAuth and machine-interface contract.' },
@@ -70,16 +71,16 @@ const DEFINITIONS = [
   { operationId: 'getSfiExecutionContract', method: 'POST', path: '/api/external/v1/execution-contract', scope: 'observe', summary: 'Get the SFI measurement contract for one declared object.' },
   { operationId: 'persistSfiStructuredResult', method: 'POST', path: '/api/external/v1/result', scope: 'lab:write', summary: 'Persist a sanitized structured derived result through the canonical gateway.' },
   { operationId: 'readSfiOpenCycles', method: 'GET', path: '/api/external/v1/signal', scope: 'observe', summary: 'Read universal open cycles or one cycle history.' },
-  { operationId: 'processSfiSignal', method: 'POST', path: '/api/external/v1/signal', scope: 'lab:write', summary: 'Run or advance one governed signal cycle.' },
+  { operationId: 'processSfiSignal', method: 'POST', path: '/api/external/v1/signal', scope: scoped('processSfiSignal'), summary: 'Run or advance one governed signal cycle.' },
   { operationId: 'observeSfi', method: 'POST', path: '/api/external/v1/observe', scope: 'observe', summary: 'Read one allowlisted governed SFI state surface.' },
   { operationId: 'proposeSfiAction', method: 'POST', path: '/api/external/v1/propose', scope: 'propose', summary: 'Submit a governed institutional action proposal.' },
   { operationId: 'proposeSfiEvidenceCandidate', method: 'POST', path: '/api/external/v1/evidence-candidates', scope: 'propose', summary: 'Register a traceable working source candidate.' },
   { operationId: 'executeAuthorizedSfiAction', method: 'POST', path: '/api/external/v1/execute', scope: 'execute', summary: 'Dispatch an already-authorized queued proposal.' },
   { operationId: 'recordSfiProposalReturn', method: 'POST', path: '/api/external/v1/proposal-return', scope: 'execute', summary: 'Record an observed return for an already-queued proposal.' },
-  { operationId: 'operateSfiLab', method: 'POST', path: '/api/external/v1/lab', scope: labScope, summary: 'Read, persist, run or request governed research promotion within Method Lab according to operation scope.' },
-  { operationId: 'operateSfiWorld', method: 'POST', path: '/api/external/v1/world', scope: worldScope, summary: 'Read World freshness, measure current WorldSpect, audit or persist historical WorldSpect recovery, close eligible hypotheses through the canonical calibration owner, execute the governed daily cycle, or regenerate World Vector longitudinal memory.' },
-  { operationId: 'operateSfiJr', method: 'POST', path: '/api/external/v1/jr', scope: jrScope, summary: 'Read JR field-cycle state or run the bounded JR observation/method/RETURN coordination cycle.' },
-  { operationId: 'operateSfiCaseWorkspace', method: 'POST', path: '/api/external/v1/cases', scope: caseScope, summary: 'Operate the tenant-scoped Case Platform through its canonical adapter.' },
+  { operationId: 'operateSfiLab', method: 'POST', path: '/api/external/v1/lab', scope: scoped('operateSfiLab'), summary: 'Read, persist, run or request governed research promotion within Method Lab according to operation scope.' },
+  { operationId: 'operateSfiWorld', method: 'POST', path: '/api/external/v1/world', scope: scoped('operateSfiWorld'), summary: 'Read World freshness, measure current WorldSpect, audit or persist historical WorldSpect recovery, close eligible hypotheses through the canonical calibration owner, execute the governed daily cycle, or regenerate World Vector longitudinal memory.' },
+  { operationId: 'operateSfiJr', method: 'POST', path: '/api/external/v1/jr', scope: scoped('operateSfiJr'), summary: 'Read JR field-cycle state or run the bounded JR observation/method/RETURN coordination cycle.' },
+  { operationId: 'operateSfiCaseWorkspace', method: 'POST', path: '/api/external/v1/cases', scope: scoped('operateSfiCaseWorkspace'), summary: 'Operate the tenant-scoped Case Platform through its canonical adapter.' },
   { operationId: 'planSfiCaseIntake', method: 'POST', path: '/api/external/v1/cases/intake', scope: 'cases:read', summary: 'Resolve required Case Platform intake before creation.' },
   { operationId: 'createSfiCaseFromResolvedIntake', method: 'POST', path: '/api/external/v1/cases/create', scope: 'cases:write', summary: 'Create a case from resolved intake.' },
   { operationId: 'addSfiCaseObjectJson', method: 'POST', path: '/api/external/v1/cases/object', scope: 'cases:write', summary: 'Persist one bounded Case object.' },
@@ -156,6 +157,7 @@ function interpolatePath(path: string, input: SfiAuthenticatedGatewayInvocation)
     const raw = input.pathParams?.[key];
     const value = typeof raw === 'string' ? raw.trim() : '';
     if (!value) throw new Error(`SFI_GATEWAY_PATH_PARAM_REQUIRED:${key}`);
+    if (value === '.' || value === '..' || /[\/\\]/.test(value)) throw new Error(`SFI_GATEWAY_PATH_PARAM_INVALID:${key}`);
     return encodeURIComponent(value);
   });
 }
@@ -196,5 +198,8 @@ export function authenticatedGatewayCatalog() {
     path: definition.path,
     scope: typeof definition.scope === 'function' ? 'OPERATION_DEPENDENT' : definition.scope,
     summary: definition.summary,
+    operationScopes: OPERATION_SCOPES[definition.operationId]?.scopes ?? null,
+    defaultOperation: OPERATION_SCOPES[definition.operationId]?.defaultOperation ?? null,
+    authorityBoundary: 'SCOPE_IS_NOT_EFFECT_AUTHORITY',
   }));
 }

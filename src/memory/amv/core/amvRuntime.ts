@@ -41,6 +41,8 @@ export async function runAmvRuntime(request: AmvRuntimeRequest): Promise<AmvRunt
 }
 
 export function createAmvSession(scope = 'root') {
+  scope = scope.trim().toLowerCase()
+  if (!getAmvScope(scope)) return { ok: false as const, error: 'unknown_scope', availableScopes: listAmvScopes() }
   return {
     ok: true,
     sessionId: `amv_${scope}_${Date.now().toString(36)}`,

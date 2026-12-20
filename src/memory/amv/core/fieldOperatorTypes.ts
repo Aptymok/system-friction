@@ -1,3 +1,5 @@
+import type { AmvOutputMode } from './outputModeTypes'
+
 export const AMV_FIELD_OPERATORS = [
   'attractor',
   'ejector',
@@ -34,6 +36,8 @@ export type AmvFieldOperatorDefinition = {
   canExecuteExternal: false
   requiresApproval?: boolean
   canBlockClosure?: boolean
+  allowedOutputs?: readonly AmvOutputMode[]
+  sandbox?: true
 }
 
 export const AMV_FIELD_OPERATOR_DEFINITIONS: Record<AmvFieldOperator, AmvFieldOperatorDefinition> = {
@@ -43,6 +47,7 @@ export const AMV_FIELD_OPERATOR_DEFINITIONS: Record<AmvFieldOperator, AmvFieldOp
     purpose: 'Orientar tendencia, ruta y peso direccional visible.',
     boundary: 'Orienta ruta; no ejecuta acciones.',
     canExecuteExternal: false,
+    allowedOutputs: ['briefing', 'field_reading', 'attractor_map', 'decision_record'],
   },
   ejector: {
     id: 'ejector',
@@ -51,6 +56,7 @@ export const AMV_FIELD_OPERATOR_DEFINITIONS: Record<AmvFieldOperator, AmvFieldOp
     boundary: 'Puede bloquear cierre fuerte cuando la evidencia no sostiene cierre seguro.',
     canExecuteExternal: false,
     canBlockClosure: true,
+    allowedOutputs: ['early_warning', 'risk_register', 'ejector_map', 'decision_record'],
   },
   stochastic_projection: {
     id: 'stochastic_projection',
@@ -59,6 +65,8 @@ export const AMV_FIELD_OPERATOR_DEFINITIONS: Record<AmvFieldOperator, AmvFieldOp
     boundary: 'Siempre sandbox hasta aprobacion humana explicita.',
     canExecuteExternal: false,
     requiresApproval: true,
+    allowedOutputs: ['simulation_report', 'scenario_matrix', 'early_warning'],
+    sandbox: true,
   },
   intervention: {
     id: 'intervention',
@@ -67,6 +75,7 @@ export const AMV_FIELD_OPERATOR_DEFINITIONS: Record<AmvFieldOperator, AmvFieldOp
     boundary: 'No ejecuta nada externo.',
     canExecuteExternal: false,
     requiresApproval: true,
+    allowedOutputs: ['intervention_plan', 'risk_register', 'decision_record'],
   },
   perturbation: {
     id: 'perturbation',

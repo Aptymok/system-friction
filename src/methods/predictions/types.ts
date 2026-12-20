@@ -83,6 +83,9 @@ export interface CreateSfiPredictionInput {
   perturbacion_aplicada: string;
   prediccion_explicita: string;
   probabilidad_estimativa: number;
+  // Separate explicit assessment of admission into institutional memory.
+  // This is not the estimated probability of the predicted outcome.
+  memory_confidence?: number | null;
   case_label?: string | null;
   operator_mode?: string | null;
   perturbation_applied_at?: string | null;

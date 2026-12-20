@@ -326,7 +326,7 @@ export class EntityContextService {
       memory,
       agents,
       events,
-      relationships,
+      relationships: { present: relationships.length > 0, applicable: boundedOptions.includeRelationships },
       trajectory: { present: trajectory.timeline.length > 0, applicable: boundedOptions.includeTrajectory },
     };
     const contextCompleteness = this.contextCompleteness(sectionState, sectionsUnlinked);
@@ -686,7 +686,11 @@ export class EntityContextService {
     sections: Record<string, unknown[] | { present: boolean; applicable: boolean }>,
     sectionsUnlinked: string[] = []
   ): EntityContextResult["contextCompleteness"] {
-    const entries = Object.entries(sections).filter(([, value]) => Array.isArray(value) || value.applicable);
+    const allEntries = Object.entries(sections);
+    const entries = allEntries.filter(([, value]) => Array.isArray(value) || value.applicable);
+    const sectionsNotApplicable = allEntries
+      .filter(([, value]) => !Array.isArray(value) && !value.applicable)
+      .map(([section]) => section).sort();
     const unlinked = new Set(sectionsUnlinked);
     const sectionsApplicable = entries.map(([section]) => section).sort();
     const sectionsPresent = entries
@@ -706,7 +710,7 @@ export class EntityContextService {
       missingSections,
       sectionsMissing: missingSections,
       sectionsUnlinked: [...unlinked].sort(),
-      sectionsNotApplicable: [],
+      sectionsNotApplicable,
     };
   }
 

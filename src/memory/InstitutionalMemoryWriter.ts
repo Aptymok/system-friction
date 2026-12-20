@@ -16,7 +16,7 @@ export type InstitutionalMemoryIntent = {
 
   eventType?: string;
 
-  confidence?: number;
+  confidence?: number | null;
 
   payload?: Record<string, any>;
 };
@@ -69,6 +69,11 @@ export async function writeInstitutionalMemory(
   try {
 
 
+    const confidence = intent.confidence;
+    if (typeof confidence !== 'number' || !Number.isFinite(confidence) || confidence < 0 || confidence > 1) {
+      return { ok: false, success: false, error: 'memory_confidence_unassessed' };
+    }
+
     const service = createServiceSupabaseClient();
 
 
@@ -80,14 +85,6 @@ export async function writeInstitutionalMemory(
       intent.eventType ??
       intent.entityType ??
       'INSTITUTIONAL_MEMORY_EVENT';
-
-
-    const confidence =
-      intent.confidence;
-
-    if (typeof confidence !== 'number' || !Number.isFinite(confidence) || confidence < 0 || confidence > 1) {
-      return { ok: false, success: false, error: 'memory_confidence_unassessed' };
-    }
 
 
     const payload =
@@ -219,7 +216,7 @@ export async function writeInstitutionalMemory(
 
 
 
-    if (result.error) {
+    if (result.error || !result.data?.id || !result.data?.created_at) {
 
       return {
 
@@ -228,17 +225,13 @@ export async function writeInstitutionalMemory(
         success:false,
 
         error:
-          result.error.message
+          result.error?.message ?? 'memory_persistence_receipt_missing'
 
       };
 
     }
 
 
-
-    if (!result.data?.id || !result.data?.created_at) {
-      return { ok: false, success: false, error: 'memory_insert_missing_receipt' };
-    }
 
     return {
 
@@ -277,21 +270,5 @@ export async function writeInstitutionalMemory(
     };
 
   }
-
-}
-
-
-
-export class InstitutionalMemoryWriter {
-
-
-  async write(
-    intent: InstitutionalMemoryIntent
-  ): Promise<InstitutionalMemoryResult> {
-
-    return writeInstitutionalMemory(intent);
-
-  }
-
 
 }

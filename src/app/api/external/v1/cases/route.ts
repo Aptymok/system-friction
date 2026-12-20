@@ -1,3 +1,4 @@
+import { gatewayOperationScope } from '@/integrations/mcp/authenticatedGatewayProjection';
 import { randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { authorizeExternalRequest, externalAuthError } from '@/integrations/auth/externalAuth';
@@ -110,7 +111,9 @@ function epistemicRoleFor(kind: SfiCaseObjectKind): SfiEpistemicClass {
 }
 
 function operationScope(operation: Operation) {
-  return READ_OPERATIONS.has(operation) ? 'cases:read' : 'cases:write';
+  const scope = gatewayOperationScope('operateSfiCaseWorkspace', operation);
+  if (!scope) throw new Error('SFI_GATEWAY_SCOPE_UNRESOLVED');
+  return scope;
 }
 
 function requireCaseId(body: Row) {

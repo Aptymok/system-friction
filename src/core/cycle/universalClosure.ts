@@ -1,3 +1,4 @@
+import { getVerifiedLatestUniversalReturnContrast } from '@/core/cycle/universalCalibrationState';
 import { appendEpistemicEvent } from '@/memory/events/eventStore';
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 
@@ -166,7 +167,9 @@ export function assessUniversalClosure(input: {
   const lastReturn = latest(input.history.returns);
   const returnPayload = lastReturn ? eventPayload(lastReturn) : {};
   const returnOutcome = row(returnPayload.outcome);
-  const lastContrast = latest(contrastEvents(input.history));
+  const lastContrast = empirical
+    ? getVerifiedLatestUniversalReturnContrast((input.history.events ?? []).map(row))
+    : latest(contrastEvents(input.history));
   const lastContrastPayload = lastContrast ? eventPayload(lastContrast) : {};
 
   // Empirical closure may describe persisted facts, but it may not manufacture

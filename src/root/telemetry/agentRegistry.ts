@@ -1,7 +1,7 @@
 import 'server-only';
 import { randomUUID } from 'crypto';
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
-import { InstitutionalMemoryWriter } from '@/memory/InstitutionalMemoryWriter';
+import { writeInstitutionalMemory } from '@/memory/InstitutionalMemoryWriter';
 import { SFI_CONVERGED_COGNITIVE_AGENT_REGISTRY } from '@/agents/runtime/convergedRegistry';
 import { readObservedSfiCognitiveRuntime } from '@/agents/runtime/observedRuntime';
 
@@ -247,7 +247,7 @@ export async function recordObservationEvent(input: RecordObservationInput) {
   const observationId = randomUUID();
 
   // 1. Insertar la observación con ID explícito
-  const { error: eventError } = await client.from('root_observation_events').insert({
+  const { data: event, error: eventError } = await client.from('root_observation_events').insert({
     id: observationId,
     agent_key: input.agentKey,
     observed_at: now,
@@ -260,22 +260,23 @@ export async function recordObservationEvent(input: RecordObservationInput) {
     pattern_detected: input.patternDetected ?? null,
     proposed_action: input.proposedAction ?? null,
     awaiting_authorization: Boolean(input.awaitingAuthorization),
-  });
+  }).select('id').single();
 
-  if (eventError) {
+  if (eventError || event?.id !== observationId) {
+    const error = eventError?.message ?? 'root_observation_insert_missing_receipt';
     await client.from('root_telemetry_incidents').insert({
       kind: 'write_error',
       agent_key: input.agentKey,
-      detail: eventError.message,
+      detail: error,
     }).then(undefined, () => undefined);
-    return { ok: false as const, error: eventError.message };
+    return { ok: false as const, error, observation_persisted: false as const };
   }
 
   // 2. Registrar la admisión en memoria institucional (ADR-017)
-  const writer = new InstitutionalMemoryWriter();
-  const writeResult = await writer.write({
+  const writeResult = await writeInstitutionalMemory({
     entityType: 'OBSERVATION',
     entityId: observationId,
+    confidence: input.confidence ?? null,
     source: {
       component: 'ObservationService',
       agentId: input.agentKey,
@@ -295,13 +296,10 @@ export async function recordObservationEvent(input: RecordObservationInput) {
       agent_key: input.agentKey,
       detail: `Fallo al admitir observación ${observationId}: ${writeResult.error}`,
     }).then(undefined, () => undefined);
-    // Retornamos error pero la observación ya fue insertada.
-    // Una tarea de reconciliación podría reparar el estado.
-    return { ok: false as const, error: writeResult.error || 'Memory admission failed' };
   }
 
   // 3. Actualizar el estado del agente
-  await client
+  const { data: agent, error: agentError } = await client
     .from('root_agents')
     .update({
       last_run_at: now,
@@ -311,9 +309,35 @@ export async function recordObservationEvent(input: RecordObservationInput) {
       lifecycle_state: 'observing',
       updated_at: now,
     })
-    .eq('agent_key', input.agentKey);
+    .eq('agent_key', input.agentKey)
+    .select('agent_key')
+    .maybeSingle();
 
-  return { ok: true as const };
+  const agentUpdated = !agentError && agent?.agent_key === input.agentKey;
+  if (!agentUpdated) {
+    await client.from('root_telemetry_incidents').insert({
+      kind: 'write_error',
+      agent_key: input.agentKey,
+      detail: agentError?.message ?? 'root_agent_update_receipt_missing',
+    }).then(undefined, () => undefined);
+  }
+
+  // An original observation is not contingent on admission into AMV. Preserve
+  // the observation and state update independently; never report full success
+  // for incomplete memory or registry persistence.
+  const receipt = {
+    observation_id: observationId,
+    observation_persisted: true as const,
+    agent_updated: agentUpdated,
+    memory_persisted: writeResult.ok,
+    memory_error: writeResult.ok ? null : writeResult.error ?? 'memory_admission_failed',
+  };
+  if (!agentUpdated || !writeResult.ok) {
+    return { ok: false as const, ...receipt, error: !agentUpdated
+      ? agentError?.message ?? 'root_agent_update_receipt_missing'
+      : receipt.memory_error ?? 'memory_admission_failed' };
+  }
+  return { ok: true as const, ...receipt };
 }
 
 export type TelemetryIntegrity = {

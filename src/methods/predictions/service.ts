@@ -1,7 +1,7 @@
 import 'server-only';
 import { randomUUID } from 'crypto';
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
-import { InstitutionalMemoryWriter } from '@/memory/InstitutionalMemoryWriter';
+import { writeInstitutionalMemory } from '@/memory/InstitutionalMemoryWriter';
 import { readInstitutionalPhiState } from '@/methods/mihm/institutionalPhiState';
 import { InMemoryEventRepository } from '@/core/repositories';
 import { CanonicalEventBuilder, CanonicalEventValidator, InMemoryEventBus } from '@/core/runtime';
@@ -20,6 +20,10 @@ import {
 type ServiceResult<T> =
   | { ok: true; data: T; warnings?: string[] }
   | { ok: false; error: string; status?: number; details?: unknown; blocked?: string[]; warnings?: string[] };
+
+type PredictionCreationResult =
+  | { ok: true; data: SfiPredictionEntry; memory_persisted: boolean; memory_error: string | null; warnings: string[] }
+  | Extract<ServiceResult<SfiPredictionEntry>, { ok: false }>;
 
 type PredictionClassification = {
   estado_observacion: SfiPredictionObservationState;
@@ -153,6 +157,11 @@ export function normalizeCreatePredictionInput(raw: unknown): ServiceResult<Crea
     return { ok: false, error: 'probabilidad_estimativa_out_of_range', status: 400 };
   }
 
+  const memoryConfidence = record.memory_confidence;
+  if (memoryConfidence != null && (typeof memoryConfidence !== 'number' || !Number.isFinite(memoryConfidence) || memoryConfidence < 0 || memoryConfidence > 1)) {
+    return { ok: false, error: 'memory_confidence_out_of_range', status: 400 };
+  }
+
   const perturbationAppliedAt = record.perturbation_applied_at ? isoOrNull(record.perturbation_applied_at) : null;
   if (record.perturbation_applied_at && !perturbationAppliedAt) {
     return { ok: false, error: 'invalid_perturbation_applied_at', status: 400 };
@@ -170,6 +179,7 @@ export function normalizeCreatePredictionInput(raw: unknown): ServiceResult<Crea
       perturbacion_aplicada: required.perturbacion_aplicada!,
       prediccion_explicita: required.prediccion_explicita!,
       probabilidad_estimativa: required.probabilidad_estimativa,
+      memory_confidence: typeof memoryConfidence === 'number' ? memoryConfidence : null,
       case_label: nullableText(record.case_label),
       operator_mode: nullableText(record.operator_mode),
       perturbation_applied_at: perturbationAppliedAt,
@@ -289,7 +299,7 @@ export function classifyPredictionEvidence(entry: {
   };
 }
 
-export async function createPredictionEntry(input: CreateSfiPredictionInput): Promise<ServiceResult<SfiPredictionEntry>> {
+export async function createPredictionEntry(input: CreateSfiPredictionInput): Promise<PredictionCreationResult> {
   const client = serviceClient();
   if (!client.ok) return { ok: false, error: client.error, status: 503, blocked: client.blocked };
 
@@ -341,7 +351,7 @@ export async function createPredictionEntry(input: CreateSfiPredictionInput): Pr
     .select('*')
     .single();
 
-  if (error) return { ok: false, error: 'prediction_insert_failed', status: 400, details: error.message };
+  if (error || data?.id !== predictionId) return { ok: false, error: 'prediction_insert_failed', status: 400, details: error?.message ?? 'prediction_insert_missing_receipt' };
 
   const canonicalEvent = canonicalEventBuilder.build('PREDICTION_CREATED', {
     predictionId,
@@ -367,28 +377,34 @@ export async function createPredictionEntry(input: CreateSfiPredictionInput): Pr
     });
   }
 
-  try {
-    const writer = new InstitutionalMemoryWriter();
-    await writer.write({
-      entityType: 'PREDICTION',
-      entityId: predictionId,
-      source: {
-        component: 'PredictionService',
-        agentId: input.created_by ?? undefined,
-      },
-      provenance: {
-        originTable: TABLE,
-        originId: predictionId,
-      },
-      authorization: {
-        rule: 'PREDICTION_CREATION',
-      },
-    });
-  } catch (_) {
-    console.warn(`[ADR-017] Memory admission failed for prediction ${predictionId}`);
-  }
+  const memory = await writeInstitutionalMemory({
+    entityType: 'PREDICTION',
+    entityId: predictionId,
+    confidence: input.memory_confidence ?? null,
+    source: {
+      component: 'PredictionService',
+      agentId: input.created_by ?? undefined,
+    },
+    provenance: {
+      originTable: TABLE,
+      originId: predictionId,
+      confidenceBasis: input.memory_confidence == null ? 'UNASSESSED' : 'DECLARED_MEMORY_ASSESSMENT',
+      epistemicClass: 'declared',
+    },
+    authorization: {
+      rule: 'PREDICTION_CREATION',
+    },
+    payload: { caseId: input.case_id, originId: predictionId, originTable: TABLE, storagePolicy: 'REFERENCE_ONLY' },
+  });
 
-  return { ok: true, data: predictionEntryFromRow(data) };
+  // The prediction is already registered. Return its receipt even when AMV
+  // admission is blocked; callers must not retry the original insert.
+  const memoryError = memory.ok ? null : memory.error ?? 'memory_admission_failed';
+  return {
+    ok: true, data: predictionEntryFromRow(data),
+    memory_persisted: memory.ok, memory_error: memoryError,
+    warnings: memoryError ? [memoryError] : [],
+  };
 }
 
 export async function listPredictionEntries(options: { limit?: number } = {}): Promise<ServiceResult<{ entries: SfiPredictionEntry[]; count: number | null }>> {

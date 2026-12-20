@@ -1,10 +1,12 @@
 import 'server-only';
 
+import { executeAbortableQuery } from '@/integrations/supabase/abortableQuery';
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 import { isSfiContinuityConfigured, readContinuityCanonicalCognitiveTwinMemoryRows } from '@/memory/data-plane/continuityPostgres';
 
 const CANONICAL_MEMORY_MODULE = 'institutionalEventPipeline';
 const PAGE_SIZE = 128;
+const MAX_SCAN_PAGES = 8;
 const CONSUMABLE_MEMORY_STATUSES = new Set(['VERIFIED', 'CANONICAL']);
 
 type Row = Record<string, unknown>;
@@ -52,11 +54,11 @@ function fromAmvRow(value: unknown): CanonicalCognitiveTwinMemory | null {
   const raw = record(delta.raw);
   const key = text(raw.memoryKey);
   const type = text(raw.memoryType);
-  if (!key || !type) return null;
+  if (!key || !type || !text(row.id) || !text(row.created_at)) return null;
   const content = record(raw.content);
   const createdAt = text(row.created_at);
   return {
-    id: text(row.id) ?? key,
+    id: text(row.id)!,
     memory_key: key,
     memory_type: type,
     status: memoryStatus(content),
@@ -71,18 +73,29 @@ function fromAmvRow(value: unknown): CanonicalCognitiveTwinMemory | null {
   };
 }
 
-export async function readCanonicalCognitiveTwinMemory(limit = 64) {
+type MemoryReadOptions = {
+  cutoff?: string;
+  includeCandidates?: boolean;
+  excludeRaw?: (raw: Row) => boolean;
+};
+
+/** Shared projection; historical reads stay on the primary plane to preserve experimental cutoffs. */
+export async function readCanonicalCognitiveTwinMemory(limit = 64, options: MemoryReadOptions = {}) {
   const db = createServiceSupabaseClient();
-  const requested = Math.max(1, Math.min(limit, 256));
+  const requested = Number.isFinite(limit) ? Math.max(1, Math.min(Math.floor(limit), 256)) : 64;
   const latestByKey = new Map<string, CanonicalCognitiveTwinMemory>();
   const seenKeys = new Set<string>();
   let offset = 0;
   let rowsError: string | null = null;
   let scannedRows = 0;
+  let excluded = 0;
+  let exhausted = false;
+  let pages = 0;
   let readPlane: 'SUPABASE' | 'NEON' | 'UNAVAILABLE' = 'SUPABASE';
   let primaryDiagnostic: string | null = null;
 
-  while (latestByKey.size < requested) {
+  while (latestByKey.size < requested && pages < MAX_SCAN_PAGES) {
+    pages += 1;
     let rows: unknown[] = [];
 
     if (readPlane === 'NEON') {
@@ -94,16 +107,19 @@ export async function readCanonicalCognitiveTwinMemory(limit = 64) {
         break;
       }
     } else {
-      const page = await db.from('sfi_amv_memory')
+      let query = db.from('sfi_amv_memory')
         .select('id,module,input_summary,memory_delta,source_trust,requires_human_validation,created_at')
         .eq('module', CANONICAL_MEMORY_MODULE)
-        .not('memory_delta->raw->>memoryKey', 'is', null)
+        .not('memory_delta->raw->>memoryKey', 'is', null);
+      if (options.cutoff) query = query.lte('created_at', options.cutoff);
+      const page = await executeAbortableQuery(query
         .order('created_at', { ascending: false })
-        .range(offset, offset + PAGE_SIZE - 1);
+        .order('id', { ascending: false })
+        .range(offset, offset + PAGE_SIZE - 1));
 
       if (page.error) {
         primaryDiagnostic = page.error.message;
-        if (!isSfiContinuityConfigured()) {
+        if (options.cutoff || !isSfiContinuityConfigured()) {
           rowsError = page.error.message;
           readPlane = 'UNAVAILABLE';
           break;
@@ -111,6 +127,7 @@ export async function readCanonicalCognitiveTwinMemory(limit = 64) {
         latestByKey.clear();
         seenKeys.clear();
         scannedRows = 0;
+        excluded = 0;
         offset = 0;
         readPlane = 'NEON';
         continue;
@@ -120,26 +137,33 @@ export async function readCanonicalCognitiveTwinMemory(limit = 64) {
 
     scannedRows += rows.length;
     for (const item of rows) {
+      const raw = record(record(record(item).memory_delta).raw);
+      const key = text(raw.memoryKey);
+      if (!key || seenKeys.has(key)) continue;
+      // Mark the latest key before filtering, so an older revision cannot resurrect it.
+      seenKeys.add(key);
       const memory = fromAmvRow(item);
-      if (!memory || seenKeys.has(memory.memory_key)) continue;
-      seenKeys.add(memory.memory_key);
-      if (!CONSUMABLE_MEMORY_STATUSES.has(memory.status)) continue;
+      if (!memory) continue;
+      if (!CONSUMABLE_MEMORY_STATUSES.has(memory.status) && !(options.includeCandidates && memory.status === 'CANDIDATE')) continue;
+      if (options.excludeRaw?.(raw)) { excluded += 1; continue; }
       latestByKey.set(memory.memory_key, memory);
       if (latestByKey.size >= requested) break;
     }
-    if (rows.length < PAGE_SIZE) break;
+    if (rows.length < PAGE_SIZE) { exhausted = latestByKey.size < requested; break; }
     offset += PAGE_SIZE;
   }
 
   return {
     rows: [...latestByKey.values()],
     eventCount: seenKeys.size,
-    eventCountExact: scannedRows < PAGE_SIZE && !rowsError,
+    eventCountExact: exhausted && !rowsError,
+    excluded,
+    scanTruncated: !exhausted && latestByKey.size < requested && !rowsError,
     scannedRows,
     error: rowsError,
     readPlane,
     primaryDiagnostic,
-    policy: 'VERIFIED_OR_CANONICAL_ONLY' as const,
+    policy: options.includeCandidates ? 'CANDIDATE_VERIFIED_OR_CANONICAL' as const : 'VERIFIED_OR_CANONICAL_ONLY' as const,
     boundary: 'eventCount is the number of distinct memory keys observed in the bounded scan, not a COUNT(*) of the full table unless eventCountExact=true.',
   };
 }

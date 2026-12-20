@@ -1,3 +1,4 @@
+import { gatewayOperationScope } from '@/integrations/mcp/authenticatedGatewayProjection';
 import { NextResponse } from 'next/server';
 
 import { authorizeExternalRequest, externalActor, externalAuthError } from '@/integrations/auth/externalAuth';
@@ -16,7 +17,9 @@ const JR_READ_SCOPE = 'jr:read' as const;
 const JR_RUN_SCOPE = 'jr:run' as const;
 
 function requiredScope(operation: JrOperation) {
-  return operation === 'run' ? JR_RUN_SCOPE : JR_READ_SCOPE;
+  const scope = gatewayOperationScope('operateSfiJr', operation);
+  if (!scope) throw new Error('SFI_GATEWAY_SCOPE_UNRESOLVED');
+  return scope;
 }
 
 function boundedNodeRefs(value: unknown) {

@@ -134,7 +134,7 @@ export const SFI_PUBLIC_CONCEPTS = Object.freeze([
     "definition": "The reconstructable path from the real world through signal, observation, evidence, inference, authority, execution and RETURN. It preserves chronology, provenance and the distinction between a claim, an authorized action and the outcome returned by reality.",
     "epistemicState": "DECLARED",
     "sourceRefs": [
-      "src/app/_ui/sfi/PublicInstrumentSurface.tsx",
+      "src/app/_ui/sfi/RealityChainWorkbench.tsx",
       "src/core/graph/realityChainProjection.ts"
     ]
   },

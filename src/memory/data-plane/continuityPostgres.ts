@@ -545,7 +545,7 @@ export async function readContinuityCanonicalCognitiveTwinMemoryRows(input: { of
       from sfi_amv_memory
      where module = 'institutionalEventPipeline'
        and memory_delta->'raw'->>'memoryKey' is not null
-     order by created_at desc
+     order by created_at desc, id desc
      offset ${offset}
      limit ${limit}
   `;

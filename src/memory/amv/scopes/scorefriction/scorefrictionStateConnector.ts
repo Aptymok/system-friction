@@ -5,7 +5,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { AmvScopeState } from '@/memory/amv/core/amvScopeStateTypes'
 import type { AmvEvidenceTrust } from '@/memory/amv/core/evidenceTypes'
 import type { AmvTrustLevel } from '@/memory/amv/core/amvTypes'
-import { scorefrictionDashboardSpec } from './scorefrictionDashboardSpec'
+import { scorefrictionDashboardSpec } from '../../registry/dashboardRegistry'
 
 type Row = Record<string, unknown>
 

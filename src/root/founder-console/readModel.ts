@@ -535,7 +535,7 @@ function repairTask(id: string, title: string, source: string, state: FounderCon
 
 function routeDisposition(): FounderRouteDisposition[] {
   return [
-    ['/', 'public landing', 'static page + SFI_NAVIGATION', 'route_disposition', 'keep_static', 'Final public entry route.', 'Keep public.'],
+    ['/', 'public landing', 'PublicEntryGateway + SfiGenerativeDay', 'route_disposition', 'keep_static', 'Final public entry route.', 'Keep public.'],
     ['/repository', 'public documentation/evidence repository', 'public repo page', 'atlas', 'keep_static', 'Approved public documents and evidence only.', 'Keep public.'],
     ['/root', 'private founder/root console', '/api/root/founder-state + /api/root/* + safe ACP/mutation endpoints', 'operations', 'keep_as_data_provider', 'Founder SFI-01 control surface.', 'Keep ROOT protected.'],
     ['/field', 'public Mini MOP-H product', 'public field intake + gated User Twin/persistence when account exists', 'field', 'keep_as_data_provider', 'Normal-user operational field with optional account memory.', 'Keep intake public; gate Twin and persistence.'],

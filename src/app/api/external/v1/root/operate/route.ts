@@ -1,3 +1,7 @@
+import { authenticatedGatewayCatalog } from '@/integrations/mcp/authenticatedGatewayProjection';
+import { SFI_CONVERGED_COGNITIVE_AGENT_REGISTRY } from '@/agents/runtime/convergedRegistry';
+import { SFI_AGENT_EXECUTION_MAP } from '@/agents/runtime/agentExecutionMap';
+import { executionContractForAgent } from '@/agents/runtime/executionContracts';
 import { recordProposalOutcomeFromObservedReturn } from '@/root/governance/proposalOutcome';
 import { appendOperationalEvent, updateActionProposalStatus } from '@/core/operational/common';
 import { NextResponse } from 'next/server';
@@ -493,7 +497,21 @@ export async function POST(req: Request) {
   }
 
   if (operation === 'capability_map') {
-    return NextResponse.json({ok:true,operation,controlPlane:{
+    return NextResponse.json({ok:true,operation,
+      capabilityInventory: {
+        agents: SFI_CONVERGED_COGNITIVE_AGENT_REGISTRY.map(agent => ({
+          id: agent.id, name: agent.name, authorityRole: agent.authorityLevel,
+          executorBound: typeof SFI_AGENT_EXECUTION_MAP[agent.id] === 'function',
+          executionContractDefined: Boolean(executionContractForAgent(agent.id)),
+          humanApprovalRequired: agent.humanApprovalRequired,
+          simulationAllowed: agent.simulationAllowed,
+          writes: agent.writesMemory, emits: agent.emits,
+          observedExecution: 'NOT_READ_IN_THIS_PROJECTION',
+        })),
+        gateway: authenticatedGatewayCatalog(),
+        boundary: 'REGISTERED_AND_BOUND_NOT_AUTHORIZED_OR_EXERCISED; canonical routes enforce tenant, capability grants, ROOT, queue and RETURN gates.',
+      },
+      controlPlane:{
       accounts:{read:'root:operate/accounts_list',invite:'root:operate/account_invite',recover:'root:operate/account_recover'},
       dataPlane:{read:'root:operate/data_plane_status',emergency:'root:operate/data_plane_emergency',verifiedInsertReplay:'root:operate/data_plane_copy_verified',forceSwitchAllowed:false},
       pending:{read:'root:operate/pending',decide:'governance:decide'},
@@ -797,6 +815,8 @@ export async function POST(req: Request) {
     if(!issued.ok)return NextResponse.json({ok:false,operation,error:issued.error,
       details:issued.details??null},{status:issued.status??503});
     return NextResponse.json({ok:true,operation,entry:issued.data,
+      prediction_persisted:true,memory_persisted:issued.memory_persisted,
+      memory_error:issued.memory_error,warnings:issued.warnings,
       source:'EXISTING_SFI_PREDICTION_SERVICE',
       sourceAvailabilityAttestedByGateway:false,
       providerResponseBytesIndependentlyReverified:false,
