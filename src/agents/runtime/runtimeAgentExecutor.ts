@@ -2,8 +2,7 @@ import type { KernelContext } from './kernelContext';
 import { agentLlmAugmentationAllowed } from './llmAugmentationPolicy';
 import { executeRegisteredAgent } from './agentExecutionMap';
 import { emitGovernedProposalsFromAgentInsight } from './governedProposalEmitter';
-import { recordAgentExecutionEvent } from '@/integrations/events/cognitiveRuntimeEventRepository';
-import type { PersistedEvent } from './eventPersistence';
+import { recordAgentExecutionEvent, type PersistedEvent } from './eventPersistence';
 import { augmentAgentWithLlm } from '@/integrations/ai/agentLlmClient';
 import { evaluateAgentAiGovernance, SFI_AI_GOVERNANCE_POLICY } from '@/root/governance/aiGovernancePolicy';
 import {

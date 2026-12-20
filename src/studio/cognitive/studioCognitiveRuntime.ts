@@ -5,7 +5,7 @@ import { runLlmTask, type LlmProviderId } from '@/integrations/ai/providerRouter
 import { createCognitiveTwinEnvelope } from '@/core/cognitive-twin/contract';
 import { persistStudioLearningCandidate, readStudioTwinContext, registerStudioTwinRun } from '@/core/cognitive-twin/studioContext';
 import type { KernelContext, KernelEvidence } from '@/agents/runtime/kernelContext';
-import { executeSfiRuntime } from '@/agents/runtime/runtime';
+import { executeCognitiveCycle } from '@/agents/runtime/cognitiveCycle';
 import { analyzeStudioSessionRelations } from '@/studio/audio/sessionRelationalAnalysis';
 import { readStudioProductionState } from '@/studio/production/studioProductionAdapter';
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
@@ -280,7 +280,7 @@ export async function runStudioCognitiveRuntime(input: { ownerId: string; object
     },
   };
 
-  const cycle = await executeSfiRuntime(context);
+  const cycle = await executeCognitiveCycle(context);
   const agentInsights = record(cycle.context.metadata?.agentInsights);
   const synthesisPrompt = JSON.stringify({
     action: input.action,

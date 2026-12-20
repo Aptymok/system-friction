@@ -6,7 +6,7 @@ import { sha256 } from '@/core/operational/common';
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 import { getLatestWorldSpectSnapshot, snapshotRowToApiData } from '@/world/spect/snapshotStore';
 import { createKernelContext } from '@/agents/runtime/createKernelContext';
-import { executeCognitiveCycle } from '@/agents/runtime/cognitiveCycle';
+import { executeCognitiveCycle, type CognitiveCycleResult } from '@/agents/runtime/cognitiveCycle';
 import { SFI_CONVERGED_COGNITIVE_AGENT_REGISTRY } from '@/agents/runtime/convergedRegistry';
 import { hasVerifiedLatestUniversalReturnCalibration } from '@/core/cycle/universalCalibrationState';
 
@@ -356,6 +356,55 @@ export async function persistUniversalSignal(input: UniversalCycleInput, actorId
   return { signal, event };
 }
 
+/** One ledger writer for initial and resumed cognitive work. This is a
+ * derived execution record, not a RETURN, intervention or empirical closure. */
+export async function appendUniversalCognitiveRun(input: {
+  result: CognitiveCycleResult;
+  resumed: boolean;
+  source: 'sfi_cognitive_runtime' | 'sfi_universal_continuation';
+  lineage: string[];
+  signalIdentity?: {
+    objectKey: string;
+    objectHash: string;
+    referenceHash: string;
+    objectHashBasis: string;
+  };
+}) {
+  const { result } = input;
+  const context = result.context;
+  const continuation = input.source === 'sfi_universal_continuation';
+  const event = await appendEpistemicEvent({
+    eventName: 'SFI_UNIVERSAL_COGNITIVE_CYCLE_EXECUTED',
+    epistemicClass: 'derived',
+    confidence: result.completed ? 1 : 0.5,
+    occurredAt: new Date().toISOString(),
+    source: { sourceId: input.source, sourceType: continuation ? 'durable_cycle_continuation' : 'cognitive_cycle' },
+    logbookId: context.logbookId,
+    lineage: input.lineage,
+    payload: {
+      cycleId: context.cycleId,
+      taskId: context.taskId ?? null,
+      resumed: input.resumed,
+      ...input.signalIdentity,
+      completed: result.completed,
+      executedAgents: result.executedAgents,
+      missingAgents: result.missingAgents,
+      hypotheses: context.hypotheses,
+      contradictions: context.contradictions,
+      predictions: context.predictions,
+      risks: context.risks,
+      opportunities: context.opportunities,
+      simulations: context.simulations,
+      metadata: context.metadata,
+      ...(continuation ? { continuation: 'DURABLE_CHECKPOINT_RESUME' } : {}),
+    },
+  });
+  if (!event.ok || !event.data?.event_id) {
+    throw new Error('SFI_UNIVERSAL_COGNITIVE_RUN_WRITE_FAILED');
+  }
+  return event;
+}
+
 export async function runUniversalCognitiveCycle(input: UniversalCycleInput, actorId: string, tenantId: string, options: UniversalCycleRunOptions = {}) {
   const signal = normalizeUniversalSignal(input.signal);
   const resumeCycleId = text(options.resumeCycleId);
@@ -501,13 +550,16 @@ export async function runUniversalCognitiveCycle(input: UniversalCycleInput, act
     occurredAt: new Date().toISOString(), source: { sourceId: 'universal_signal_gateway', sourceType: resumed ? 'cognitive_runtime_resume' : 'cognitive_runtime' }, logbookId, lineage: lifecycleLineage,
   });
 
+  if (!lifecycleEvent.ok || !lifecycleEvent.data?.event_id) {
+    throw new Error('SFI_UNIVERSAL_CYCLE_LIFECYCLE_WRITE_FAILED');
+  }
   const result = await executeCognitiveCycle(context);
-  const lifecycleEventId = lifecycleEvent.ok ? String(lifecycleEvent.data.event_id) : null;
-  const completedEvent = await appendEpistemicEvent({
-    eventName: 'SFI_UNIVERSAL_COGNITIVE_CYCLE_EXECUTED', epistemicClass: 'derived', confidence: result.completed ? 1 : 0.5,
-    payload: { cycleId, taskId, resumed, objectKey: signal.objectKey, objectHash: signal.objectHash, referenceHash: signal.referenceHash, objectHashBasis: signal.objectHashBasis, completed: result.completed, executedAgents: result.executedAgents, missingAgents: result.missingAgents, hypotheses: result.context.hypotheses, contradictions: result.context.contradictions, predictions: result.context.predictions, risks: result.context.risks, opportunities: result.context.opportunities, simulations: result.context.simulations, metadata: result.context.metadata },
-    occurredAt: new Date().toISOString(), source: { sourceId: 'sfi_cognitive_runtime', sourceType: 'cognitive_cycle' }, logbookId,
-    lineage: [signal.objectHash, hydrationEventId, webEvidenceEventId, lifecycleEventId].filter((value): value is string => Boolean(value)),
+  const completedEvent = await appendUniversalCognitiveRun({
+    result,
+    resumed,
+    source: 'sfi_cognitive_runtime',
+    signalIdentity: { objectKey: signal.objectKey, objectHash: signal.objectHash, referenceHash: signal.referenceHash, objectHashBasis: signal.objectHashBasis },
+    lineage: [signal.objectHash, hydrationEventId, webEvidenceEventId, String(lifecycleEvent.data.event_id)].filter((value): value is string => Boolean(value)),
   });
 
   return { signal, cycleId, taskId, logbookId, resumed, methodPlan: methodPlan(input), agentPlan: resolvedAgentPlan, worldSnapshot: worldSnapshot ? snapshotRowToApiData(worldSnapshot) : null, result, opened: lifecycleEvent, lifecycleEvent, completedEvent };

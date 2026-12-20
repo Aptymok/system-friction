@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { runLlmTask } from '@/integrations/ai/providerRouter';
 import { createCognitiveTwinEnvelope } from '@/core/cognitive-twin/contract';
 import type { KernelContext, KernelEvidence } from '@/agents/runtime/kernelContext';
-import { executeSfiRuntime } from '@/agents/runtime/runtime';
+import { executeCognitiveCycle } from '@/agents/runtime/cognitiveCycle';
 import { createServerSupabaseClient, createServiceSupabaseClient } from '@/integrations/supabase/server';
 
 export const runtime = 'nodejs';
@@ -173,7 +173,7 @@ export async function POST(request: Request) {
     },
   };
 
-  const cycle = await executeSfiRuntime(context);
+  const cycle = await executeCognitiveCycle(context);
   const canonicalMemory = (canonicalMemoryResult.data ?? []).map((row) => ({
     memoryKey: row.memory_key,
     memoryType: row.memory_type,

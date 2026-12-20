@@ -1,17 +1,8 @@
 import { NextResponse } from 'next/server';
-import { z } from 'zod';
-
-import { CanonicalPipelineRunner } from '@/core/runtime/pipeline';
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 import { AccessDeniedError, requireFounder } from '@/root/system/access/server';
 
 export const dynamic = 'force-dynamic';
-
-const executionBodySchema = z.object({
-  capabilityId: z.string().min(1).optional(),
-  actorId: z.string().min(1).optional(),
-  payload: z.unknown().optional(),
-}).passthrough();
 
 type ActorContext = {
   actorId: string;
@@ -155,7 +146,7 @@ export async function GET(request: Request) {
     return NextResponse.json({
       ok: true,
       route: '/api/sfi/execution',
-      observability: result,
+      observability: { ...result, source: 'HISTORICAL_PIPELINE_RECEIPTS', currentCycle: '/api/external/v1/signal' },
     });
   } catch (error) {
     if (error instanceof AccessDeniedError) {
@@ -165,60 +156,20 @@ export async function GET(request: Request) {
   }
 }
 
+// Historic traces remain readable. Raw caller payloads cannot be silently
+// promoted to admitted evidence or replayed under the modern authority contract.
 export async function POST(request: Request) {
-  let rawBody: unknown;
-
   try {
-    rawBody = await request.json();
-  } catch {
-    return jsonError(400, 'INVALID_JSON', 'Request body must be valid JSON.');
-  }
-
-  const parsed = executionBodySchema.safeParse(rawBody);
-  if (!parsed.success) {
-    return jsonError(400, 'INVALID_BODY', 'Request body does not match the SFI execution contract.', parsed.error.flatten());
-  }
-
-  try {
-    const actor = await resolveActor(request);
-
-    if (parsed.data.actorId && parsed.data.actorId !== actor.actorId) {
-      return jsonError(403, 'ACTOR_IMPERSONATION_BLOCKED', 'actorId must be resolved from authorization, not supplied freely.');
-    }
-
-    if (parsed.data.actorId === 'SYSTEM') {
-      return jsonError(403, 'SYSTEM_ACTOR_BLOCKED', 'SYSTEM actor cannot be supplied by public request body.');
-    }
-
-    const runner = new CanonicalPipelineRunner();
-    const result = await runner.run({
-      capabilityId: parsed.data.capabilityId ?? 'CAPABILITY_CANONICAL_PIPELINE',
-      actorId: actor.actorId,
-      actorRole: actor.actorRole,
-      actorType: actor.actorType,
-      permissions: actor.permissions,
-      payload: parsed.data.payload ?? parsed.data,
-    });
-
-    return NextResponse.json({
-      ok: result.status === 'COMPLETED',
-      route: '/api/sfi/execution',
-      authorization: {
-        mode: actor.mode,
-        actorType: actor.actorType,
-        actorRole: actor.actorRole,
-      },
-      result,
-    }, { status: result.status === 'COMPLETED' ? 200 : 500 });
+    await resolveActor(request);
+    return jsonError(410, 'LEGACY_PIPELINE_RETIRED',
+      'The fixed-order pipeline is retired. Use the governed signal cycle or the ROOT cognitive execution contract.', {
+        cycle: '/api/external/v1/signal',
+        rootCapability: '/api/root/cognitive-runtime',
+        historicalRead: 'GET /api/sfi/execution?trace=<logbookId>',
+        returnObservation: 'NOT_OBSERVED',
+      });
   } catch (error) {
-    if (error instanceof AccessDeniedError) {
-      return jsonError(error.status, error.code, error.message);
-    }
-    return jsonError(
-      500,
-      'SFI_EXECUTION_FAILED',
-      'SFI execution failed before producing a canonical runtime result.',
-      error instanceof Error ? error.message : null
-    );
+    if (error instanceof AccessDeniedError) return jsonError(error.status, error.code, error.message);
+    return jsonError(500, 'SFI_EXECUTION_AUTH_FAILED', 'Could not establish execution authority.');
   }
 }

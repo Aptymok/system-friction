@@ -1,5 +1,11 @@
 import { appendEpistemicEvent } from '@/memory/events/eventStore';
-import type { SFIEvent } from './eventBus';
+interface SFIEvent {
+  id: string;
+  type: string;
+  agentId: string;
+  payload: unknown;
+  timestamp: string;
+}
 
 export interface PersistedEvent {
   id: string;
@@ -55,6 +61,12 @@ export async function persistSFIEvent(
   };
 }
 
-export async function persistEventBatch(events: SFIEvent[]): Promise<PersistedEvent[]> {
-  return Promise.all(events.map((event) => persistSFIEvent(event)));
+export function recordAgentExecutionEvent(agentId: string, eventType: string, payload: unknown): Promise<PersistedEvent> {
+  return persistSFIEvent({
+    id: crypto.randomUUID(),
+    type: eventType,
+    agentId,
+    payload,
+    timestamp: new Date().toISOString(),
+  });
 }

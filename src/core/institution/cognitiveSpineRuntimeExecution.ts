@@ -5,7 +5,7 @@ import {
   type CognitiveSpineDecisionProvenance,
 } from '@/core/cognitive-spine/contracts/decisionProvenance';
 import type { KernelContext } from '@/agents/runtime/kernelContext';
-import { executeSfiRuntime } from '@/agents/runtime/runtime';
+import { executeCognitiveCycle } from '@/agents/runtime/cognitiveCycle';
 import { materializeInstitutionalRuntimeCognitiveSpine } from './cognitiveSpineRuntimeMaterializer';
 import { buildTransitionFromPreviousInstitutionalSnapshot } from './cognitiveSpineTransitionStore';
 
@@ -53,7 +53,7 @@ export async function executeInstitutionalRuntimeWithCognitiveSpine(input: {
     authorityBoundary: 'SFI may autonomously observe, analyze, simulate, draft, report internally, propose and calibrate. External effects, publication, access grants, spending, canon/formula changes and irreversible actions remain governed.',
   };
 
-  const runtime = await executeSfiRuntime(input.context);
+  const runtime = await executeCognitiveCycle(input.context);
   const spine = materialized.runtimeProjection;
   const llmRuntime = runtime.context.metadata?.llmRuntime;
   const llm = llmRuntime && typeof llmRuntime === 'object' && !Array.isArray(llmRuntime)

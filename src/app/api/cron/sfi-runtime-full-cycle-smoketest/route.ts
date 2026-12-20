@@ -1,7 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { createKernelContext } from '@/agents/runtime/createKernelContext';
-import { executeSfiRuntime } from '@/agents/runtime/runtime';
+import { executeCognitiveCycle } from '@/agents/runtime/cognitiveCycle';
 
 export const runtime = 'nodejs';
 
@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
   const cycleId = crypto.randomUUID();
   const logbookId = crypto.randomUUID();
   const context = createKernelContext(cycleId, logbookId, 'SFI_TASK_CREATED');
-  const result = await executeSfiRuntime(context);
+  const result = await executeCognitiveCycle(context);
 
   return NextResponse.json({
     ok: true,

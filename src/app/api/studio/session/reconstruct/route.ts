@@ -4,7 +4,7 @@ import { runLlmTask } from '@/integrations/ai/providerRouter';
 import { createCognitiveTwinEnvelope } from '@/core/cognitive-twin/contract';
 import { readStudioTwinContext, registerStudioTwinRun } from '@/core/cognitive-twin/studioContext';
 import type { KernelContext, KernelEvidence } from '@/agents/runtime/kernelContext';
-import { executeSfiRuntime } from '@/agents/runtime/runtime';
+import { executeCognitiveCycle } from '@/agents/runtime/cognitiveCycle';
 import { analyzeStudioSessionRelations } from '@/studio/audio/sessionRelationalAnalysis';
 import { requireAuthenticatedUser } from '@/root/system/access/server';
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
@@ -331,7 +331,7 @@ export async function POST(request: Request) {
       },
     };
 
-    const cycle = await executeSfiRuntime(context);
+    const cycle = await executeCognitiveCycle(context);
     const allowedEvidence = new Set(kernelEvidence.map((item) => item.id));
     const deterministic: ReconstructionResult = {
       summary: `Sesión ${text(state.session.title, 500) ?? sessionId}: ${state.objects.length} objetos persistidos, ${state.evidence.length} trazas de evidencia y ${relational.findings.length} relaciones derivadas disponibles para reconstrucción.`,

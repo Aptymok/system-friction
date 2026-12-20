@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { MetaOrchestratorAgent } from '../../../agents/pipeline/metaOrchestrator';
-import type { KernelContext } from '../../contracts';
+import { MetaOrchestratorAgent } from '../../../agents/runtime/agents/metaOrchestrator';
+import type { KernelContext } from '../../../agents/runtime/kernelContext';
 import { COGNITIVE_TWIN_CONTRACT_VERSION } from '../../cognitive-twin/contract';
 import { materializeCognitiveSnapshot } from '../projector/cognitiveStateProjector';
 import { buildRuntimeCognitiveSpineProjection } from '../runtime/kernelProjection';
@@ -60,13 +60,8 @@ function twinContext() {
 
 function baseKernelContext(metadata: Record<string, unknown> = {}): KernelContext {
   return {
-    trace: {
-      logbookId: 'CPRT-B-RUNTIME',
-      correlationId: 'CPRT-B-RUNTIME-001',
-      initiatedBy: 'CPRT-B',
-      createdAt: '2026-08-16T07:30:00.000Z',
-    },
-    input: { fixture: true },
+    cycleId: 'CPRT-B-RUNTIME-001',
+    logbookId: 'CPRT-B-RUNTIME',
     taskId: 'CPRT-B-RUNTIME-TASK',
     currentEvent: 'CPRT_B_RUNTIME_FIXTURE',
     evidence: [{
@@ -160,17 +155,19 @@ test('CPRT-B Runtime: CT verification debt changes planning without becoming evi
 
   const withCt = baseKernelContext({ cognitiveSpine: projection });
   const withoutCt = baseKernelContext({});
-  const agent = new MetaOrchestratorAgent();
+  const withCtResult = MetaOrchestratorAgent(withCt);
+  const withoutCtResult = MetaOrchestratorAgent(withoutCt);
+  type Plan = { requiredAgents: string[]; missingInputs: string[]; selectionReasons: Record<string, string[]> };
+  const withPlan = withCtResult.metadata.cognitivePlan as Plan;
+  const withoutPlan = withoutCtResult.metadata.cognitivePlan as Plan;
 
-  const withCtResult = await agent.execute(withCt);
-  const withoutCtResult = await agent.execute(withoutCt);
-  const withPlan = withCtResult.output as { plan: { requiredAgents: string[]; missingInputs: string[] } };
-  const withoutPlan = withoutCtResult.output as { plan: { requiredAgents: string[]; missingInputs: string[] } };
-
-  assert.ok(withPlan.plan.requiredAgents.includes('evidence_hunter'));
-  assert.ok(withPlan.plan.missingInputs.includes('cognitive_spine_verification_debt'));
-  assert.equal(withoutPlan.plan.requiredAgents.includes('evidence_hunter'), false);
-  assert.equal(withoutPlan.plan.missingInputs.includes('cognitive_spine_verification_debt'), false);
+  assert.ok(withPlan.requiredAgents.includes('evidence_hunter'));
+  assert.ok(withPlan.missingInputs.includes('cognitive_spine_verification_debt'));
+  assert.ok(withPlan.selectionReasons.evidence_hunter.includes('cognitive_spine_verification_debt'));
+  // The current planner always performs a basic evidence sufficiency check.
+  assert.ok(withoutPlan.requiredAgents.includes('evidence_hunter'));
+  assert.equal(withoutPlan.missingInputs.includes('cognitive_spine_verification_debt'), false);
+  assert.equal(withoutPlan.selectionReasons.evidence_hunter.includes('cognitive_spine_verification_debt'), false);
 
   const ctEvidenceSources = withCt.evidence
     .map((item) => item.source)

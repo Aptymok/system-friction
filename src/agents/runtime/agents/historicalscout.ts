@@ -1,7 +1,7 @@
-﻿import type {
+import type {
   KernelContext,
   KernelEvidence
-} from "@/core/contracts";
+} from "../kernelContext";
 
 const PHENOMENON_SOURCE_TABLES = [
   "sfi_phenomena",

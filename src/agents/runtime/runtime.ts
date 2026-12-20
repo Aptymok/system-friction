@@ -1,7 +1,4 @@
 import type { SfiCognitiveRuntimeSnapshot, SfiMemoryAccess } from './types';
-import type { KernelContext } from './kernelContext';
-import { executeCognitiveCycle } from './cognitiveCycle';
-import { recordCognitiveCycleEvent } from '@/integrations/events/cognitiveRuntimeEventRepository';
 import { SFI_COGNITIVE_RUNTIME_MODES, SFI_LAYER_QUESTIONS } from './registry';
 import { SFI_CONVERGED_COGNITIVE_AGENT_REGISTRY } from './convergedRegistry';
 import { SFI_AGENT_EXECUTION_MAP } from './agentExecutionMap';
@@ -13,18 +10,6 @@ function contractEventName(value: unknown) {
     return typeof eventName === 'string' ? eventName : 'UNNAMED_EVENT_CONTRACT';
   }
   return 'UNNAMED_EVENT_CONTRACT';
-}
-
-export async function executeSfiRuntime(context: KernelContext) {
-  const result = await executeCognitiveCycle(context);
-  await recordCognitiveCycleEvent({
-    cycleId: context.cycleId,
-    logbookId: context.logbookId,
-    taskId: context.taskId,
-    phenomenonId: context.phenomenonId,
-    executedAgents: result.executedAgents,
-  });
-  return result;
 }
 
 /** Declarative fallback only. Presence of a contract never constitutes execution. */

@@ -75,7 +75,19 @@ export function MetaOrchestratorAgent(context: KernelContext): KernelContext {
   if (!context.evidence.length) missingInputs.push('evidence');
   if (!context.hypotheses.length && context.metadata?.studioAction === 'verify') missingInputs.push('hypothesis');
 
+  const cognitiveSpine = row(context.metadata?.cognitiveSpine);
+  const debt = row(cognitiveSpine.verificationDebt).absolute;
+  const verificationDebt = cognitiveSpine.ctSnapshotConsumed === true
+    && typeof debt === 'number' && Number.isFinite(debt) && debt > 0 ? debt : 0;
+  if (verificationDebt > 0) missingInputs.push('cognitive_spine_verification_debt');
+
   const selection = selectCognitiveAutomations(context);
+  if (verificationDebt > 0 && selection.automationIds.includes('evidence_hunter')) {
+    selection.reasons.evidence_hunter = [
+      ...(selection.reasons.evidence_hunter ?? []),
+      'cognitive_spine_verification_debt',
+    ];
+  }
   const requiredAgents = selection.automationIds;
   const executionOrder = ['meta_orchestrator', ...requiredAgents];
   const plan: CognitiveTaskPlan = {
@@ -145,6 +157,7 @@ export function MetaOrchestratorAgent(context: KernelContext): KernelContext {
       selectionReasons: selection.reasons,
       readiness,
       missingInputs,
+      cognitiveSpineVerificationDebt: verificationDebt,
       selectedAutomations: executionOrder.length,
       importedSourceClaimsMaterialized: importedSourceClaims,
       riskReviewCapabilityRequested: Boolean(riskReviewRequest),

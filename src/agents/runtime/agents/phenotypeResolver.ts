@@ -1,4 +1,4 @@
-﻿import type { KernelContext, KernelEvidence } from "@/core/contracts";
+import type { KernelContext, KernelEvidence } from "../kernelContext";
 
 
 export interface PhenotypeResolution {

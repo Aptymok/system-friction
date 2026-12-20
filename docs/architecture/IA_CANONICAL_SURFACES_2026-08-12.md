@@ -45,14 +45,18 @@ The ten domains below locate the existing code; they do not create ten applicati
 | `src/root` | Sovereign authority, governance, institutional review and ROOT projection. |
 | `src/world` | WorldSpect, World Vector, observation, public World projection. |
 | `src/methods` | MIHM, ScoreFriction, MOP-H, calibration, prediction and instrument logic. |
-| `src/agents` | Governed capabilities, registry, execution and the existing founder-only pipeline contract. |
+| `src/agents` | Governed capabilities, registry and execution; one cognitive cycle and one agent executor. |
 | `src/lab` | Experimental, preregistered and controlled research execution; separate experimental mechanisms from live operation. |
 | `src/studio` | Material, audio, multimedia and specialist analysis. |
 | `src/memory` | Evidence, data planes, continuity records, AMV, institutional memory, atlas and documentary corpus. |
 | `src/integrations` | External providers, OAuth, MCP, SDKs, Supabase connection, Python and adapters. |
 | `src/app` | Next.js routes and shared presentation; institutional behavior stays in its domain. |
 
-The existing founder-only pipeline and governed cognitive runtime still expose distinct execution contracts. They share equivalent agent functions where compatible; divergent execution semantics remain explicit until the process consolidation. Neither acquires new authority. Historical evidence and receipts retain the paths they originally observed.
+The governed cycle in `src/agents/runtime/cognitiveCycle.ts` is the single whole-cycle cognitive executor. Its agent execution path is `runCognitiveAgent` → the registered executor → the existing atomic epistemic event writer. The universal signal gateway owns admission; initial and resumed universal cycles share one lifecycle-run writer. Field, Studio and institutional cognition call the same cognitive cycle directly with their distinct authorized inputs. A cognitive execution receipt is not an empirical RETURN or authority to act.
+
+O03 removes the fixed-order model pipeline, its 17-agent registry and duplicate executors, and the old low-injection aggregate writer (which could insert an active perturbation from global projections unrelated to the input case). The two unconsumed legacy POST contracts `/api/sfi/execution` and `/api/sfi/run` explicitly return 410 after their existing authority gate; they never reinterpret old raw payloads or grant new authority. Existing historical reads remain available; new cycle work uses `/api/external/v1/signal` with its existing scoped credential, or `/api/root/cognitive-runtime` for an explicitly authorized individual capability. Existing specialist methods, evidence, drafts and media persistence remain intact. Universal continuation only consumes its own logbooks, not specialist checkpoints.
+
+No new files, tables, scheduled jobs or deployment paths are introduced. Git history permits rollback; no historical evidence is rewritten.
 
 ## Five operational surfaces
 

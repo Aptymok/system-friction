@@ -10,7 +10,7 @@ import {
 import type { KernelContext } from '@/agents/runtime/kernelContext';
 import { hydrateUniversalCycleInput } from '@/core/cycle/universalObservationHydrator';
 import { synthesizeUniversalCycleWithAi } from '@/core/cycle/universalAiSynthesis';
-import { runUniversalCognitiveCycle, type UniversalCycleInput } from '@/core/cycle/universalSignalCycle';
+import { appendUniversalCognitiveRun, runUniversalCognitiveCycle, type UniversalCycleInput } from '@/core/cycle/universalSignalCycle';
 
 const SYSTEM_ACTOR = 'sfi_universal_continuation';
 const EVENT_SCAN_LIMIT = 500;
@@ -272,6 +272,7 @@ async function readTracksOnce(cycleId?: string | null, suppliedDb?: ReturnType<t
         'SFI_UNIVERSAL_CYCLE_CLOSED',
       ]);
     if (cycleId) query = query.eq('logbook_id', `universal-cycle:${cycleId}`);
+    else query = query.like('logbook_id', 'universal-cycle:%');
     const result = await query.order('sequence', { ascending: false })
       .limit(EVENT_SCAN_LIMIT);
     if (result.error) return { ok: false, tracks: [], error: result.error };
@@ -279,7 +280,7 @@ async function readTracksOnce(cycleId?: string | null, suppliedDb?: ReturnType<t
     const map = new Map<string, CycleTrack>();
     for (const value of result.data ?? []) {
       const event = eventRow(value);
-      if (!event) continue;
+      if (!event || event.logbookId !== `universal-cycle:${text(event.payload.cycleId)}`) continue;
       let track = map.get(text(event.payload.cycleId)!);
       if (!track) {
         track = {
@@ -406,34 +407,6 @@ function synthesisInput(context: KernelContext, lineageRefs: string[]) {
     runtimeMetadata: context.metadata,
     lineageRefs,
   };
-}
-
-async function appendCognitiveCompletion(context: KernelContext, result: Awaited<ReturnType<typeof executeCognitiveCycle>>, lineage: string[]) {
-  return appendEpistemicEvent({
-    eventName: 'SFI_UNIVERSAL_COGNITIVE_CYCLE_EXECUTED',
-    epistemicClass: 'derived',
-    confidence: result.completed ? 1 : 0.5,
-    occurredAt: new Date().toISOString(),
-    source: { sourceId: SYSTEM_ACTOR, sourceType: 'durable_cycle_continuation' },
-    logbookId: context.logbookId,
-    lineage,
-    payload: {
-      cycleId: context.cycleId,
-      taskId: context.taskId ?? null,
-      resumed: true,
-      completed: result.completed,
-      executedAgents: result.executedAgents,
-      missingAgents: result.missingAgents,
-      hypotheses: result.context.hypotheses,
-      contradictions: result.context.contradictions,
-      predictions: result.context.predictions,
-      risks: result.context.risks,
-      opportunities: result.context.opportunities,
-      simulations: result.context.simulations,
-      metadata: result.context.metadata,
-      continuation: 'DURABLE_CHECKPOINT_RESUME',
-    },
-  });
 }
 
 async function synthesizeIfNeeded(track: CycleTrack, context: KernelContext, completionEventId: string | null) {
@@ -681,12 +654,13 @@ async function continueCheckpoint(track: CycleTrack) {
       ? await executeCognitiveCycle(context, { maxAgentsPerInvocation: 1, continuationSource: SYSTEM_ACTOR })
       : await executeCognitiveCycle(context, { maxAgentsPerInvocation: CONTINUATION_AGENT_BUDGET, continuationSource: SYSTEM_ACTOR });
     if (result.completed) {
-      const completion = await appendCognitiveCompletion(
-        context,
+      const completion = await appendUniversalCognitiveRun({
         result,
-        [track.resume?.eventId, track.checkpoint?.eventId].filter((item): item is string => Boolean(item)),
-      );
-      completionEventId = completion.ok ? String(completion.data.event_id ?? '') || null : null;
+        resumed: true,
+        source: SYSTEM_ACTOR,
+        lineage: [track.resume?.eventId, track.checkpoint?.eventId].filter((item): item is string => Boolean(item)),
+      });
+      completionEventId = String(completion.data.event_id);
     }
   }
 

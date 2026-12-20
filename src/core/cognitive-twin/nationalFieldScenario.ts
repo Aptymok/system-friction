@@ -3,7 +3,7 @@ import 'server-only';
 import { runLlmTask } from '@/integrations/ai/providerRouter';
 import { createCognitiveTwinEnvelope } from '@/core/cognitive-twin/contract';
 import type { KernelContext, KernelEvidence } from '@/agents/runtime/kernelContext';
-import { executeSfiRuntime } from '@/agents/runtime/runtime';
+import { executeCognitiveCycle } from '@/agents/runtime/cognitiveCycle';
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 import { INEGI_NATIONAL_SCENARIOS } from '@/world/observatory/inegiNationalField';
 
@@ -164,7 +164,7 @@ export async function runNationalFieldScenario(input: NationalScenarioInput) {
     },
   };
 
-  const cycle = await executeSfiRuntime(context);
+  const cycle = await executeCognitiveCycle(context);
   const canonicalMemory = rows(memoryResult.data).map((row) => ({
     memoryKey: row.memory_key,
     memoryType: row.memory_type,

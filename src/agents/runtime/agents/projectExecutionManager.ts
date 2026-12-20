@@ -1,7 +1,7 @@
-﻿import type {
+import type {
   KernelContext,
   KernelEvidence
-} from "@/core/contracts";
+} from "../kernelContext";
 
 
 export interface ProjectExecutionState {
