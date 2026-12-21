@@ -49,7 +49,7 @@ function economicEvidence(values:number[],scope='MEX',availableAt='2026-12-20T20
   return {id:'series-'+scope,source:'root_evidence_entries:dataset',confidence:0.8,payload:{
     epistemicClass:'IMPORTED',availableAt,payload:{economicObservations:values.map((value,i)=>({
       seriesId:'labor-rate',indicator:'unemployment',scope,unit:'percent',frequency:'MONTHLY',
-      period:`2026-${String(i+1).padStart(2,'0')}`,value
+      period:`2026-${String(i+6).padStart(2,'0')}`,value
     }))}}};
 }
 
@@ -159,4 +159,32 @@ test('INEGI ledger adapter preserves geography, period and units; ambiguous freq
   assert.equal(result.series[0].latestPeriod,'2026-Q3');
   assert.equal(result.series[0].observationCount,1);
   for(const bad of [point('2026/03','unknown'),point('2026/04','TRIMESTRAL')])assert.equal(economicContext([bad],{scope:'MX-INEGI:01',horizonPeriods:1}).series.length,0);
+});
+
+
+test('historical degradation is explicit and forecast horizons do not advance with the request date',()=>{
+  const stale=economicEvidence([1,2,3,4,5,6]);
+  const points=(stale.payload as any).payload.economicObservations;
+  points.forEach((p:any,i:number)=>p.period=`2026-${String(i+1).padStart(2,'0')}`);
+  const result=economicContext([stale],{scope:'MEX',horizonPeriods:6});
+  const series=result.series[0];
+  assert.equal(result.projectionProduced,false);
+  assert.equal(series.status,'STALE_BASELINE');
+  assert.equal(series.temporalCoverage.missingClosedPeriods,5);
+  assert.equal(series.forecast[0].period,'2026-07');
+  assert.equal(series.retrospective.errorByHorizon[0].sampleCount,3);
+  assert.equal(series.retrospective.errorByHorizon[3].trendMae,null);
+  assert.equal(result.unobservedContext.status,'UNKNOWN');
+});
+
+test('a newer admissible vintage supersedes an older conflict without fabricating observations',()=>{
+  const v1=economicEvidence([1,2,3,4,5,6],'MEX','2026-12-10T00:00:00Z');
+  const v2=economicEvidence([1,2,3,4,5,5],'MEX','2026-12-10T00:00:00Z');
+  const v3=economicEvidence([1,2,3,4,5,7],'MEX','2026-12-19T00:00:00Z');
+  const result=economicContext([v1,v2,v3],{scope:'MEX',horizonPeriods:3});
+  assert.equal(result.series[0].observationCount,6);
+  assert.equal(result.series[0].observations[5].value,7);
+  assert.equal(result.series[0].temporalCoverage.revisedPeriods,1);
+  const earlier=economicContext([v3,v2,v1],{scope:'MEX',horizonPeriods:3,knowledgeCutoff:'2026-12-18T00:00:00Z'});
+  assert.equal(earlier.series[0].reason,'CONFLICTING_SAME_VINTAGE');
 });

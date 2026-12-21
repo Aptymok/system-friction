@@ -3,7 +3,7 @@ import 'server-only';
 import { createHash } from 'node:crypto';
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 
-export const INEGI_NATIONAL_FIELD_VERSION = 'SFI-INEGI-NATIONAL-2026.08.1';
+export const INEGI_NATIONAL_FIELD_VERSION = 'SFI-INEGI-NATIONAL-2026.12.1';
 
 export type InegiIndicatorSpec = {
   key: string;
@@ -298,14 +298,128 @@ async function collectDenueStateCounts(token: string): Promise<NationalObservati
   });
 }
 
+
+// Official ENOE quarterly national bulletins have a common state table. Keep
+// the acquisition lane inside this collector and the existing world ledger.
+const ENOE_GEOGRAPHIES = [
+  'Estados Unidos Mexicanos','Aguascalientes','Baja California','Baja California Sur','Campeche',
+  'Coahuila de Zaragoza','Colima','Chiapas','Chihuahua','Ciudad de México','Durango','Guanajuato',
+  'Guerrero','Hidalgo','Jalisco','México','Michoacán de Ocampo','Morelos','Nayarit','Nuevo León',
+  'Oaxaca','Puebla','Querétaro','Quintana Roo','San Luis Potosí','Sinaloa','Sonora','Tabasco',
+  'Tamaulipas','Tlaxcala','Veracruz de Ignacio de la Llave','Yucatán','Zacatecas',
+] as const;
+const ENOE_RATES = [
+  {key:'participation_rate',label:'Participación económica',column:0,unit:'percent_of_population_age_15_plus'},
+  {key:'unemployment_rate',label:'Desocupación',column:1,unit:'percent_of_labor_force'},
+  {key:'underemployment_rate',label:'Subocupación',column:5,unit:'percent_of_employed_population'},
+  {key:'labor_informality_rate',label:'Informalidad laboral',column:7,unit:'percent_of_employed_population'},
+] as const;
+const ES_MONTHS=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const ES_QUARTERS=['primer','segundo','tercer','cuarto'];
+const ENOE_BASE='https://www.inegi.org.mx/contenidos/saladeprensa/boletines';
+const ENOE_WINDOW=8;
+
+export function enoeBulletinCandidates(now: Date) {
+  // Most recent scheduled publication month, not a claim it has been released.
+  const candidates: {period:string; url:string}[]=[];
+  const current=now.getUTCFullYear()*12+now.getUTCMonth();
+  // Release months: February, May, August, November. Allow one extra
+  // candidate because a bulletin may not yet exist in the current month.
+  const latestReleaseMonth=current-positiveModulo(current-1,3);
+  for(let i=0;i<=ENOE_WINDOW;i++){
+    const latest=latestReleaseMonth-i*3;
+    const year=Math.floor(latest/12), month=positiveModulo(latest,12)+1;
+    const quarter=month===2?4:(month-2)/3;
+    const referenceYear=month===2?year-1:year;
+    candidates.push({period:`${referenceYear}-Q${quarter}`,url:`${ENOE_BASE}/${year}/enoe/enoe${year}_${String(month).padStart(2,'0')}.pdf`});
+  }
+  return candidates;
+}
+function positiveModulo(m:number,n:number){return ((m%n)+n)%n;}
+
+export async function parseEnoeBulletin(bytes: Uint8Array, source: {period:string;url:string}, includeStates:boolean, now:Date):Promise<NationalObservation[]> {
+  if(bytes.length>8_000_000||Buffer.from(bytes.subarray(0,5)).toString()!=='%PDF-')throw new Error('ENOE_INVALID_PDF');
+  const {PDFParse}=await import('pdf-parse');
+  const parser=new PDFParse({data:bytes});
+  try {
+    const result=await parser.getText();
+    const first=result.pages[0]?.text??'';
+    const release=first.match(/(?:^|\n)(\d{1,2}) de ([a-záéíóú]+) de (\d{4})(?:\n|$)/i);
+    const month=release?ES_MONTHS.indexOf(release[2].toLowerCase()):-1;
+    if(!release||month<0)throw new Error('ENOE_PUBLICATION_DATE_MISSING');
+    // Publication day has no time of day in the source. Conservatively use the
+    // end of the Mexican local day (UTC-06), never the reference period.
+    const releaseDate=new Date(Date.UTC(+release[3],month,+release[1]));
+    if(releaseDate.getUTCMonth()!==month||releaseDate.getUTCDate()!==+release[1])throw new Error('ENOE_INVALID_PUBLICATION_DATE');
+    const releasedAt=new Date(releaseDate.getTime()+30*3600_000-1).toISOString();
+    const periodMatch=/^(\d{4})-Q([1-4])$/.exec(source.period);
+    if(!periodMatch||Date.parse(releasedAt)>now.getTime())throw new Error('ENOE_INVALID_OR_NOT_YET_RELEASED');
+    const observedAt=referencePeriodEnd(source.period)!;
+    if(Date.parse(observedAt)>=Date.parse(releasedAt))throw new Error('ENOE_PUBLICATION_BEFORE_PERIOD_END');
+    const table=result.pages.filter(page=>new RegExp(`población y tasas complementarias de ocupación y desocupación,?\\s+según entidad federativa\\s+${ES_QUARTERS[+periodMatch[2]-1]} trimestre de ${periodMatch[1]}`,'i').test(page.text));
+    if(table.length!==1)throw new Error('ENOE_STATE_TABLE_MISSING_OR_AMBIGUOUS');
+    const normalized=table[0].text.replace(/Veracruz de Ignacio de\s+la\s+Llave/g,'Veracruz de Ignacio de la Llave').replace(/^Total(?=\s+\d)/m,'Estados Unidos Mexicanos');
+    // Before interpreting the nine rates, verify the table's headers and
+    // denominators. The critical-occupation rate is deliberately NOT imported:
+    // its minimum-wage base changes and requires separate harmonization.
+    const compact=normalized.replace(/-\s*\n\s*/g,'').replace(/\s+/g,' ');
+    const header=compact.slice(0,compact.indexOf('Estados Unidos Mexicanos'));
+    if(!/participación.*desocupación.*ocupación parcial.*presión general.*trabajo asalariado.*subocupación.*condiciones críticas de ocupación.*informalidad laboral.*ocupación en el sector informal/i.test(header)||
+       !/Población económicamente activa \(PEA\) como porcentaje de la población de 15 años y más/i.test(compact)||
+       !/Valor relativo respecto a la PEA/i.test(compact)||!/Valor relativo respecto a la población ocupada/i.test(compact))throw new Error('ENOE_TABLE_SCHEMA_CHANGED');
+    const sourceHash=createHash('sha256').update(bytes).digest('hex');
+    const records:NationalObservation[]=[];
+    for(const [index,label] of ENOE_GEOGRAPHIES.entries()){
+      const line=normalized.split('\n').filter(l=>l.trim().startsWith(label+' ')&&/^\d/.test(l.trim().slice(label.length).trim()));
+      const match=line.length===1?/(?:^|\s)((?:\d{1,3}\.\d\s+){8}\d{1,3}\.\d)\s*$/.exec(line[0]):null;
+      if(!match)throw new Error(`ENOE_STATE_ROW_MISSING_OR_CHANGED:${label}`);
+      const rates=match[1].trim().split(/\s+/).map(Number);
+      if(rates.length!==9||rates.some(n=>!Number.isFinite(n)||n<0||n>100))throw new Error(`ENOE_INVALID_RATES:${label}`);
+      if(index!==0&&!includeStates)continue;
+      const geo=String(index).padStart(2,'0');
+      for(const rate of ENOE_RATES){
+        const indicatorId=`ENOE:${rate.key}`, value=rates[rate.column];
+        records.push({
+          sourceId:'inegi-enoe-public',sourceFamily:'official_statistics',publisher:'INEGI',
+          observationKind:'statistical_series_point',externalId:`indicator:${indicatorId}:${geo}:${source.period}`,
+          title:`${rate.label} · ${label} · ${source.period}`,summary:`${value}%`,observedAt,releasedAt,countryCodes:['MX'],
+          actors:['workers','households','businesses'],affectedSystems:['employment','economic_structure','territory'],
+          payload:{indicatorId,indicatorKey:rate.key,geography:geo,geographyLabel:label,referencePeriod:source.period,
+            value,unit:rate.unit,frequency:'QUARTERLY',sourceDocumentSha256:sourceHash,sourcePage:table[0].num,
+            scenarioIds:['MEX-LABOR-01'],knowledgeBoundary:{referenceAt:observedAt,releasedAt,releasePrecision:'LOCAL_DATE',
+              ingestionDoesNotBackdateKnowledge:true},sourceTrustPolicy:'EXISTING_INEGI_SOURCE_TRUST_NOT_STATISTICAL_CONFIDENCE'},
+          sourceUrl:source.url,confidence:0.98,
+        });
+      }
+    }
+    return records;
+  } finally {await parser.destroy();}
+}
+
+async function collectPublicEnoe(includeStates:boolean,now:Date){
+  const observations:NationalObservation[]=[], warnings:string[]=[];
+  const candidates=enoeBulletinCandidates(now);
+  for(let i=0;i<candidates.length&&new Set(observations.map(o=>o.observedAt)).size<ENOE_WINDOW;i++){
+    const source=candidates[i];
+    try {
+      const response=await fetch(source.url,{cache:'no-store',signal:AbortSignal.timeout(20_000)});
+      if(!response.ok)throw new Error(`HTTP_${response.status}`);
+      const length=Number(response.headers.get('content-length'));
+      if(length>8_000_000)throw new Error('ENOE_DOCUMENT_TOO_LARGE');
+      observations.push(...await parseEnoeBulletin(new Uint8Array(await response.arrayBuffer()),source,includeStates,now));
+    } catch(error){warnings.push(`enoe:${source.period}:${error instanceof Error?error.message:String(error)}`);}
+  }
+  return {observations,warnings};
+}
+
 async function persistObservations(observations: NationalObservation[]) {
   const db = createServiceSupabaseClient();
   let persisted = 0;
   const failures: string[] = [];
 
-  for (const observation of observations) {
-    const rawHash = hash(observation.payload);
-    const result = await db.from('world_source_observations').upsert({
+  let alreadyPresent = 0;
+  const unique = new Map(observations.map(observation => [JSON.stringify([observation.sourceId,observation.externalId,hash(observation.payload)]), observation]));
+  const batchRows = [...unique.values()].map(observation => ({
       source_id: observation.sourceId,
       source_family: observation.sourceFamily,
       publisher: observation.publisher,
@@ -321,16 +435,20 @@ async function persistObservations(observations: NationalObservation[]) {
       actors: observation.actors,
       affected_systems: observation.affectedSystems,
       payload: observation.payload,
-      raw_hash: rawHash,
+      raw_hash: hash(observation.payload),
       source_url: observation.sourceUrl,
       collector_version: INEGI_NATIONAL_FIELD_VERSION,
       confidence: observation.confidence,
-    }, { onConflict: 'source_id,external_id,raw_hash' }).select('id').maybeSingle();
-    if (result.error) failures.push(`${observation.externalId}:${result.error.message}`);
-    else if (result.data) persisted += 1;
+    }));
+  // Do not overwrite the acquisition time of an already-recorded vintage.
+  for(let i=0;i<batchRows.length;i+=100){
+    const batch=batchRows.slice(i,i+100);
+    const result=await db.from('world_source_observations').upsert(batch,{onConflict:'source_id,external_id,raw_hash',ignoreDuplicates:true}).select('id');
+    if(result.error)failures.push(`batch:${i}:${result.error.message}`);
+    else if(Array.isArray(result.data)){persisted+=result.data.length;alreadyPresent+=batch.length-result.data.length;}
+    else failures.push(`batch:${i}:UNCONFIRMED_PERSISTENCE`);
   }
-
-  return { persisted, failures };
+  return { persisted, alreadyPresent, failures };
 }
 
 export function readInegiNationalFieldConfiguration() {
@@ -339,6 +457,7 @@ export function readInegiNationalFieldConfiguration() {
     version: INEGI_NATIONAL_FIELD_VERSION,
     indicatorsConfigured: Boolean(indicatorsToken()),
     denueConfigured: Boolean(denueToken()),
+    publicEnoe: {tokenRequired:false,windowQuarters:ENOE_WINDOW,geographies:33,indicators:ENOE_RATES.map(r=>r.key), activatedWhenIndicatorsTokenMissing:true},
     indicatorManifest: indicatorSpecs.map((item) => ({ ...item, token: undefined })),
     scenarios: INEGI_NATIONAL_SCENARIOS,
     microdata: {
@@ -357,6 +476,7 @@ export async function ingestInegiNationalField(input?: { includeStates?: boolean
   const denueKey = denueToken();
   const warnings: string[] = [];
   const collected: NationalObservation[] = [];
+  let publicEnoeCoverage: {expectedQuarters:number;observedQuarters:string[];complete:boolean}|null=null;
 
   if (indicatorKey) {
     const expanded = input?.includeStates
@@ -370,7 +490,12 @@ export async function ingestInegiNationalField(input?: { includeStates?: boolean
       else warnings.push(`indicator:${expanded[index].key}:${expanded[index].geography}:${String(result.reason)}`);
     });
   } else {
-    warnings.push('INEGI_INDICATORS_TOKEN_MISSING');
+    const publicEnoe=await collectPublicEnoe(input?.includeStates===true,new Date());
+    collected.push(...publicEnoe.observations);
+    const observedQuarters=[...new Set(publicEnoe.observations.map(o=>String(o.payload.referencePeriod)))].sort();
+    const complete=observedQuarters.length===ENOE_WINDOW&&observedQuarters.every((p,i)=>i===0||Number(p.slice(0,4))*4+Number(p.slice(-1))===Number(observedQuarters[i-1].slice(0,4))*4+Number(observedQuarters[i-1].slice(-1))+1);
+    publicEnoeCoverage={expectedQuarters:ENOE_WINDOW,observedQuarters,complete};
+    warnings.push('INEGI_API_NOT_CONFIGURED_USING_PUBLIC_ENOE',...publicEnoe.warnings);
   }
 
   if (input?.includeDenue) {
@@ -390,6 +515,9 @@ export async function ingestInegiNationalField(input?: { includeStates?: boolean
     ok: persistence.failures.length === 0 && collected.length > 0,
     collected: collected.length,
     persisted: persistence.persisted,
+    alreadyPresent: persistence.alreadyPresent,
+    publicEnoeCoverage,
+    partialCoverage:publicEnoeCoverage!==null&&!publicEnoeCoverage.complete,
     warnings: [...warnings, ...persistence.failures],
     sources: Array.from(new Set(collected.map((item) => item.sourceId))),
     generatedAt: new Date().toISOString(),

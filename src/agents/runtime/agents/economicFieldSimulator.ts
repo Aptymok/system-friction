@@ -1,11 +1,11 @@
 import type { KernelContext, KernelEvidence, KernelSimulation } from '../kernelContext';
 
-const MODEL = 'SFI-ECONOMIC-TEMPORAL-BASELINE-2.1';
+const MODEL = 'SFI-ECONOMIC-TEMPORAL-BASELINE-2.2';
 type Row = Record<string, unknown>;
 type Frequency = 'MONTHLY' | 'QUARTERLY' | 'ANNUAL';
 type Observation = {
   seriesId: string; indicator: string; scope: string; unit: string; frequency: Frequency;
-  period: string; ordinal: number; value: number; evidenceId: string; availableAt: string;
+  period: string; ordinal: number; value: number; evidenceId: string; availableAt: string; releasedAt: string | null; periodEnd: number;
 };
 const row = (value: unknown): Row => value && typeof value === 'object' && !Array.isArray(value) ? value as Row : {};
 const text = (value: unknown) => typeof value === 'string' && value.trim() ? value.trim() : null;
@@ -71,7 +71,7 @@ function readObservations(evidence: KernelEvidence, cutoff: number | null): Obse
     const month=frequency==='ANNUAL'?12:frequency==='QUARTERLY'?Number(period.slice(-1))*3:Number(period.slice(-2));
     const periodTime=Date.UTC(year,month,1)-1;
     if (index === null || !Number.isFinite(periodTime) || periodTime > cutoff) return [];
-    return [{seriesId, indicator, scope, unit, frequency, period, ordinal:index, value, evidenceId: evidence.id, availableAt:new Date(available).toISOString()}];
+    return [{seriesId, indicator, scope, unit, frequency, period, ordinal:index, value, evidenceId: evidence.id, availableAt:new Date(available).toISOString(),releasedAt:text(envelope.releasedAt),periodEnd:periodTime}];
   });
 }
 
@@ -82,20 +82,35 @@ function linear(points: Observation[], next: number) {
   const slope=denom>0? points.reduce((s,p)=>s+(p.ordinal-mx)*(p.value-my),0)/denom : 0;
   return my+slope*(next-mx);
 }
-function inspectSeries(points: Observation[], horizon: number | null) {
+function inspectSeries(points: Observation[], horizon: number | null, cutoff: number) {
   const identity=points[0];
-  const byPeriod=new Map<number,Observation>();
+  const byPeriod=new Map<number,Observation[]>();
+  for(const p of points){const versions=byPeriod.get(p.ordinal)??[];versions.push(p);byPeriod.set(p.ordinal,versions);}
   let conflict=false;
-  for(const p of points){
-    const previous=byPeriod.get(p.ordinal);
-    if(!previous || p.availableAt>previous.availableAt) byPeriod.set(p.ordinal,p);
-    else if(p.availableAt===previous.availableAt && p.value!==previous.value) conflict=true;
-  }
-  const series=[...byPeriod.values()].sort((a,b)=>a.ordinal-b.ordinal);
+  const series=[...byPeriod.values()].map(versions=>{
+    versions.sort((a,b)=>b.availableAt.localeCompare(a.availableAt)||a.evidenceId.localeCompare(b.evidenceId));
+    const latest=versions[0];
+    if(versions.some(p=>p.availableAt===latest.availableAt&&p.value!==latest.value))conflict=true;
+    return latest;
+  }).sort((a,b)=>a.ordinal-b.ordinal);
   const last=series[series.length-1];
+  const first=series[0];
+  const asOf=new Date(cutoff),year=asOf.getUTCFullYear(),month=asOf.getUTCMonth();
+  const lastComplete=identity.frequency==='ANNUAL'?year-1:
+    identity.frequency==='QUARTERLY'?year*4+Math.floor(month/3)-1:year*12+month-1;
+  const missingClosedPeriods=Math.max(0,lastComplete-last.ordinal);
+  const freshness=missingClosedPeriods===0?'CURRENT':missingClosedPeriods===1?'LAGGING':'STALE';
+  // One missed complete period is a conservative operational allowance for
+  // release lag, not a learned physical decay constant.
+  const temporalCoverage={firstPeriod:first.period,lastCompletePeriod:periodAt(lastComplete,identity.frequency),
+    missingClosedPeriods,missingInteriorPeriods:last.ordinal-first.ordinal+1-series.length,
+    ageDays:Math.max(0,(cutoff-last.periodEnd)/86_400_000),
+    latestAvailableAt:last.availableAt,latestReleaseAt:last.releasedAt,
+    revisedPeriods:[...byPeriod.values()].filter(v=>new Set(v.map(p=>p.value)).size>1).length,
+    freshness,policy:'STALE_AFTER_TWO_MISSING_COMPLETE_PERIODS_NOT_PHYSICAL_DECAY'};
   const base={seriesId:identity.seriesId,indicator:identity.indicator,scope:identity.scope,unit:identity.unit,frequency:identity.frequency,
     observations:series.map(p=>({period:p.period,value:p.value,evidenceId:p.evidenceId,availableAt:p.availableAt})),
-    observationCount:series.length, latestPeriod:last.period, evidenceRefs:[...new Set(points.map(p=>p.evidenceId))]};
+    observationCount:series.length, latestPeriod:last.period, temporalCoverage, evidenceRefs:[...new Set(points.map(p=>p.evidenceId))]};
   const reason=conflict?'CONFLICTING_SAME_VINTAGE':
     series.length<6?'AT_LEAST_SIX_DISTINCT_PERIODS_REQUIRED':
     series.some((p,i)=>i>0&&p.ordinal!==series[i-1].ordinal+1)?'MISSING_COMPARABLE_PERIODS':
@@ -114,10 +129,28 @@ function inspectSeries(points: Observation[], horizon: number | null) {
   const selected=trendMae<persistenceMae?'LINEAR_TREND':'LAST_OBSERVATION';
   const forecast=Array.from({length:horizon!},(_,i)=>{
     const p=last.ordinal+i+1, value=selected==='LINEAR_TREND'?linear(series,p):last.value;
-    return {period:periodAt(p,identity.frequency),value:Number(value.toFixed(6)),epistemicClass:'SIMULATED'};
+    return {period:periodAt(p,identity.frequency),value:Number(value.toFixed(6)),epistemicClass:'SIMULATED',
+      temporalPosition:p<=lastComplete?'ELAPSED_UNOBSERVED':p===lastComplete+1?'IN_PROGRESS':'FUTURE'};
   });
-  return {...base,status:'SIMULATED_BASELINE' as const,reason:null,forecast,
-    retrospective:{selected,persistenceMae,trendMae,holdoutCount:holdout,knowledgeVintage:'CURRENT_VINTAGE_RETROSPECTIVE_NOT_PROSPECTIVE_VALIDATION'}};
+  // Contrast multi-step errors against persistence using the available vintage.
+  // No increasing uncertainty curve is fabricated; untestable horizons stay null.
+  const errorByHorizon=Array.from({length:horizon!},(_,i)=>{
+    const steps=i+1;let baselineError=0,linearError=0,count=0;
+    for(let origin=3;origin+steps-1<series.length;origin++){
+      const training=series.slice(0,origin),actual=series[origin+steps-1];
+      baselineError+=Math.abs(actual.value-training[training.length-1].value);
+      linearError+=Math.abs(actual.value-linear(training,actual.ordinal));
+      count++;
+    }
+    return {steps,sampleCount:count,persistenceMae:count?baselineError/count:null,trendMae:count?linearError/count:null};
+  });
+  // A stale historical projection remains reproducible, but cannot be reported
+  // as a present actionable projection. Dates always remain anchored to the
+  // last observation (never silently moved up to the request date).
+  return {...base,status:freshness==='STALE'?'STALE_BASELINE' as const:'SIMULATED_BASELINE' as const,
+    reason:freshness==='STALE'?'LATEST_OBSERVATION_TOO_OLD_FOR_CURRENT_PROJECTION':null,forecast,
+    retrospective:{selected,persistenceMae,trendMae,holdoutCount:holdout,errorByHorizon,
+      knowledgeVintage:'CURRENT_VINTAGE_RETROSPECTIVE_NOT_PROSPECTIVE_VALIDATION'}};
 }
 
 export function EconomicFieldSimulatorAgent(context: KernelContext): KernelContext {
@@ -138,13 +171,14 @@ export function EconomicFieldSimulatorAgent(context: KernelContext): KernelConte
       const group=groups.get(key)??[];group.push(observation);groups.set(key,group);
     }
   }
-  const series=[...groups.values()].map(group=>inspectSeries(group,horizon));
+  const series=[...groups.values()].map(group=>inspectSeries(group,horizon,cutoff!));
   const projectionProduced=series.some(item=>item.status==='SIMULATED_BASELINE');
   const result={
     model:MODEL, epistemicClass:'SIMULATED', status:projectionProduced?'SIMULATED_BASELINE':'ABSTAIN',
     projectionProduced, scope, knowledgeCutoff:cutoff===null?null:new Date(cutoff).toISOString(), horizonPeriods:horizon,
     series, evidenceRefs:context.evidence.map(e=>e.id),
     reason:projectionProduced?null:!series.length?'NO_ADMISSIBLE_NUMERIC_SERIES':'INSUFFICIENT_SERIES_OR_HORIZON',
+    unobservedContext:{status:'UNKNOWN',explanation:'Unmeasured variables, delayed effects, structural changes and cross-system causal relations are not identified by these marginal series.'},
     claimBoundary:'No keyword-derived economic index. Independent baseline projections preserve scope and units. No causal effects, hiring advice, optimal intervention, calibrated probability or empirical RETURN is inferred.',
   };
   const simulation:KernelSimulation={simulator:'EconomicFieldSimulatorAgent',output:result};

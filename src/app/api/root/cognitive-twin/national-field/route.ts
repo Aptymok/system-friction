@@ -34,6 +34,9 @@ export async function POST(request: Request) {
     payload: {
       collected: result.collected,
       persisted: result.persisted,
+      alreadyPresent: result.alreadyPresent,
+      publicEnoeCoverage: result.publicEnoeCoverage,
+      partialCoverage: result.partialCoverage,
       sources: result.sources,
       warningCount: result.warnings.length,
       includeStates: body.includeStates === true,
