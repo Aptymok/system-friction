@@ -49,7 +49,7 @@ function HumanReportBody({ value }: { value: unknown }) {
   })}</div>;
 }
 
-export function SfiRootWorkspace({ enabled, decisionOnly = false, missionOnly = false, observationDraft }: { enabled: boolean; decisionOnly?: boolean; missionOnly?: boolean; observationDraft?: {target:string;purpose:string} | null }) {
+export function SfiRootWorkspace({ enabled, decisionOnly = false, missionOnly = false, observationDraft }: { enabled: boolean; decisionOnly?: boolean; missionOnly?: boolean; observationDraft?: {target:string;purpose:string;missionId?:string} | null }) {
   const search = useSearchParams();
   const auth=useAuthState();
   const userKey=auth.identity?.userId??'unknown';
@@ -269,7 +269,7 @@ export function SfiRootWorkspace({ enabled, decisionOnly = false, missionOnly = 
   useEffect(() => {
     if(!missionOnly||!observationDraft)return;
     setSelectedMissionTarget(observationDraft.target);
-    setSelectedMissionId('SFI-C06:evidence_hunter');
+    setSelectedMissionId(observationDraft.missionId??'SFI-C06:evidence_hunter');
     setMissionPurpose(observationDraft.purpose.slice(0,4000));
   },[missionOnly,observationDraft,userKey]);
 
@@ -288,6 +288,11 @@ export function SfiRootWorkspace({ enabled, decisionOnly = false, missionOnly = 
   const [selectedTargetKind,selectedTargetId]=selectedMissionTarget.split(':');
   const targetKind=selectedTargetKind==='PROJECT'?'PROJECT':'CASE';
   const selectedTargetRecord=(targetKind==='PROJECT'?activeProjects:activeCases).find(item=>String(item.id)===selectedTargetId);
+  useEffect(()=>{
+    if(!missionOnly||!observationDraft||observationDraft.purpose||observationDraft.target!==selectedMissionTarget||!selectedTargetRecord)return;
+    const declared=targetKind==='PROJECT'?selectedTargetRecord.description:selectedTargetRecord.scope;
+    if(typeof declared==='string'&&declared.trim())setMissionPurpose(current=>current||declared.slice(0,4000));
+  },[missionOnly,observationDraft,selectedMissionTarget,selectedTargetRecord,targetKind]);
   const eligibleMissions=missionDefinitions.filter((mission)=>{
     if(mission.executorBound!==true||mission.humanApprovalRequired===true||
       mission.minimumTargets>1||mission.maximumTargets<1||

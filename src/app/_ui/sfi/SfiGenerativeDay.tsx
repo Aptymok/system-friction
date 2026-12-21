@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type CSSProperties } from 'react';
+import { projectCaseLabel } from '@/root/caseDisplayName';
 import { usePathname } from 'next/navigation';
 import { useAuthState } from '@/app/_ui/auth/AuthProvider';
 import { WORLDSPECT_DOMAINS, type WorldSpectVector, type WorldSpectVectorSnapshot } from '@/world/spect/vector-contract';
@@ -147,6 +148,8 @@ const DOMAIN_POSITION:Record<WorldSpectVector['domain'],readonly[number,number]>
 };
 const WARM='246,182,89',COOL='115,185,247';
 type FieldPoint={x:number;y:number};
+type FieldProbe={point:FieldPoint;potential:number;diffusivity:number;volatility:number;domains:{domain:string;contribution:number}[]};
+type ProbeReader=(point:FieldPoint)=>FieldProbe|null;
 type FieldNode={vector:WorldSpectVector;x:number;y:number;strength:number;persistence:number;volatility:number;rgb:string};
 type Filament={points:FieldPoint[];rgb:string;strength:number;speed:number};
 function fieldNodes(vectors:WorldSpectVector[]):FieldNode[]{
@@ -162,7 +165,7 @@ function fieldNodes(vectors:WorldSpectVector[]):FieldNode[]{
  * The only inputs are measured-domain records; the filaments are numerical
  * visualization, NOT evidence of physical flows, edges or future trajectories.
  * Raster sampling is bounded; rendering resolution is independent of the grid. */
-export function drawWorldField(canvas:HTMLCanvasElement,vectors:WorldSpectVector[],motion:boolean,current=true){
+export function drawWorldField(canvas:HTMLCanvasElement,vectors:WorldSpectVector[],motion:boolean,current=true,onProbeReader?:(reader:ProbeReader)=>void){
   const context=canvas.getContext('2d',{alpha:false});if(!context)return ()=>{};
   const width=Math.max(1,canvas.clientWidth||window.innerWidth),height=Math.max(1,canvas.clientHeight||window.innerHeight);
   const scale=Math.min(window.devicePixelRatio||1,1.7,Math.sqrt(2_200_000/(width*height)));
@@ -206,44 +209,37 @@ export function drawWorldField(canvas:HTMLCanvasElement,vectors:WorldSpectVector
     return lerp(lerp(data[idx(a,b)],data[idx(Math.min(NX-1,a+1),b)],rx),
       lerp(data[idx(a,Math.min(NY-1,b+1))],data[idx(Math.min(NX-1,a+1),Math.min(NY-1,b+1))],rx),ry);
   };
+  onProbeReader?.(p=>{
+    if(!nodes.length)return null;
+    // Read the exact relaxed numerical field rendered on this canvas.
+    const domains=nodes.map(n=>{
+      const d=((p.x-n.x)*aspect)**2+(p.y-n.y)**2;
+      return {domain:n.vector.domain,contribution:n.strength*(Math.exp(-d/(.021+.048*n.volatility))+.9*Math.exp(-d/.0032))};
+    }).sort((a,b)=>b.contribution-a.contribution);
+    return {point:p,potential:sample(field,p.x,p.y),diffusivity:sample(diffusivity,p.x,p.y),volatility:sample(swirl,p.x,p.y),domains};
+  });
+  // A declared left-to-right reference flow bends around the relaxed
+  // potential. This is a simulated drag/flow interpretation, not a measured
+  // fluid viscosity, Navier–Stokes solution or verified SFT prediction.
   const flow=(p:FieldPoint)=>{
-    const dx=1/(NX-1),dy=1/(NY-1);
-    const gx=(sample(field,p.x+dx,p.y)-sample(field,p.x-dx,p.y))/(2*dx*aspect);
+    const dy=1/(NY-1);
     const gy=(sample(field,p.x,p.y+dy)-sample(field,p.x,p.y-dy))/(2*dy);
-    // An explicitly simulated rotational component lets filaments bend around
-    // the stable coordinates instead of drawing invented inter-domain links.
-    const turn=.29+1.1*sample(swirl,p.x,p.y),mag=Math.hypot(gx,gy);
-    if(mag<.00004)return null;
-    const u=(gx-gy*turn),v=(gy+gx*turn),length=Math.hypot(u,v);
-    const step=.009*(.45+sample(diffusivity,p.x,p.y)/.18);
-    return {x:step*u/(aspect*length),y:step*v/length};
-  };
-  const integrate=(seed:FieldPoint,direction:number)=>{
-    let p=seed;const points:FieldPoint[]=[];
-    for(let step=0;step<75;step++){
-      const v=flow(p);if(!v)break;
-      const mid={x:p.x+v.x*direction/2,y:p.y+v.y*direction/2};
-      const m=flow(mid);if(!m)break;
-      const n={x:p.x+direction*m.x,y:p.y+direction*m.y};
-      if(n.x<.012||n.x>.988||n.y<.025||n.y>.966)break;
-      if(points.length>18&&Math.hypot(n.x-points[points.length-18].x,n.y-points[points.length-18].y)<.005)break;
-      points.push(n);p=n;
-    }
-    return points;
+    const potential=sample(field,p.x,p.y),diffusion=sample(diffusivity,p.x,p.y);
+    const u=.012*(.56+.44*diffusion/.18)/(1+.48*potential);
+    return {x:u,y:-u*aspect*.48*Math.tanh(gy*.4)};
   };
   const filaments:Filament[]=[];
-  for(const n of nodes){
-    // Deterministic angular seeds, not fake observation points. Their count,
-    // extent and opacity are modulated by the measured domain's value/quality.
-    const total=n.strength>0?Math.round(24+48*Math.sqrt(n.strength)):0;
-    for(let i=0;i<total;i++){
-      const theta=i*2.399963229728653,r=.019+.16*((i%11)/10)*(.65+n.volatility);
-      const seed={x:n.x+Math.cos(theta)*r/aspect,y:n.y+Math.sin(theta)*r};
-      if(seed.x<=0||seed.x>=1||seed.y<=0||seed.y>=1)continue;
-      const points=[...integrate(seed,-1).reverse(),seed,...integrate(seed,1)];
-      if(points.length<14)continue;
-      filaments.push({points,rgb:n.rgb,strength:n.strength,speed:.45+clamp(Math.abs(n.vector.velocity))});
+  const seeds=Math.max(22,Math.min(78,Math.round(height/13)));
+  if(nodes.length)for(let i=0;i<seeds;i++){
+    let p={x:.006,y:(i+.5)/seeds};const points:FieldPoint[]=[p];
+    let maximum=0;
+    for(let step=0;step<230;step++){
+      const v=flow(p),m=flow({x:p.x+v.x/2,y:p.y+v.y/2});
+      p={x:p.x+m.x,y:p.y+m.y};
+      if(p.x>.994||p.y<.008||p.y>.992)break;
+      maximum=Math.max(maximum,sample(field,p.x,p.y));points.push(p);
     }
+    if(points.length>6)filaments.push({points,rgb:'91,175,179',strength:clamp(maximum),speed:.65});
   }
   // Cache the generated base in memory; no assets, external requests, GPU
   // shader dependency, timers or writes. Only the small tracer overlay animates.
@@ -251,7 +247,7 @@ export function drawWorldField(canvas:HTMLCanvasElement,vectors:WorldSpectVector
   const c=base.getContext('2d',{alpha:false});if(!c)return ()=>{};
   c.setTransform(canvas.width/width,0,0,canvas.height/height,0,0);
   const background=c.createLinearGradient(0,height*.1,width,height);
-  background.addColorStop(0,'#060b12');background.addColorStop(.47,'#091827');background.addColorStop(1,'#040912');
+  background.addColorStop(0,'#050505');background.addColorStop(.47,'#0b0c0b');background.addColorStop(1,'#080807');
   c.fillStyle=background;c.fillRect(0,0,width,height);
   const opacity=current?1:.47;
   const rgba=(rgb:string,alpha:number)=>`rgba(${rgb},${Math.max(0,Math.min(1,opacity*alpha))})`;
@@ -259,9 +255,9 @@ export function drawWorldField(canvas:HTMLCanvasElement,vectors:WorldSpectVector
   // stars or false points. Marching squares uses actual potential samples.
   const maximum=field.reduce((m,v)=>Math.max(m,v),0);
   if(maximum>0){
-    c.lineWidth=.5;
-    for(let l=1;l<=12;l++){
-      const level=maximum*l/13;c.strokeStyle=rgba('104,156,205',.025+(l%3===0?.045:0));c.beginPath();
+    c.lineWidth=.5;c.setLineDash([3,4]);
+    for(let l=1;l<=8;l++){
+      const level=maximum*l/9;c.strokeStyle=rgba('116,164,135',.035+(l%3===0?.045:0));c.beginPath();
       for(let y=0;y<NY-1;y++)for(let x=0;x<NX-1;x++){
         const corners=[{x,y,v:field[idx(x,y)]},{x:x+1,y,v:field[idx(x+1,y)]},{x:x+1,y:y+1,v:field[idx(x+1,y+1)]},{x,y:y+1,v:field[idx(x,y+1)]}];
         const hits:FieldPoint[]=[];
@@ -276,24 +272,25 @@ export function drawWorldField(canvas:HTMLCanvasElement,vectors:WorldSpectVector
       c.stroke();
     }
   }
-  const path=(points:FieldPoint[])=>{
-    c.beginPath();c.moveTo(points[0].x*width,points[0].y*height);
-    for(let i=1;i<points.length;i++)c.lineTo(points[i].x*width,points[i].y*height);
+  c.setLineDash([]);
+  const path=(points:FieldPoint[],offset=0)=>{
+    c.beginPath();c.moveTo(points[0].x*width,points[0].y*height+offset);
+    for(let i=1;i<points.length;i++)c.lineTo(points[i].x*width,points[i].y*height+offset);
   };
   c.lineJoin='round';c.lineCap='round';c.globalCompositeOperation='screen';
   for(let k=0;k<filaments.length;k++){
     const f=filaments[k],primary=k%7===0;
-    path(f.points);c.lineWidth=primary?2.8:1.5;c.strokeStyle=rgba(f.rgb,(primary?.085:.032)*(.45+f.strength));c.stroke();
-    c.lineWidth=primary?1.1:.45;c.strokeStyle=rgba(f.rgb,(primary?.65:.23)*(.5+f.strength));c.stroke();
+    c.lineWidth=primary?.9:.55;c.strokeStyle=rgba(f.rgb,(primary?.58:.26)*(.65+f.strength));
+    path(f.points,-.85);c.stroke();path(f.points,.85);c.stroke();
   }
   // Exactly one luminous node for each active observed domain. Its radius,
   // halo and color are a visual encoding, not an estimate of physical size.
   for(const n of nodes){
-    const x=n.x*width,y=n.y*height,core=3+6*Math.sqrt(n.strength),radius=core*(4.2+2*n.volatility);
+    const x=n.x*width,y=n.y*height,core=2.5+3*Math.sqrt(n.strength),radius=core*4;
     const halo=c.createRadialGradient(x,y,0,x,y,radius);
-    halo.addColorStop(0,rgba(n.rgb,.66));halo.addColorStop(.23,rgba(n.rgb,.25));halo.addColorStop(1,rgba(n.rgb,0));
+    halo.addColorStop(0,rgba(n.rgb,.30));halo.addColorStop(.23,rgba(n.rgb,.10));halo.addColorStop(1,rgba(n.rgb,0));
     c.fillStyle=halo;c.fillRect(x-radius,y-radius,radius*2,radius*2);
-    c.beginPath();c.arc(x,y,core+3,0,Math.PI*2);c.lineWidth=.7;c.strokeStyle=rgba(n.rgb,.58);c.stroke();
+    c.beginPath();c.arc(x,y,core+5,0,Math.PI*2);c.lineWidth=.7;c.strokeStyle=rgba('196,169,91',.78);c.stroke();
     c.beginPath();c.arc(x,y,core,0,Math.PI*2);c.fillStyle=rgba(n.rgb,.81);c.fill();
     c.beginPath();c.arc(x,y,core*.47,0,Math.PI*2);c.fillStyle=rgba('255,244,212',.93);c.fill();
   }
@@ -301,7 +298,7 @@ export function drawWorldField(canvas:HTMLCanvasElement,vectors:WorldSpectVector
   // Keep title and bottom navigation legible without putting opaque boxes over
   // the actual field.
   const veil=c.createLinearGradient(0,0,width*.52,0);
-  veil.addColorStop(0,'rgba(3,8,15,.58)');veil.addColorStop(.56,'rgba(3,8,15,.13)');veil.addColorStop(1,'rgba(3,8,15,0)');
+  veil.addColorStop(0,'rgba(4,4,4,.56)');veil.addColorStop(.56,'rgba(4,4,4,.12)');veil.addColorStop(1,'rgba(4,4,4,0)');
   c.fillStyle=veil;c.fillRect(0,0,width,height);
 
   let frame=0,last=-Infinity,stopped=false;
@@ -328,6 +325,9 @@ export function drawWorldField(canvas:HTMLCanvasElement,vectors:WorldSpectVector
   render(0);return ()=>{stopped=true;cancelAnimationFrame(frame);};
 }
 
+type FieldProject={id:string;name:string;status:string;tenantId:string};
+type FieldTask={id:string;subject:string;scope:string;status:string;projectId?:string|null};
+type FieldIndex={owner:string;projects:FieldProject[];tasks:FieldTask[]};
 type ProjectFocus={project:string;task:string|null;cutoff:string|null};
 const WorldFieldContext=createContext<{snapshot:WorldSpectVectorSnapshot|null;availability:'loading'|'active'|'unavailable';focusProject:(focus:ProjectFocus|null)=>void}>({snapshot:null,availability:'loading',focusProject:()=>{}});
 export const useObservedWorldField=()=>useContext(WorldFieldContext);
@@ -352,12 +352,34 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
   const [paused,setPaused]=useState(false);
   const [projectFocus,focusProject]=useState<ProjectFocus|null>(null);
   const [motionAllowed,setMotionAllowed]=useState(false);
+  const probeReader=useRef<ProbeReader|null>(null);
+  const [probePoint,setProbePoint]=useState<FieldPoint|null>(null);
+  const pointRef=useRef<FieldPoint|null>(null);
+  pointRef.current=probePoint;
+  const [probe,setProbe]=useState<FieldProbe|null>(null);
+  const [index,setIndex]=useState<FieldIndex|null>(null);
+  const [indexError,setIndexError]=useState(false);
+  const [fieldProject,setFieldProject]=useState<string|null>(null);
+  const [worldRail,setWorldRail]=useState(false);
+  const owner=signedIn?auth.identity?.userId??null:null;
+  const visibleIndex=owner&&index?.owner===owner?index:null;
+  useEffect(()=>{
+    setIndex(null);setIndexError(false);setFieldProject(null);setProbePoint(null);setProbe(null);
+    if(!home||!owner)return;
+    const controller=new AbortController();
+    void fetch('/api/cases',{cache:'no-store',signal:controller.signal}).then(async r=>{
+      const v=await r.json();
+      if(!r.ok||!v.ok||!Array.isArray(v.projects)||!Array.isArray(v.cases))throw new Error('Project index unavailable');
+      if(!controller.signal.aborted)setIndex({owner,projects:v.projects,tasks:v.cases});
+    }).catch(()=>{if(!controller.signal.aborted)setIndexError(true)});
+    return()=>controller.abort();
+  },[home,owner]);
   useEffect(()=>{
     const media=window.matchMedia('(prefers-reduced-motion: reduce)');
     const sync=()=>setMotionAllowed(!media.matches);sync();media.addEventListener('change',sync);
     return()=>media.removeEventListener('change',sync);
   },[]);
-  useEffect(()=>{setMenu(null);select(null);panel.current?.scrollTo({top:0,left:0})},[path]);
+  useEffect(()=>{setMenu(null);select(null);setProbePoint(null);setProbe(null);panel.current?.scrollTo({top:0,left:0})},[path]);
   useEffect(()=>{
     let alive=true;
     let pending=false;
@@ -387,7 +409,7 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
   },[]);
   useEffect(()=>{
     let dispose:()=>void=()=>{},scheduled=0;
-    const redraw=()=>{dispose();if(canvas.current)dispose=drawWorldField(canvas.current,snapshot?.vectors??[],motionAllowed&&!paused,availability==='active')};
+    const redraw=()=>{dispose();probeReader.current=null;if(canvas.current)dispose=drawWorldField(canvas.current,snapshot?.vectors??[],motionAllowed&&!paused,availability==='active',reader=>{probeReader.current=reader;setProbe(pointRef.current?reader(pointRef.current):null)})};
     const resize=()=>{cancelAnimationFrame(scheduled);scheduled=requestAnimationFrame(redraw)};
     redraw();window.addEventListener('resize',resize);
     const observer=new ResizeObserver(resize);if(canvas.current)observer.observe(canvas.current);
@@ -396,19 +418,30 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
   },[snapshot,home,motionAllowed,paused,availability]);
   const active=snapshot?.vectors.filter(usable)??[];
   const selectedVector=active.find(v=>v.domain===selected);
+  const inspectPoint=(point:FieldPoint)=>{
+    select(null);setProbePoint(point);setProbe(probeReader.current?.(point)??null);
+  };
+  const projectSelection=visibleIndex?.projects.find(p=>p.id===fieldProject);
   const nav=groups.find(item=>item.label===menu);
   return <WorldFieldContext.Provider value={{snapshot,availability,focusProject}}>
-    <div className="sfiInstitutionField" data-mode={home?'field':identityGate?'identity':'workspace'} data-function={viewGroup}>
-    <div className="sfiDayScene" aria-hidden="true"><canvas ref={canvas}/></div>
+    <div className="sfiInstitutionField" data-mode={home?'field':identityGate?'identity':'workspace'} data-function={viewGroup} data-authenticated={signedIn}>
+    <div className="sfiDayScene"><canvas ref={canvas} aria-hidden="true"/>{signedIn&&!identityGate&&<button type="button" className="sfiFieldProbe" aria-label="Inspect tension at a point in the world field" onClick={e=>{const rect=e.currentTarget.getBoundingClientRect();inspectPoint(e.detail===0?{x:.5,y:.5}:{x:clamp((e.clientX-rect.left)/rect.width),y:clamp((e.clientY-rect.top)/rect.height)})}}/>}</div>
     <div className="sfiDayFrame" aria-hidden="true"/>
-    <div className="sfiFieldTop"><Link href="/">SFI</Link><span>{home?'WORLD FIELD':currentFunction?.group??'Institute'}</span><span className="sfiFieldState">{availability==='active'?'OBSERVATION AVAILABLE':snapshot?'LAST OBSERVATION · READ UNAVAILABLE':availability==='loading'?'READING':'NO OBSERVATION'}</span></div>
+    <div className="sfiFieldTop"><Link href="/" aria-label="System Friction Institute home"><img src="/icon.svg" alt="" width={30} height={30}/><span>SFI</span></Link><span>{home?'WORLD FIELD':currentFunction?.group??'Institute'}</span><span className="sfiFieldState">{availability==='active'?'OBSERVATION AVAILABLE':snapshot?'LAST OBSERVATION · READ UNAVAILABLE':availability==='loading'?'READING':'NO OBSERVATION'}</span></div>
     {!identityGate&&<aside className="sfiFieldInspector" aria-label="Explore the observed world domains">
       <div className="sfiFieldDomains">{active.map(v=>{
         const [x,y]=DOMAIN_POSITION[v.domain];
         return <button type="button" key={v.domain} style={{'--node-x':`${x*100}%`,'--node-y':`${y*100}%`} as CSSProperties}
           aria-label={`Inspect ${domainLabel(v.domain)}`} aria-pressed={selected===v.domain}
-          onClick={()=>select(selected===v.domain?null:v.domain)}><i/><span>{domainLabel(v.domain)}</span></button>;
+          onClick={()=>{setProbePoint(null);setProbe(null);select(selected===v.domain?null:v.domain)}}><i/><span>{domainLabel(v.domain)}</span></button>;
       })}</div>
+      {signedIn&&probePoint&&<div className="sfiFieldReading sfiPointReading">
+        <h2>Local field reading</h2>
+        {probe?<><dl><div><dt>Model potential</dt><dd>{probe.potential.toFixed(4)}</dd></div><div><dt>Diffusion coefficient</dt><dd>{probe.diffusivity.toFixed(3)}</dd></div><div><dt>Weighted volatility</dt><dd>{probe.volatility.toFixed(3)}</dd></div></dl>
+        <p>Largest input contributions: {probe.domains.filter(d=>d.contribution>1e-6).slice(0,3).map(d=>domainLabel(d.domain)).join(' · ')||'None resolved'}</p>
+        <small>{availability==='active'?'Current snapshot':'Last available snapshot'} · derived from observed domain inputs; not a geographic or physical measurement.</small></>:<p>No admissible observation is available for this point.</p>}
+        <Link href="/observatory">Inspect observations ↗</Link><Link href="/cases/new">+ New project</Link><button type="button" onClick={()=>{setProbePoint(null);setProbe(null)}}>Close reading</button>
+      </div>}
       {selectedVector&&<div className="sfiFieldReading">
         <h2>{domainLabel(selectedVector.domain)}</h2>
         <dl><div><dt>Value</dt><dd>{selectedVector.value.toFixed(3)}</dd></div><div><dt>Sources</dt><dd>{selectedVector.source_count}</dd></div><div><dt>Trust index</dt><dd>{selectedVector.trust.toFixed(3)}</dd></div><div><dt>Persistence</dt><dd>{selectedVector.persistence.toFixed(3)}</dd></div><div><dt>Volatility</dt><dd>{selectedVector.volatility.toFixed(3)}</dd></div><div><dt>Degradation</dt><dd>{selectedVector.degradation.toFixed(3)}</dd></div></dl>
@@ -416,7 +449,21 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
         <Link href="/observatory?lens=world-vector">Inspect sources and observation ↗</Link><button type="button" onClick={()=>select(null)}>Close reading</button>
       </div>}
     </aside>}
-    {path==='/reality-chain'&&projectFocus&&<div className="sfiFieldProjectFocus" aria-label="Project in focus"><small>PROJECT IN FOCUS</small><strong>{projectFocus.project}</strong>{projectFocus.task&&<span>{projectFocus.task}</span>}{projectFocus.cutoff&&<small>Case as of {projectFocus.cutoff}</small>}<small>Current world context · project effect not inferred</small></div>}
+    {!identityGate&&<div className="sfiWorldOutside"><button type="button" title="World conditions" aria-expanded={worldRail} onClick={()=>setWorldRail(v=>!v)}>◎</button>{worldRail&&<div className="sfiWorldOutsideMenu"><Link href="/observatory">World conditions</Link><details className="sfiEpistemicLegend"><summary>Reading the field</summary>{['OBSERVED','DECLARED','DERIVED','INFERRED','HYPOTHESIZED','SIMULATED','UNKNOWN','NOT_OBSERVED','BLOCKED','CONTRADICTED'].map(status=><span key={status} data-status={status}><i/>{status.replaceAll('_',' ').toLowerCase()}</span>)}</details><Link href="/observatory/reports">Published observations</Link>{signedIn&&<Link href="/timeline">Historical reconstruction</Link>}{active.map(v=><button key={v.domain} onClick={()=>{setProbePoint(null);setProbe(null);select(v.domain);setWorldRail(false)}}>{domainLabel(v.domain)}</button>)}</div>}</div>}
+    {signedIn&&home&&<section className="sfiFieldProjects" aria-label="Your recorded projects and tasks">
+      <header><strong>Your field</strong><Link href="/cases/new" aria-label="New project" title="New project">+</Link><Link href="/method-lab" title="Laboratory">L</Link><Link href={sovereign?'/root':'/governance'} title="Agent actions">A</Link><Link href={sovereign?'/history/mutations':'/reality-chain'} title="Activity and records">B</Link></header>
+      {indexError?<p>Projects could not be read. <Link href="/reality-chain">Open work area ↗</Link></p>:!visibleIndex?<p>Reading your projects…</p>:<>
+      {!visibleIndex.projects.length&&!visibleIndex.tasks.length&&<p>No projects or tasks recorded. Create a project to begin.</p>}
+      <div className="sfiProjectTopology">{visibleIndex.projects.map(p=><section key={p.id} className="sfiProjectBranch" data-selected={fieldProject===p.id}>
+        <button type="button" onClick={()=>setFieldProject(v=>v===p.id?null:p.id)} aria-expanded={fieldProject===p.id}><i/>{p.name}</button>
+        {fieldProject===p.id&&<div className="sfiProjectActions"><Link href={'/reality-chain?project='+encodeURIComponent(p.id)}>Open</Link>{p.status==='ACTIVE'&&<Link href={'/cases/new?project='+encodeURIComponent(p.id)}>+ Task</Link>}{sovereign&&<Link href={'/root?mission='+encodeURIComponent('PROJECT:'+p.id)} title="Inspect authorized agents and conditions">A</Link>}</div>}
+        <div className="sfiTaskBranches">{visibleIndex.tasks.filter(t=>t.projectId===p.id).map(t=><Link key={t.id} href={'/reality-chain?case='+encodeURIComponent(t.id)} title={t.scope}><i/>{projectCaseLabel(t).title}<small>{t.status.toLowerCase().replaceAll('_',' ')}</small></Link>)}</div>
+      </section>)}
+      {visibleIndex.tasks.filter(t=>!visibleIndex.projects.some(p=>p.id===t.projectId)).map(t=><Link className="sfiStandaloneTask" key={t.id} href={'/reality-chain?case='+encodeURIComponent(t.id)}>{projectCaseLabel(t).title}</Link>)}</div>
+      </>}
+      {projectSelection&&<small>Recorded links only · project effect on the world is not inferred.</small>}
+    </section>}
+    {path==='/reality-chain' &&projectFocus&&<div className="sfiFieldProjectFocus" aria-label="Project in focus"><small>PROJECT IN FOCUS</small><strong>{projectFocus.project}</strong>{projectFocus.task&&<span>{projectFocus.task}</span>}{projectFocus.cutoff&&<small>Case as of {projectFocus.cutoff}</small>}<small>Current world context · project effect not inferred</small></div>}
     {!home&&!identityGate&&<aside className="sfiWorkspaceGuide" aria-label="Current area navigation">
       <h2>{viewGroup}</h2>
       {(groups.find(group=>group.label===viewGroup)?.links??[]).map(link=><Link href={link.href} key={link.href} aria-current={currentFunction?.href===link.href?'page':undefined}>{link.label}</Link>)}
@@ -429,7 +476,7 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
     <footer className="sfiDayHud">
       <span>{clock}</span>
       {snapshot&&<span>OBS {new Date(snapshot.observed_at).toISOString().slice(0,16).replace('T',' ')} UTC · {active.length}/{WORLDSPECT_DOMAINS.length} DOMAINS</span>}
-      <span>SIMULATED STREAMLINES · OBSERVED INPUTS</span>
+      <span>SIMULATED FLOW · DERIVED POTENTIAL · OBSERVED INPUTS</span>
       {motionAllowed&&<button type="button" onClick={()=>setPaused(p=>!p)} aria-pressed={paused}>{paused?'RESUME':'PAUSE'}</button>}
     </footer>
     {home||identityGate?<div className="sfiPageContent">{children}</div>:<section className="sfiWorkspacePanel" aria-label={currentFunction?.label??'Institutional workspace'}>

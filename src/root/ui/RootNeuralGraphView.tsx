@@ -820,7 +820,7 @@ export function RootNeuralGraphView({
   const shellRef=useRef<HTMLElement>(null);
   const missionsRef=useRef<HTMLDetailsElement>(null);
   const [missionsOpen,setMissionsOpen]=useState(false);
-  const [observationDraft,setObservationDraft]=useState<{target:string;purpose:string}|null>(null);
+  const [observationDraft,setObservationDraft]=useState<{target:string;purpose:string;missionId?:string}|null>(null);
   const passportRef=useRef<HTMLElement>(null);
   const graphRef=useRef<HTMLElement>(null);
   // ROOT is a fixed viewport with independent readers; no horizontal navigation.
@@ -835,6 +835,13 @@ export function RootNeuralGraphView({
     setMissionsOpen(true);
     setPassportOpen(true);
   };
+  const requestedMission=searchParams.get('mission');
+  useEffect(()=>{
+    if(!requestedMission||! /^(PROJECT|CASE):[0-9a-f-]{36}$/i.test(requestedMission))return;
+    setObservationDraft({target:requestedMission,purpose:'',missionId:'SFI-C06:meta_orchestrator'});
+    setPassportOpen(true);setMissionsOpen(true);
+    if(missionsRef.current)missionsRef.current.open=true;
+  },[requestedMission]);
   useEffect(()=>{
     if(passportOpen){
       passportRef.current?.scrollTo({top:0,behavior:'auto'});

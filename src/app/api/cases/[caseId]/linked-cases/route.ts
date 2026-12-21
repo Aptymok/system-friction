@@ -9,7 +9,7 @@ export const dynamic='force-dynamic';
 export const runtime='nodejs';
 
 const CONTRACT='SFI-CROSS-CASE-SOURCE-REFERENCE-1.0';
-const requestSchema=z.object({referencedCaseId:z.string().uuid()}).strict();
+const requestSchema=z.object({referencedCaseId:z.string().uuid(),referencedEvidenceId:z.string().uuid().optional()}).strict();
 type Context={params:Promise<{caseId:string}>};
 
 export async function GET(_:Request,context:Context){
@@ -29,7 +29,7 @@ export async function POST(request:Request,context:Context){
   try{
     const {user}=await requireAuthenticatedUser();
     const {caseId}=await context.params;
-    const {referencedCaseId}=requestSchema.parse(await request.json());
+    const {referencedCaseId,referencedEvidenceId}=requestSchema.parse(await request.json());
     if(caseId===referencedCaseId)return NextResponse.json({ok:false,error:'CASE_CANNOT_REFERENCE_ITSELF'},{status:400});
 
     // Both cases must be readable to the same authenticated identity.
@@ -42,8 +42,11 @@ export async function POST(request:Request,context:Context){
       return NextResponse.json({ok:false,error:'CROSS_TENANT_CASE_REFERENCE_FORBIDDEN'},{status:403});
     }
 
-    if(target.objects.some(object=>object.kind==='RECORD'&&object.payload.contract===CONTRACT&&object.payload.referencedCaseId===referencedCaseId)){
-      const recorded=target.objects.find(object=>object.kind==='RECORD'&&object.payload.contract===CONTRACT&&object.payload.referencedCaseId===referencedCaseId);
+    const evidence=referencedEvidenceId?source.objects.find(object=>object.id===referencedEvidenceId&&object.kind==='EVIDENCE'&&object.epistemicRole==='EVIDENCE'):null;
+    if(referencedEvidenceId&&!evidence)return NextResponse.json({ok:false,error:'SOURCE_EVIDENCE_NOT_AVAILABLE'},{status:404});
+    const matchesReference=(object:typeof target.objects[number])=>object.kind==='RECORD'&&object.payload.contract===CONTRACT&&object.payload.referencedCaseId===referencedCaseId&&(object.payload.referencedEvidenceId??null)===(referencedEvidenceId??null);
+    if(target.objects.some(matchesReference)){
+      const recorded=target.objects.find(matchesReference);
       return NextResponse.json({ok:true,reference:recorded,idempotent:true,contract:CONTRACT});
     }
 
@@ -78,7 +81,7 @@ export async function POST(request:Request,context:Context){
 
     const reference=await recordOperationalCaseObject({
       caseId,userId:user.id,kind:'RECORD',epistemicRole:'RECORD',
-      canonicalRef:{id:'case-reference:'+referencedCaseId,version:null,hash:null},
+      canonicalRef:{id:'case-reference:'+referencedCaseId+(referencedEvidenceId?':evidence:'+referencedEvidenceId:''),version:null,hash:null},
       // Explicit provenance to the referenced case, not an evidence claim.
       sourceRefs:[{id:referencedCaseId,version:source.caseRecord.version,hash:null}],recordRefs:[],evidenceRefs:[],
       payload:{
@@ -86,8 +89,9 @@ export async function POST(request:Request,context:Context){
         referencedCaseId,
         relation:'REFERENCES_CASE_AS_SOURCE',
         referencedCaseSubject:source.caseRecord.subject,
-        referenceKind:'CASE_CHAIN',
-        evidenceQualification:'NOT_ESTABLISHED',
+        referenceKind:evidence?'EVIDENCE_REFERENCE':'CASE_CHAIN',
+        ...(evidence?{referencedEvidenceId:evidence.id,referencedEvidenceRef:evidence.canonicalRef,sourceEvidenceEpistemicRole:evidence.epistemicRole}:{}),
+        evidenceQualification:evidence?'ADMITTED_IN_SOURCE_CASE_ONLY':'NOT_ESTABLISHED',
         authorizationScope:'SAME_TENANT_BOTH_CASES_READABLE',
         epistemicBoundary:'CASE_REFERENCE_IS_NOT_EVIDENCE',
       },

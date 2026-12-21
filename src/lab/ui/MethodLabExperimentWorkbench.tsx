@@ -158,7 +158,13 @@ export function MethodLabExperimentWorkbench() {
       const payload = await api();
       const next = payload.projection ?? null;
       setProjection(next);
-      if (next && !caseRef && next.cases[0]?.id) setCaseRef(String(next.cases[0].id));
+      if(next&&!caseRef){
+        const requested=new URLSearchParams(window.location.search).get('case');
+        if(requested){
+          if(next.cases.some(c=>String(c.id)===requested))setCaseRef(requested);
+          else setMessage('The requested task is not available in this laboratory.');
+        }
+      }
       if (next && !leftRunId && next.runs[0]?.id) setLeftRunId(String(next.runs[0].id));
       if (next && !rightRunId && next.runs[1]?.id) setRightRunId(String(next.runs[1].id));
       if (next && !inspectRunId && next.runs[0]?.id) setInspectRunId(String(next.runs[0].id));
@@ -226,7 +232,8 @@ export function MethodLabExperimentWorkbench() {
     }), 'SIMULATION EXECUTED · RECEIPT PERSISTED');
   }
 
-  const canPreregister = Boolean(caseRef && hypothesis.trim() && stoppingRule.trim() && variantText.trim() && measureText.trim());
+  const missingPreregistration=[!caseRef?'Select a task.':'',!hypothesis.trim()?'State a testable hypothesis.':'',!stoppingRule.trim()?'Define when testing stops.':'',!variantText.trim()?'Describe the experimental variation.':'',!measureText.trim()?'Specify what must be measured.':''].filter(Boolean);
+  const canPreregister = missingPreregistration.length===0;
   const canExecute = experimentType === 'SIMULATION' && Boolean(preregistered);
   const comparison = inspectedRun ? reentryComparison(inspectedRun) : {};
   const comparisonDeltas = record(comparison.deltas);
@@ -289,7 +296,7 @@ export function MethodLabExperimentWorkbench() {
 
         <div style={{ ...panel, gridTemplateColumns: 'repeat(auto-fit,minmax(250px,1fr))', alignItems: 'end' }}>
           <div><strong>05 · INTERNAL PREREGISTRATION</strong><div style={{ ...mono, opacity: .62 }}>No OSF/external registration claim. INSERT-only definition hash freezes T0, hypothesis, method and stopping terms.</div></div>
-          <button style={button} disabled={busy || !canPreregister || Boolean(preregistered)} onClick={() => void preregister()}>{preregistered ? 'PREREGISTERED · IMMUTABLE' : busy ? 'WORKING…' : 'FREEZE T0 + PREREGISTER'}</button>
+          {missingPreregistration.length>0&&<div role="status"><strong>Required before registration</strong><ul>{missingPreregistration.map(item=><li key={item}>{item}</li>)}</ul></div>}<button style={button} disabled={busy || !canPreregister || Boolean(preregistered)} onClick={() => void preregister()}>{preregistered ? 'PREREGISTERED · IMMUTABLE' : busy ? 'WORKING…' : 'FREEZE T0 + PREREGISTER'}</button>
           <div><strong>Allowed execution</strong><div style={{ ...mono, opacity: .62 }}>Slice E exposes execution only where an existing owner exists. Current UI adapter: SIMULATION → runPersonalLab → experimentPersistence.</div></div>
           <div style={{ display: 'grid', gap: 8 }}><select style={input} value={simulationProtocol} onChange={(event) => setSimulationProtocol(event.target.value as typeof simulationProtocol)} disabled={experimentType !== 'SIMULATION'}><option value="sociotechnical_simulation">Sociotechnical simulation</option><option value="economic_simulation">Economic simulation</option></select><button style={button} disabled={busy || !canExecute} onClick={() => void runSimulation()}>EXECUTE ALLOWED SIMULATION</button></div>
         </div>

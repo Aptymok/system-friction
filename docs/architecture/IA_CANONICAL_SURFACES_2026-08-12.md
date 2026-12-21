@@ -73,6 +73,13 @@ WorldSpect provides admissible observed inputs. Temporal degradation, persistenc
 
 Remove duplicate scene consoles, parallel navigation, obsolete panorama art/video and generated decorative assets once the existing capability is reachable from this interface. Specialist functions preserve their internal controls; do not remove historical evidence, weaken permissions, or promote any implementation to operational RETURN by visual integration alone.
 
+### Authenticated field interaction
+
+- An empty-point probe reads the same relaxed model potential as the plotted field. Coordinates are semantic and viewport-relative, not geographical. Input contributions, snapshot recency and missing observations must be explicit.
+- The authenticated index projects actual project membership and tasks from the Case Platform. Anonymous users see no private project topology. Project creation starts with name and declared goal; a task may start with the natural-language question in the generic research profile. Specialist classification and execution need evidence and authority; a generic declaration is not a completed cognitive interpretation.
+- Existing case-source references may point to a specific admitted evidence object in a readable same-tenant source case. Preserve its identity, version/hash and original case; review is required before admission to the receiving case. A shared reference is not a new evidence object or a causal edge.
+- Reality Chain provides the reconstruction check, gaps and documented next observation; it must not manufacture an answer before evidence supports it. Lab continuation reads the authorized case, retaining its question and allowing explicit preparation with recorded sources or supported official statistics. Missing inputs are surfaced, not silently filled. Agent observation planning and mission execution still use existing scope and authority gates.
+
 ## Five operational surfaces
 
 ### `/root` — Authority and institutional work queue

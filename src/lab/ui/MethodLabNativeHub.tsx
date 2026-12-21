@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import './MethodLabNativeHub.css';
 import { MethodLabPanorama } from './MethodLabPanorama';
@@ -115,6 +115,7 @@ export function MethodLabNativeHub({ initialState, initialSessions, evidenceOpti
   const [economicSource,setEconomicSource]=useState<'COUNTRY'|'MEXICO'>('COUNTRY');
   const [economicHorizon,setEconomicHorizon]=useState(3);
   const [automaticObjective,setAutomaticObjective] = useState('');
+  const [taskContext,setTaskContext]=useState<string|null>(null);
   const [selectedEvidence, setSelectedEvidence] = useState<string[]>([]);
   const [simulationProtocol, setSimulationProtocol] = useState<'sociotechnical_simulation' | 'economic_simulation' | 'mihm_foundation_diagnostic'>('sociotechnical_simulation');
   const [newSession, setNewSession] = useState({ title: '', objective: '', condition: 'FOUNDER_TWIN' });
@@ -128,11 +129,28 @@ export function MethodLabNativeHub({ initialState, initialSessions, evidenceOpti
     return evidenceOptions.filter((item) => [item.label, item.kind, item.caseId ?? '', item.source].join(' ').toLowerCase().includes(q));
   }, [evidenceOptions, evidenceSearch]);
 
+  useEffect(()=>{
+    const id=new URLSearchParams(window.location.search).get('case');
+    if(!id)return;
+    const controller=new AbortController();
+    void fetch('/api/cases/'+encodeURIComponent(id),{cache:'no-store',signal:controller.signal}).then(async response=>{
+      const detail=await response.json();
+      if(!response.ok||detail.caseRecord?.id!==id||typeof detail.caseRecord.scope!=='string')throw new Error('Task unavailable');
+      if(!controller.signal.aborted){setTaskContext(id);setAutomaticObjective(current=>current||detail.caseRecord.scope);}
+    }).catch(()=>{if(!controller.signal.aborted)setMessage('The selected task could not be read. No context was invented.')});
+    return()=>controller.abort();
+  },[]);
   const automaticProtocol=chooseProtocol(automaticObjective);
-  const automaticEvidence=useMemo(()=>suggestedEvidence(evidenceOptions,automaticObjective),[evidenceOptions,automaticObjective]);
+  const automaticEvidence=useMemo(()=>suggestedEvidence(taskContext?evidenceOptions.filter(item=>item.caseId===taskContext):evidenceOptions,automaticObjective),[evidenceOptions,automaticObjective,taskContext]);
   const automaticEconomic=automaticProtocol==='economic_simulation'&&!selectedEvidence.length;
   const preparedEvidence=selectedEvidence.length?selectedEvidence:automaticEconomic?[]:automaticEvidence;
 
+  const automaticMissing=[
+    ...(!automaticObjective.trim()?['Describe the question or hypothesis.']:[]),
+    ...(automaticObjective.trim()&&automaticEconomic&&!(economicSource==='MEXICO'?economicGeography:economicCountry.trim())?['Choose the territory or country so SFI can retrieve the correct observations.']:[]),
+    ...(automaticObjective.trim()&&!automaticEconomic&&!preparedEvidence.length?['No matching recorded evidence was found. Select evidence from the inventory or obtain observations before running this protocol.']:[]),
+    ...(automaticProtocol==='economic_simulation'&&(!Number.isInteger(economicHorizon)||economicHorizon<1||economicHorizon>12)?['Choose a horizon of 1–12 periods.']:[])
+  ];
   async function runAutomaticExperiment(){
     const request={protocolId:automaticProtocol,evidenceIds:preparedEvidence,parameters:{
       objective:automaticObjective.trim(),
@@ -145,9 +163,9 @@ export function MethodLabNativeHub({ initialState, initialSessions, evidenceOpti
       // Only a pre-execution missing-evidence outcome permits acquisition and
       // one retry. Never rerun after a timeout, persistence or audit failure.
       if(!automaticEconomic||!(error instanceof Error)||error.message!==(economicSource==='MEXICO'?'METHOD_LAB_PUBLIC_ENOE_EVIDENCE_INSUFFICIENT':'METHOD_LAB_PUBLIC_WORLD_EVIDENCE_INSUFFICIENT'))throw error;
-      setMessage('Actualizando evidencia estadística oficial…');
+      setMessage('Retrieving official statistical evidence…');
       await postJson('/api/root/cognitive-twin/national-field',economicSource==='MEXICO'?{publicEnoeGeography:economicGeography}:{publicWorldCountry:economicCountry.trim()});
-      setMessage('Contrastando las series recuperadas…');
+      setMessage('Comparing the retrieved series…');
       return await postJson('/api/root/method-lab/simulate',request);
     }
   }
@@ -159,7 +177,7 @@ export function MethodLabNativeHub({ initialState, initialSessions, evidenceOpti
     try {
       const payload = await action();
       setResult(payload);
-      setMessage(payload.projectionOutcome==='ABSTAIN'? 'Análisis registrado: evidencia insuficiente para proyectar.' : `${label}: OK`);
+      setMessage(payload.projectionOutcome==='ABSTAIN'? 'Analysis recorded: insufficient evidence for a projection.' : `${label}: OK`);
       router.refresh();
     } catch (error) {
       setMessage(`${label}: ${error instanceof Error ? error.message : String(error)}`);
@@ -235,10 +253,11 @@ export function MethodLabNativeHub({ initialState, initialSessions, evidenceOpti
                 {economicGeographies.map((name,i)=><option key={i} value={String(i).padStart(2,'0')}>{name}</option>)}
               </select>
             </label>}</> : null}
-            <label>HORIZONTE {automaticEconomic?(economicSource==='MEXICO'?'(TRIMESTRES)':"(YEARS)"):"(SERIES PERIODS)"}<input type="number" min="1" max="12" value={economicHorizon} onChange={e=>setEconomicHorizon(Number(e.target.value))}/></label>
+            <label>HORIZON {automaticEconomic?(economicSource==='MEXICO'?'(QUARTERS)':"(YEARS)"):"(SERIES PERIODS)"}<input type="number" min="1" max="12" value={economicHorizon} onChange={e=>setEconomicHorizon(Number(e.target.value))}/></label>
           </> : null}
           <div className="mlh-auto-reading"><span>AUTO PROTOCOL · {automaticProtocol.replaceAll('_',' ')}</span><span>{automaticEconomic?(economicSource==='MEXICO'?"EVIDENCE · ENOE by territory":"EVIDENCE · World Bank by country"):`EVIDENCE · ${preparedEvidence.length} persisted references`}</span></div>
-          <button type="button" className="mlh-action" disabled={Boolean(busy)||!automaticObjective.trim()||(automaticEconomic?(economicSource==='MEXICO'?!economicGeography:!economicCountry.trim()):preparedEvidence.length===0)||(automaticProtocol==='economic_simulation'&&(!Number.isInteger(economicHorizon)||economicHorizon<1||economicHorizon>12))} onClick={()=>void execute('AUTO METHOD LAB RUN',runAutomaticExperiment)}>{busy==='AUTO METHOD LAB RUN'?'RUNNING EXPERIMENT…':'RUN EXPERIMENT'}</button>
+          {automaticMissing.length>0&&<div className="mlh-boundary" role="status"><strong>Before SFI can continue</strong><ul>{automaticMissing.map(m=><li key={m}>{m}</li>)}</ul></div>}
+          <button type="button" className="mlh-action" disabled={Boolean(busy)||!automaticObjective.trim()||(automaticEconomic?(economicSource==='MEXICO'?!economicGeography:!economicCountry.trim()):preparedEvidence.length===0)||(automaticProtocol==='economic_simulation'&&(!Number.isInteger(economicHorizon)||economicHorizon<1||economicHorizon>12))} onClick={()=>void execute('AUTO METHOD LAB RUN',runAutomaticExperiment)}>{busy==='AUTO METHOD LAB RUN'?'RUNNING EXPERIMENT…':automaticEconomic?'FIND OFFICIAL SOURCES & RUN':'RUN WITH MATCHING EVIDENCE'}</button>
           <p className="mlh-boundary">SIMULATED ≠ OBSERVED · The automatically chosen protocol and persisted sources do not prove validation or a real-world RETURN.</p>
         </details>
         <div className="mlh-two-col">

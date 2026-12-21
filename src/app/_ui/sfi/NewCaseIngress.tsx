@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useAuthState } from '@/app/_ui/auth/AuthProvider';
+import { resolveUniversalCaseIntake } from '@/core/case-platform/caseIntakeResolver';
 import { SFI_SERVICE_PROFILES } from '@/core/case-platform/serviceProfiles';
 import type { SfiTemporalBasis, SfiTemporalMode } from '@/core/contracts/sfi';
 import { SessionControls } from './SessionControls';
@@ -47,7 +48,7 @@ export function NewCaseIngress() {
   const [projectContext, setProjectContext] = useState('');
   const [serviceProfileId, setServiceProfileId] = useState<string>('CUSTOM_RESEARCH');
   const [subject, setSubject] = useState('');
-  const [subjectType,setSubjectType]=useState<string>('');
+  const [subjectType,setSubjectType]=useState<string>('CASE');
   const [scope, setScope] = useState('');
   const [temporalMode, setTemporalMode] = useState<SfiTemporalMode>('CROSS_SECTIONAL');
   const [temporalBasis, setTemporalBasis] = useState<SfiTemporalBasis>('OBSERVED_TIME');
@@ -57,6 +58,9 @@ export function NewCaseIngress() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const declaration=mode==='PROJECT'?attractor:subject;
+  const intake=useMemo(()=>resolveUniversalCaseIntake({question:declaration,signal:{kind:'text'},context:{}}),[declaration]);
+  const clarificationLabels:Record<string,string>={SYSTEM_BOUNDARY:'What system and boundaries apply?',TEMPORAL_BOUNDARY:'Which period or knowledge cutoff matters?',OUTCOME_CRITERIA:'What would count as success or failure?',DISCRIMINATING_RETURN:'What future observation could contradict the explanation?'};
   const profile = useMemo(() => SFI_SERVICE_PROFILES.find((item) => item.id === serviceProfileId) ?? SFI_SERVICE_PROFILES[0], [serviceProfileId]);
 
   useEffect(() => {
@@ -75,7 +79,7 @@ export function NewCaseIngress() {
         && SFI_SERVICE_PROFILES.some((item) => item.id === draft.serviceProfileId)
         ? draft.serviceProfileId : null;
       if (profileId) changeProfile(profileId);
-      if (typeof draft.subject === 'string' && draft.subject.trim()) setSubject(draft.subject.trim().slice(0, 160));
+      if (typeof draft.subject === 'string' && draft.subject.trim()) setSubject(draft.subject.trim().slice(0, 1000));
       if (typeof draft.scope === 'string' && draft.scope.trim()) setScope(draft.scope.trim().slice(0, 2000));
       if(draft.intent==='PROJECT'&&typeof draft.scope==='string'&&draft.scope.trim()){
         setAttractor(draft.scope.trim().slice(0,4000));
@@ -109,7 +113,7 @@ export function NewCaseIngress() {
 
   function changeProfile(nextId: string) {
     setServiceProfileId(nextId);
-    setSubjectType('');
+    setSubjectType(nextId==='CUSTOM_RESEARCH'?'CASE':'');
     const next = SFI_SERVICE_PROFILES.find((item) => item.id === nextId);
     if (next && !next.temporalPolicy.includes(temporalMode as never)) setTemporalMode(next.temporalPolicy[0] as SfiTemporalMode);
   }
@@ -153,7 +157,7 @@ export function NewCaseIngress() {
       const horizon=projecting?new Date(horizonLocal):null;
       if(projecting&&(!horizon||!Number.isFinite(horizon.getTime())||horizon<=cutoff))throw new Error('Choose a projection horizon after the knowledge cutoff.');
       if(!profile.acceptedSubjects.some(item=>item===subjectType))throw new Error('Select what type of system the question concerns.');
-      const description=[subject.trim().replace(/[.!?]+$/,''),scope.trim()].join('.\n');
+      const description=[subject.trim().replace(/[.!?]+$/,''),scope.trim()].filter(Boolean).join('.\n');
       if(description.length>2000)throw new Error('The question and scope together must fit in 2,000 characters.');
       const autoBoundary = `${subjectType}:${slug(subject)}`;
       const selectedProject = projects.find((item) => String(item.id) === projectId);
@@ -207,23 +211,24 @@ export function NewCaseIngress() {
 
       <form className="newCaseForm" onSubmit={submit}>
         {mode === 'PROJECT' ? <>
-          <label className="newCaseWide"><span>What do you want to happen?</span><textarea required maxLength={4000} rows={5} value={attractor} onChange={(event) => setAttractor(event.target.value)} placeholder="Describe the target state. SFI records it as an attractor declaration, not as evidence that the state is attainable." /></label>
+          <label className="newCaseWide"><span>What do you want to achieve?</span><textarea required maxLength={4000} rows={3} value={attractor} onChange={(event) => setAttractor(event.target.value)} placeholder="Describe the target state. SFI records it as an attractor declaration, not as evidence that the state is attainable." /></label>
           <label><span>Project name</span><input required maxLength={240} value={projectName} onChange={(event) => setProjectName(event.target.value)} placeholder="e.g. Manhattan Observatory" /></label>
-          <label><span>Space / organization</span><select required value={tenantId} onChange={(event) => setTenantId(event.target.value)}><option value="">Select…</option>{tenants.map((tenant) => <option key={tenant.id} value={tenant.id}>{String(tenant.name ?? tenant.tenantKey ?? tenant.id)}</option>)}</select></label>
-          <label className="newCaseWide"><span>Initial context · optional</span><textarea maxLength={4000} rows={4} value={projectContext} onChange={(event) => setProjectContext(event.target.value)} placeholder="Current conditions, preserved constraints and known limitations enter as declaration/context, not verified fact." /></label>
+          <label hidden={tenants.length===1}><span>Space / organization</span><select required value={tenantId} onChange={(event) => setTenantId(event.target.value)}><option value="">Select…</option>{tenants.map((tenant) => <option key={tenant.id} value={tenant.id}>{String(tenant.name ?? tenant.tenantKey ?? tenant.id)}</option>)}</select></label>
+          <details className="newCaseAdvanced newCaseWide"><summary>Add context (optional)</summary><label><span>Initial context · optional</span><textarea maxLength={4000} rows={4} value={projectContext} onChange={(event) => setProjectContext(event.target.value)} placeholder="Current conditions, preserved constraints and known limitations enter as declaration/context, not verified fact." /></label></details>
           <div className="newCaseAuthority newCaseWide"><strong>What SFI will do next</strong><p>It will persist the Project, declared target and trajectory references. The target is not yet an observed attractor or validated trajectory. Cases, observations, evidence, hypotheses, perturbations and RETURN can be linked later without losing prior state.</p></div>
         </> : <>
-          <label className="newCaseWide"><span>What do you want to understand or resolve?</span><input required maxLength={160} value={subject} onChange={(event) => setSubject(event.target.value)} placeholder="e.g. why a certification loses validity after normal changes" /></label>
-          <label className="newCaseWide"><span>What should SFI observe, and what is out of scope?</span><textarea required maxLength={2000} rows={5} value={scope} onChange={(event) => setScope(event.target.value)} placeholder="Describe the problem in ordinary language, its boundaries and what would be useful to determine." /></label>
+          <label className="newCaseWide"><span>What do you want SFI to investigate?</span><textarea rows={3} required maxLength={1000} value={subject} onChange={(event) => setSubject(event.target.value)} placeholder="e.g. why a certification loses validity after normal changes" /></label>
+          <details className="newCaseAdvanced newCaseWide"><summary>Refine the question or change its scope (optional)</summary><label><span>What should SFI observe, and what is out of scope?</span><textarea maxLength={2000} rows={3} value={scope} onChange={(event) => setScope(event.target.value)} placeholder="Describe the problem in ordinary language, its boundaries and what would be useful to determine." /></label>
           <label><span>Work function</span><select value={serviceProfileId} onChange={event=>changeProfile(event.target.value)}>{SFI_SERVICE_PROFILES.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
-          <label><span>What are we observing?</span><select required value={subjectType} onChange={event=>setSubjectType(event.target.value)}><option value="">Choose system type…</option>{profile.acceptedSubjects.map(item=><option key={item} value={item}>{item.replaceAll('_',' ').toLowerCase()}</option>)}</select></label>
+          <label><span>What are we observing?</span><select required value={subjectType} onChange={event=>setSubjectType(event.target.value)}><option value="">Choose system type…</option>{profile.acceptedSubjects.map(item=><option key={item} value={item}>{item.replaceAll('_',' ').toLowerCase()}</option>)}</select></label></details>
           <label className="newCaseWide"><span>Related Project / Attractor · optional</span><select value={projectId} onChange={(event) => setProjectId(event.target.value)}><option value="">No related project</option>{projects.filter((project) => project.status === 'ACTIVE').map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label>
           <details className="newCaseAdvanced newCaseWide"><summary>Advanced options</summary><div className="newCaseAdvancedGrid"><p>Required sources: {profile.requiredSources.join(' · ')}</p><label><span>Temporal mode</span><select value={temporalMode} onChange={(event) => setTemporalMode(event.target.value as SfiTemporalMode)}>{profile.temporalPolicy.map((item) => <option key={item} value={item}>{item}</option>)}</select></label><label><span>Temporal basis</span><select value={temporalBasis} onChange={(event) => setTemporalBasis(event.target.value as SfiTemporalBasis)}>{TEMPORAL_BASES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label><label><span>Knowledge cutoff</span><input required type="datetime-local" value={cutoffLocal} onChange={(event) => setCutoffLocal(event.target.value)} /></label>{(temporalMode==='PROJECTIVE'||temporalBasis==='PROJECTED_TIME')&&<label><span>Projection horizon</span><input required type="datetime-local" value={horizonLocal} onChange={event=>setHorizonLocal(event.target.value)}/></label>}<label><span>Timezone</span><input required maxLength={120} value={timezone} onChange={(event) => setTimezone(event.target.value)} /></label></div></details>
-          <div className="newCaseAuthority newCaseWide"><strong>Automatic</strong><p>SFI derives the canonical boundary, cutoff date and technical lineage. Creating the Case does not convert a declaration into evidence or grant additional authority.</p></div>
+          {!subjectType&&<p role="alert" className="newCaseWide">Choose a system type in Refine the question to use this specialist function.</p>}<div className="newCaseAuthority newCaseWide"><strong>Next step</strong><p>The question is saved exactly as declared, initially as unclassified custom research unless you choose a specialist function. SFI must establish the system boundary and required evidence before drawing conclusions.</p></div>
         </>}
 
+        {declaration.trim()&&<div className="newCaseAuthority newCaseWide"><strong>Initial reading · proposed, not verified</strong><p>{intake.caseClass.toLowerCase().replaceAll('_',' ')}{intake.missingContext.some(key=>clarificationLabels[key])?' · SFI still needs to resolve:':''}</p>{intake.missingContext.filter(key=>clarificationLabels[key]).length>0&&<ul>{intake.missingContext.filter(key=>clarificationLabels[key]).map(key=><li key={key}>{clarificationLabels[key]}</li>)}</ul>}<small>These are preliminary questions, not additional required form fields. Observation may resolve them.</small></div>}
         {error && <div className="newCaseError newCaseWide" role="alert">{error}</div>}
-        <div className="newCaseSubmit newCaseWide"><Link href="/cases">CANCEL</Link><button type="submit" disabled={submitting || (mode === 'PROJECT' ? !attractor.trim() || !projectName.trim() || !tenantId : !subject.trim() || !scope.trim() || !subjectType)}>{submitting ? 'PERSISTING…' : mode === 'PROJECT' ? 'CREATE PROJECT / ATTRACTOR' : 'CREATE CASE'}</button></div>
+        <div className="newCaseSubmit newCaseWide"><Link href="/cases">CANCEL</Link><button type="submit" disabled={submitting || (mode === 'PROJECT' ? !attractor.trim() || !projectName.trim() || !tenantId : !subject.trim() || !subjectType)}>{submitting ? 'PERSISTING…' : mode === 'PROJECT' ? 'CREATE PROJECT / ATTRACTOR' : 'CREATE CASE'}</button></div>
       </form>
     </section>
   </main>;

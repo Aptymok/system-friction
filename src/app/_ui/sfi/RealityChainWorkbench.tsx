@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './RealityChainWorkbench.css';
 import Link from 'next/link';
+import {useAuthState} from '@/app/_ui/auth/AuthProvider';
 import {useObservedWorldField} from './SfiGenerativeDay';
 import {projectCaseLabel} from '@/root/caseDisplayName';
 import { RealityChainCaseInspector } from './RealityChainCaseInspector';
@@ -66,11 +67,16 @@ function download(name:string,content:string,type:string){
 }
 export function RealityChainWorkbench(){
  const {snapshot,availability,focusProject}=useObservedWorldField();
+ const auth=useAuthState();
+ const sovereign=auth.status==='authenticated'&&['root','system'].includes(auth.identity?.role.toLowerCase()??'');
  const requestSequence=useRef(0);
  const [cases,setCases]=useState<CaseRecord[]>([]);
  const [projects,setProjects]=useState<Project[]>([]);
  const [caseId,setCaseId]=useState('');
  const [caseToLink,setCaseToLink]=useState('');
+ const [referenceEvidence,setReferenceEvidence]=useState<CaseObject[]>([]);
+ const [evidenceToLink,setEvidenceToLink]=useState('');
+ const [referenceRead,setReferenceRead]=useState<'idle'|'loading'|'ready'|'unavailable'>('idle');
  const [screen,setScreen]=useState(0);
  const [projectId,setProjectId]=useState('ALL');
  const [caseData,setCaseData]=useState<CaseEnvelope|null>(null);
@@ -272,16 +278,28 @@ export function RealityChainWorkbench(){
 
   const linkedCaseObjects=objects.filter(o=>o.kind==='RECORD'&&o.payload?.contract==='SFI-CROSS-CASE-SOURCE-REFERENCE-1.0');
   const availableToLink=cases.filter(candidate=>candidate.id!==caseId&&candidate.tenantId===caseData?.caseRecord.tenantId);
-  const linkExistingCase=async()=>{
+  useEffect(()=>{
+    setReferenceEvidence([]);setEvidenceToLink('');setReferenceRead('idle');
+    if(!caseToLink||caseToLink===caseId)return;
+    let alive=true;setReferenceRead('loading');
+    requestJson('/api/cases/'+encodeURIComponent(caseToLink)).then(detail=>{
+      if(!alive)return;
+      if(detail.caseRecord?.id!==caseToLink||!Array.isArray(detail.objects))throw new Error('Source identity mismatch');
+      setReferenceEvidence(detail.objects.filter((object:CaseObject)=>object.kind==='EVIDENCE'&&object.epistemicRole==='EVIDENCE'));
+      setReferenceRead('ready');
+    }).catch(()=>{if(alive)setReferenceRead('unavailable')});
+    return()=>{alive=false};
+ },[caseToLink,caseId]);
+ const linkExistingCase=async()=>{
     if(!caseData||caseData.caseRecord.id!==caseId||!caseToLink)return;
     setWorking(true);setError('');
     try{
       await requestJson('/api/cases/'+encodeURIComponent(caseId)+'/linked-cases',{
-        method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({referencedCaseId:caseToLink}),
+        method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({referencedCaseId:caseToLink,...(evidenceToLink?{referencedEvidenceId:evidenceToLink}:{})}),
       });
       await loadCase(caseId);
       setCaseToLink('');
-      setMessage('Case chain recorded as an auditable SOURCE REFERENCE. Its claims were not promoted to evidence or canon.');
+      setMessage(evidenceToLink?'Original evidence linked by identity. It remains admitted only in its source case until reviewed here.':'Case chain recorded as an auditable source reference. Claims are not promoted to evidence.');
     }catch(e){setError(String((e as Error).message));}finally{setWorking(false);}
   };
   const uploadOriginal=async()=>{
@@ -349,6 +367,7 @@ export function RealityChainWorkbench(){
         {c.id===caseId&&caseData?.caseRecord.id===caseId&&<div className="rcEvidenceBranches">
           {asOfObjects.filter(o=>o.kind==='EVIDENCE').map(o=><button key={o.id} type="button" aria-pressed={selectedObject===o.id}
             onClick={()=>{setSelectedObject(o.id);setActiveStep(3);showScreen(1)}} title={payloadDescription(o)}><i aria-hidden="true"/><span>{payloadDescription(o).slice(0,90)}</span></button>)}
+          {asOfObjects.filter(o=>o.kind==='RECORD'&&o.payload.contract==='SFI-CROSS-CASE-SOURCE-REFERENCE-1.0').map(o=><button key={o.id} type="button" disabled={working} onClick={()=>{const id=o.payload.referencedCaseId;if(typeof id==='string'&&cases.some(c=>c.id===id))changeCase(id)}}><i/><span>{o.payload.referencedEvidenceId?'Shared evidence reference':'Linked case'} · {projectCaseLabel(cases.find(c=>c.id===o.payload.referencedCaseId)??{id:'',subject:'',scope:'Source unavailable'}).title}</span></button>)}
           {!asOfObjects.some(o=>o.kind==='EVIDENCE')&&<small>No admitted evidence at this cutoff.</small>}
         </div>}
       </div>)}
@@ -358,6 +377,7 @@ export function RealityChainWorkbench(){
   </section>}
   {screen===0&&caseData&&<section className="rcTaskObjects" aria-label="Task evidence and records">
     <h3>{projectCaseLabel(caseData.caseRecord).title}</h3>
+    <div className="rcThreeActions"><button type="button" disabled={working} onClick={()=>{showScreen(2);void reviewRealityChain()}}>Reconstruct the answer · check what is missing</button><Link href={'/method-lab?case='+encodeURIComponent(caseId)}>L · Continue in Laboratory</Link>{sovereign&&<Link href={'/root?mission='+encodeURIComponent('CASE:'+caseId)}>A · Agent missions</Link>}<button type="button" onClick={()=>{showScreen(0);requestAnimationFrame(()=>document.getElementById('rc-activity-history')?.scrollIntoView({block:'start'}))}}>B · Activity and records</button></div>
     <div>{asOfObjects.filter(o=>['SOURCE','RECORD','EVIDENCE','OBSERVATION','TRAJECTORY','RETURN'].includes(o.kind)).map(o=><button key={o.id} type="button" aria-pressed={selectedObject===o.id} onClick={()=>{setSelectedObject(o.id);showScreen(1)}}>{o.kind} · {payloadDescription(o).slice(0,80)}</button>)}</div>
     {!asOfObjects.length&&<span>No recorded objects at this cutoff.</span>}
   </section>}
@@ -395,7 +415,7 @@ export function RealityChainWorkbench(){
             <div className="rcRecordList">{stageObjects.slice(0,12).map(o=><button key={o.id} type="button" onClick={()=>{setSelectedObject(o.id);showScreen(1)}}><time>{date(o.createdAt)}</time><strong>{safeText(o.payload.label??o.payload.statement??o.kind)}</strong></button>)}</div>
             {!stageObjects.length?<p>NOT OBSERVED IN THE CURRENT CASE RECORD.</p>:null}
           </section>
-          <section className="rcThreePane rcObservatoryWallMonitor">
+          <section id="rc-activity-history" className="rcThreePane rcObservatoryWallMonitor">
             <h2>Activity history</h2>
             <p>Recorded time is not necessarily event time. A later receipt does not retroactively change prior knowledge.</p>
             <div className="rcTimelineEntries">{asOfObjects.slice(0,16).map(o=><button key={o.id} type="button" onClick={()=>{setSelectedObject(o.id);showScreen(1)}}><time>{date(o.createdAt)}</time><strong>{o.kind} · {o.epistemicRole}</strong></button>)}</div>
@@ -490,8 +510,15 @@ export function RealityChainWorkbench(){
                 {availableToLink.map(item=><option key={item.id} value={item.id}>{projectCaseLabel(item).title}</option>)}
               </select>
             </label>
-            <button type="button" disabled={working||!caseData||!caseToLink} onClick={linkExistingCase}>ADD GOVERNED CROSS-CASE REFERENCE</button>
-            <div className="rcRecordList">{linkedCaseObjects.map(o=><div className="rcRecordItem" key={o.id}><strong>{safeText(o.payload.referencedCaseSubject,'CROSS-CASE SOURCE')}</strong><small>{safeText(o.payload.referencedCaseId)}</small><span>NOT YET QUALIFIED AS EVIDENCE</span></div>)}</div>
+            {caseToLink&&<label>Evidence to reuse (optional)
+              <select disabled={referenceRead!=='ready'} value={evidenceToLink} onChange={e=>setEvidenceToLink(e.target.value)}>
+                <option value="">Reference the full case</option>
+                {referenceEvidence.map(o=><option key={o.id} value={o.id}>{payloadDescription(o).slice(0,130)}</option>)}
+              </select>
+              {referenceRead==='loading'?'Reading source evidence…':referenceRead==='unavailable'?'Source evidence could not be read.':referenceRead==='ready'&&!referenceEvidence.length?'No admitted evidence in the source case.':null}
+            </label>}
+            <button type="button" disabled={working||!caseData||!caseToLink||referenceRead==='loading'} onClick={linkExistingCase}>Link source or evidence</button>
+            <div className="rcRecordList">{linkedCaseObjects.map(o=><div className="rcRecordItem" key={o.id}><strong>{safeText(o.payload.referencedCaseSubject,'CROSS-CASE SOURCE')}</strong><small>{safeText(o.payload.referencedCaseId)}</small><span>{o.payload.referencedEvidenceId?'Original evidence reference · not admitted in this case':'Case source reference · not evidence'}</span></div>)}</div>
             {!linkedCaseObjects.length?<p>NO CROSS-CASE REFERENCES OBSERVED.</p>:null}
           </section>
           <section className="rcThreePane">

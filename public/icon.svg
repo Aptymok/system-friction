@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="System Friction Institute">
+  <rect width="64" height="64" fill="#080807"/>
+  <path d="M27 9 46 20 46 42 27 53 8 42 8 20Z" fill="none" stroke="#bfa15a" stroke-width="1.2"/>
+  <g fill="#e8ddc3"><circle cx="27" cy="9" r="3"/><circle cx="46" cy="20" r="3"/><circle cx="46" cy="42" r="3"/><circle cx="27" cy="53" r="3"/><circle cx="8" cy="42" r="3"/><circle cx="8" cy="20" r="3"/><circle cx="57" cy="31" r="3"/></g>
+</svg>
