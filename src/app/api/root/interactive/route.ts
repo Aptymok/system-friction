@@ -1,4 +1,17 @@
 import { NextResponse } from 'next/server';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { executeAbortableQuery } from '@/integrations/supabase/abortableQuery';
+import { WORLDSPECT_ATTENTION_EVENT } from '@/world/spect/vector-contract';
+
+async function readWorldAttentionNotice() {
+  try {
+    const result=await executeAbortableQuery(createServiceSupabaseClient().from('epistemic_events')
+      .select('event_id,occurred_at,status:payload->>status,saturatedDomains:payload->saturatedDomains,insufficientDomains:payload->insufficientDomains,signals:payload->screen->signals,snapshotId:payload->>snapshotId')
+      .eq('event_name',WORLDSPECT_ATTENTION_EVENT).order('sequence',{ascending:false}).limit(1).maybeSingle());
+    return result.error?{status:'READ_UNAVAILABLE',notice:null}:{status:result.data?'RECORDED':'NOT_OBSERVED',notice:result.data??null};
+  } catch { return {status:'READ_UNAVAILABLE',notice:null}; }
+}
+
 import { requireRootViewer } from '@/root/server';
 import { readInteractiveOperationalNext } from '@/root/interactiveOperationalNext';
 import { projectActionableHumanQueue } from '@/root/actionableHumanQueue';
@@ -166,9 +179,10 @@ export async function GET(request: Request) {
     }, { headers: { 'Cache-Control': 'private, no-store' } });
   }
 
-  const [rawOperationalNext, caseIndex] = await Promise.all([
+  const [rawOperationalNext, caseIndex, worldAttention] = await Promise.all([
     readInteractiveOperationalNext(),
     readInteractiveCaseIndex(gate.ctx.user.id),
+    surface==='root'&&gate.ctx.isRoot?readWorldAttentionNotice():Promise.resolve(null),
   ]);
   const operationalNext = projectActionableHumanQueue(rawOperationalNext as Record<string, any>);
   return NextResponse.json({
@@ -176,6 +190,7 @@ export async function GET(request: Request) {
     surface,
     operationalNext,
     caseIndex,
+    worldAttention,
     readPlan: {
       authGates: 1,
       duplicateBaseHttpReads: 0,
@@ -185,6 +200,7 @@ export async function GET(request: Request) {
       reportApprovalReads: 0,
       reportApprovalNPlusOneReads: 0,
       sovereignReports: false,
+      worldAttentionReads: surface==='root'&&gate.ctx.isRoot?1:0,
     },
   }, { headers: { 'Cache-Control': 'private, no-store' } });
 }

@@ -5,6 +5,52 @@ import { recordWorldSpectPostObservationCognitiveSpineContrast } from './cogniti
 import { upsertWorldSpectSnapshot } from './snapshotStore'
 import { aggregateWorldSpect } from './vector-aggregator'
 import { getWorldSpectPublicAdapters } from './adapters/publicAdapters'
+import { readWorldSpectTemporalScreen } from './vector-store'
+import { deriveWorldObserverAttention } from './persisted-source-aggregator'
+import { appendEpistemicEvent } from '@/memory/events/eventStore'
+import { createServiceSupabaseClient } from '@/integrations/supabase/server'
+import { executeAbortableQuery } from '@/integrations/supabase/abortableQuery'
+import { createHash } from 'node:crypto'
+
+import { WORLDSPECT_ATTENTION_EVENT as WORLD_ATTENTION_EVENT } from './vector-contract';
+
+function attentionEventId(hash:string,signature:string) {
+  const h=createHash('sha256').update(JSON.stringify([WORLD_ATTENTION_EVENT,hash,signature])).digest('hex').slice(0,32);
+  return `${h.slice(0,8)}-${h.slice(8,12)}-5${h.slice(13,16)}-a${h.slice(17,20)}-${h.slice(20)}`;
+}
+
+/** Follow the committed observation, not a timer or a visitor's read.
+ * Same snapshot/attention class: no duplicate event or new model usage. */
+async function observeWorldAttention(snapshotId:string,snapshotHash:string,observedAt:string) {
+  const history=await readWorldSpectTemporalScreen();
+  if(history.readPlane!=='SUPABASE'||history.screen.snapshotId!==snapshotId||history.snapshotHash!==snapshotHash)
+    return {status:'MATCHING_PRIMARY_HISTORY_UNAVAILABLE',persisted:false};
+  const attention=deriveWorldObserverAttention(history.screen,history.vectors);
+  const db=createServiceSupabaseClient();
+  const previous=await executeAbortableQuery(db.from('epistemic_events')
+    .select('event_id,occurred_at,signature:payload->>signature').eq('event_name',WORLD_ATTENTION_EVENT)
+    .order('sequence',{ascending:false}).limit(1).maybeSingle());
+  if(previous.error)return {status:'ATTENTION_HISTORY_UNAVAILABLE',persisted:false};
+  if(previous.data&&Date.parse(previous.data.occurred_at)>Date.parse(observedAt))
+    return {status:'OLDER_MEASUREMENT_SKIPPED',persisted:false};
+  if(previous.data?.signature===attention.signature)
+    return {status:'UNCHANGED',persisted:false,eventId:previous.data.event_id};
+  const eventId=attentionEventId(snapshotHash,attention.signature);
+  const event=await appendEpistemicEvent({
+    eventId,eventName:WORLD_ATTENTION_EVENT,logbookId:'WORLDSPECT',returnMode:'receipt',
+    occurredAt:observedAt,epistemicClass:'derived',confidence:null,
+    source:{sourceId:'WorldSpect',sourceType:'post_observation_screen'},
+    lineage:[...new Set([snapshotId,...history.screen.signals.flatMap(signal=>signal.snapshotIds)])],
+    payload:{contract:'SFI-WORLDSPECT-ATTENTION-1.0',snapshotId,snapshotHash,observedAt,
+      ...attention,screen:history.screen,requiresRootDecision:false,externalAction:false,
+      boundary:'Declared temporal screen and scale-limit diagnostics. No calibration, confirmed phenomenon, intervention, evidence admission, canon or empirical RETURN.'},
+  });
+  if(event.ok&&event.data.event_id===eventId)return {status:'RECORDED',persisted:true,eventId};
+  // A concurrent retry may have recorded this deterministic ID.
+  const confirmed=await executeAbortableQuery(db.from('epistemic_events').select('event_id').eq('event_id',eventId).maybeSingle());
+  return confirmed.data?.event_id===eventId?{status:'ALREADY_RECORDED',persisted:false,eventId}:{status:'NOTICE_WRITE_UNCONFIRMED',persisted:false};
+}
+
 
 type WorldSpectIngestMode = 'daily_cron' | 'manual' | 'diagnostic' | 'fallback_runtime'
 
@@ -136,6 +182,12 @@ export async function persistWorldSpectObservations(
     }
   }
 
+  let worldAttention:Awaited<ReturnType<typeof observeWorldAttention>>|null=null
+  if(persistence.ok&&persistence.data?.id&&persistence.data?.snapshot_hash&&!options.snapshotObservedAt&&rawPayload.retrospective_recovery!==true){
+    try{worldAttention=await observeWorldAttention(String(persistence.data.id),String(persistence.data.snapshot_hash),String(persistence.data.observed_at))}
+    catch{worldAttention={status:'ATTENTION_UNAVAILABLE',persisted:false}}
+  }
+
   return {
     ok: persistence.ok,
     status: snapshot.status,
@@ -147,6 +199,7 @@ export async function persistWorldSpectObservations(
     persistence,
     cognitiveSpineContrast,
     cognitiveSpineContrastWarning,
+    worldAttention,
   }
 }
 

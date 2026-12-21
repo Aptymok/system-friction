@@ -269,3 +269,14 @@ export function screenWorldSpectTemporalSignals(input:TemporalSnapshotInput[]):W
     criterion:'Declared screen: last 2 samples versus median of ≥5 prior comparable snapshots; absolute deviation ≥ max(0.08, 3 × 1.4826 × MAD). Same source IDs/count and derivation mode; trust ≥ 0.35, degradation ≤ 0.65. Co-occurrence is not correlation or causation; a repeated deviation is not proof of persistence or RETURN.',
   };
 }
+
+/** Stable attention state, not a diagnosis. Changes in magnitude within the
+ * same candidate class do not trigger a new notification. */
+export function deriveWorldObserverAttention(screen:WorldTemporalScreen, vectors:WorldSpectVector[]) {
+  const saturatedDomains=vectors.filter(v=>v.status==='ACTIVE'&&v.source_count>0&&Number.isFinite(v.value)&&(v.value===0||v.value===1))
+    .map(v=>v.domain).sort();
+  const signalClasses=screen.signals.map(s=>[s.domain,s.direction,s.state]).sort((a,b)=>a.join(':').localeCompare(b.join(':')));
+  const insufficientDomains=[...screen.insufficientDomains].sort();
+  const signature=JSON.stringify([screen.status,signalClasses,insufficientDomains,saturatedDomains]);
+  return {signature,saturatedDomains,insufficientDomains,signalClasses,status:screen.status};
+}

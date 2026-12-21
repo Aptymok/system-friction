@@ -1,7 +1,7 @@
-import { getLatestWorldSpectSnapshot } from './snapshotStore';
+import { getLatestWorldSpectSnapshot, getRecentWorldSpectSnapshotsRead } from './snapshotStore';
 import { createBootstrappedWorldSpectSnapshot } from './bootstrap';
 import { type WorldSpectVectorSnapshot } from './vector-contract';
-import { derivePersistedWorldSpectSnapshot } from './persisted-source-aggregator';
+import { derivePersistedWorldSpectSnapshot, screenWorldSpectTemporalSignals } from './persisted-source-aggregator';
 
 function clamp01(value: number) {
   return Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0));
@@ -56,4 +56,20 @@ export async function readWorldSpectVectorSnapshot(): Promise<{ ok: true; status
     },
     status: active.length > 0 ? 'ACTIVE' : 'BOOTSTRAPPED',
   };
+}
+
+/** One compact history reader for the field and the post-observation owner.
+ * The existing read-plane coalescer handles concurrent readers and cache
+ * invalidation; neither reader performs measurement or a database write. */
+export async function readWorldSpectTemporalScreen() {
+  const history=await getRecentWorldSpectSnapshotsRead({days:3650,limit:16});
+  const inputs=history.data.map(row=>{
+    const derived=derivePersistedWorldSpectSnapshot({sources:row.sources,observedAt:row.observed_at,
+      rawObservations:(row.raw_payload as unknown as Record<string,unknown>|null)?.observations});
+    return {id:row.id,observed_at:row.observed_at,derivation_basis:derived.basis,vectors:derived.vectors};
+  });
+  const screen=screenWorldSpectTemporalSignals(inputs);
+  const current=history.data.find(row=>row.id===screen.snapshotId&&Date.parse(row.observed_at)===Date.parse(screen.observedAt??''));
+  const vectors=inputs.find(row=>row.id===current?.id&&row.observed_at===current?.observed_at)?.vectors??[];
+  return {screen,vectors,readPlane:history.readPlane,snapshotHash:current?.snapshot_hash??null};
 }

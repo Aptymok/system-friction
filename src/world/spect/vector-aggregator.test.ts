@@ -4,7 +4,7 @@ import { ATLAS_INDICATORS, validateAtlasObservationAdmission } from './atlas/ind
 import { aggregateDomain, aggregateWorldSpect, selectPersistedDomainReading } from './vector-aggregator';
 import { calculateWorldSpectSnapshot, type WorldSpectVectorCell as LegacyWorldSpectVectorCell } from './worldspect';
 import { legacyWorldSpectNormalization, type SourceObservation } from './source-adapter-contract';
-import { aggregatePersistedWorldSpectSources, derivePersistedWorldSpectIndexes, derivePersistedWorldSpectSnapshot, screenWorldSpectTemporalSignals, type TemporalSnapshotInput } from './persisted-source-aggregator';
+import { aggregatePersistedWorldSpectSources, derivePersistedWorldSpectIndexes, derivePersistedWorldSpectSnapshot, screenWorldSpectTemporalSignals, deriveWorldObserverAttention, type TemporalSnapshotInput } from './persisted-source-aggregator';
 
 function observation(overrides: Partial<SourceObservation> = {}): SourceObservation {
   return {
@@ -230,4 +230,25 @@ test('source-panel changes, degradation, and conflicting snapshot times break co
   const ambiguous=screenWorldSpectTemporalSignals([...clean,{...clean[6],id:'conflict'}]);
   assert.equal(ambiguous.snapshotId,null);
   assert.equal(ambiguous.signals.length,0);
+});
+
+test('attention state identifies scale limits and is stable through minor value changes',()=>{
+  const data=temporalHistory([.30,.30,.31,.29,.30,.48,.64]);
+  const first=screenWorldSpectTemporalSignals(data);
+  const notice=deriveWorldObserverAttention(first,data.at(-1)!.vectors);
+  data.at(-1)!.vectors[0].value=.65;
+  const moved=deriveWorldObserverAttention(screenWorldSpectTemporalSignals(data),data.at(-1)!.vectors);
+  assert.equal(notice.signature,moved.signature);
+  data.at(-1)!.vectors[0].value=1;
+  const capped=deriveWorldObserverAttention(screenWorldSpectTemporalSignals(data),data.at(-1)!.vectors);
+  assert.ok(capped.saturatedDomains.includes('ECONOMY'));
+  assert.notEqual(notice.signature,capped.signature);
+});
+test('attention changes when source comparability fails instead of calling missing data unchanged',()=>{
+  const stable=temporalHistory([.30,.30,.31,.29,.30,.31,.32]);
+  const before=deriveWorldObserverAttention(screenWorldSpectTemporalSignals(stable),stable.at(-1)!.vectors);
+  stable[5].vectors[0].sources=['replacement'];
+  const after=deriveWorldObserverAttention(screenWorldSpectTemporalSignals(stable),stable.at(-1)!.vectors);
+  assert.notEqual(before.signature,after.signature);
+  assert.ok(after.insufficientDomains.includes('ECONOMY'));
 });

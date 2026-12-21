@@ -512,6 +512,17 @@ export function SfiRootWorkspace({ enabled, decisionOnly = false, missionOnly = 
 
     <section className="rootRule"><strong>SFI OPERATES WITHOUT ASKING PERMISSION.</strong><span>OBSERVATION ≠ INFERENCE · SIMULATION ≠ OBSERVATION · operating ≠ governing · closing ≠ learning · evidence ≠ approval · report ≠ decision.</span></section>
 
+    <section className="rootRule" aria-label="Autonomous world observation">
+      <strong>WORLD ATTENTION · {base?.worldAttention?.status==='RECORDED'?'RECORDED':base?.worldAttention?.status==='READ_UNAVAILABLE'?'READ UNAVAILABLE':'NOT OBSERVED'}</strong>
+      {base?.worldAttention?.notice?<div>
+        <p>{txt(base.worldAttention.notice.status).replaceAll('_',' ')} · {when(base.worldAttention.notice.occurred_at)} · last recorded change, not a live health guarantee.</p>
+        {rows(base.worldAttention.notice.signals).map(signal=><p key={signal.domain}>{txt(signal.domain)} · {txt(signal.state).replaceAll('_',' ')} · deviation {typeof signal.delta==='number'?signal.delta.toFixed(3):'unknown'}</p>)}
+        {Array.isArray(base.worldAttention.notice.saturatedDomains)&&base.worldAttention.notice.saturatedDomains.length>0&&<p>Scale boundaries: {base.worldAttention.notice.saturatedDomains.join(' · ')}. Sensitivity may be limited.</p>}
+        {Array.isArray(base.worldAttention.notice.insufficientDomains)&&base.worldAttention.notice.insufficientDomains.length>0&&<p>Insufficient comparable history: {base.worldAttention.notice.insufficientDomains.join(' · ')}.</p>}
+        <small>Derived screening · no ROOT decision or empirical RETURN inferred. <Link href="/observatory">Inspect observed field</Link></small>
+      </div>:<span>No persisted world-attention notice can be confirmed from this read.</span>}
+    </section>
+
     <SfiFriccionautaPanel />
 
     {decisionSurface}

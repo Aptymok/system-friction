@@ -173,3 +173,5 @@ export type WorldTemporalScreen = {
   }>;
   criterion: string;
 };
+
+export const WORLDSPECT_ATTENTION_EVENT = "SFI_WORLDSPECT_ATTENTION_CHANGED" as const;

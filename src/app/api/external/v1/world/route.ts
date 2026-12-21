@@ -123,6 +123,7 @@ export async function POST(req: Request) {
       actor: actorId,
       contract: 'SFI-WORLDSPECT-MANUAL-MEASUREMENT-1.0',
       snapshot: measurement.snapshot,
+      worldAttention: measurement.worldAttention,
       persistence: measurement.persistence,
       degraded_sources: measurement.degraded_sources,
       sourceHealth: measurement.sourceHealth,

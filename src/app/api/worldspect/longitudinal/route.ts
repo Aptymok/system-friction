@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { readWorldSpectTemporalScreen } from '@/world/spect/vector-store';
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 import { WORLDSPECT_DOMAINS, type WorldSpectVector } from '@/world/spect/vector-contract';
 import { derivePersistedWorldSpectSnapshot, screenWorldSpectTemporalSignals, comparableWorldVectors, type PersistedWorldSpectSource } from '@/world/spect/persisted-source-aggregator';
@@ -57,8 +58,12 @@ function opportunityFor(vector: WorldSpectVector) {
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const compact=url.searchParams.get('view')==='field';
+  if(compact){
+    const history=await readWorldSpectTemporalScreen();
+    return NextResponse.json({ok:history.readPlane!=='UNAVAILABLE',screen:history.screen},{headers:{'cache-control':'no-store'}});
+  }
   const requested=Number(url.searchParams.get('limit')??60);
-  const limit=compact?16:Math.min(120,Math.max(5,Number.isFinite(requested)?Math.floor(requested):60));
+  const limit=Math.min(120,Math.max(5,Number.isFinite(requested)?Math.floor(requested):60));
   const service = createServiceSupabaseClient();
 
   const { data, error } = await service
@@ -121,7 +126,6 @@ export async function GET(request: Request) {
   const latest = timeline[timeline.length - 1] ?? null;
   const previous = timeline[timeline.length - 2] ?? null;
   const temporalScreen=screenWorldSpectTemporalSignals(timeline);
-  if(compact)return NextResponse.json({ok:true,screen:temporalScreen},{headers:{'cache-control':'no-store'}});
   const regimeChanged = Boolean(latest && previous && latest.regime !== previous.regime);
   const vectorDeltas = latest && previous
     ? latest.vectors.map((vector) => {
