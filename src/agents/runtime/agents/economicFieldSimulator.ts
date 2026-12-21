@@ -1,42 +1,140 @@
-import type { KernelContext, KernelSimulation } from '../kernelContext';
+import type { KernelContext, KernelEvidence, KernelSimulation } from '../kernelContext';
 
-export interface EconomicFieldState {
-  capitalSignal: number;
-  laborSignal: number;
-  resourceSignal: number;
-  marketSignal: number;
-  economicPressureIndex: number;
+const MODEL = 'SFI-ECONOMIC-TEMPORAL-BASELINE-2.0';
+type Row = Record<string, unknown>;
+type Frequency = 'MONTHLY' | 'ANNUAL';
+type Observation = {
+  seriesId: string; indicator: string; scope: string; unit: string; frequency: Frequency;
+  period: string; ordinal: number; value: number; evidenceId: string; availableAt: string;
+};
+const row = (value: unknown): Row => value && typeof value === 'object' && !Array.isArray(value) ? value as Row : {};
+const text = (value: unknown) => typeof value === 'string' && value.trim() ? value.trim() : null;
+const time = (value: unknown) => typeof value === 'string' && Number.isFinite(Date.parse(value)) ? Date.parse(value) : null;
+const WB_INDICATORS: Record<string, string> = {
+  'SL.UEM.TOTL.ZS': 'percent_of_labor_force',
+  'FP.CPI.TOTL.ZG': 'annual_percent_change',
+  'NY.GDP.MKTP.KD.ZG': 'annual_percent_change',
+};
+
+function ordinal(period: string, frequency: Frequency): number | null {
+  if (frequency === 'ANNUAL' && /^\d{4}$/.test(period)) return +period;
+  const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(period);
+  return frequency === 'MONTHLY' && m ? +m[1] * 12 + +m[2] - 1 : null;
+}
+function periodAt(index: number, frequency: Frequency) {
+  return frequency === 'ANNUAL' ? String(index) : `${Math.floor(index / 12)}-${String(index % 12 + 1).padStart(2, '0')}`;
+}
+
+function readObservations(evidence: KernelEvidence, cutoff: number | null): Observation[] {
+  const envelope = row(evidence.payload);
+  const upstream = row(envelope.payload);
+  const availableAt = text(envelope.availableAt) ?? text(envelope.fetchedAt);
+  const available = time(availableAt);
+  // Do not infer data, publication time, scope or units from free text.
+  if (!availableAt || available === null || cutoff === null || available > cutoff ||
+      !['OBSERVED', 'IMPORTED'].includes(String(envelope.epistemicClass))) return [];
+
+  const explicit = Array.isArray(upstream.economicObservations) ? upstream.economicObservations : [];
+  let candidates: unknown[] = explicit;
+  // Existing World Bank collector uses WLD. The source URL, indicator and
+  // period provide the series identity; repeated fetches are revisions, not time steps.
+  if (envelope.persistenceSource === 'world_source_observations' &&
+      envelope.publisher === 'World Bank' && envelope.observationKind === 'measurement') {
+    const indicator = text(upstream.indicator);
+    const path = text(envelope.sourceUrl);
+    const match = path && /^https:\/\/api\.worldbank\.org\/v2\/country\/(WLD|[A-Z]{3})\/indicator\/([A-Z.]+)$/.exec(path);
+    if (indicator && match && match[2] === indicator && WB_INDICATORS[indicator]) {
+      candidates = [{ seriesId: `WorldBank:${match[1]}:${indicator}`, indicator, scope: match[1], unit: WB_INDICATORS[indicator],
+        frequency: 'ANNUAL', period: String(upstream.date ?? ''), value: upstream.value }];
+    }
+  }
+  return candidates.flatMap(candidate => {
+    const v = row(candidate);
+    const seriesId = text(v.seriesId), indicator = text(v.indicator), scope = text(v.scope), unit = text(v.unit), period = text(v.period);
+    const frequency = v.frequency === 'MONTHLY' || v.frequency === 'ANNUAL' ? v.frequency : null;
+    const value = typeof v.value === 'number' && Number.isFinite(v.value) ? v.value : null;
+    if (!seriesId || !indicator || !scope || !unit || !period || !frequency || value === null) return [];
+    const index = ordinal(period, frequency);
+    const periodTime = Date.parse(frequency === 'ANNUAL' ? period + '-12-31' : period + '-01');
+    if (index === null || !Number.isFinite(periodTime) || periodTime > cutoff) return [];
+    return [{seriesId, indicator, scope, unit, frequency, period, ordinal:index, value, evidenceId: evidence.id, availableAt:new Date(available).toISOString()}];
+  });
+}
+
+function linear(points: Observation[], next: number) {
+  const n=points.length;
+  const mx=points.reduce((s,p)=>s+p.ordinal,0)/n, my=points.reduce((s,p)=>s+p.value,0)/n;
+  const denom=points.reduce((s,p)=>s+(p.ordinal-mx)**2,0);
+  const slope=denom>0? points.reduce((s,p)=>s+(p.ordinal-mx)*(p.value-my),0)/denom : 0;
+  return my+slope*(next-mx);
+}
+function inspectSeries(points: Observation[], horizon: number | null) {
+  const identity=points[0];
+  const byPeriod=new Map<number,Observation>();
+  let conflict=false;
+  for(const p of points){
+    const previous=byPeriod.get(p.ordinal);
+    if(!previous || p.availableAt>previous.availableAt) byPeriod.set(p.ordinal,p);
+    else if(p.availableAt===previous.availableAt && p.value!==previous.value) conflict=true;
+  }
+  const series=[...byPeriod.values()].sort((a,b)=>a.ordinal-b.ordinal);
+  const last=series[series.length-1];
+  const base={seriesId:identity.seriesId,indicator:identity.indicator,scope:identity.scope,unit:identity.unit,frequency:identity.frequency,
+    observations:series.map(p=>({period:p.period,value:p.value,evidenceId:p.evidenceId,availableAt:p.availableAt})),
+    observationCount:series.length, latestPeriod:last.period, evidenceRefs:[...new Set(points.map(p=>p.evidenceId))]};
+  const reason=conflict?'CONFLICTING_SAME_VINTAGE':
+    series.length<6?'AT_LEAST_SIX_DISTINCT_PERIODS_REQUIRED':
+    series.some((p,i)=>i>0&&p.ordinal!==series[i-1].ordinal+1)?'MISSING_COMPARABLE_PERIODS':
+    horizon===null?'EXPLICIT_HORIZON_REQUIRED':null;
+  if(reason)return {...base,status:'INSUFFICIENT_EVIDENCE' as const,reason,forecast:[],retrospective:null};
+  // Expanding-window one-step comparison, on the last three observations.
+  // The latest-vintage series is not falsely represented as information available at those past dates.
+  let persistenceError=0, trendError=0;
+  const holdout=Math.min(3,series.length-3);
+  for(let i=series.length-holdout;i<series.length;i++){
+    const train=series.slice(0,i), actual=series[i];
+    persistenceError+=Math.abs(actual.value-train[train.length-1].value);
+    trendError+=Math.abs(actual.value-linear(train,actual.ordinal));
+  }
+  const persistenceMae=persistenceError/holdout, trendMae=trendError/holdout;
+  const selected=trendMae<persistenceMae?'LINEAR_TREND':'LAST_OBSERVATION';
+  const forecast=Array.from({length:horizon!},(_,i)=>{
+    const p=last.ordinal+i+1, value=selected==='LINEAR_TREND'?linear(series,p):last.value;
+    return {period:periodAt(p,identity.frequency),value:Number(value.toFixed(6)),epistemicClass:'SIMULATED'};
+  });
+  return {...base,status:'SIMULATED_BASELINE' as const,reason:null,forecast,
+    retrospective:{selected,persistenceMae,trendMae,holdoutCount:holdout,knowledgeVintage:'CURRENT_VINTAGE_RETROSPECTIVE_NOT_PROSPECTIVE_VALIDATION'}};
 }
 
 export function EconomicFieldSimulatorAgent(context: KernelContext): KernelContext {
-  const evidence = context.evidence ?? [];
-  const payloadText = evidence.map((item) => JSON.stringify(item.payload).toLowerCase()).join(' ');
-  const signal = (terms: string[]) => Math.min(terms.filter((term) => payloadText.includes(term)).length / terms.length, 1);
-
-  const state: EconomicFieldState = {
-    capitalSignal: signal(['capital', 'inversión', 'financiamiento', 'recursos']),
-    laborSignal: signal(['trabajo', 'empleo', 'talento', 'producción']),
-    resourceSignal: signal(['materia', 'energía', 'infraestructura', 'capacidad']),
-    marketSignal: signal(['mercado', 'demanda', 'consumo', 'precio']),
-    economicPressureIndex: 0,
+  const parameters=row(context.metadata.parameters);
+  // Runtime supplies the actual start timestamp. A requested historical cutoff
+  // can narrow it, but never expand it into the future.
+  const started=time(context.metadata.economicKnowledgeCutoff);
+  const requested=parameters.knowledgeCutoff===undefined?started:time(parameters.knowledgeCutoff);
+  const cutoff=started!==null&&requested!==null?Math.min(started,requested):null;
+  const horizon=typeof parameters.horizonPeriods==='number' && Number.isInteger(parameters.horizonPeriods) &&
+    parameters.horizonPeriods>=1 && parameters.horizonPeriods<=12 ? parameters.horizonPeriods : null;
+  const scope=text(parameters.scope);
+  const groups=new Map<string,Observation[]>();
+  for(const evidence of context.evidence){
+    for(const observation of readObservations(evidence,cutoff)){
+      if(scope&&scope!==observation.scope)continue;
+      const key=JSON.stringify([observation.seriesId,observation.indicator,observation.scope,observation.unit,observation.frequency]);
+      const group=groups.get(key)??[];group.push(observation);groups.set(key,group);
+    }
+  }
+  const series=[...groups.values()].map(group=>inspectSeries(group,horizon));
+  const projectionProduced=series.some(item=>item.status==='SIMULATED_BASELINE');
+  const result={
+    model:MODEL, epistemicClass:'SIMULATED', status:projectionProduced?'SIMULATED_BASELINE':'ABSTAIN',
+    projectionProduced, scope, knowledgeCutoff:cutoff===null?null:new Date(cutoff).toISOString(), horizonPeriods:horizon,
+    series, evidenceRefs:context.evidence.map(e=>e.id),
+    reason:projectionProduced?null:!series.length?'NO_ADMISSIBLE_NUMERIC_SERIES':'INSUFFICIENT_SERIES_OR_HORIZON',
+    claimBoundary:'No keyword-derived economic index. Independent baseline projections preserve scope and units. No causal effects, hiring advice, optimal intervention, calibrated probability or empirical RETURN is inferred.',
   };
-  state.economicPressureIndex = (state.capitalSignal + state.laborSignal + state.resourceSignal + state.marketSignal) / 4;
-
-  const simulation: KernelSimulation = {
-    simulator: 'EconomicFieldSimulatorAgent',
-    output: { ...state, epistemicClass: 'SIMULATED', evidenceRefs: evidence.map((item) => item.id) },
-  };
+  const simulation:KernelSimulation={simulator:'EconomicFieldSimulatorAgent',output:result};
   context.simulations.push(simulation);
-  context.metadata = {
-    ...context.metadata,
-    economicFieldSimulation: {
-      executed: true,
-      economicIndex: state.economicPressureIndex,
-      evidenceRefs: evidence.map((item) => item.id),
-      epistemicClass: 'SIMULATED',
-      claimBoundary: 'Simulation output is not observed evidence and is not appended to context.evidence.',
-      executedAt: new Date().toISOString(),
-    },
-  };
+  context.metadata={...context.metadata,economicFieldSimulation:{...result,series:undefined,executed:true}};
   return context;
 }

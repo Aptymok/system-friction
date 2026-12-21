@@ -43,7 +43,7 @@ export async function runMethodLabSimulation(input: {
 
   const startedAt = new Date().toISOString();
   const labRunId = crypto.randomUUID();
-  const evidence = await resolveMethodLabEvidence(input.evidenceIds);
+  const evidence = await resolveMethodLabEvidence(input.evidenceIds, { allowPublicWorldObservations: input.protocolId === 'economic_simulation' });
   const initialEvidenceIds = evidence.map((item) => item.id);
   const evidenceSources = evidence.map((item) => item.source);
 
@@ -80,6 +80,7 @@ export async function runMethodLabSimulation(input: {
     opportunities: [],
     metadata: {
       methodLab: true,
+      economicKnowledgeCutoff: startedAt,
       protocolId: input.protocolId,
       specializedModel: {
         id: modelContract.id,
@@ -109,6 +110,9 @@ export async function runMethodLabSimulation(input: {
     agentResults.push({ agentId, simulationCountBefore, simulationCountAfter: context.simulations.length });
   }
 
+  const economicProjection = input.protocolId === 'economic_simulation'
+    ? context.metadata.economicFieldSimulation as { status?: string; projectionProduced?: boolean } | undefined : undefined;
+  const projectionOutcome = economicProjection?.projectionProduced === true ? 'SIMULATED_BASELINE' : input.protocolId === 'economic_simulation' ? 'ABSTAIN' : null;
   const finishedAt = new Date().toISOString();
   const resultHash = hash({
     protocolId: input.protocolId,
@@ -141,7 +145,7 @@ export async function runMethodLabSimulation(input: {
     evidenceRefs: initialEvidenceIds,
     limitations: [
       'Simulation output is not observed evidence.',
-      'Current field simulators are bounded deterministic signal estimators; their indices are not independently calibrated causal measurements.',
+      input.protocolId === 'economic_simulation' ? 'Economic projections are comparable-series baselines with current-vintage retrospective error, not causal or prospective validation.' : 'Current field simulators are bounded deterministic signal estimators; their indices are not independently calibrated causal measurements.',
       'Cognitive Spine context, when consumed, is protocol-allowlisted context and is not evidence by inheritance.',
       'A later observed return is required before any stronger validation claim.',
     ],
@@ -163,6 +167,7 @@ export async function runMethodLabSimulation(input: {
       specializedModel: modelContract,
       agentResults,
       simulations: context.simulations,
+      projectionOutcome,
       metadata: context.metadata,
       cognitiveSpine: {
         contractVersion: cognitiveSpine.contractVersion,
@@ -206,6 +211,7 @@ export async function runMethodLabSimulation(input: {
 
   return {
     ok: true,
+    projectionOutcome,
     protocol: definition,
     specializedModel: modelContract,
     labAnalysisId: String(persisted.data.id),

@@ -1,5 +1,5 @@
 'use client';
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { SFI_PUBLIC_SERVICES, SFI_PUBLIC_INQUIRY_EMAIL } from '@/app/_shared/public/sfiServiceCatalog';
 
 export function ServiceInquiryForm({initialSlug}:{initialSlug:string}){
@@ -8,6 +8,17 @@ export function ServiceInquiryForm({initialSlug}:{initialSlug:string}){
  const [email,setEmail]=useState('');
  const [organization,setOrganization]=useState('');
  const [question,setQuestion]=useState('');
+ useEffect(()=>{
+   try{
+     const stored=sessionStorage.getItem('sfi-service-inquiry-draft');
+     if(!stored)return;
+     const draft=JSON.parse(stored);
+     if(!draft.subject && typeof draft.scope==='string' && Date.now()-Number(draft.createdAt)<15*60_000){
+       setQuestion(draft.scope.slice(0,850));
+       sessionStorage.removeItem('sfi-service-inquiry-draft');
+     }
+   }catch{/* A corrupt draft is not an institutional request. */}
+ },[]);
  const [copied,setCopied]=useState(false);
  const [prepared,setPrepared]=useState(false);
  const [transferError,setTransferError]=useState(false);

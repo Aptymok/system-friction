@@ -379,10 +379,12 @@ export async function POST(req: Request) {
       .catch(() => ({ ok: false as const, error: 'external_method_lab_trace_unconfirmed' }));
     // The Lab runner already persisted its SIMULATED analysis. A failed
     // bridge receipt is a partial outcome, not permission to repeat the run.
+    const projectionOutcome = 'projectionOutcome' in result ? result.projectionOutcome : null;
     return NextResponse.json({
-      ok: trace.ok, operation, actor: actorId, result, trace: trace.ok ? trace.data : trace,
+      ok: trace.ok && projectionOutcome !== 'ABSTAIN', operation, actor: actorId, result, trace: trace.ok ? trace.data : trace,
+      projectionOutcome,
       analysisPersisted: true, tracePersisted: trace.ok,
-      ...(!trace.ok ? { outcome: 'LAB_ANALYSIS_PERSISTED_TRACE_UNCONFIRMED', retryAllowed: false } : {}),
+      ...(!trace.ok ? { outcome: 'LAB_ANALYSIS_PERSISTED_TRACE_UNCONFIRMED', retryAllowed: false } : projectionOutcome === 'ABSTAIN' ? { outcome: 'INSUFFICIENT_ADMISSIBLE_PROJECTION_INPUT', retryAllowed: false } : {}),
       authorityBoundary: { labRunScopeRequired: true, duplicateHumanConfirmationRequired: false, canonicalPromotionAllowed: false },
     });
   } catch (error) {

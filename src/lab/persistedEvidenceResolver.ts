@@ -8,7 +8,7 @@ const rows=(v:unknown):Row[]=>Array.isArray(v)?v.filter((x):x is Row=>Boolean(x)
 const text=(v:unknown)=>typeof v==='string'&&v.trim()?v.trim():null;
 const number01=(v:unknown)=>{if(v===null||v===undefined||(typeof v==='string'&&!v.trim()))throw new Error('METHOD_LAB_EVIDENCE_CONFIDENCE_UNASSESSED');const n=typeof v==='number'?v:typeof v==='string'?Number(v):Number.NaN;if(!Number.isFinite(n))throw new Error('METHOD_LAB_EVIDENCE_CONFIDENCE_INVALID');return Math.max(0,Math.min(1,n));};
 
-export async function resolveMethodLabEvidence(evidenceIds:string[]):Promise<KernelEvidence[]>{
+export async function resolveMethodLabEvidence(evidenceIds:string[], options: { allowPublicWorldObservations?: boolean } = {}):Promise<KernelEvidence[]>{
   const requested=[...new Set(evidenceIds.filter(Boolean))];
   if(!requested.length)throw new Error('METHOD_LAB_EVIDENCE_IDS_REQUIRED');
   const db=createServiceSupabaseClient();
@@ -47,6 +47,7 @@ export async function resolveMethodLabEvidence(evidenceIds:string[]):Promise<Ker
         payload:item.payload,
         epistemicClass:text(event?.epistemic_class)?.toUpperCase()??'MISSING',
         observedAt:text(event?.occurred_at)??text(item.created_at),
+        availableAt:text(item.created_at),
         epistemicEventId:text(item.epistemic_event_id),
         eventHash:text(event?.hash_self),
         persistenceSource:'root_evidence_entries',
@@ -71,11 +72,33 @@ export async function resolveMethodLabEvidence(evidenceIds:string[]):Promise<Ker
         trustLevel:text(item.trust_level),
         epistemicClass:text(item.observed_at)?'OBSERVED':'DECLARED',
         observedAt:text(item.observed_at)??text(item.created_at),
+        availableAt:text(item.created_at),
         persistenceSource:'sfi_evidence_ledger',
       },
     });
   }
 
+  const unresolved=requested.filter(id=>!resolved.has(id));
+  // Existing protocol declares the public world observation ledger as an input.
+  // Only the economic runner opts into this read; no new writer or private-plane access.
+  if(options.allowPublicWorldObservations && unresolved.length){
+    const world=await db.from('world_source_observations')
+      .select('id,source_id,publisher,observation_kind,source_url,observed_at,released_at,fetched_at,confidence,payload,raw_hash,availability')
+      .in('id',unresolved);
+    if(world.error)throw new Error(`METHOD_LAB_WORLD_EVIDENCE_READ_FAILED:${world.error.message}`);
+    for(const item of rows(world.data)){
+      if(item.availability!=='available'||item.observation_kind!=='measurement'||!text(item.fetched_at)||!text(item.raw_hash))continue;
+      const id=String(item.id);
+      const fetched=String(item.fetched_at), released=text(item.released_at);
+      const availableAt=released && Date.parse(released)>Date.parse(fetched)?released:fetched;
+      resolved.set(id,{id,source:`world_source_observations:${text(item.source_id)??'measurement'}`,
+        confidence:number01(item.confidence),payload:{
+          persistenceSource:'world_source_observations',publisher:text(item.publisher),observationKind:item.observation_kind,
+          sourceUrl:text(item.source_url),observedAt:text(item.observed_at),availableAt, fetchedAt:fetched,
+          epistemicClass:'IMPORTED',rawHash:text(item.raw_hash),payload:item.payload
+        }});
+    }
+  }
   const missing=requested.filter(id=>!resolved.has(id));
   if(missing.length)throw new Error(`METHOD_LAB_PERSISTED_EVIDENCE_NOT_FOUND:${missing.join(',')}`);
   return requested.map(id=>resolved.get(id) as KernelEvidence);

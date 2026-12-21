@@ -74,8 +74,8 @@ export const METHOD_LAB_PROTOCOLS: MethodLabProtocolDefinition[] = [
   {
     id: 'economic_simulation',
     name: 'Observable Economic Simulation',
-    purpose: 'Evaluate economic state transitions from explicit capital, labor, resource, market and world-context evidence with observable outcome variables.',
-    version: '2026-08-11.economic.v1',
+    purpose: 'Compare evidence-bound numeric economic time series against a persistence baseline; return explicit bounded projections or abstention.',
+    version: '2026-12-20.economic.v2',
     implementationPath: 'src/agents/runtime',
     executionSurface: '/method-lab',
     persistence: ['sfi_lab_analyses', 'world_source_observations', 'epistemic_events'],

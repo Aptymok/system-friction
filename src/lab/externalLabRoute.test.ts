@@ -8,7 +8,7 @@ import ts from 'typescript';
 import { buildAuthenticatedGatewayRequest } from '../integrations/mcp/authenticatedGatewayProjection';
 
 // Execute the actual route with in-memory dependency boundaries; no live DB or API writes.
-function harness(runError?: string, traceFailure?: "rejected" | "thrown") {
+function harness(runError?: string, traceFailure?: "rejected" | "thrown", projectionOutcome?: "ABSTAIN") {
   const events: Record<string, any>[] = [];
   const runs: Record<string, any>[] = [];
   const hash = (input: unknown) => createHash('sha256').update(JSON.stringify(input)).digest('hex');
@@ -24,7 +24,7 @@ function harness(runError?: string, traceFailure?: "rejected" | "thrown") {
     '@/lab/simulationRun': { runMethodLabSimulation: async (input: Record<string, any>) => {
       if (runError) throw new Error(runError);
       runs.push(input);
-      return { labAnalysisId: 'qa-analysis', run: { labRunId: 'qa-run', resultHash: 'qa-hash', epistemicClass: 'SIMULATED' } };
+      return { labAnalysisId: 'qa-analysis', projectionOutcome, run: { labRunId: 'qa-run', resultHash: 'qa-hash', epistemicClass: 'SIMULATED' } };
     } },
     '@/core/operational/common': { sha256: hash, recordValue: (v: unknown) => v && typeof v === 'object' && !Array.isArray(v) ? v : {}, appendOperationalEvent: async (input: unknown) => {
       if (traceFailure === "thrown") throw new Error("trace unavailable");
@@ -377,4 +377,30 @@ test('a persisted simulated run with an unconfirmed external receipt reports a p
     assert.equal(body.result.run.epistemicClass, 'SIMULATED');
     assert.equal(h.runs.length, 1);
   }
+});
+
+test('economic protocol can resolve existing, public measured world evidence without opening that source to other protocols',async()=>{
+  const world={id:'world-1',source_id:'worldbank-fp-cpi-totl-zg',publisher:'World Bank',observation_kind:'measurement',source_url:'https://api.worldbank.org/v2/country/WLD/indicator/FP.CPI.TOTL.ZG',observed_at:'2025-12-31T00:00:00Z',released_at:null,fetched_at:'2026-12-17T21:52:25Z',confidence:0.9,payload:{indicator:'FP.CPI.TOTL.ZG',date:'2025',value:3.17},raw_hash:'sha256:qa',availability:'available'};
+  const calls:string[]=[];
+  const exports:Record<string,any>={};
+  const code=ts.transpileModule(readFileSync('src/lab/persistedEvidenceResolver.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+  const db={from:(table:string)=>{calls.push(table);const q={select:()=>q,in:async()=>({data:table==='world_source_observations'?[world]:[],error:null})};return q;}};
+  vm.runInNewContext(code,{exports,require:(id:string)=>id==='server-only'?{}:{createServiceSupabaseClient:()=>db}});
+  await assert.rejects(exports.resolveMethodLabEvidence([world.id]),/METHOD_LAB_PERSISTED_EVIDENCE_NOT_FOUND/);
+  assert.ok(!calls.includes('world_source_observations'));
+  const result=await exports.resolveMethodLabEvidence([world.id],{allowPublicWorldObservations:true});
+  assert.equal(result[0].id,world.id);
+  assert.equal(result[0].payload.epistemicClass,'IMPORTED');
+  assert.equal(result[0].payload.availableAt,world.fetched_at);
+  assert.equal(result[0].payload.payload.value,3.17);
+  assert.equal(result[0].payload.rawHash,world.raw_hash);
+});
+
+test('economic abstention retains persisted analysis without advertising a successful projection',async()=>{
+  const h=harness(undefined,undefined,'ABSTAIN');
+  const res=await h.post({operation:'run',protocolId:'economic_simulation',evidenceIds:['qa-evidence']},'lab:run');
+  const body=await res.json();
+  assert.equal(res.status,200);assert.equal(body.ok,false);assert.equal(body.analysisPersisted,true);
+  assert.equal(body.tracePersisted,true);assert.equal(body.projectionOutcome,'ABSTAIN');
+  assert.equal(body.retryAllowed,false);
 });
