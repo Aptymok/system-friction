@@ -60,12 +60,12 @@ export function MethodLabPanorama({
   return <section className="mlp-shell" aria-label="Operational Method Lab panoramic instrument" data-sfi-instrument="METHOD-LAB-LIVE-1.0">
     <div className="mlp-atmosphere" aria-hidden="true"/>
     <header className="mlp-heading">
-      <div><small>SFI / METHOD LAB</small><p className="mlp-operational-instruction">Selecciona un método → incorpora evidencia → ejecuta → contrasta.</p></div>
+      <div><small>SFI / METHOD LAB</small><p className="mlp-operational-instruction">Select a method, add evidence, execute and contrast.</p></div>
       <div className="mlp-status"><i data-status={status}/><span>INSTITUTIONAL READ</span><strong>{status}</strong><small>LAST READ · {time(generatedAt)}</small></div>
     </header>
     <div className="mlp-viewport">
       <details className="mlp-library mlp-tile" data-tone="gold" open>
-        <summary className="mlp-panel-head"><span>Selecciona un protocolo.</span><small>{protocols.length} REGISTRADOS · ABRIR / CERRAR</small></summary>
+        <summary className="mlp-panel-head"><span>Select a protocol.</span><small>{protocols.length} REGISTERED · OPEN / CLOSE</small></summary>
         {protocols.length?protocols.map(protocol=><button key={protocol.id} type="button"
           className={selectedProtocol===protocol.id?'mlp-selected':''}
           onClick={()=>{setSelectedProtocol(protocol.id);setFocus('PROTOCOLS')}}>
@@ -83,16 +83,16 @@ export function MethodLabPanorama({
             data-weight={index<2?'major':'minor'} open={index===0}>
             <summary onClick={()=>setFocus(phase)}>
               <small>0{index+1} · DESPLEGAR</small><span>{phase}</span><strong>{values[phase]}</strong>
-              <em>{index===0?'REGISTRO':index===1?'EVIDENCIA':index===2?'EJECUCIONES':index===3?'LECTURA CIEGA':'EVALUACIONES'}</em>
+              <em>{index===0?"RECORD":index===1?"EVIDENCE":index===2?'EXECUTIONS':index===3?'BLIND READING':'EVALUATIONS'}</em>
             </summary>
-            <div className="mlp-phase-content"><p>{detail[phase]}</p><a href={jump[phase]}>ABRIR ESPACIO ↗</a></div>
+            <div className="mlp-phase-content"><p>{detail[phase]}</p><a href={jump[phase]}>OPEN WORKSPACE ↗</a></div>
           </details>)}
         </div>
         <div className="mlp-inspection">
           <span className="mlp-eyebrow">COMPRUEBA LA ETAPA / {focus}</span>
           {focus==='PROTOCOLS'&&chosenProtocol?<><p className="mlp-inspect-instruction">{chosenProtocol.name}</p><p>{chosenProtocol.purpose}</p>
             <dl><div><dt>STATE</dt><dd>{chosenProtocol.status}</dd></div><div><dt>CLASS</dt><dd>{chosenProtocol.epistemicClass}</dd></div><div><dt>RUNS</dt><dd>{chosenProtocol.runCount}</dd></div><div><dt>VALIDATION</dt><dd>{chosenProtocol.lastValidationLevel??'NOT OBSERVED'}</dd></div></dl></>
-            :<><p className="mlp-inspect-instruction">{focus==='PROTOCOLS'?'Selecciona un protocolo.':detail[focus]}</p>
+            :<><p className="mlp-inspect-instruction">{focus==='PROTOCOLS'?"Select a protocol.":detail[focus]}</p>
               <div className="mlp-primary-value">{values[focus]} <small>{focus==='EVIDENCE'?'REFERENCES':focus==='RUNS'?'REPORTED EXECUTIONS':focus==='BLIND'?'QUALIFYING SESSION STATES':focus==='CONTRAST'?'EVALUATIONS':'REGISTERED'}</small></div></>}
           <a href={jump[focus]} className="mlp-enter">OPEN WORKSPACE <span>↗</span></a>
         </div>
@@ -100,7 +100,7 @@ export function MethodLabPanorama({
       </div>
 
       <details className="mlp-runtime mlp-tile" data-tone="blue">
-        <summary className="mlp-panel-head"><span>Comprueba la ejecución y la autoridad.</span><small>{status} · ABRIR / CERRAR</small></summary>
+        <summary className="mlp-panel-head"><span>Inspect execution and authority.</span><small>{status} · OPEN / CLOSE</small></summary>
         <dl><div><dt>OPERATIONAL PROTOCOLS</dt><dd>{operational}</dd></div>
           <div><dt>GATED PROTOCOLS</dt><dd>{gated}</dd></div>
           <div><dt>OPEN SESSIONS</dt><dd>{unresolved}</dd></div>

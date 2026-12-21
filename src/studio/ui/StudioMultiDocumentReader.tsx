@@ -78,15 +78,14 @@ export default function StudioMultiDocumentReader() {
   return <section aria-label="Mesa de lectura documental SFI" style={{...panel,marginTop:26,display:'grid',gap:16,color:'#e4eff5',fontFamily:'var(--sfi-screen, sans-serif)'}}>
     <header style={{display:'grid',gap:6}}>
       <small style={{letterSpacing:'.12em',color:'#9ccce8'}}>SFI STUDIO · LECTURA INTEGRADA · MULTIDOCUMENTO</small>
-      <h2 style={{margin:0,fontFamily:'var(--sfi-display, Georgia, serif)',fontSize:29,fontWeight:400}}>Leer documentos, examinar relaciones</h2>
+      <h2 style={{margin:0,fontFamily:'var(--sfi-display, Georgia, serif)',fontSize:29,fontWeight:400}}>Read documents and examine relations</h2>
       <p style={{margin:0,color:'#b2c3cf',lineHeight:1.6,fontSize:13}}>
-        Carga varios documentos para extraer texto, conservar sus referencias y examinar dónde mencionan variables MIHM. La extracción es transitoria:
-        no archiva los originales ni mide por sí misma el estado del mundo.
+        Load multiple documents to extract text, retain references and find mentions of MIHM variables. Extraction is transient; it neither archives originals nor independently measures the world.
       </p>
     </header>
-    <label style={{display:'grid',gap:7,fontSize:13}}>Seleccionar archivos (PDF, DOCX, TXT, MD, CSV, TSV o JSON; hasta 6 MB por archivo)
+    <label style={{display:'grid',gap:7,fontSize:13}}>Select files (PDF, DOCX, TXT, MD, CSV, TSV or JSON; up to 6 MB per file)
       <input type="file" multiple accept=".pdf,.docx,.txt,.md,.csv,.tsv,.json" disabled={busy}
-        onChange={event=>{void importFiles(event);}} aria-label="Cargar documentos para lectura integrada"/>
+        onChange={event=>{void importFiles(event);}} aria-label="Load documents for integrated reading"/>
     </label>
     {busy ? <p role="status">Extrayendo texto con el analizador existente…</p> : null}
     {messages.map((message,i)=><p key={i} role="status" style={{color:'#ebc99e',margin:0,fontSize:12}}>{message}</p>)}
@@ -94,18 +93,18 @@ export default function StudioMultiDocumentReader() {
       {documents.map(document=><article key={document.key} style={{...panel,padding:11}}>
         <strong style={{fontSize:13,overflowWrap:'anywhere'}}>{document.source.filename}</strong>
         <p style={{fontSize:11,color:'#a8c2d3',lineHeight:1.55,margin:'8px 0'}}>
-          {document.extraction.pageCount ?? 'Páginas no resueltas'} {document.extraction.pageCount===null ? '' : 'páginas'}
+          {document.extraction.pageCount ?? "Unresolved pages"} {document.extraction.pageCount===null ? '' : "pages"}
           {' · '}{document.extraction.fragments.length} fragmentos disponibles
-          {' · '}{document.extraction.complete ? 'Extracción completa según el límite del extractor' : 'Extracción parcial'}
+          {' · '}{document.extraction.complete ? "Extraction complete within extractor limit" : "Partial extraction"}
         </p>
         <code style={{fontSize:9,color:'#85a8be',overflowWrap:'anywhere'}}>SHA-256: {document.key}</code>
         {document.extraction.warnings.length>0?<p style={{fontSize:10,color:'#e2b888'}}>Advertencias: {document.extraction.warnings.join(' · ')}</p>:null}
-        <button type="button" onClick={()=>setDocuments(old=>old.filter(x=>x.key!==document.key))} style={{display:'block',marginTop:10,background:'transparent',border:'1px solid #6686a0',color:'#cfdfeb',padding:6,cursor:'pointer'}}>Quitar de la lectura</button>
+        <button type="button" onClick={()=>setDocuments(old=>old.filter(x=>x.key!==document.key))} style={{display:'block',marginTop:10,background:'transparent',border:'1px solid #6686a0',color:'#cfdfeb',padding:6,cursor:'pointer'}}>Remove from reading</button>
       </article>)}
     </div>
     {documents.length>0 ? <>
       <h3 style={{margin:'4px 0 0',fontFamily:'Georgia,serif',fontWeight:400}}>Mapa documental de variables</h3>
-      <p style={{margin:0,fontSize:12,color:'#abbfcc'}}>Cada barra representa cuántos fragmentos extraídos mencionan literalmente el indicador. No representa intensidad, correlación, tensión física ni valor calculado.</p>
+      <p style={{margin:0,fontSize:12,color:'#abbfcc'}}>Each bar counts extracted fragments explicitly mentioning the indicator. It represents neither intensity, correlation, physical tension nor a calculated value.</p>
       <div style={{display:'grid',gap:9}} role="img" aria-label="Conteos de menciones textuales de IHG, NTI, LDI y WDV">
         {readings.map(reading=><button key={reading.id} type="button" onClick={()=>setSelectedAxis(reading.id)} style={{display:'grid',gridTemplateColumns:'50px minmax(0,1fr) 55px',gap:10,alignItems:'center',background:selectedAxis===reading.id?'rgba(42,99,138,.3)':'rgba(255,255,255,.025)',border:'1px solid rgba(120,170,205,.25)',padding:8,color:'#e2f0f9',cursor:'pointer',textAlign:'left'}}>
           <strong>{reading.id}</strong>
@@ -116,24 +115,24 @@ export default function StudioMultiDocumentReader() {
       <StudioMeasuredContext documentCount={documents.length} />
       <div style={panel}>
         <h4 style={{margin:'0 0 8px'}}>{selectedAxis} · {AXES.find(axis=>axis.id===selectedAxis)?.description}</h4>
-        <p style={{fontSize:12,color:'#b1c5d1'}}>Valor medido: <strong>NO OBSERVADO</strong>. La mención textual solo constituye un indicio documental; requiere entradas, método calibrado, ventana y fuente temporal verificables.</p>
+        <p style={{fontSize:12,color:'#b1c5d1'}}>Valor medido: <strong>NO OBSERVADO</strong>. Text mentions are documentary leads; verifiable inputs, calibrated method, window and temporal source are required.</p>
         {matches.slice(0,12).map(({document,fragment},index)=><blockquote key={document.key+':'+fragment.paragraph+':'+index} style={{margin:'10px 0',borderLeft:'2px solid #6089a4',paddingLeft:12,fontSize:12,lineHeight:1.55,color:'#d4e1ea'}}>
-          <span style={{display:'block',fontSize:10,color:'#88abc2'}}>{document.source.filename} · {fragment.page===null?'página no resuelta':'página '+fragment.page} · fragmento {fragment.paragraph}</span>
+          <span style={{display:'block',fontSize:10,color:'#88abc2'}}>{document.source.filename} · {fragment.page===null?"unresolved page":"page "+fragment.page} · fragmento {fragment.paragraph}</span>
           {short(fragment.text)}
         </blockquote>)}
-        {matches.length===0?<p style={{fontSize:12,color:'#aebbc5'}}>No hay menciones en los fragmentos disponibles. Esto no demuestra que la variable esté ausente del documento completo.</p>:null}
+        {matches.length===0?<p style={{fontSize:12,color:'#aebbc5'}}>No mentions in available fragments. This does not establish absence from the full document.</p>:null}
       </div>
       <div style={panel}>
-        <h4 style={{margin:'0 0 9px'}}>Inspección de contenido extraído</h4>
-        <input value={search} onChange={event=>setSearch(event.target.value)} placeholder="Buscar términos en los fragmentos…" aria-label="Buscar texto extraído" style={{width:'100%',padding:9,background:'#091725',color:'#e8f3fa',border:'1px solid #45677b',boxSizing:'border-box'}}/>
+        <h4 style={{margin:'0 0 9px'}}>Inspect extracted content</h4>
+        <input value={search} onChange={event=>setSearch(event.target.value)} placeholder="Search terms in fragments…" aria-label="Search extracted text" style={{width:'100%',padding:9,background:'#091725',color:'#e8f3fa',border:'1px solid #45677b',boxSizing:'border-box'}}/>
         <p style={{fontSize:11,color:'#a4b9c8'}}>Mostrando hasta 25 fragmentos coincidentes de las extracciones disponibles.</p>
         {found.map(({doc,fragment},index)=><details key={doc.key+'-'+fragment.paragraph+'-'+index} style={{borderBottom:'1px solid #284052',padding:'9px 0'}}>
-          <summary style={{cursor:'pointer',fontSize:12}}>{doc.source.filename} · {fragment.page===null?'página desconocida':'p. '+fragment.page} · ¶{fragment.paragraph} — {short(fragment.text,100)}</summary>
+          <summary style={{cursor:'pointer',fontSize:12}}>{doc.source.filename} · {fragment.page===null?"unknown page":'p. '+fragment.page} · ¶{fragment.paragraph} — {short(fragment.text,100)}</summary>
           <p style={{whiteSpace:'pre-wrap',fontSize:12,lineHeight:1.65}}>{fragment.text}</p>
         </details>)}
       </div>
       <button type="button" onClick={()=>downloadJson({contract:'SFI-STUDIO-MULTIDOCUMENT-READING-0.1',state:'DERIVED_TRANSIENT',sources:documents.map(({source,extraction})=>({source,extraction})),indicators:readings.map(r=>({id:r.id,observedValue:null,measurementState:'NOT_OBSERVED',mentionCount:r.matches.length})),limitations:['Source content is unverified.','Mentions do not calculate MIHM metrics.','The extraction did not persist documents.','Missing citations may result from truncated extraction.'],publicationState:'NOT_AUTHORIZED'})}
         style={{background:'#264c60',color:'#e7f3f9',border:'1px solid #71aac6',padding:'10px 14px',cursor:'pointer',justifySelf:'start'}}>Descargar lectura trazable (JSON · borrador)</button>
-    </> : <p style={{fontSize:12,color:'#9db5c3',margin:0}}>Ningún documento cargado. Aquí aparecerán las fuentes, fragmentos y variables al seleccionarlos.</p>}
+    </> : <p style={{fontSize:12,color:'#9db5c3',margin:0}}>No documents loaded. Select files to view sources, fragments and variables.</p>}
   </section>;
 }

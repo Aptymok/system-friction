@@ -22,7 +22,7 @@
 /* Authenticated /method-lab — Observatory monitor grammar, original governed actions.
    Visual background reused; simulation never becomes observation/RETURN. */
 .mlh-shell{
- background:#050a0d url('/assets/sfi/instruments/OBSERVATORY_BACKGROUND.png') center top/cover fixed no-repeat!important;
+ background:#071019!important;
  color:#e8ddc3;
 }
 .mlh-topbar{
@@ -318,8 +318,7 @@ html:has(.mlh-shell),body:has(.mlh-shell){overflow-y:hidden!important}
 .mlh-shell{--mlh-board-gold:#d2aa5f;--mlh-board-line:rgba(214,173,100,.52)}
 .mlh-shell .mlh-horizontalTrack{
  background:radial-gradient(ellipse at 46% 47%,rgba(127,170,188,.075),transparent 42%),
-  linear-gradient(128deg,rgba(1,7,12,.93),rgba(6,16,24,.89) 52%,rgba(2,8,13,.95)),
-  url('/assets/sfi/instruments/OBSERVATORY_BACKGROUND.png') center/cover no-repeat!important;
+  linear-gradient(128deg,rgba(1,7,12,.93),rgba(6,16,24,.89) 52%,rgba(2,8,13,.95))!important;
  border-top:1px solid rgba(218,176,105,.23);
  perspective:2400px;perspective-origin:50% 52%;
  padding-inline:24px!important;gap:24px!important;

@@ -77,8 +77,8 @@ export function AlternativeSignIn({ next = '/entry' }: { next?: string }) {
     }
   }
 
-  return <section className="sfiAlternateAuth" aria-label="Otras formas de ingresar">
-    <p>OTRAS FORMAS DE INGRESAR</p>
+  return <section className="sfiAlternateAuth" aria-label="Other sign-in methods">
+    <p>OTHER SIGN-IN METHODS</p>
     <div className="sfiAlternateAuthProviders">
       <button disabled={Boolean(busy)} type="button" onClick={() => social('google')}>Google</button>
       <button disabled={Boolean(busy)} type="button" onClick={() => social('apple')}>Apple</button>
@@ -94,6 +94,6 @@ export function AlternativeSignIn({ next = '/entry' }: { next?: string }) {
       </div>
     </form>
     {message ? <p role="status" className="authMessage">{message}</p> : null}
-    <a href="/account/security">Activar o administrar rostro / huella del dispositivo</a>
+    <a href="/account/security">Enable or manage device face or fingerprint recognition</a>
   </section>;
 }

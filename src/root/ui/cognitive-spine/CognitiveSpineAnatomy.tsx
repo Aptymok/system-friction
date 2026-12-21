@@ -62,7 +62,7 @@ export function CognitiveSpineAnatomy({ enabled, canOperate, focusOptions, twinO
   }, [projection]);
 
   // Compatibility fallback for older owners that have not yet supplied the shared
-  // projection. The canonical SfiOperatingWorkspace/TWIN path always supplies it,
+  // projection. The institutional learning and continuity function supplies it,
   // so this branch is never part of the zero-duplicate interactive read path.
   const pull = useCallback(async () => {
     if (!enabled || projection) return;

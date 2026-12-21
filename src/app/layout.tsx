@@ -7,9 +7,7 @@ import { AuthProvider } from '@/app/_ui/auth/AuthProvider';
 import { SfiConsentBanner } from '@/app/_ui/analytics/SfiConsentBanner';
 import { SfiLanguageProvider } from '@/app/_ui/i18n/SfiLanguageProvider';
 import { SFI_PUBLIC_CONCEPTS, SFI_PUBLIC_FOUNDER, SFI_PUBLIC_PROFILE, SFI_PUBLICATION_ARTICLE } from '@/app/_shared/public/institutionProfile';
-import { SfiPublicHeader } from '@/app/_ui/public/SfiPublicChrome';
 import { SfiGenerativeDay } from '@/app/_ui/sfi/SfiGenerativeDay';
-import '@/app/_ui/sfi/SfiUnifiedSurfaces.css';
 
 const BASE = SFI_PUBLIC_PROFILE.institution.canonicalUrl;
 const INSTITUTION_NAME = SFI_PUBLIC_PROFILE.institution.name;
@@ -122,11 +120,10 @@ gtag('config', '${GA_ID}');`}
         </Script>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }} />
         <SfiLanguageProvider>
-          <SfiGenerativeDay>
-          <SfiPublicHeader global/>
-          <div className="sfiPageContent"><AuthProvider>{children}</AuthProvider></div>
-          <SfiConsentBanner />
-          </SfiGenerativeDay>
+          <AuthProvider>
+            <SfiGenerativeDay>{children}</SfiGenerativeDay>
+            <SfiConsentBanner />
+          </AuthProvider>
         </SfiLanguageProvider>
       </body>
     </html>

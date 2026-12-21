@@ -183,14 +183,12 @@ export default function StudioPodcastProduction({document}: {document: StudioDoc
     <strong>Podcast · voz y audio descargable</strong>
     <p style={{margin:0,color:'#adc4d3',fontSize:12,lineHeight:1.6}}>
       Usa el guion de arriba. Elige una voz instalada en tu dispositivo y permite capturar
-      <b> esta pestaña con su audio</b>, o graba tu propia voz con el micrófono.
-      El resultado se genera en memoria y se descarga como WebM, Ogg o M4A según el navegador.
-      Ningún archivo se envía a SFI.
+      <b> this tab with its audio</b>, or record your own voice with a microphone. The result is generated in memory and downloaded as WebM, Ogg or M4A depending on the browser. No file is sent to SFI.
     </p>
-    <label htmlFor="studio-podcast-voice">Voz disponible sin servicio remoto</label>
+    <label htmlFor="studio-podcast-voice">Voice available without a remote service</label>
     <select id="studio-podcast-voice" value={voiceUri}
       onChange={event=>setVoiceUri(event.target.value)} style={inputStyle}>
-      {!voices.length && <option value="">No hay voces locales disponibles</option>}
+      {!voices.length && <option value="">No local voices available</option>}
       {voices.map(voice=><option key={voice.voiceURI} value={voice.voiceURI}>
         {voice.name} ({voice.lang})
       </option>)}
@@ -203,34 +201,32 @@ export default function StudioPodcastProduction({document}: {document: StudioDoc
         onClick={readWithLocalVoice} style={buttonStyle}>ESCUCHAR VOZ</button>
       <button type="button" disabled={!ready||!voices.length||busy||recording}
         onClick={synthesizeAndRecord} style={buttonStyle}>
-        {busy?'PRODUCIENDO…':'GENERAR AUDIO CON VOZ LOCAL'}
+        {busy?'PRODUCIENDO…':"GENERATE AUDIO WITH LOCAL VOICE"}
       </button>
       <button type="button" onClick={()=>{if('speechSynthesis' in window)speechSynthesis.cancel();}}
-        style={buttonStyle}>DETENER LOCUCIÓN</button>
+        style={buttonStyle}>STOP NARRATION</button>
     </div>
     <p style={{fontSize:11,color:'#b8a88d',margin:0,lineHeight:1.5}}>
-      La captura de voz del sistema requiere compartir la pestaña actual y activar su audio.
-      El navegador puede rechazar esta operación. No compartas toda la pantalla ni otras pestañas.
-      Si no funciona, usa la grabación directa; no se fabricará un audio vacío.
+      System voice capture requires sharing the current tab and enabling its audio. The browser may reject it. Do not share your entire screen or other tabs. If it fails, record directly; empty audio will not be fabricated.
     </p>
     <div style={{display:'flex',flexWrap:'wrap',gap:8}}>
       <button type="button" disabled={!ready||recording||busy} onClick={recordMicrophone}
-        style={{...buttonStyle,background:'#244c42'}}>GRABAR VOZ CON MICRÓFONO</button>
+        style={{...buttonStyle,background:'#244c42'}}>RECORD VOICE WITH MICROPHONE</button>
       <button type="button" disabled={!recording} onClick={stopRecording}
-        style={{...buttonStyle,background:'#5a3434'}}>TERMINAR GRABACIÓN</button>
+        style={{...buttonStyle,background:'#5a3434'}}>FINISH RECORDING</button>
     </div>
     {!ready&&<p style={{margin:0,color:'#bdb6a5',fontSize:11}}>
-      Completa título y guion con al menos 20 caracteres (máximo 9000) para producir audio.
+      Complete title and script with at least 20 characters (maximum 9,000) to produce audio.
     </p>}
     {audio&&<div style={{display:'grid',gap:10,padding:12,border:'1px solid #53786b'}}>
-      <strong>Audio disponible en esta sesión</strong>
+      <strong>Audio available in this session</strong>
       <p style={{fontSize:11,color:'#a8c4bb',margin:0}}>
         {Math.round(audio.blob.size/1024)} KB · {audio.durationSeconds.toFixed(1)} s ·
-        {audio.source==='LOCAL_SYSTEM_VOICE_TAB_CAPTURE'?'Voz sintetizada local':'Grabación de micrófono'}
+        {audio.source==='LOCAL_SYSTEM_VOICE_TAB_CAPTURE'?'Voz sintetizada local':"Microphone recording"}
       </p>
       <audio controls src={audioUrl ?? undefined} style={{width:'100%'}} />
       {!matches&&<p style={{color:'#f2c2a0',margin:0,fontSize:11}}>
-        Cambió el título o guion desde la grabación. Vuelve a producir el audio antes de descargar el paquete.
+        Title or script changed since recording. Produce audio again before downloading the package.
       </p>}
       <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
         <button type="button" onClick={()=>downloadLocalPodcastAudio(audio,document.title)} style={buttonStyle}>
@@ -244,9 +240,7 @@ export default function StudioPodcastProduction({document}: {document: StudioDoc
     </div>}
     {status&&<p role="status" style={{margin:0,color:'#a9ddcf',fontSize:12}}>{status}</p>}
     <p style={{color:'#94b2c0',fontSize:11,margin:0}}>
-      Esto produce una grabación real, no mastering ni verificación de locución.
-      La ruta de voz local depende del soporte de tu navegador y los permisos de captura.
-      El micrófono sólo se activa con tu autorización.
+      Produces a real recording, not mastering or voice verification. Local voice depends on browser support and capture permissions. Microphone activation requires your authorization.
     </p>
   </section>;
 }

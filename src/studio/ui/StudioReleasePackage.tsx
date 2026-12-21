@@ -158,15 +158,13 @@ export default function StudioReleasePackage({original,analysis,metrics,directio
   }}>
     <strong>Entrega integral · paquete ZIP privado</strong>
     <p style={{margin:0,fontSize:11,color:'#a9c9bd',lineHeight:1.5}}>
-      Incluye informe medido, expediente y portadas fotográficas PNG (si fueron producidas), campaña A/B,
-      fuentes recuperadas si se consultaron y manifiesto SHA-256. Incluye un fragmento WAV únicamente cuando el original está disponible en esta sesión.
-      No incluye el máster original. Los documentos son borradores y no autorizan publicación.
+      Includes measured report, dossier and PNG photographic covers (if produced), A/B campaign, retrieved sources if consulted and SHA-256 manifest. Includes a WAV fragment only if the original is available in this session. No original master included. Documents are drafts and do not authorize publication.
     </p>
     <button type="button" disabled={busy || !direction.title.trim() || !direction.artist.trim()}
       onClick={createPackage} style={{padding:'11px 14px',background:'#225346',
         border:'1px solid #609c87',color:'#edfff7',
         cursor:busy?'wait':'pointer',justifySelf:'start'}}>
-      {busy?'PREPARANDO PAQUETE…':'GENERAR Y DESCARGAR PAQUETE COMPLETO'}
+      {busy?'PREPARANDO PAQUETE…':"GENERATE AND DOWNLOAD COMPLETE PACKAGE"}
     </button>
     {status&&<p role="status" style={{margin:0,color:'#bbdbc9',fontSize:12}}>{status}</p>}
   </section>;

@@ -68,7 +68,7 @@ export function NewCaseIngress() {
       const raw = sessionStorage.getItem('sfi-service-inquiry-draft');
       if (!raw) return;
       sessionStorage.removeItem('sfi-service-inquiry-draft');
-      const draft = JSON.parse(raw) as { serviceProfileId?: unknown; subject?: unknown; scope?: unknown; createdAt?: unknown };
+      const draft = JSON.parse(raw) as { serviceProfileId?: unknown; subject?: unknown; scope?: unknown; createdAt?: unknown; intent?: unknown };
       if (!draft || typeof draft.createdAt !== 'number' || !Number.isFinite(draft.createdAt)
         || draft.createdAt > Date.now() || Date.now() - draft.createdAt > 30 * 60_000) return;
       const profileId = typeof draft.serviceProfileId === 'string'
@@ -77,7 +77,11 @@ export function NewCaseIngress() {
       if (profileId) changeProfile(profileId);
       if (typeof draft.subject === 'string' && draft.subject.trim()) setSubject(draft.subject.trim().slice(0, 160));
       if (typeof draft.scope === 'string' && draft.scope.trim()) setScope(draft.scope.trim().slice(0, 2000));
-      setMode('CASE');
+      if(draft.intent==='PROJECT'&&typeof draft.scope==='string'&&draft.scope.trim()){
+        setAttractor(draft.scope.trim().slice(0,4000));
+        setProjectName((typeof draft.subject==='string'&&draft.subject.trim()?draft.subject:draft.scope).trim().slice(0,120));
+        setMode('PROJECT');
+      }else setMode('CASE');
     } catch { /* malformed draft: ignore, blank form */ }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [auth.status]);

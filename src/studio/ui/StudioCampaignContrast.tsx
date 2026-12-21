@@ -69,21 +69,19 @@ export default function StudioCampaignContrast({direction}:{direction:ReleaseDir
     setMessage('Lecturas comparadas exportadas. La aplicación no verificó directamente los valores en la plataforma.');
   }
   return <section style={{display:'grid',gap:12,padding:14,border:'1px solid rgba(127,200,245,.27)'}}>
-    <strong>Campaña de contraste · dos variantes verificables</strong>
+    <strong>Campaign contrast · two verifiable variants</strong>
     <p style={{margin:0,color:'#aabfce',fontSize:11,lineHeight:1.5}}>
-      A y B son propuestas para publicar sólo con autorización. Aquí puedes descargar la campaña y,
-      cuando existan publicaciones, registrar cifras reales y comparar tasas. Las cifras no se inventan,
-      no se almacenan en SFI y no se declaran efectos causales.
+      A and B are publication proposals, subject to authorization. Download the campaign and, when publications exist, record real figures and compare rates. Figures are not invented or stored in SFI, and no causal effects are asserted.
     </p>
     {variants.map(variant=><div key={variant.id} style={{padding:12,border:'1px solid rgba(127,200,245,.2)',display:'grid',gap:7}}>
       <strong>Variante {variant.id}</strong>
       <p style={{margin:0,color:'#a4c7d9',fontSize:11}}>{variant.hypothesis}</p>
       <pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',fontSize:12,margin:0}}>{variant.caption}</pre>
-      <label htmlFor={'campaign-url-'+variant.id}>URL real de la publicación</label>
+      <label htmlFor={'campaign-url-'+variant.id}>Actual publication URL</label>
       <input id={'campaign-url-'+variant.id} value={entries[variant.id].url} type="url" placeholder="https://..."
         onChange={e=>update(variant.id,'url',e.target.value)}
         style={{background:'#162836',border:'1px solid #4c6775',color:'#fff',padding:8}}/>
-      <label htmlFor={'campaign-date-'+variant.id}>Fecha y hora de la lectura</label>
+      <label htmlFor={'campaign-date-'+variant.id}>Date and time of reading</label>
       <input id={'campaign-date-'+variant.id} value={entries[variant.id].observedAt} type="datetime-local"
         onChange={e=>update(variant.id,'observedAt',e.target.value)}
         style={{background:'#162836',border:'1px solid #4c6775',color:'#fff',padding:8}}/>
@@ -103,7 +101,7 @@ export default function StudioCampaignContrast({direction}:{direction:ReleaseDir
     <div style={{display:'flex',flexWrap:'wrap',gap:9}}>
       <button type="button" disabled={!canExport} onClick={downloadVariants}
         style={{padding:'9px 12px',background:'#1f4853',color:'#e8f7ff',border:'1px solid #56899a',cursor:'pointer'}}>
-        DESCARGAR CAMPAÑA A/B
+        DOWNLOAD A/B CAMPAIGN
       </button>
       <button type="button" onClick={()=>setEvaluated(true)}
         style={{padding:'9px 12px',background:'#263c4e',color:'#e8f7ff',border:'1px solid #57758a',cursor:'pointer'}}>
@@ -115,13 +113,12 @@ export default function StudioCampaignContrast({direction}:{direction:ReleaseDir
       <p>{contrast.reason}</p>
       {contrast.status==='CONTRASTABLE'&&<div>
         {contrast.rates.map(rate=><p key={rate.variant} style={{margin:'6px 0'}}>
-          Variante {rate.variant}: guardados/impresiones {(rate.saveRate*100).toFixed(3)}% ·
-          interacción/impresiones {(rate.meaningfulInteractionRate*100).toFixed(3)}%
+          Variante {rate.variant}: guardados/impresiones {(rate.saveRate*100).toFixed(3)}% · interactions/impressions {(rate.meaningfulInteractionRate*100).toFixed(3)}%
         </p>)}
         <p>Mayor tasa observada: {contrast.relativeOutcome}. Esto no certifica eficacia ni causalidad.</p>
         <button type="button" onClick={downloadContrast}
           style={{padding:'9px 12px',background:'#20463b',color:'#e8f7ff',border:'1px solid #528674',cursor:'pointer'}}>
-          DESCARGAR CONTRASTE CON TRAZABILIDAD
+          DOWNLOAD TRACEABLE CONTRAST
         </button>
       </div>}
     </div>}

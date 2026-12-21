@@ -78,9 +78,7 @@ export default function StudioFieldEditor({sessions,objects}:{sessions:Row[];obj
   }}>
     <strong style={{fontSize:18}}>Administrar atractores y nodos existentes</strong>
     <p style={{margin:0,fontSize:12,lineHeight:1.55,color:'#afc4cf'}}>
-      Reutiliza Studio Field. Puedes abrir un nuevo atractor, agregar proyectos y tareas,
-      vincular objetos existentes y declarar relaciones. Las operaciones no publican,
-      no realizan análisis científico ni conceden permisos ROOT.
+      Reuse Studio Field. Open an attractor, add projects and tasks, link existing objects and declare relations. These operations neither publish nor conduct scientific analysis or grant ROOT permissions.
     </p>
     <div style={{display:'grid',gap:8,padding:10,border:'1px solid rgba(171,215,236,.13)'}}>
       <strong style={{fontSize:12}}>Nuevo atractor</strong>
@@ -88,18 +86,18 @@ export default function StudioFieldEditor({sessions,objects}:{sessions:Row[];obj
         placeholder="KXTXR, STUDIO115…" style={input}/>
       <textarea value={attractorDescription} maxLength={1200}
         onChange={e=>setAttractorDescription(e.target.value)}
-        placeholder="Identidad, misión, continuidad y límites declarados"
+        placeholder="Declared identity, mission, continuity and boundaries"
         rows={2} style={input}/>
       <button type="button" disabled={busy||!attractorName.trim()}
         onClick={()=>void write('create_attractor',{
           label:attractorName.trim(),description:attractorDescription.trim(),
           sessionTitle:attractorName.trim()+' · Studio Field',
         },true)} style={{...btn,justifySelf:'start'}}>
-        CREAR ATRACTOR CON SESIÓN PROPIA
+        CREATE ATTRACTOR WITH ITS OWN SESSION
       </button>
     </div>
     {sessions.length>0&&<>
-      <label style={{display:'grid',gap:6}}>Sesión existente
+      <label style={{display:'grid',gap:6}}>Existing session
         <select value={activeId} onChange={e=>{
           setSessionId(e.target.value);setParentId('');setSourceId('');
           setTargetId('');setAttachedObjectId('');setAttachedNodeId('');
@@ -112,15 +110,15 @@ export default function StudioFieldEditor({sessions,objects}:{sessions:Row[];obj
       {field.attractor?<div style={{display:'grid',gap:10}}>
         <strong style={{fontSize:14}}>{field.attractor.label} · {field.nodes.length} nodos</strong>
         <div style={{display:'grid',gap:7}}>
-          <strong style={{fontSize:12}}>Crear proyecto o tarea dentro del atractor</strong>
+          <strong style={{fontSize:12}}>Create a project or task within the attractor</strong>
           <input style={input} value={nodeName} maxLength={180}
-            onChange={e=>setNodeName(e.target.value)} placeholder="QUE NO, LUGAR LUNAR, publicación TikTok…"/>
+            onChange={e=>setNodeName(e.target.value)} placeholder="QUE NO, LUGAR LUNAR, TikTok publication…"/>
           <textarea style={input} value={nodeDescription} maxLength={1200} rows={2}
             onChange={e=>setNodeDescription(e.target.value)}
-            placeholder="Descripción narrativa, invariantes declaradas o finalidad del nodo"/>
+            placeholder="Narrative description, declared invariants or node purpose"/>
           <select style={input} value={kind} onChange={e=>setKind(e.target.value as 'project'|'node')}>
-            <option value="project">Proyecto / Single</option>
-            <option value="node">Tarea / Asset / Publicación</option>
+            <option value="project">Project / Single</option>
+            <option value="node">Task / Asset / Publication</option>
           </select>
           <label style={{display:'grid',gap:5}}>Nodo padre
             <select value={options.some(n=>n.id===parentId)?parentId:field.attractor.id}
@@ -135,7 +133,7 @@ export default function StudioFieldEditor({sessions,objects}:{sessions:Row[];obj
             })}>AGREGAR NODO PERSISTIDO</button>
         </div>
         <div style={{display:'grid',gap:7,paddingTop:10,borderTop:'1px solid rgba(255,255,255,.1)'}}>
-          <strong style={{fontSize:12}}>Declarar una relación adicional</strong>
+          <strong style={{fontSize:12}}>Declare another relation</strong>
           <select style={input} value={sourceId}
             onChange={e=>setSourceId(e.target.value)}>
             <option value="">Origen</option>
@@ -151,21 +149,20 @@ export default function StudioFieldEditor({sessions,objects}:{sessions:Row[];obj
             <option value="DERIVED_FROM">Deriva de</option>
             <option value="INFLUENCES">Influye en (declarado)</option>
             <option value="PROJECTS">Proyecta</option>
-            <option value="PRECEDES">Precede cronológicamente</option>
+            <option value="PRECEDES">Chronologically precedes</option>
           </select>
           <button type="button" disabled={busy||!sourceId||!targetId||sourceId===targetId}
             onClick={()=>void write('link_nodes',{sourceId,targetId,relationType:relation})}
             style={{...btn,justifySelf:'start'}}>VINCULAR NODOS</button>
           <span style={{fontSize:11,color:'#9eacb5'}}>
-            Relaciones explícitas registradas: {field.edges.length}.
-            El vínculo declarado no demuestra causalidad o RETURN.
+            Recorded explicit relations: {field.edges.length}. A declared link does not establish causality or RETURN.
           </span>
         </div>
         {sessionObjects.length>0&&<div style={{display:'grid',gap:7,
           paddingTop:10,borderTop:'1px solid rgba(255,255,255,.1)'}}>
           <strong style={{fontSize:12}}>Asignar una obra real al nodo</strong>
           <select style={input} value={attachedObjectId} onChange={e=>setAttachedObjectId(e.target.value)}>
-            <option value="">Objeto de esta sesión</option>
+            <option value="">Object in this session</option>
             {sessionObjects.map(o=><option key={str(o.id)} value={str(o.id)}>{str(o.title)}</option>)}
           </select>
           <select style={input} value={attachedNodeId} onChange={e=>setAttachedNodeId(e.target.value)}>
@@ -177,10 +174,10 @@ export default function StudioFieldEditor({sessions,objects}:{sessions:Row[];obj
             style={{...btn,justifySelf:'start'}}>ASOCIAR OBJETO EXISTENTE</button>
         </div>}
       </div>:<p style={{fontSize:12,color:'#c1b09e'}}>
-        Esta sesión todavía no tiene un atractor. Puedes crear otro en una nueva sesión.
+        This session has no attractor yet. You can create one in a new session.
       </p>}
     </>}
-    {refreshing&&<p role="status">Actualizando lectura del servidor…</p>}
+    {refreshing&&<p role="status">Refreshing server reading…</p>}
     {status&&<p role="status" style={{margin:0,color:'#b5dcca',fontSize:12}}>{status}</p>}
   </section>;
 }

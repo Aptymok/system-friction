@@ -1,7 +1,7 @@
 import { notFound, redirect } from 'next/navigation';
-import { SfiConsole } from '@/app/_ui/sfi/SfiConsole';
+import { SfiGovernanceWorkspace } from '@/root/ui/SfiGovernanceWorkspace';
 import { RootNeuralGraphView } from '@/root/ui/RootNeuralGraphView';
-import { LEGACY_INTERNAL_SCENES, SCENE_KEYS, type SceneKey } from '@/app/_ui/sfi/scenes';
+import { AccessDeniedError, requireUserProfile } from '@/root/system/access/server';
 import { readCanonicalGraphState } from '@/core/graph/canonicalGraph';
 import { projectCognitiveGraph } from '@/core/graph/cognitiveGraphAdmission';
 import { buildRealityPassport, readRealityPassportNode, readRealityChainEdge, realityPassportCoverage } from '@/core/graph/realityChainProjection';
@@ -28,9 +28,9 @@ export default async function ScenePage({ params, searchParams }:{ params:Promis
     for(const key of ['case','project'])if(typeof query[key]==='string')target.set(key,query[key] as string);
     redirect('/reality-chain'+(target.size?'?'+target.toString():''));
   }
-  if (scene === 'twin') redirect('/root?reading=RETROLONGITUDINAL');
-  if ((LEGACY_INTERNAL_SCENES as readonly string[]).includes(scene)) redirect('/root');
-  if(!SCENE_KEYS.includes(scene as SceneKey)) notFound();
+  if (scene === 'twin') redirect('/twin/learning');
+  if (['systems','archive','falsification','optionality','authority','agents','identity','models','genai'].includes(scene)) redirect('/root');
+  if(scene!=='root'&&scene!=='governance') notFound();
 
   if(scene === 'root'){
     await requireFounderPage('/root');
@@ -199,5 +199,12 @@ export default async function ScenePage({ params, searchParams }:{ params:Promis
     );
   }
 
-  return <SfiConsole scene={scene as SceneKey}/>;
+  // Governed capabilities are the original agent/decision owner, not a second dashboard.
+  try { await requireUserProfile(); }
+  catch(error) {
+    if(error instanceof AccessDeniedError && error.status===401) redirect('/login?next=%2Fgovernance');
+    if(error instanceof AccessDeniedError && error.status===503) redirect('/auth-unavailable?next=%2Fgovernance');
+    redirect('/unauthorized');
+  }
+  return <SfiGovernanceWorkspace enabled/>;
 }

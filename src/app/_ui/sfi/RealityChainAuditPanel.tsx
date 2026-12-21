@@ -38,12 +38,12 @@ export function RealityChainAuditPanel({audit,section,cutoff}:{audit:RealityChai
   if(section==='authority'){
     const x=audit.authorityEvidence;
     return <details className="rcRecordList" data-c15-c16-authority-evidence-ledger="SFI-CASE-AUTHORITY-EVIDENCE-READ-1.0">
-      <summary style={{cursor:'pointer',padding:12,color:'#C8A951'}}>C15/C16 · EVIDENCIA Y AUTORIDAD</summary>
+      <summary style={{cursor:'pointer',padding:12,color:'#C8A951'}}>C15/C16 · EVIDENCE AND AUTHORITY</summary>
       {!x?<p>LECTURA NO DISPONIBLE. La ausencia de lectura no demuestra ausencia de registros.</p>:<>
         {cutoff?<p>Current case reading, not a reconstructed adjudication at local cutoff {cutoff}.</p>:null}
         <p>{x.counts.accepted} accepted · {x.counts.rejected} rejected · {x.counts.pending} pending. {x.counts.authorityDecisions} decisions and {x.counts.verifiedExecutions} executions with verified links.</p>
-        <p>Integridad del registro: {human(x.snapshotIntegrity)}. Los recuentos no crean autoridad ni evidencia nueva.</p>
-        {x.evidence.slice(0,30).map((e,i)=><div key={e.evidenceRef+':'+i} style={rowStyle}><strong>PRUEBA · {label(e.state)}</strong><small>{e.evidenceRef}</small><span>{e.rootSources.length} fuentes trazadas · {e.assessmentCount} evaluaciones</span></div>)}
+        <p>Record integrity: {human(x.snapshotIntegrity)}. Counts establish neither authority nor new evidence.</p>
+        {x.evidence.slice(0,30).map((e,i)=><div key={e.evidenceRef+':'+i} style={rowStyle}><strong>PRUEBA · {label(e.state)}</strong><small>{e.evidenceRef}</small><span>{e.rootSources.length} traced sources · {e.assessmentCount} evaluaciones</span></div>)}
         {x.authority.slice(0,30).map((e,i)=><div key={e.decisionId+':'+i} style={rowStyle}><strong>{label(e.decision)} · {label(e.recordIntegrity)}</strong><small>{e.proposalId} · {human(e.decidedBy)}</small><span>{human(e.authorityRole)} · {e.recordedAt}</span></div>)}
         {x.truncated||x.evidence.length>30||x.authority.length>30?<p>Vista limitada. No equivale al expediente completo.</p>:null}
         <p>{x.boundary}</p>
@@ -60,7 +60,7 @@ export function RealityChainAuditPanel({audit,section,cutoff}:{audit:RealityChai
         <p>{x.counts.attractors} atractores declarados · {x.counts.trajectories} trayectorias · {x.counts.datedCaseObservations} observaciones fechadas · {x.counts.chainAcceptedEvidence} evidencias adjudicadas · {x.counts.caseReturns} RETURN.</p>
         {x.attractors.slice(0,20).map(e=><div key={e.ref} style={rowStyle}><strong>ATRACTOR DECLARADO · NO CONVERGENCIA PROBADA</strong><small>{e.ref}</small><span>{human(e.statedGoal)}</span></div>)}
         {x.trajectories.slice(0,20).map(e=><div key={e.ref} style={rowStyle}><strong>TRAYECTORIA REGISTRADA · NO EFECTO CAUSAL PROBADO</strong><small>{e.ref}</small><span>{human(e.statedDirection)}</span></div>)}
-        {x.gaps.map((gap,i)=><p key={gap+':'+i}>PENDIENTE · {label(gap)}</p>)}
+        {x.gaps.map((gap,i)=><p key={gap+':'+i}>PENDING · {label(gap)}</p>)}
         {x.truncated||x.attractors.length>20||x.trajectories.length>20?<p>Bounded index; not the full history.</p>:null}
         <p>{x.boundary}</p>
       </>}
@@ -81,10 +81,10 @@ export function RealityChainAuditPanel({audit,section,cutoff}:{audit:RealityChai
   }
   const x=audit.returnLearning;
   return <details className="rcRecordList" data-c18-return-learning-review="SFI-CASE-RETURN-LEARNING-READ-1.0">
-    <summary style={{cursor:'pointer',padding:12,color:'#C8A951'}}>C18 · RETURN / CONTRASTE / APRENDIZAJE CANDIDATO</summary>
+    <summary style={{cursor:'pointer',padding:12,color:'#C8A951'}}>C18 · RETURN / CONTRAST / LEARNING CANDIDATE</summary>
     {!x?<p>Comparison index unavailable. Learning is not inferred.</p>:<>
       <p>{x.counts.recordedReturns}  recorded outcomes · {x.counts.verifiedReturns} linked to execution · {x.counts.contradictedCandidates} contradicted predictions for review.</p>
-      <p>Estado: {human(x.learningStatus)}. Alcance: {human(x.readScope)}.</p>
+      <p>State: {human(x.learningStatus)}. Alcance: {human(x.readScope)}.</p>
       {x.records.slice(0,30).map((e,i)=><div key={e.returnRef+':'+i} style={rowStyle}><strong>{label(e.state)}</strong><small>RETURN {e.returnRef} · EXECUTION {human(e.executionRef)}</small><span>Comparison: {human(e.canonicalContrast)}. Candidate learning: {human(e.learningCandidate)}. Causality and institutional promotion NO demostradas.</span></div>)}
       {x.truncated||x.records.length>30?<p>Bounded list; not the full historical count.</p>:null}
       <p>Next test: {human(x.nextDiscriminator)}</p>

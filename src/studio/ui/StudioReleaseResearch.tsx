@@ -55,24 +55,22 @@ export default function StudioReleaseResearch({direction,onDiscovery}:{direction
   }
   const sources=result?.marketEvidence?.sources??[];
   return <section style={{display:'grid',gap:9,padding:12,border:'1px solid rgba(127,200,245,.25)'}}>
-    <strong>Investigación pública sin costo de API</strong>
+    <strong>Public research without API cost</strong>
     <p style={{fontSize:11,color:'#a1b5c5',margin:0,lineHeight:1.5}}>
-      Busca noticias indexadas sobre el sector propuesto. Sólo se envían título, artista y sector escritos en el formulario.
-      El audio y las mediciones permanecen en tu dispositivo. No guarda resultados automáticamente.
+      Search indexed news about the proposed sector. Only the entered title, artist and sector are sent. Audio and measurements remain on your device. Results are not saved automatically.
     </p>
     <button type="button" disabled={busy||!direction.title.trim()||!direction.artist.trim()} onClick={research}
       style={{justifySelf:'start',padding:'9px 12px',color:'#e6f6ff',background:'#21475e',border:'1px solid #648ca5',cursor:'pointer'}}>
-      {busy?'CONSULTANDO FUENTES…':'INVESTIGAR SECTOR Y SELECCIONAR MÉTODO'}
+      {busy?"CONSULTING SOURCES…":"INVESTIGATE SECTOR AND SELECT METHOD"}
     </button>
     {error&&<p role="alert" style={{color:'#f3b3a4',margin:0}}>{error}</p>}
     {result&&<div aria-live="polite" style={{display:'grid',gap:8}}>
-      <strong>Resultado de observación externa</strong>
-      <p style={{margin:0}}>Fuentes indexadas recuperadas: {sources.length}. Público cuantificado: NO OBSERVADO.</p>
-      <p style={{margin:0}}>Método sugerido por el selector existente: {result.methodologicalRouting?.primary??'NO SELECCIONADO'}.
+      <strong>External observation result</strong>
+      <p style={{margin:0}}>Retrieved indexed sources: {sources.length}. Audience quantified: NOT OBSERVED.</p>
+      <p style={{margin:0}}>Method suggested by the existing selector: {result.methodologicalRouting?.primary??'NO SELECCIONADO'}.
         FAD: {result.methodologicalRouting?.FAD}. MIHM: {result.methodologicalRouting?.MIHM}.</p>
       <p style={{fontSize:11,color:'#bacad3',margin:0}}>
-        La selección metodológica no ejecuta una evaluación. Las fuentes son pistas de investigación,
-        no prueba de que esas personas escuchen la obra.
+        Method selection does not execute an evaluation. Sources are research leads, not evidence that those people listen to the work.
       </p>
       {sources.length? <ul style={{paddingLeft:18,margin:0,display:'grid',gap:5}}>
         {sources.map(s=><li key={s.url}><a href={s.url} target="_blank" rel="noopener noreferrer"
@@ -80,7 +78,7 @@ export default function StudioReleaseResearch({direction,onDiscovery}:{direction
           <span style={{fontSize:10,color:'#9ab2bf'}}> · {s.publisher??'Fuente no identificada'}</span>
         </li>)}
       </ul>:<p style={{margin:0,color:'#d8bd91'}}>
-        No hay fuentes elegibles en esta consulta. Eso no significa que no exista público.
+        No eligible sources in this query. That does not establish absence of an audience.
       </p>}
       <button type="button" onClick={download} style={{justifySelf:'start',padding:'8px 12px',
         color:'#e6f6ff',background:'#1c3d38',border:'1px solid #517c71',cursor:'pointer'}}>

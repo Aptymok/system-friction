@@ -42,7 +42,7 @@ function AccessRail({ state }: { state: GateState }) {
       <li data-state={accessActive ? 'complete' : identityVerified ? 'current' : 'pending'}>
         <span>03</span>
         <strong>ACCESS</strong>
-        <small>{accessActive ? 'Activo' : identityVerified ? 'Por activar' : 'Pendiente'}</small>
+        <small>{accessActive ? 'Activo' : identityVerified ? "Pending activation" : "Pending"}</small>
       </li>
     </ol>
   );
@@ -113,7 +113,7 @@ function AuthFrame({
             </div>
             <div>
               <dt>AUTHORITY</dt>
-              <dd>Permanece separada y gobernada por SFI.</dd>
+              <dd>It remains separate and governed by SFI.</dd>
             </div>
           </dl>
           <small>systemfriction.org · institutional access surface</small>
@@ -415,7 +415,7 @@ export function PasswordResetSurface({
   return (
     <AuthFrame
       eyebrow="INSTITUTIONAL INVITATION"
-      title="Confirmar acceso"
+      title="Confirm access"
       lead="You received an access grant to System Friction Institute. Verify your identity and define your own credential to complete activation."
       state={state}
     >

@@ -17,8 +17,8 @@ export function LabCreateDialog({label='Start a study or experiment',children}:{
     {open?<div className="sfi-lab-dialog-backdrop" onMouseDown={event=>{if(event.target===event.currentTarget)setOpen(false);}}>
       <section role="dialog" aria-modal="true" aria-label={label} className="sfi-lab-dialog" tabIndex={-1}>
         <div className="sfi-lab-dialog-head">
-          <div><small>METHOD LAB · REGISTRO VOLUNTARIO</small><h2>{label}</h2></div>
-          <button type="button" onClick={()=>setOpen(false)} aria-label="Cerrar formulario">Cerrar ×</button>
+          <div><small>METHOD LAB · VOLUNTARY REGISTRATION</small><h2>{label}</h2></div>
+          <button type="button" onClick={()=>setOpen(false)} aria-label="Close form">Close ×</button>
         </div>
         <p>The research record remains available without completing this form. Registering new research remains subject to existing access controls.</p>
         <div className="sfi-lab-dialog-body">{children}</div>

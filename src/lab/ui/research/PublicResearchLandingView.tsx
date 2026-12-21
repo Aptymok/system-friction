@@ -1,6 +1,5 @@
 import Link from 'next/link';
 import type { SfiPublicResearchLanding } from '@/lab/research/publicResearchLanding';
-import { SfiPublicHeader } from '@/app/_ui/public/SfiPublicChrome';
 
 function SourceRef({ value }: { value: string }) {
   if (/^https?:\/\//i.test(value)) {
@@ -22,7 +21,7 @@ export function PublicResearchLandingView({ landing }: { landing: SfiPublicResea
         dangerouslySetInnerHTML={{ __html: safeJsonLd(landing) }}
       />
       <main style={{ minHeight: '100vh', background: '#070705', color: '#d8c6a0', fontFamily: 'var(--sfi-narrative)' }}>
-        <SfiPublicHeader/> 
+
         <div style={{ padding: '48px 28px 84px' }}>
         <div style={{ maxWidth: 1120, margin: '0 auto' }}>
           <header style={{ borderBottom: '1px solid rgba(202,160,92,.28)', paddingBottom: 30 }}>

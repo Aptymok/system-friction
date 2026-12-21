@@ -78,13 +78,11 @@ export default function StudioDocumentResearch({document,onUpdate}:{
   }}>
     <strong>Investigar un tema antes de producir el documento</strong>
     <p style={{color:'#a6bac7',fontSize:11,margin:0,lineHeight:1.5}}>
-      Studio puede localizar referencias públicas sin claves de API de pago. Se envía sólo el
-      tema escrito aquí, nunca el documento, el guion ni un archivo original. Las noticias
-      indexadas son pistas, no artículos leídos ni hechos comprobados.
+      Studio can locate public references without paid API keys. Only the topic entered here is sent, never the document, script or original file. Indexed news is a lead, not a read article or verified fact.
     </p>
-    <label htmlFor="studio-doc-topic">Tema de investigación (opcional si coincide con el título)</label>
+    <label htmlFor="studio-doc-topic">Research topic (optional if it matches the title)</label>
     <input id="studio-doc-topic" value={topic} maxLength={180}
-      placeholder="Tema para buscar fuentes públicas"
+      placeholder="Topic for public-source search"
       onChange={event=>{setTopic(event.target.value);setResult(null);setStatus('');}}
       style={{
         padding:9,color:'#eaf6fb',background:'#162836',
@@ -95,13 +93,12 @@ export default function StudioDocumentResearch({document,onUpdate}:{
         justifySelf:'start',padding:'9px 12px',color:'#eaf7ff',
         background:'#1e4b64',border:'1px solid #557e94',cursor:'pointer',
       }}>
-      {busy?'INVESTIGANDO…':'BUSCAR FUENTES DEL TEMA'}
+      {busy?'INVESTIGANDO…':"SEARCH TOPIC SOURCES"}
     </button>
     {status&&<p role="status" style={{color:'#b1d5c5',fontSize:12,margin:0}}>{status}</p>}
     {result&&<div style={{display:'grid',gap:9}}>
       <p style={{margin:0,color:'#b1d4ea',fontSize:12}}>
-        Fuentes indexadas: {eligible.length} · Proveedor: {result.provider??'No informado'} ·
-        Verificación de artículos: NO EJECUTADA
+        Indexed sources: {eligible.length} · Proveedor: {result.provider??'No informado'} · Article verification: NOT EXECUTED
       </p>
       {eligible.map(source=><div key={source.url} style={{
         display:'grid',gap:4,padding:'8px 10px',border:'1px solid rgba(147,201,229,.13)',
@@ -109,11 +106,11 @@ export default function StudioDocumentResearch({document,onUpdate}:{
         <a href={source.url} target="_blank" rel="noopener noreferrer"
           style={{color:'#aad9f2',fontSize:12,overflowWrap:'anywhere'}}>{source.title}</a>
         <small style={{color:'#95aab6'}}>
-          {source.publisher||'Origen desconocido'} · {source.publishedAt||'Fecha no informada'}
+          {source.publisher||'Origen desconocido'} · {source.publishedAt||"Date not reported"}
         </small>
       </div>)}
       {!eligible.length&&<p style={{fontSize:12,color:'#a9b8c0',margin:0}}>
-        Sin resultados elegibles. Eso no demuestra ausencia de fuentes.
+        No eligible results. This does not establish absence of sources.
       </p>}
       <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
         <button type="button" disabled={!eligible.length} onClick={appendSources}
@@ -125,11 +122,10 @@ export default function StudioDocumentResearch({document,onUpdate}:{
           style={{
             padding:'9px 12px',color:'#e9f7ff',background:'#274e42',
             border:'1px solid #689786',cursor:'pointer',
-          }}>CREAR GUION DE REVISIÓN DE FUENTES</button>}
+          }}>CREATE SOURCE REVIEW SCRIPT</button>}
       </div>
       <p style={{margin:0,color:'#aeb8b4',fontSize:11}}>
-        La creación del guion reemplaza el texto del editor. Es una narración editorial
-        de preguntas y fuentes atribuidas, no un resumen verificable de artículos no leídos.
+        Creating the script replaces the editor text. It is an editorial narrative of questions and attributed sources, not a verified summary of unread articles.
       </p>
     </div>}
   </section>;

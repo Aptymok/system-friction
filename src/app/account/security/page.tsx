@@ -8,7 +8,7 @@ export default async function AccountSecurityPage() {
   if (!identity.user) redirect('/login?next=%2Faccount%2Fsecurity');
   return <main className="sfiAuthGate" data-sfi-auth-surface="institutional-access">
     <section className="sfiAuthPanel"><header className="sfiAuthHeader"><strong>SFI. ACCESS</strong></header>
-      <h1>Seguridad de tu cuenta</h1>
+      <h1>Account security</h1>
       <PasskeyEnrollment />
       <a href="/entry">Volver al instituto</a>
     </section>

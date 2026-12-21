@@ -58,6 +58,21 @@ O03 removes the fixed-order model pipeline, its 17-agent registry and duplicate 
 
 No new files, tables, scheduled jobs or deployment paths are introduced. Git history permits rollback; no historical evidence is rewritten.
 
+## O08 · One persistent institutional field (2026-12-21)
+
+Founder-directed presentation decision: one interactive System Friction Institute interface, in English. The world field is continuously visible; the lower function rail opens a bounded reading and work area within the same mounted interface. URLs remain durable addresses to the existing authorized capabilities, not separate visual products. No instrument owns its own application screen merely because it has a name.
+
+- Observe: world measurements, source provenance, territories, weak signals, historical states and trajectories.
+- Investigate: competing explanations, experiments, conditional projections and material analysis; use the existing method registry and governed selector, not a new list of methods or parallel runners.
+- Apply: accept a question from a person, institution or organization; project (declared attractor) → task/case → evidence links, with time, cutoff, horizon, method selection, authority and RETURN. A project is not a proven attractor; a visual link is not a causal relation.
+- Knowledge: scientific developments, publications and the institutional record.
+- Govern: authority-bound decisions, delegated capabilities, evidence admission, continuity and learning; access is controlled by the existing identity and API gates.
+- Institute and Access: public institutional identity, collaboration and session/account operations.
+
+WorldSpect provides admissible observed inputs. Temporal degradation, persistence, volatility and trust shape the numerical display. Streamlines are a visual model, not observed physics or validated project predictions. Project effects require compatible territorial/domain observations and bounded temporal hypotheses, with missing or contradictory signals explicit. Evidence remains in its original language and provenance. English applies to UI labels and instructions, not rewriting source records.
+
+Remove duplicate scene consoles, parallel navigation, obsolete panorama art/video and generated decorative assets once the existing capability is reachable from this interface. Specialist functions preserve their internal controls; do not remove historical evidence, weaken permissions, or promote any implementation to operational RETURN by visual integration alone.
+
 ## Five operational surfaces
 
 ### `/root` — Authority and institutional work queue

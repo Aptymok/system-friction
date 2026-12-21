@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuthState } from '@/app/_ui/auth/AuthProvider';
+import '@/app/_ui/sfi/SfiOperatingWorkspace.css';
 
 type Row = Record<string, any>;
 type AgentTarget = { kind:'CASE'|'PROJECT'|'CYCLE'|'EVIDENCE'|'NODE'; id:string; title:string };

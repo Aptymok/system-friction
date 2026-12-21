@@ -110,14 +110,13 @@ export default async function StudioPage({ searchParams }: { searchParams?: Prom
       <section style={{ position: 'relative', zIndex: 1, padding: 'clamp(38px,6vw,78px) clamp(18px,4vw,58px) 26px', maxWidth: 1540, margin: '0 auto' }}>
         <div style={{ maxWidth: 920 }}>
           <div style={{ color: '#9caeb9', fontSize: 12, letterSpacing: '.12em', marginBottom: 14 }}>SYSTEM FRICTION INSTITUTE / STUDIO</div>
-          <h1 style={{ fontFamily: 'Arial, Helvetica, sans-serif', fontSize: 'clamp(38px,6vw,68px)', fontWeight: 650, lineHeight: 1.08, letterSpacing: '-.045em', margin: 0 }}>Tu obra. Un lugar para crearla y entenderla.</h1>
+          <h1 style={{ fontFamily: 'Arial, Helvetica, sans-serif', fontSize: 'clamp(38px,6vw,68px)', fontWeight: 650, lineHeight: 1.08, letterSpacing: '-.045em', margin: 0 }}>Analyze and develop your work</h1>
           <p style={{ maxWidth: 720, margin: '18px 0 26px', color: '#b6c6cd', lineHeight: 1.6, fontSize: 16 }}>
-            Analiza audio, video, imágenes y documentos; revisa los registros disponibles y trabaja en tu producción.
-            Las herramientas avanzadas quedan disponibles cuando las necesites.
+            Examine audio, video, images and documents; review available records and work on your production. Advanced tools are available when needed.
           </p>
           <div style={{ padding: '18px 20px', border: '1px solid rgba(150,202,224,.25)', background: 'rgba(26,56,72,.27)', borderRadius: 14 }}>
             <div style={{ fontSize: 12, color: '#b4cbd8', marginBottom: 6 }}>Start here</div>
-            <h2 style={{ margin: 0, fontWeight: 550, fontSize: 23 }}>Audio y producción</h2>
+            <h2 style={{ margin: 0, fontWeight: 550, fontSize: 23 }}>Audio and production</h2>
             <p style={{ color: '#a7b7c0', fontSize: 13, lineHeight: 1.6, margin: '8px 0 0' }}>
               Quick analysis runs in your browser and does not upload audio to SFI.
               Register a work in Studio before running production MIHM analysis or saving evidence.
@@ -146,7 +145,7 @@ export default async function StudioPage({ searchParams }: { searchParams?: Prom
       <section style={{ position: 'relative', zIndex: 1, display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,320px),1fr))', gap: 18, padding: '18px clamp(18px,4vw,58px) 70px', maxWidth: 1540, margin: '0 auto' }}>
         <aside style={{ ...panel, minHeight: 520 }}>
           <div style={{ padding: '18px 20px', borderBottom: '1px solid rgba(255,255,255,.09)' }}>
-            <div style={{ color: '#7fc8f5', fontSize: 10, letterSpacing: '.19em' }}>EXPEDIENTES GUARDADOS</div>
+            <div style={{ color: '#7fc8f5', fontSize: 10, letterSpacing: '.19em' }}>SAVED DOSSIERS</div>
             <div style={{ marginTop: 8, color: '#f7fafb', fontSize: 22 }}>{objects.length}</div>
           </div>
 
@@ -205,7 +204,7 @@ export default async function StudioPage({ searchParams }: { searchParams?: Prom
 
               <StudioVideoProduction key={text(active.id, '')} objectId={text(active.id, '')} />
               {text(active.object_type) === 'video' && <video controls preload="metadata" src={`/api/studio/objects/${encodeURIComponent(text(active.id, ''))}/content`} style={{width:'100%',maxHeight:420,background:'#000',marginTop:20}} />}
-              {activeResult && !activeResult.ok && <p role="alert" style={{color:'#ffb4a8'}}>No se pudieron recuperar las mediciones del expediente.</p>}
+              {activeResult && !activeResult.ok && <p role="alert" style={{color:'#ffb4a8'}}>The dossier measurements could not be retrieved.</p>}
               <div style={{ marginTop: 34, paddingTop: 24, borderTop: '1px solid rgba(255,255,255,.09)' }}>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, marginBottom: 14 }}>
                   <span style={{ color: '#7fc8f5', fontSize: 10, letterSpacing: '.19em' }}>Recorded measurements</span>

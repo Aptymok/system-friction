@@ -45,19 +45,19 @@ export default function StudioMeasuredContext({documentCount}:{documentCount:num
   return <section aria-label="MIHM y vector mundial: mediciones independientes" style={{...panel,display:'grid',gap:12}}>
     <div style={{display:'flex',justifyContent:'space-between',gap:10,alignItems:'start',flexWrap:'wrap'}}>
       <div>
-        <h3 style={{margin:'0 0 6px',fontFamily:'Georgia,serif',fontWeight:400,fontSize:22}}>Contexto medido · MIHM y vector del mundo</h3>
+        <h3 style={{margin:'0 0 6px',fontFamily:'Georgia,serif',fontWeight:400,fontSize:22}}>Measured context · MIHM and world vector</h3>
         <p style={{margin:0,maxWidth:770,fontSize:12,lineHeight:1.6,color:'#b5c8d4'}}>
-          Dos instrumentos diferentes, mostrados sin agregarlos ni asumir que los documentos causaron sus valores. Los valores faltantes permanecen vacíos.
+          Two distinct instruments, shown without combining them or assuming documents caused their values. Missing values remain missing.
         </p>
       </div>
       <button type="button" disabled={loading} onClick={()=>void refresh()} style={{border:'1px solid #6688a1',padding:'8px 11px',background:'#1b3d51',color:'#eaf4fa',cursor:'pointer'}}>{loading?'Consultando…':'Actualizar contexto real'}</button>
     </div>
-    {error?<p role="alert" style={{fontSize:12,color:'#e2b7a2'}}>No se pudo leer el estado real: {error}. No se generarán sustitutos simulados.</p>:null}
+    {error?<p role="alert" style={{fontSize:12,color:'#e2b7a2'}}>The actual state could not be read: {error}. No simulated substitutes will be generated.</p>:null}
     {context?<>
       <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(270px,1fr))',gap:12}}>
         <article style={panel}>
-          <h4 style={{margin:'0 0 8px'}}>SCOREFRICTION · estado sistémico</h4>
-          <p style={{fontSize:11,color:'#a9c1d0'}}>Estado: {context.system.status} · Fórmula: {context.system.formulaVersion??'desconocida'}</p>
+          <h4 style={{margin:'0 0 8px'}}>SCOREFRICTION · systemic state</h4>
+          <p style={{fontSize:11,color:'#a9c1d0'}}>State: {context.system.status} · Formula: {context.system.formulaVersion??'desconocida'}</p>
           <div style={{display:'grid',gap:9}}>
             {systemEntries.map(([key,value])=><div key={key} style={{display:'grid',gridTemplateColumns:'55px 1fr 90px',gap:7,alignItems:'center',fontSize:11}}>
               <strong>{key}</strong>
@@ -72,24 +72,24 @@ export default function StudioMeasuredContext({documentCount}:{documentCount:num
         </article>
         <article style={panel}>
           <h4 style={{margin:'0 0 8px'}}>WORLD VECTOR · contexto mundial</h4>
-          <p style={{fontSize:11,color:'#a9c1d0'}}>Estado: {context.world.status} · Observado: {context.world.observedAt??'no consta'}</p>
+          <p style={{fontSize:11,color:'#a9c1d0'}}>State: {context.world.status} · Observado: {context.world.observedAt??'no consta'}</p>
           {worldEntries.length?<div style={{display:'grid',gap:8}}>
             {worldEntries.slice(0,12).map(item=><div key={item.domain} style={{display:'grid',gridTemplateColumns:'110px 1fr 56px',gap:7,alignItems:'center',fontSize:10}}>
               <span style={{overflowWrap:'anywhere'}}>{item.domain}</span>
               <span style={{height:10,background:'#172e3d'}}><span style={{display:'block',height:10,width:barWidth(item.value)+'%',background:'#b2a37b'}}/></span>
               <code style={{fontSize:10,textAlign:'right'}}>{metric(item.value)}</code>
             </div>)}
-          </div>:<p style={{fontSize:12,color:'#b2c4ce'}}>Sin dominios del mundo disponibles en este corte.</p>}
+          </div>:<p style={{fontSize:12,color:'#b2c4ce'}}>No world domains available at this cutoff.</p>}
           <p style={{fontSize:11,color:'#aec2d0',lineHeight:1.65}}>{context.world.interpretation}</p>
           <p style={{fontSize:10,color:'#98b0bf',overflowWrap:'anywhere'}}>Snapshot: {context.world.sourceSnapshotId??'no observado'} · Sector: {context.world.sector??'desconocido'} · Confianza: {metric(context.world.confidence)}</p>
-          {context.world.warnings.length>0?<details><summary style={{fontSize:11,cursor:'pointer'}}>Advertencias del vector mundial</summary><p style={{fontSize:10,overflowWrap:'anywhere'}}>{context.world.warnings.join(' · ')}</p></details>:null}
+          {context.world.warnings.length>0?<details><summary style={{fontSize:11,cursor:'pointer'}}>World vector warnings</summary><p style={{fontSize:10,overflowWrap:'anywhere'}}>{context.world.warnings.join(' · ')}</p></details>:null}
         </article>
       </div>
-      <div role="img" aria-label="Diagrama de procedencia: documentos cargados, estado sistémico derivado y contexto mundial observado, conectados solo para lectura contextual" style={{...panel,display:'flex',alignItems:'stretch',justifyContent:'center',gap:8,flexWrap:'wrap'}}>
+      <div role="img" aria-label="Provenance diagram: uploaded documents, derived systemic state and observed world context, linked only for contextual reading" style={{...panel,display:'flex',alignItems:'stretch',justifyContent:'center',gap:8,flexWrap:'wrap'}}>
         {[
-          {title:'DOCUMENTOS',detail:documentCount+' archivos · evidencia textual',state:'DERIVED'},
-          {title:'MIHM SISTÉMICO',detail:availableSystem.length+' métricas · ScoreFriction',state:context.system.status},
-          {title:'ESTADO DEL MUNDO',detail:worldEntries.length+' dominios · World Vector',state:context.world.status},
+          {title:"DOCUMENTS",detail:documentCount+" files · textual evidence",state:'DERIVED'},
+          {title:"SYSTEMIC MIHM",detail:availableSystem.length+" metrics · ScoreFriction",state:context.system.status},
+          {title:"WORLD STATE",detail:worldEntries.length+' dominios · World Vector',state:context.world.status},
         ].map((part,index)=><div key={part.title} style={{display:'flex',alignItems:'center',gap:8,flex:'1 1 190px',minWidth:0}}>
           {index>0?<span aria-hidden="true" style={{fontSize:15,color:'#a6b8c4'}}>⇢</span>:null}
           <div style={{minWidth:0,flex:1,border:'1px solid #456177',padding:12,background:'#0a1824'}}>
@@ -98,18 +98,15 @@ export default function StudioMeasuredContext({documentCount}:{documentCount:num
             <small style={{display:'block',color:'#85aac2',marginTop:6,overflowWrap:'anywhere'}}>{part.state}</small>
           </div>
         </div>)}
-        <p style={{flexBasis:'100%',margin:'5px 0 0',fontSize:10,color:'#a8bcc9'}}>Las flechas indican relación de consulta y contextualización, no causalidad, calibración conjunta o enlace de evidencia demostrado.</p>
+        <p style={{flexBasis:'100%',margin:'5px 0 0',fontSize:10,color:'#a8bcc9'}}>Arrows indicate consultation and contextualization, not causality, joint calibration or demonstrated evidence links.</p>
       </div>
       <aside style={{...panel,borderLeft:'3px solid #b8a36c'}}>
-        <strong style={{fontSize:12}}>Relación documental ↔ sistema ↔ mundo</strong>
+        <strong style={{fontSize:12}}>Document ↔ system ↔ world</strong>
         <p style={{fontSize:12,color:'#b6c7d1',lineHeight:1.65,marginBottom:0}}>
-          El documento proporciona afirmaciones y referencias; ScoreFriction proporciona un agregado sistémico derivado;
-          World Vector proporciona un corte mundial con su propia identidad y fecha. Su comparación aquí es contextual, no una medición de
-          tensión causal, ni la aplicación calibrada de MIHM a este documento. Para medir esa tensión hacen falta sujetos compatibles,
-          ventanas alineadas y un protocolo contrastable.
+          Documents provide claims and references; ScoreFriction supplies a derived aggregate; World Vector supplies a dated world snapshot. The comparison is contextual, not a causal tension measurement or calibrated MIHM evaluation of the document. Measuring that tension requires compatible subjects, aligned windows and a testable protocol.
         </p>
       </aside>
-      <p style={{fontSize:10,color:'#91aabd',margin:0}}>Lectura consultada: {context.measuredAt}. No se almacenó ni publicó una nueva observación. Datos de fuentes existentes.</p>
+      <p style={{fontSize:10,color:'#91aabd',margin:0}}>Lectura consultada: {context.measuredAt}. No new observation was stored or published. Data from existing sources.</p>
     </>:null}
   </section>;
 }

@@ -144,33 +144,31 @@ export function PersonalCognitiveLabWorkspace({intakeOnly=false}:{intakeOnly?:bo
   }
 
   const intakeForm = (
-<section style={{...panel,display:'grid',gap:12}} aria-label="Orientación y conocimiento para SFI" data-sfi-workspace="QUALITATIVE_ATTRACTOR_INTAKE">
-          <div style={{fontSize:12,letterSpacing:'.16em',opacity:.65}}>SFI / CASES / ANTES DEL PROYECTO</div>
-          <h2 style={{fontSize:24,fontWeight:500,margin:0}}>Cuéntanos qué quieres lograr</h2>
+<section style={{...panel,display:'grid',gap:12}} aria-label="Guidance and knowledge for SFI" data-sfi-workspace="QUALITATIVE_ATTRACTOR_INTAKE">
+          <div style={{fontSize:12,letterSpacing:'.16em',opacity:.65}}>SFI / CASES / BEFORE THE PROJECT</div>
+          <h2 style={{fontSize:24,fontWeight:500,margin:0}}>What do you want to achieve?</h2>
           <p style={{margin:0,opacity:.75,maxWidth:820}}>
-            No necesitas formular hipótesis científicas, umbrales ni criterios de falsación.
-            Describe lo que conoces; SFI identificará nodos, acciones, alternativas y condiciones para contrastar.
-            El atractor lo eliges tú, no SFI.
+            Scientific hypotheses, thresholds and falsification criteria are not required. Describe what you know; SFI identifies nodes, actions, alternatives and conditions for contrast. You choose the attractor.
           </p>
-          <label>¿Qué estamos observando?
+          <label>What are we observing?
             <select style={input} value={knowledge.subjectKind} onChange={event=>updateKnowledge('subjectKind',event.target.value)}>
-              <option value="PERSON">Persona</option><option value="ORGANIZATION">Organización</option>
-              <option value="SYSTEM">Sistema</option><option value="AI_AGENT">Agente de IA</option>
-              <option value="OBJECT">Objeto o artefacto</option><option value="PROJECT">Proyecto</option>
-              <option value="SFI_SYSTEM">SFI como institución</option>
+              <option value="PERSON">Persona</option><option value="ORGANIZATION">Organization</option>
+              <option value="SYSTEM">System</option><option value="AI_AGENT">Agente de IA</option>
+              <option value="OBJECT">Objeto o artefacto</option><option value="PROJECT">Project</option>
+              <option value="SFI_SYSTEM">SFI as an institution</option>
             </select>
           </label>
           {([
-            ['subject','¿Qué persona, sistema o proyecto es?','Describe el sujeto sin datos íntimos innecesarios.'],
-            ['chosenAttractor','¿Qué futuro eliges para ello?','La dirección que elegiste y que deseas conservar.'],
-            ['intendedDestination','¿A qué lugar o estado concreto quieres llegar?','Ejemplo: un proyecto ejecutándose con evidencia.'],
-            ['currentSituation','¿Qué pasa actualmente?','Describe hechos, repeticiones o dificultades que has visto.'],
-            ['participatingNodes','¿Qué cosas, personas, recursos o pasos intervienen?','Menciona elementos conocidos. Una línea por elemento.'],
-            ['previousAttempts','¿Qué se ha intentado hasta ahora?','Incluye qué ocurrió, si lo recuerdas.'],
-            ['possibleAction','¿Qué acción pequeña podría intentarse?','Solo una acción posible; todavía no es una autorización.'],
-            ['visibleDifference','¿Qué cambio notarías en lo cotidiano?','Descríbelo en palabras comunes, sin porcentajes ni métricas.'],
-            ['limitsToPreserve','¿Qué no debería perjudicarse al intentarlo?','Personas, recursos, restricciones o condiciones importantes.'],
-            ['availableRecords','¿Dónde se podría revisar qué pasó?','Ejemplos: bitácora, correo, documento o registro; puedes indicar que aún no sabes.'],
+            ['subject',"Which person, system or project is it?","Describe the subject without unnecessary intimate details."],
+            ['chosenAttractor',"What future do you choose for it?","The direction you chose and wish to preserve."],
+            ['intendedDestination',"What specific place or state do you want to reach?","Example: a project operating with evidence."],
+            ['currentSituation',"What is happening now?",'Describe hechos, repeticiones o dificultades que has visto.'],
+            ['participatingNodes',"Which people, resources, things or steps are involved?","List known elements, one per line."],
+            ['previousAttempts',"What has been tried so far?","Include what happened, if you remember."],
+            ['possibleAction',"What small action could be tried?","A possible action only, not authorization."],
+            ['visibleDifference',"What change would you notice in everyday life?","Describe it in everyday words without percentages or metrics."],
+            ['limitsToPreserve',"What should not be harmed by trying this?",'Personas, recursos, restricciones o condiciones importantes.'],
+            ['availableRecords',"Where could the outcome be checked?","Examples: logbook, email, document or record; unknown is acceptable."],
           ] as Array<[keyof typeof knowledge,string,string]>).map(([key,label,placeholder])=>
             <label key={key} style={{display:'grid',gap:6}}>{label}
               <textarea value={knowledge[key]} onChange={event=>updateKnowledge(key,event.target.value)}
@@ -180,15 +178,14 @@ export function PersonalCognitiveLabWorkspace({intakeOnly=false}:{intakeOnly?:bo
           )}
           <button type="button" style={{...button,justifySelf:'start'}}
             disabled={planning || !knowledge.chosenAttractor.trim() || !knowledge.subject.trim()}
-            onClick={()=>void buildConditions()}>{planning?'Analizando...':'SFI: construir condiciones de contraste'}</button>
+            onClick={()=>void buildConditions()}>{planning?'Analizando...':"SFI: propose contrast conditions"}</button>
 
           <div style={{...panel,display:'grid',gap:10}}>
-            <strong>Expediente y autoobservación · 72 horas</strong>
+            <strong>Dossier and self-observation · 72 hours</strong>
             <p style={{margin:0,opacity:.75}}>
-              SFI registra cuándo llegó cada observación. Registra lo que ocurra durante tres días;
-              no hace falta que inventes mediciones o criterios científicos.
+              SFI records when each observation arrived. Record what happens over three days; do not invent measurements or scientific criteria.
             </p>
-            <label>Expediente personal de observación
+            <label>Personal observation dossier
               <select style={input} value={selectedCase} onChange={event=>setSelectedCase(event.target.value)}>
                 <option value="">Elige un expediente o crea uno nuevo</option>
                 {(workspace?.cases??[]).map(item=>
@@ -204,12 +201,12 @@ export function PersonalCognitiveLabWorkspace({intakeOnly=false}:{intakeOnly?:bo
                 if(result.case?.id)setSelectedCase(String(result.case.id));
                 return result;
               },'Expediente de observación creado. Registra lo ocurrido durante las próximas 72 horas.')}>
-              Crear expediente personal de observación
+              Create a personal observation dossier
             </button>
-            <label>¿Qué ocurrió desde la última vez?
+            <label>What has happened since last time?
               <textarea style={{...input,minHeight:80,resize:'vertical'}} value={observationNote}
                 onChange={event=>setObservationNote(event.target.value)}
-                placeholder="Hechos, actividad y resultado; sin necesidad de porcentajes ni suposiciones"/>
+                placeholder="Facts, activity and results; no percentages or assumptions needed"/>
             </label>
             <button type="button" style={{...button,justifySelf:'start'}}
               disabled={busy||!selectedCase||!observationNote.trim()}
@@ -220,30 +217,28 @@ export function PersonalCognitiveLabWorkspace({intakeOnly=false}:{intakeOnly?:bo
                 setObservationNote('');
                 return result;
               },'Registro de observación recibido. No equivale a un RETURN mundial verificado.')}>
-              Registrar observación
+              Record observation
             </button>
             <button type="button" style={{...button,justifySelf:'start'}}
               disabled={busy||!selectedCase||intakePlan?.status!=='CANDIDATE_REQUIRES_METHOD_REVIEW'}
               onClick={()=>void execute(()=>request({operation:'preregister_generated_conditions',
                 caseId:selectedCase,narrative:knowledge}),
                 'SFI preregistró las condiciones generadas con una ventana de 72 horas verificada del servidor.')}>
-              Preregistrar condiciones construidas por SFI
+              Preregister conditions proposed by SFI
             </button>
-            <small style={{opacity:.68}}>El último botón exige registros persistidos en los tres tramos diarios
-              de una ventana completa de 72 horas. Antes, permanece bloqueado en servidor.
-              La preregistración no ejecuta intervenciones ni certifica un resultado.</small>
+            <small style={{opacity:.68}}>Preregistration requires persisted records in all three daily segments of a complete 72-hour window. The server blocks it until then. It neither executes interventions nor certifies results.</small>
           </div>
           {intakePlan?<div style={{...panel,display:'grid',gap:10}} role="status" aria-live="polite">
             <strong>Lectura preliminar · {intakePlan.status}</strong>
-            {intakePlan.proposedHypothesis?<p style={{margin:0}}>HIPÓTESIS: {intakePlan.proposedHypothesis}</p>:null}
+            {intakePlan.proposedHypothesis?<p style={{margin:0}}>HYPOTHESIS: {intakePlan.proposedHypothesis}</p>:null}
             {intakePlan.proposedRival?<p style={{margin:0}}>RIVAL: {intakePlan.proposedRival}</p>:null}
-            {intakePlan.proposedTestContract?<><strong>Condiciones propuestas por SFI</strong>
+            {intakePlan.proposedTestContract?<><strong>Conditions proposed by SFI</strong>
               <ul>{intakePlan.proposedTestContract.expectedCriteria.map(c=><li key={c.id}>{c.signal}</li>)}</ul>
               <strong>Contradicciones que SFI propone observar</strong>
               <ul>{intakePlan.proposedTestContract.contradictionCriteria.map(c=><li key={c.id}>{c.signal}</li>)}</ul>
             </>:null}
             {intakePlan.missing.length?<p>Falta contexto ordinario: {intakePlan.missing.join(' · ')}</p>:null}
-            <small style={{opacity:.7}}>BORRADOR NO PREREGISTRADO. SFI necesita verificar fuentes y calibrar la ventana antes de sellar el contraste. No se crea ni modifica un Case empresarial.</small>
+            <small style={{opacity:.7}}>UNREGISTERED DRAFT. SFI must verify sources and calibrate the window before sealing the contrast. No enterprise case is created or modified.</small>
           </div>:null}
         </section>
   );
@@ -261,8 +256,8 @@ export function PersonalCognitiveLabWorkspace({intakeOnly=false}:{intakeOnly?:bo
         </header>
 
         <details style={{ ...panel }}>
-          <summary style={{cursor:'pointer',fontWeight:600}}>Iniciar una nueva investigación · opcional</summary>
-          <p style={{opacity:.75,fontSize:13}}>Puedes consultar los casos existentes sin completar este formulario.</p>
+          <summary style={{cursor:'pointer',fontWeight:600}}>Start a new investigation · optional</summary>
+          <p style={{opacity:.75,fontSize:13}}>Existing cases can be consulted without completing this form.</p>
           {intakeForm}
         </details>
 

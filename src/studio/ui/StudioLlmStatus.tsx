@@ -38,29 +38,26 @@ export default function StudioLlmStatus() {
     background:'rgba(18,37,49,.33)',display:'grid',gap:10}}>
     <strong style={{fontSize:17}}>Inteligencia compartida de Studio</strong>
     <p style={{margin:0,fontSize:12,color:'#acc3d0',lineHeight:1.6}}>
-      Una sola infraestructura de modelos para interpretar el contexto de los atractores,
-      construir hipótesis, coordinar campañas y reconstruir expedientes.
-      Esta lectura no realiza llamadas a modelos ni consume tokens.
+      One model infrastructure for attractor context, hypotheses, campaigns and dossier reconstruction. This reading makes no model calls and consumes no tokens.
     </p>
     <button type="button" disabled={busy} onClick={()=>void inspect()}
       style={{justifySelf:'start',padding:'8px 10px',fontSize:12,
         color:'#eaf8ff',background:'#245669',border:'1px solid #6294aa'}}>
-      {busy?'LEYENDO ESTADO…':'VERIFICAR CONFIGURACIÓN Y SALUD'}
+      {busy?"READING STATE…":"CHECK CONFIGURATION AND HEALTH"}
     </button>
     {status&&<div style={{display:'grid',gap:7}}>
       {status.providers.map(provider=><div key={provider.id}
         style={{display:'flex',flexWrap:'wrap',gap:10,fontSize:12,
           padding:8,borderBottom:'1px solid rgba(255,255,255,.1)'}}>
         <strong style={{minWidth:65}}>{provider.id.toUpperCase()}</strong>
-        <span>{provider.configured?'Credencial configurada':'Sin credencial'}</span>
+        <span>{provider.configured?'Credencial configurada':"No credential"}</span>
         <span>{provider.state}</span>
         <span>{provider.canaryOk===true?'Respuesta registrada':
-          provider.canaryOk===false?'Última prueba fallida':'Sin prueba exitosa comprobada'}</span>
+          provider.canaryOk===false?"Last test failed":"No verified successful test"}</span>
         <span>{provider.model}</span>
       </div>)}
       <p style={{margin:0,fontSize:11,color:'#d8bda1'}}>
-        Nivel gratuito de la cuenta: NO VERIFICADO. Una clave configurada no prueba
-        que una llamada sea gratis. Ningún modelo publica, autoriza gastos ni valida RETURN.
+        Account free tier: NOT VERIFIED. A configured key does not establish that calls are free. No model publishes, authorizes spending or validates RETURN.
       </p>
     </div>}
     {error&&<p role="alert" style={{fontSize:12,color:'#e5b9aa'}}>{error}</p>}

@@ -1,10 +1,12 @@
 'use client';
 import {useEffect,useState,type FormEvent} from 'react';
 import {useRouter} from 'next/navigation';
+import {useAuthState} from '@/app/_ui/auth/AuthProvider';
 import {createBrowserSupabaseClient} from '@/integrations/supabase/client';
 
 export function PublicEntryGateway(){
  const router=useRouter();
+ const auth=useAuthState();
  const [question,setQuestion]=useState('');
  const [error,setError]=useState(false);
   useEffect(()=>{
@@ -74,9 +76,9 @@ export function PublicEntryGateway(){
    if(!scope)return;
    try{
      // Explicit transfer within this tab, not automatic transmission or a case write.
-     sessionStorage.setItem('sfi-service-inquiry-draft',JSON.stringify({scope,subject:'',serviceProfileId:null,createdAt:Date.now()}));
+     sessionStorage.setItem('sfi-service-inquiry-draft',JSON.stringify({scope,subject:'',serviceProfileId:null,intent:'PROJECT',createdAt:Date.now()}));
    }catch{setError(true);return}
-   router.push('/servicios/solicitar');
+   router.push(auth.status==='authenticated'?'/cases/new':'/servicios/solicitar');
  }
  return <main className="sfiFieldHome">
    <h1>System Friction<br/>Institute.</h1>
@@ -84,6 +86,6 @@ export function PublicEntryGateway(){
      <input aria-label="What do you want to understand or resolve?" placeholder="What do you want to understand?" value={question} maxLength={850} onChange={e=>{setQuestion(e.target.value);setError(false)}} required/>
      <button type="submit" aria-label="Begin an inquiry">↗</button>
    </form>
-   <small>{error?'The draft could not be transferred. Please use Applications → Start an inquiry.':'Describe your question without confidential information.'}</small>
+   <small>{error?'The draft could not be transferred. Please use Apply → Describe a problem.':'Describe your question without confidential information.'}</small>
  </main>
 }

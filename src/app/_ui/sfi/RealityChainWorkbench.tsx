@@ -53,7 +53,7 @@ function download(name:string,content:string,type:string){
  link.href=url;link.download=name;document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 export function RealityChainWorkbench(){
- const {snapshot,availability}=useObservedWorldField();
+ const {snapshot,availability,focusProject}=useObservedWorldField();
  const requestSequence=useRef(0);
  const [cases,setCases]=useState<CaseRecord[]>([]);
  const [projects,setProjects]=useState<Project[]>([]);
@@ -154,6 +154,10 @@ export function RealityChainWorkbench(){
  const sourceObjects=asOfObjects.filter(o=>o.kind==='SOURCE');
  const stageCoverage=STEPS.map((_,index)=>asOfObjects.filter(o=>stageFor(o)===index).length);
  const selectedProject=projects.find(p=>p.id===projectId);
+ const selectedTask=visibleCases.find(c=>c.id===caseId);
+ const projectName=selectedProject?.name??projects.find(p=>p.id===selectedTask?.projectId)?.name??null;
+ const taskName=selectedTask?projectCaseLabel(selectedTask).title:null;
+ useEffect(()=>{focusProject(projectName?{project:projectName,task:taskName,cutoff:cutoff||null}:null);return()=>focusProject(null)},[focusProject,projectName,taskName,cutoff]);
  const showScreen=(part:number)=>{setScreen(Math.max(0,Math.min(2,part)));};
  const changeCase=(id:string)=>{if(working||id===caseId)return;requestSequence.current++;setCaseData(null);setReports([]);setCaseId(id);const entry=cases.find(c=>c.id===id);if(entry?.projectId)setProjectId(entry.projectId);setSelectedObject(null);setError('');setMessage('');};
  const extract=async()=>{
@@ -346,8 +350,8 @@ export function RealityChainWorkbench(){
   </section>}
   <div className="rcWorldContext">
     <span>World context · {availability==='active'?'observed inputs':snapshot?'last observation; current read unavailable':'no observation available'}</span>
-    {snapshot&&<><time dateTime={snapshot.observed_at}>{date(snapshot.observed_at)}</time>{snapshot.vectors.filter(v=>v.status==='ACTIVE'&&v.source_count>0).map(v=><span key={v.domain}>{v.domain.replaceAll('_',' ')} {v.value.toFixed(3)}</span>)}</>}
-    <Link href="/world-vector">Inspect sources ↗</Link><small>Global context, not a measured project effect. Historical case cutoff does not backdate this live reading.</small>
+    {snapshot&&<time dateTime={snapshot.observed_at}>{date(snapshot.observed_at)}</time>}
+    <Link href="/observatory?lens=world-vector">Inspect sources ↗</Link><small>Global context, not a measured project effect. Historical case cutoff does not backdate this live reading.</small>
   </div>
   <div className="rcOperationalScroller" aria-label="Reality Chain case work">
     <div className="rcOperationalTrack">

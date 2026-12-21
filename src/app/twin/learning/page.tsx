@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { CognitiveSpineAnatomy } from '@/root/ui/cognitive-spine/CognitiveSpineAnatomy';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import './twin-learning.css';
 
@@ -11,7 +11,7 @@ function values(value: unknown): unknown[] { return Array.isArray(value) ? value
 function txt(value: unknown, fallback = '—') { return typeof value === 'string' && value.trim() ? value.trim() : fallback; }
 function payload(event: Row) { return event?.payload && typeof event.payload === 'object' && !Array.isArray(event.payload) ? event.payload as Row : {}; }
 function short(value: unknown, max = 92) { const text = txt(value, ''); return text.length > max ? `${text.slice(0, max - 1)}…` : text || '—'; }
-function date(value: unknown) { if (typeof value !== 'string' || !value) return '—'; const parsed = new Date(value); return Number.isNaN(parsed.valueOf()) ? value : parsed.toLocaleString('es-MX'); }
+function date(value: unknown) { if (typeof value !== 'string' || !value) return '—'; const parsed = new Date(value); return Number.isNaN(parsed.valueOf()) ? value : parsed.toLocaleString('en-US'); }
 function renderValue(value: unknown) { return typeof value === 'string' ? value : JSON.stringify(value); }
 async function jsonFetch(url: string, init?: RequestInit) {
   const response = await fetch(url, { cache: 'no-store', ...init });
@@ -26,6 +26,8 @@ function Node({ label, value, state }: { label: string; value: unknown; state?: 
 
 export default function TwinLearningPage() {
   const [data, setData] = useState<Row | null>(null);
+  const [continuity,setContinuity]=useState(false);
+  const [projection,setProjection]=useState<Row|null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [reason, setReason] = useState('');
@@ -34,9 +36,9 @@ export default function TwinLearningPage() {
   const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    try { setData(await jsonFetch('/api/root/learning')); setError(null); }
+    try { if(continuity){const state=await jsonFetch('/api/root/interactive?surface=twin');setProjection(state);setData(state.learning??null);}else{setData(await jsonFetch('/api/root/learning'));setProjection(null);} setError(null); }
     catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
-  }, []);
+  }, [continuity]);
   useEffect(() => { void load(); }, [load]);
 
   const candidates = useMemo(() => rows(data?.candidates), [data?.candidates]);
@@ -74,16 +76,14 @@ export default function TwinLearningPage() {
   };
 
   return <main className="twinLearning">
-    <header className="twinLearningTop">
-      <div><Link href="/root">SFI / ROOT</Link><span>COGNITIVE TWIN · LEARNING LINEAGE</span></div>
-      <nav><Link href="/twin">SPINE</Link><Link href="/method-lab">METHOD LAB</Link><Link href="/root">ROOT</Link></nav>
-    </header>
-
+    <div className="sfiContinuitySwitch"><button type="button" aria-pressed={!continuity} onClick={()=>setContinuity(false)}>Learning & lineage</button><button type="button" aria-pressed={continuity} onClick={()=>setContinuity(true)}>Cognitive continuity</button></div>
+    {continuity&&projection&&<CognitiveSpineAnatomy enabled canOperate={projection.authority==='root'} focusOptions={[]} twinOpenCount={rows(projection.operationalNext?.cycles).length} projection={projection.twinProjection??{}} onRefresh={load}/>}
+    {continuity&&!projection&&<p>Reading continuity…</p>}
     {(error || notice) && <div className={`learningToast ${error ? 'error' : ''}`}><span>{error || notice}</span><button onClick={() => { setError(null); setNotice(null); }}>×</button></div>}
 
     <section className="learningHero">
       <div><span>SFI · LEARNING QUARANTINE</span><h1>What was learned, where it came from and what ROOT may decide</h1><p>Institutional learning is append-only. ROOT may promote/reject and record the reason. A substantive modification does not overwrite the original candidate: it requires AMEND/SUPERSEDE with lineage.</p></div>
-      <div className="learningMetrics"><b>{String(data?.summary?.quarantined ?? candidates.length)}</b><span>pendientes</span><b>{String(data?.summary?.eligible ?? 0)}</b><span>elegibles</span><b>{String(data?.summary?.promoted ?? promotions.length)}</b><span>promovidos</span><b>{String(data?.summary?.rejected ?? rejections.length)}</b><span>rechazados</span></div>
+      <div className="learningMetrics"><b>{String(data?.summary?.quarantined ?? candidates.length)}</b><span>pending</span><b>{String(data?.summary?.eligible ?? 0)}</b><span>eligible</span><b>{String(data?.summary?.promoted ?? promotions.length)}</b><span>promoted</span><b>{String(data?.summary?.rejected ?? rejections.length)}</b><span>rejected</span></div>
     </section>
 
     <div className="learningLayout">

@@ -76,11 +76,9 @@ export default function StudioPhotographicProposals({direction,onCovers}:{
   }
   const ready=covers.length>0 && lastSignature===signature;
   return <section style={{display:'grid',gap:12,padding:14,border:'1px solid rgba(123,208,208,.33)'}}>
-    <strong>Portadas fotográficas · de una a seis imágenes reales</strong>
+    <strong>Photographic covers · one to six real images</strong>
     <p style={{fontSize:12,color:'#abc1d1',margin:0,lineHeight:1.5}}>
-      Selecciona fotografías distintas. Studio prepara una portada editorial independiente a partir de cada foto,
-      sin sustituirlas por figuras geométricas. El material original permanece en tu dispositivo.
-      La generación de fotografías nuevas mediante IA necesita un proveedor autorizado; esta ruta no lo invoca.
+      Select distinct photographs. Studio creates an independent editorial cover from each photo without substituting geometric figures. Originals remain on your device. New AI photographs require an authorized provider; this route does not invoke one.
     </p>
     <input type="file" multiple accept="image/png,image/jpeg,image/webp"
       onChange={event=>select(Array.from(event.target.files??[]))}
@@ -88,16 +86,16 @@ export default function StudioPhotographicProposals({direction,onCovers}:{
     <div style={{display:'flex',gap:9,flexWrap:'wrap'}}>
       <button type="button" disabled={busy||!photos.length||!direction.title.trim()||!direction.artist.trim()}
         onClick={generate} style={{padding:'10px 14px',color:'#eaf7ff',background:'#254d60',border:'1px solid #65899d',cursor:'pointer'}}>
-        {busy?'PRODUCIENDO…':'PRODUCIR PORTADAS FOTOGRÁFICAS'}
+        {busy?'PRODUCIENDO…':"PRODUCE PHOTOGRAPHIC COVERS"}
       </button>
       <button type="button" disabled={!ready||busy} onClick={downloadAll}
         style={{padding:'10px 14px',color:'#eaf7ff',background:'#235347',border:'1px solid #699d87',cursor:'pointer'}}>
-        DESCARGAR FOTOGRAFÍAS EN ZIP
+        DOWNLOAD PHOTOGRAPHS AS ZIP
       </button>
     </div>
     {covers.length>0&&<div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(185px,1fr))',gap:12}}>
       {covers.map((cover,index)=><div key={cover.id} style={{display:'grid',gap:6,padding:8,border:'1px solid rgba(255,255,255,.15)'}}>
-        <img src={previews[index]} alt={'Portada fotográfica basada en '+cover.sourceName}
+        <img src={previews[index]} alt={"Photographic cover based on "+cover.sourceName}
           style={{width:'100%',aspectRatio:'1',objectFit:'cover'}}/>
         <small style={{color:'#adc4d3',overflowWrap:'anywhere'}}>{cover.sourceName}</small>
         <button type="button" disabled={!ready||busy} onClick={()=>download(cover.blob,cover.filename)}
@@ -107,7 +105,7 @@ export default function StudioPhotographicProposals({direction,onCovers}:{
       </div>)}
     </div>}
     {!ready&&covers.length>0&&<p style={{color:'#d8c39c',fontSize:11}}>
-      Cambiaron el título, artista o fotografías. Regenera las portadas antes de descargarlas.
+      The title, artist or photos changed. Regenerate covers before downloading.
     </p>}
     {status&&<p role="status" style={{fontSize:12,color:'#bdd9dc',margin:0}}>{status}</p>}
   </section>;

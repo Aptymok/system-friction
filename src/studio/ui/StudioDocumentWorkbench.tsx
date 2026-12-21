@@ -95,12 +95,10 @@ export default function StudioDocumentWorkbench() {
     border:'1px solid #507a8e',cursor:'pointer'};
   return <section style={{marginTop:26,padding:20,border:'1px solid rgba(127,200,245,.25)',
     background:'rgba(18,49,67,.2)',display:'grid',gap:12}}>
-    <div style={{color:'#7fc8f5',fontSize:11,letterSpacing:'.15em'}}>PRODUCCIÓN DE DOCUMENTOS · PRIVADO</div>
-    <h2 style={{margin:0,fontSize:22,fontWeight:450}}>Escribir y producir documentos</h2>
+    <div style={{color:'#7fc8f5',fontSize:11,letterSpacing:'.15em'}}>DOCUMENT PRODUCTION · PRIVATE</div>
+    <h2 style={{margin:0,fontSize:22,fontWeight:450}}>Write and produce documents</h2>
     <p style={{color:'#a7b9c3',fontSize:12,lineHeight:1.6,margin:0}}>
-      Redacta o incorpora texto y produce un PDF A4, una fuente LaTeX para XeLaTeX y una versión Markdown.
-      El archivo original nunca se envía al servidor. Este editor no inventa resultados científicos
-      ni convierte el borrador en una publicación de Method Lab.
+      Write or import text and produce an A4 PDF, LaTeX source for XeLaTeX and Markdown. The original never goes to the server. This editor neither invents scientific results nor turns a draft into a Method Lab publication.
     </p>
     <label htmlFor="doc-kind">Tipo de documento</label>
     <select id="doc-kind" value={data.kind}
@@ -109,24 +107,24 @@ export default function StudioDocumentWorkbench() {
     </select>
     <StudioDocumentResearch document={data}
       onUpdate={changes=>{setData(current=>({...current,...changes}));setMessage('');}} />
-    <label htmlFor="doc-title">Título</label>
+    <label htmlFor="doc-title">Title</label>
     <input id="doc-title" maxLength={180} value={data.title}
-      placeholder="Título de la investigación, nota o documento"
+      placeholder="Research, note or document title"
       onChange={e=>update('title',e.target.value)} style={inputStyle}/>
-    <label htmlFor="doc-author">Autoría</label>
+    <label htmlFor="doc-author">Authorship</label>
     <input id="doc-author" maxLength={160} value={data.author}
       placeholder="Autor o equipo responsable" onChange={e=>update('author',e.target.value)} style={inputStyle}/>
     <label htmlFor="doc-import">Importar material de referencia local (.txt o .md)</label>
     <input id="doc-import" type="file" accept=".txt,.md" onChange={importText}
       style={{color:'#c6d8e2',fontSize:12}}/>
-    <label htmlFor="doc-body">Contenido del documento</label>
+    <label htmlFor="doc-body">Document content</label>
     <textarea id="doc-body" rows={10} value={data.body} onChange={e=>update('body',e.target.value)}
-      placeholder="Escribe el texto completo. Utiliza #, ## o ### para los encabezados. Studio formateará el PDF y la fuente LaTeX."
+      placeholder="Write the full text. Use #, ## or ### for headings. Studio formats the PDF and LaTeX source."
       style={{...inputStyle,resize:'vertical',lineHeight:1.6}}/>
-    <label htmlFor="doc-sources">Referencias declaradas (una por línea)</label>
+    <label htmlFor="doc-sources">Declared references (one per line)</label>
     <textarea id="doc-sources" rows={3} value={data.sourceLines}
       onChange={e=>update('sourceLines',e.target.value)}
-      placeholder="Autor, publicación, DOI o URL. SFI no asume que estas fuentes están verificadas."
+      placeholder="Author, publication, DOI or URL. SFI does not assume these sources are verified."
       style={{...inputStyle,resize:'vertical'}}/>
     <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
       <button type="button" onClick={()=>build('pdf')} style={buttonStyle}>DESCARGAR PDF A4</button>
@@ -140,8 +138,7 @@ export default function StudioDocumentWorkbench() {
     {data.kind === 'podcast_script' && <StudioPodcastProduction document={data} />}
     {message&&<p role="status" style={{margin:0,color:'#a6d9c7',fontSize:12}}>{message}</p>}
     <p style={{color:'#8fa7b6',fontSize:11,margin:0}}>
-      PDF local con tipografía estándar y compatibilidad WinAnsi. Para tipografía Unicode compleja,
-      usa la fuente LaTeX con XeLaTeX. Compilación LaTeX y revisión científica no ejecutadas.
+      Local PDF uses standard type and WinAnsi compatibility. For complex Unicode use LaTeX source with XeLaTeX. LaTeX compilation and scientific review were not executed.
     </p>
   </section>;
 }

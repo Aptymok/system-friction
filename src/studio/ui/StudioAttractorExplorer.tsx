@@ -130,23 +130,21 @@ export default function StudioAttractorExplorer({objects,sessions}:{objects:Row[
   return <section style={{border:'1px solid rgba(138,198,230,.27)',padding:16,
     background:'rgba(15,30,44,.2)',display:'grid',gap:12}}>
     <div style={{fontSize:11,letterSpacing:'.15em',color:'#86cef3'}}>STUDIO · MAPA DE ATRACTORES Y PASAPORTES</div>
-    <h2 style={{margin:0,fontSize:24,fontWeight:450}}>Centro → proyecto → objeto → evidencia</h2>
+    <h2 style={{margin:0,fontSize:24,fontWeight:450}}>Center → project → object → evidence</h2>
     <p style={{fontSize:12,color:'#a9becb',margin:0,lineHeight:1.6}}>
-      Visualización de objetos y campos de sesión realmente asociados a tu identidad. Las relaciones se muestran sólo cuando
-      la sesión o los metadatos persistidos identifican su vínculo. La conexión visual no certifica
-      causalidad, autoridad, resultados científicos ni un RETURN.
+      Objects and session fields actually associated with your identity. Relations appear only where persisted session data or metadata records the link. A visual connection certifies neither causality, authority, scientific results nor RETURN.
     </p>
     {roots.length>0&&<label style={{display:'grid',gap:5,fontSize:12}}>
-      Elegir atractor o agrupación recuperada
+      Choose an attractor or recovered group
       <select value={selectedRoot} onChange={e=>{setRootId(e.target.value);setSelectedId('');}}
         style={{padding:9,background:'#122638',color:'#eaf5fd',border:'1px solid #3f617a'}}>
         {roots.map(node=><option key={node.id} value={node.id}>
-          {node.kind==='attractor'?'Atractor: ':'Agrupación: '}{node.label}
+          {node.kind==='attractor'?'Atractor: ':"Group: "}{node.label}
         </option>)}
       </select>
     </label>}
     {!graph.nodes.length?<p style={{margin:0,color:'#b2bbc3'}}>
-      No se recuperaron objetos de Studio para esta identidad. No se inventaron proyectos, campañas ni recibos.
+      No Studio objects were recovered for this identity. No projects, campaigns or receipts were invented.
     </p>:<>
       <div style={{overflowX:'auto',border:'1px solid rgba(255,255,255,.12)'}}>
         <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}
@@ -190,18 +188,18 @@ export default function StudioAttractorExplorer({objects,sessions}:{objects:Row[
             const other=graph.nodes.find(node=>node.id===(edge.from===current.id?edge.to:edge.from));
             return <div key={index} style={{borderLeft:'2px solid #547993',paddingLeft:9}}>
               {edge.from===current.id?'Conecta con':'Procede de'}: {other?.label??'Nodo no recuperado'} · {edge.relation}
-              {' '} (relación de Studio, no causalidad certificada)
+              {' '} (Studio relation, not certified causality)
             </div>;
           })}
         </div>
         {current.sourceObjectId&&<a style={{color:'#90d2f4',fontSize:12}}
           href={'/studio?objectId='+encodeURIComponent(current.sourceObjectId)}>
-          Abrir objeto persistido y mediciones
+          Open persisted object and measurements
         </a>}
         <div style={{color:'#b9c9d4',fontSize:12}}>
           {current.kind==='object'?
-            'Reconstrucción parcial: los campos sólo se muestran si están presentes en metadatos asociados al objeto.':
-            'Centro de agrupación: no se atribuyen ejecutores, resultados ni fechas por pertenencia.'}
+            "Partial reconstruction: fields are shown only when present in metadata associated with the object.":
+            "Grouping center: executors, results and dates are not attributed by membership."}
         </div>
         <div style={{display:'grid',
           gridTemplateColumns:'repeat(auto-fit,minmax(240px,1fr))',gap:8}}>
@@ -217,34 +215,32 @@ export default function StudioAttractorExplorer({objects,sessions}:{objects:Row[
         {fieldNodeId&&<section style={{
           padding:12,border:'1px solid rgba(147,202,230,.27)',display:'grid',gap:8,
         }}>
-          <strong style={{fontSize:13}}>Historial real del nodo seleccionado</strong>
+          <strong style={{fontSize:13}}>Recorded history of the selected node</strong>
           {fieldReadError&&<p role="alert" style={{fontSize:11,color:'#eab6ab'}}>
             Lectura no disponible: {fieldReadError}
           </p>}
           {fieldEvidence&&<>
             <p style={{fontSize:11,color:'#abc7d3',margin:0}}>
-              {fieldEvidence.evidence.length} asociaciones o eventos leídos ·
-              Estado: {fieldEvidence.completeness}
+              {fieldEvidence.evidence.length} associations or events read · State: {fieldEvidence.completeness}
             </p>
             {fieldEvidence.evidence.map(item=><div key={item.id}
               style={{padding:7,display:'grid',gap:4,
                 borderBottom:'1px solid rgba(255,255,255,.12)'}}>
               <strong style={{fontSize:11}}>{item.type} · {item.label}</strong>
               <span style={{fontSize:10,color:'#aec6d1'}}>
-                {item.at??'Sin fecha'} · {item.source} · {item.status}
+                {item.at??"Undated"} · {item.source} · {item.status}
               </span>
               {item.details&&<span style={{fontSize:11,color:'#d4e5eb'}}>
                 {item.details}
               </span>}
               {item.references.objectId&&<a style={{fontSize:11,color:'#90d6f1'}}
                 href={'/studio?objectId='+encodeURIComponent(item.references.objectId)}>
-                Abrir objeto vinculado
+                Open linked object
               </a>}
             </div>)}
           </>}
           <p style={{fontSize:10,color:'#d4baa2',margin:0}}>
-            El historial documenta propuestas y asociaciones persistidas;
-            no transforma una campaña propuesta en publicación ejecutada.
+            History records persisted proposals and associations; a proposed campaign is not an executed publication.
           </p>
         </section>}
         {current.sourceObjectId&&<section style={{
@@ -253,10 +249,9 @@ export default function StudioAttractorExplorer({objects,sessions}:{objects:Row[
           <strong style={{fontSize:13}}>Registros persistidos vinculados a este objeto</strong>
           <div style={{display:'grid',gap:8,padding:10,
             border:'1px solid rgba(140,190,216,.24)',background:'rgba(12,34,48,.2)'}}>
-            <strong style={{fontSize:12}}>Vincular evidencia de otra superficie</strong>
+            <strong style={{fontSize:12}}>Link evidence from another function</strong>
             <p style={{fontSize:11,color:'#a2bfce',margin:0}}>
-              Identifica una referencia existente. Studio comprobará tus permisos en la superficie
-              correspondiente antes de guardarla; no creará casos, agentes ni autorizaciones.
+              Identify an existing reference. Studio verifies your permissions in the corresponding function before saving; it does not create cases, agents or authorizations.
             </p>
             <select value={referenceType} onChange={event=>{
               setReferenceType(event.target.value as 'caseId'|'agentId'|'rootAuditId');
@@ -265,10 +260,10 @@ export default function StudioAttractorExplorer({objects,sessions}:{objects:Row[
               border:'1px solid #567589'}}>
               <option value="caseId">Caso de Case Platform</option>
               <option value="agentId">Agente de Cognitive</option>
-              <option value="rootAuditId">Registro de auditoría ROOT</option>
+              <option value="rootAuditId">ROOT audit record</option>
             </select>
             <input type="text" value={referenceId} maxLength={120}
-              placeholder={referenceType==='agentId'?'Identificador exacto del agente':'Identificador UUID existente'}
+              placeholder={referenceType==='agentId'?"Exact agent identifier":'Identificador UUID existente'}
               onChange={event=>setReferenceId(event.target.value)}
               style={{padding:8,background:'#162c40',color:'#e6f8ff',
                 border:'1px solid #567589'}}/>
@@ -282,100 +277,97 @@ export default function StudioAttractorExplorer({objects,sessions}:{objects:Row[
               color:'#bddacb',margin:0}}>{referenceMessage}</p>}
           </div>
           <p style={{fontSize:11,color:'#a3b6c2',margin:0}}>
-            Evidencia, hipótesis, intervenciones, análisis y archivo de Studio;
-            su existencia no certifica hipótesis, autoridad o RETURN.
+            Studio evidence, hypotheses, interventions, analyses and archive; their existence certifies neither hypotheses, authority nor RETURN.
           </p>
-          {evidenceLoading&&<p role="status">Leyendo fuentes autorizadas…</p>}
+          {evidenceLoading&&<p role="status">Reading authorized sources…</p>}
           {evidenceError&&<p role="alert" style={{color:'#edbaaa'}}>
             Fuente no disponible: {evidenceError}
           </p>}
           {evidence&&<>
             <p style={{color:'#9bbcd0',margin:0,fontSize:11}}>
               Lectura: {evidence.sourceStatus} · {evidence.evidence.length} registros mostrados
-              {evidence.sourceFailures.length>0?' · Algunas fuentes no respondieron':''}
+              {evidence.sourceFailures.length>0?" · Some sources did not respond":''}
             </p>
             {evidence.evidence.map(item=><div key={item.type+':'+item.id}
               style={{display:'grid',gap:3,borderBottom:'1px solid rgba(255,255,255,.1)',padding:'7px 0'}}>
               <strong style={{fontSize:11}}>{item.type} · {item.label}</strong>
               <span style={{fontSize:10,color:'#a0b7c6'}}>
-                {item.at??'Fecha no disponible'} · {item.source} · {item.status}
+                {item.at??"Date unavailable"} · {item.source} · {item.status}
               </span>
               {item.details&&<p style={{fontSize:11,color:'#d4e0e6',margin:'3px 0',
                 overflowWrap:'anywhere',whiteSpace:'pre-wrap'}}>{item.details}</p>}
               {item.measurement&&<span style={{fontSize:11,color:'#afdfd1'}}>
-                Medición declarada: {item.measurement.variable??'variable sin identificar'} =
+                Declared measurement: {item.measurement.variable??"unidentified variable"} =
                 {' '+String(item.measurement.value)+' '+(item.measurement.unit??'')}
               </span>}
             </div>)}
             {!evidence.evidence.length&&<p style={{fontSize:11,color:'#b3bdc3'}}>
-              Ningún registro recuperado en esta lectura. No implica inexistencia histórica.
+              No record recovered in this reading. This does not establish historical absence.
             </p>}
             {evidence.governedLinks&&<div style={{display:'grid',gap:9,padding:10,
               border:'1px solid rgba(151,206,235,.25)'}}>
-              <strong style={{fontSize:13}}>Vínculos gobernados entre superficies</strong>
+              <strong style={{fontSize:13}}>Governed links between functions</strong>
               <p style={{fontSize:11,color:'#a9c1cf',margin:0}}>
-                Sólo referencias explícitas registradas en el objeto. No se infieren conexiones por nombre.
-                La lectura de un caso conserva su autorización de Case Platform.
+                Only explicit references recorded in the object. Links are not inferred by name. Case reads retain Case Platform authorization.
               </p>
               {evidence.governedLinks.cases.map(link=><div key={link.caseId} style={{display:'grid',gap:3}}>
                 <strong style={{fontSize:11}}>Caso: {link.caseId}</strong>
                 <span style={{fontSize:11,color:'#bacbd4'}}>{link.readStatus}</span>
                 {link.temporal&&<span style={{fontSize:11,color:'#d2e4ed'}}>
                   T0: {link.temporal.t0??'NO OBSERVADO'} · T1: {link.temporal.t1??'NO OBSERVADO'}
-                  {' '} · Comparación: {link.temporal.comparison}
+                  {' '} · Comparison: {link.temporal.comparison}
                 </span>}
                 {link.inputHash&&<span style={{fontSize:10,color:'#aecbd7',overflowWrap:'anywhere'}}>
-                  Identidad de reconstrucción: {link.inputHash}
+                  Reconstruction identity: {link.inputHash}
                 </span>}
                 {link.gaps.length>0&&<span style={{fontSize:11,color:'#d9bfa2'}}>
-                  Pendientes: {link.gaps.join(' · ')}
+                  Pending: {link.gaps.join(' · ')}
                 </span>}
                 {typeof link.nextObservation==='string'&&<span style={{fontSize:11}}>
-                  Siguiente observación: {link.nextObservation}
+                  Next observation: {link.nextObservation}
                 </span>}
               </div>)}
               {evidence.governedLinks.agents.map(agent=><div key={agent.id} style={{display:'grid',gap:3}}>
                 <strong style={{fontSize:11}}>Agente: {agent.name} ({agent.id})</strong>
                 <span style={{fontSize:11,color:'#bacbd4'}}>
-                  Estado del registro: {agent.lifecycle} · Última ejecución general:
+                  Record state: {agent.lifecycle} · Last general execution:
                   {' '+(agent.latestExecutionAt??'NO OBSERVADA')}
                 </span>
                 <span style={{fontSize:10,color:'#d9bfa2'}}>
-                  Ejecución sobre este objeto: NO ATRIBUIDA
+                  Execution on this object: NOT ATTRIBUTED
                 </span>
               </div>)}
               {evidence.governedLinks.declaredReferences.rootReceiptRefs.length>0&&<div style={{
                 display:'grid',gap:6,border:'1px solid rgba(190,175,137,.25)',padding:9,
               }}>
-                <strong style={{fontSize:11}}>Registros de auditoría ROOT</strong>
+                <strong style={{fontSize:11}}>ROOT audit records</strong>
                 <p style={{fontSize:11,color:'#e2bea0',margin:0}}>
                   Referencias declaradas: {evidence.governedLinks.declaredReferences.rootReceiptRefs.length}.
                   Lectura: {evidence.governedLinks.root.readStatus}.
                 </p>
                 {evidence.governedLinks.root.observedAuditRecords.map(audit=><div key={audit.id}
                   style={{fontSize:11,color:'#c8d9df',overflowWrap:'anywhere'}}>
-                  {audit.at??'Sin fecha'} · {audit.action??'Acción no identificada'} ·
-                  {' '+(audit.target??'Sin objeto registrado')} · {audit.id}
+                  {audit.at??"Undated"} · {audit.action??"Unidentified action"} ·
+                  {' '+(audit.target??"No registered object")} · {audit.id}
                 </div>)}
                 <p style={{fontSize:10,color:'#d1b89b',margin:0}}>
-                  Un registro de auditoría no prueba autorización suficiente, ejecución exitosa ni RETURN.
+                  An audit record does not establish sufficient authority, successful execution or RETURN.
                 </p>
               </div>}
               {evidence.governedLinks.cases.length===0&&
                 evidence.governedLinks.agents.length===0&&
                 evidence.governedLinks.declaredReferences.rootReceiptRefs.length===0&&
                 <p style={{fontSize:11,color:'#acb9c3',margin:0}}>
-                  Sin referencias explícitas a Case Platform, Cognitive o ROOT.
+                  No explicit references to Case Platform, Cognitive or ROOT.
                 </p>}
               <span style={{fontSize:10,color:'#e2bea0'}}>
-                Cierre transversal certificado: NO. Leer un registro no demuestra RETURN ni autorización.
+                Certified cross-functional closure: NO. Reading a record does not establish RETURN or authorization.
               </span>
             </div>}
           </>}
         </section>}
         <p style={{fontSize:11,color:'#d2bb98',margin:0}}>
-          Estado: PASAPORTE PARCIAL. Para declarar T1 y una hipótesis ganadora se requieren
-          contraste, autoridad, ejecución y RETURN con evidencia verificable.
+          State: PARTIAL PASSPORT. Declaring T1 and a winning hypothesis requires contrast, authority, execution and RETURN with verifiable evidence.
         </p>
       </article>}
     </>}

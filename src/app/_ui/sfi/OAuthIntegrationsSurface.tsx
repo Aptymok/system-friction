@@ -216,7 +216,7 @@ export function OAuthIntegrationsSurface() {
           <p className="oauthMuted">Do not paste a callback, edit Vercel or touch Supabase. Create the client here, copy the configuration to the GPT and connect. SFI will learn the callback from that first OAuth request and pin it by exact match.</p>
 
           <label>
-            NOMBRE
+            NAME
             <input value={name} onChange={(event) => setName(event.target.value)} placeholder="SFI GPT" required />
           </label>
 
@@ -240,7 +240,7 @@ export function OAuthIntegrationsSurface() {
           <span className="oauthKicker">GENERATED CONFIGURATION</span>
           {disclosure ? (
             <>
-              <h2>Copiar al editor del GPT</h2>
+              <h2>Copy to the GPT editor</h2>
               <div className="oauthSecretWarning">CLIENT SECRET · ONE TIME ONLY</div>
               <pre>{configText(disclosure.client, disclosure.clientSecret, origin)}</pre>
               <p className="oauthMuted">After saving this in ChatGPT, test an Action. Use /openapi.json as the single schema. OAuth remains declared in OpenAPI and authenticated MCP keeps its separate contract outside GPT Actions.</p>
@@ -268,7 +268,7 @@ export function OAuthIntegrationsSurface() {
       {(error || notice) && <div className={`oauthMessage ${error ? 'error' : ''}`}>{error || notice}</div>}
 
       <section className="oauthPanel oauthExisting">
-        <span className="oauthKicker">REGISTRO PERSISTENTE</span>
+        <span className="oauthKicker">PERSISTED RECORD</span>
         <h2>Integrations for this account</h2>
         {!clients.length && <p className="oauthMuted">No OAuth clients are registered.</p>}
         <div className="oauthClientList">

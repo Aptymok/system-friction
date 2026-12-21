@@ -6,7 +6,7 @@ import { evaluatePossibility } from '@/world/observatory/hypothesisConditionalEx
 import './HypothesisConditionalLab.css';
 
 type Props={model:HypothesisConditionalReadModel;context:'TIMELINE'|'METHOD_LAB'};
-const utc=(at:string)=>new Intl.DateTimeFormat('es-MX',{
+const utc=(at:string)=>new Intl.DateTimeFormat('en-US',{
   timeZone:'UTC',year:'numeric',month:'short',day:'2-digit',
   hour:'2-digit',minute:'2-digit',hour12:false,
 }).format(new Date(at))+' UTC';
@@ -45,8 +45,8 @@ export function HypothesisConditionalLab({model,context}:Props){
     <header className="sfiHypLabHeader">
       <div>
         <span className="sfiHypLabKicker">METHOD LAB / MIHM-T · {context}</span>
-        <h2>CONDICIONES QUE FORTALECERÍAN O CONTRADIRÍAN UNA HIPÓTESIS</h2>
-        <p>Explora condiciones que podrían permitir, contradecir o dejar sin observación una hipótesis. El pasado permanece intacto: las alternativas no son acontecimientos observados.</p>
+        <h2>CONDITIONS THAT WOULD STRENGTHEN OR CONTRADICT A HYPOTHESIS</h2>
+        <p>Explore conditions that could support, contradict or leave a hypothesis unobserved. The past stays intact; alternatives are not observed events.</p>
       </div>
       <div className="sfiHypLabCounts">
         <strong>{model.eligible}</strong><span>CON CONTRATO<br/>EN MUESTRA DE {model.scanned}</span>
@@ -54,8 +54,7 @@ export function HypothesisConditionalLab({model,context}:Props){
     </header>
     {model.warnings.length?<p className="sfiHypLabWarning">LECTURA PARCIAL: {model.warnings.join(' · ')}</p>:null}
     {!selection?<div className="sfiHypLabEmpty">
-      SIN HIPÓTESIS CON CONTRATO VERIFICABLE EN ESTA LECTURA.
-      No se generaron umbrales ni ramas sintéticas para suplirlos.
+      NO HYPOTHESIS WITH A VERIFIABLE CONTRACT IN THIS READING. No synthetic thresholds or branches were generated to replace them.
     </div>:<>
       <div className="sfiHypLabChooser" role="group" aria-label="Select a registered hypothesis">
         {model.projections.map((item,i)=><button type="button" key={item.id}
@@ -66,10 +65,10 @@ export function HypothesisConditionalLab({model,context}:Props){
       </div>
       <div className="sfiHypLabCore">
         <div className="sfiHypLabClaim">
-          <small>HIPÓTESIS ORIGINAL · NO REESCRIBIBLE</small>
+          <small>ORIGINAL HYPOTHESIS · IMMUTABLE</small>
           <h3>{selection.statement}</h3>
-          <p>RESULTADO HISTÓRICO (LECTURA ACTUAL): <strong>{selection.outcomeClassification??'NO REGISTRADO'}</strong></p>
-          <p>ESTADO TEMPORAL: <strong>{selection.methodState==='HISTORICAL_TEST_CLOSED'?'HORIZONTE CERRADO':'VALIDACIÓN PREREGISTRADA'}</strong></p>
+          <p>HISTORICAL RESULT (CURRENT READING): <strong>{selection.outcomeClassification??'NO REGISTRADO'}</strong></p>
+          <p>TEMPORAL STATE: <strong>{selection.methodState==='HISTORICAL_TEST_CLOSED'?'CLOSED HORIZON':"PREREGISTERED VALIDATION"}</strong></p>
         </div>
         <div className="sfiHypLabEvidence">
           <span>MUESTRA ORIGINAL <strong>{selection.baselineEvidenceCount}</strong></span>
@@ -77,38 +76,38 @@ export function HypothesisConditionalLab({model,context}:Props){
           <span>FAMILIAS DE FUENTE <strong>{selection.distinctPostCutoffSourceFamilies??'UNKNOWN'}/{selection.sourceFamilyMinimum}</strong></span>
         </div>
       </div>
-      <section className="sfiHypLabPossibilityOverview" aria-label="Qué pudo observarse y qué quedó fuera">
+      <section className="sfiHypLabPossibilityOverview" aria-label="What was observable and what lay outside">
         <div className="sfiHypLabSectionTitle">CAMPO DE POSIBILIDADES · HISTORIA / COBERTURA / DESCONOCIDO</div>
         <div className="sfiHypLabFieldGrid">
           <article>
-            <small>QUÉ REGISTRÓ LA HISTORIA</small>
+            <small>WHAT HISTORY RECORDED</small>
             <strong>{selection.outcomeClassification??'RESULTADO NO REGISTRADO'}</strong>
-            <p>La clasificación histórica no cambia al ensayar otras condiciones. Inconcluso no significa falso.</p>
+            <p>Historical classification does not change when testing other conditions. Inconclusive does not mean false.</p>
           </article>
           <article>
-            <small>QUÉ NO PUDIMOS DETERMINAR</small>
+            <small>WHAT COULD NOT BE DETERMINED</small>
             <strong>{selection.postCutoffEvidenceCount === null
               ? 'PROCEDENCIA NO DISPONIBLE' : selection.postCutoffEvidenceCount < selection.evidenceMinimum
-              ? 'EVIDENCIA INSUFICIENTE' : selection.distinctPostCutoffSourceFamilies===null
+              ? "INSUFFICIENT EVIDENCE" : selection.distinctPostCutoffSourceFamilies===null
                 ? 'PROCEDENCIA DESCONOCIDA'
                 : selection.distinctPostCutoffSourceFamilies < selection.sourceFamilyMinimum
-                  ? 'FUENTES INSUFICIENTES' : 'REVISAR CRITERIOS Y CONTRASTES'}</strong>
+                  ? "INSUFFICIENT SOURCES" : 'REVIEW CRITERIA AND CONTRASTS'}</strong>
             <p>{selection.postCutoffEvidenceCount??'UNKNOWN'}/{selection.evidenceMinimum} registros admisibles; {selection.distinctPostCutoffSourceFamilies??'desconocidas'}/{selection.sourceFamilyMinimum} familias de fuente. Estos datos no demuestran que la posibilidad no existiera.</p>
           </article>
           <article>
-            <small>QUÉ QUEDÓ FUERA DEL EXPERIMENTO</small>
+            <small>WHAT WAS OUTSIDE THE EXPERIMENT</small>
             <strong>POSIBILIDADES NO PROBADAS</strong>
-            <p>Las condiciones no preregistradas y las restricciones que no cuentan con evidencia directa siguen como UNKNOWN. No se presume un bloqueo de autorización ni una causa.</p>
+            <p>Unregistered conditions and restrictions lacking direct evidence remain UNKNOWN. Neither an authorization block nor a cause is presumed.</p>
           </article>
           <article>
             <small>LO EMERGENTE NO SE PREDETERMINA</small>
             <strong>VARIABLE NO CONTROLADA</strong>
-            <p>SFI puede diseñar qué observar, pero no ordenar lo que emergerá. Un acontecimiento imprevisto se registrará como observación nueva, no como confirmación retroactiva del ensayo.</p>
+            <p>SFI can design what to observe, but cannot dictate what emerges. An unforeseen event is a new observation, not retroactive confirmation of a test.</p>
           </article>
         </div>
       </section>
       <div className="sfiHypLabTicks">
-        <div className="sfiHypLabSectionTitle">TICS DE TIEMPO: T0 → APERTURA → FIN DE PRUEBA → EVALUACIÓN</div>
+        <div className="sfiHypLabSectionTitle">TIME MARKS: T0 → OPENING → TEST END → EVALUATION</div>
         <div className="sfiHypLabTickRail">
           {ticks.map(t=><div className="sfiHypLabTick" key={t.id}
             style={{left:(2+96*(Date.parse(t.at)-minimum)/span)+'%'}}
@@ -117,61 +116,61 @@ export function HypothesisConditionalLab({model,context}:Props){
           </div>)}
         </div>
         {activeTick?<div className="sfiHypLabTemporalCursor">
-          <label htmlFor="sfi-hyp-timeline-cursor">DESPLAZARSE POR EL CONOCIMIENTO DISPONIBLE EN CADA MOMENTO</label>
+          <label htmlFor="sfi-hyp-timeline-cursor">EXPLORE KNOWLEDGE AVAILABLE AT EACH MOMENT</label>
           <input id="sfi-hyp-timeline-cursor" type="range" min={0} max={Math.max(0,ticks.length-1)}
             step={1} value={Math.min(timelineIndex,ticks.length-1)}
             onChange={event=>setTimelineIndex(Number(event.target.value))} />
           <p><strong>{activeTick.kind.replace('_',' ')} · {utc(activeTick.at)}</strong> — {outcomeKnownAtCursor
-            ? 'A esta fecha ya existía una evaluación registrada.'
-            : 'A esta fecha no existía todavía la evaluación posterior; conocer el plan de prueba no significa haber observado su resultado.'}</p>
-          <small>Perspectiva temporal local (as-of). No cambia T0, las fechas, la evaluación ni el conocimiento que se tenía entonces.</small>
+            ? "A recorded evaluation already existed by this date."
+            : "The later evaluation did not yet exist at this date; knowing the test plan does not mean its outcome was observed."}</p>
+          <small>Local as-of perspective. It changes neither T0, dates, evaluation nor what was known then.</small>
         </div>:null}
         <div className="sfiHypLabTickLedger">
           {ticks.map(t=><div key={t.id}><b>{t.kind.replace('_',' ')}</b>
             <time>{utc(t.at)}</time><small>{t.epistemicClass} · {t.meaning}</small></div>)}
         </div>
         {selection.nextStep==='NEW_PROSPECTIVE_PREREGISTRATION_REQUIRED'
-          ?<p className="sfiHypLabWarning">HORIZONTE HISTÓRICO CERRADO. Para observar futuros distintos se requiere un NUEVO contrato prospectivo, no mover el T0 anterior.</p>
-          :<p>El horizonte sigue preregistrado. Las señales futuras son condiciones por observar, no pronósticos cumplidos.</p>}
+          ?<p className="sfiHypLabWarning">CLOSED HISTORICAL HORIZON. Observing different futures requires a NEW prospective contract, not moving previous T0.</p>
+          :<p>The horizon remains preregistered. Future signals are conditions to observe, not fulfilled forecasts.</p>}
       </div>
       <div className="sfiHypLabSectionTitle">RAMAS CONDICIONALES · {selection.branches.length} CRITERIOS CONGELADOS</div>
       <div className="sfiHypLabTabs" role="group" aria-label="Filter conditional branches">
         {(['ALL','SUPPORT_IF','CONTRADICT_IF'] as const).map(k=><button key={k}
           aria-pressed={branchView===k} onClick={()=>setBranchView(k)} type="button">
-          {k==='ALL'?'TODAS':k==='SUPPORT_IF'?'FORTALECERÍA':'CONTRADIRÍA'}
+          {k==='ALL'?'TODAS':k==='SUPPORT_IF'?"WOULD STRENGTHEN":"WOULD CONTRADICT"}
         </button>)}
       </div>
       <div className="sfiHypLabBranches">
         {tracks.map(b=><article className="sfiHypLabBranch" key={b.id}
           data-relation={b.relation}>
-          <div><small>{b.relation==='SUPPORT_IF'?'APOYARÍA, SI…':'CONTRADIRÍA, SI…'}</small>
+          <div><small>{b.relation==='SUPPORT_IF'?"WOULD SUPPORT, IF…":"WOULD CONTRADICT, IF…"}</small>
             <strong>{b.signal}</strong><code>{symbol(b)}</code></div>
-          <p>Mínimo: {b.minimumObservations} observaciones. Fuentes exigidas: {b.sourceFamilies.join(', ')||'diversidad global del contrato'}. {b.required?'CRITERIO REQUERIDO.':'DIAGNÓSTICO COMPLEMENTARIO.'}</p>
+          <p>Minimum: {b.minimumObservations} observations. Required sources: {b.sourceFamilies.join(', ')||"overall contract diversity"}. {b.required?'CRITERIO REQUERIDO.':"COMPLEMENTARY DIAGNOSTIC."}</p>
           <small>CONDICIONAL / NO OBSERVADO · {b.verificationState}</small>
         </article>)}
       </div>
       <section className="sfiHypLabExplorer" aria-label="Ensayo de condiciones alternativas">
-        <div className="sfiHypLabSectionTitle">ENSAYO CONDICIONAL · ¿QUÉ TENDRÍA QUE CAMBIAR?</div>
-        <p>Selecciona un criterio ya registrado y plantea valores hipotéticos. No se genera un nuevo dato del mundo: se investiga la condición y lo que habría que medir para comprobarla.</p>
+        <div className="sfiHypLabSectionTitle">CONDITIONAL TEST · WHAT WOULD HAVE TO CHANGE?</div>
+        <p>Select a registered criterion and propose hypothetical values. No new world datum is generated; the condition and necessary measurements are examined.</p>
         <div className="sfiHypLabExplorerControls">
-          <label>CONDICIÓN DE LA PRUEBA ORIGINAL
+          <label>ORIGINAL TEST CONDITION
             <select value={selectedBranch?.id??''} onChange={event=>{
               setSelectedBranchId(event.target.value);setScenarioValue('');setScenarioPresence('UNKNOWN');
             }}>
               {selection.branches.map(b=><option key={b.id} value={b.id}>
-                {b.relation==='SUPPORT_IF'?'Fortalecería':'Contradiría'}: {b.signal} · {symbol(b)}
+                {b.relation==='SUPPORT_IF'?"Would strengthen":"Would contradict"}: {b.signal} · {symbol(b)}
               </option>)}
             </select>
           </label>
           {selectedBranch?.operator==='PRESENCE'||selectedBranch?.operator==='ABSENCE'
-            ?<label>SEÑAL HIPOTÉTICA
+            ?<label>HYPOTHETICAL SIGNAL
               <select value={scenarioPresence} onChange={event=>setScenarioPresence(event.target.value as 'UNKNOWN'|'PRESENT'|'ABSENT')}>
-                <option value="UNKNOWN">Sin especificar</option>
+                <option value="UNKNOWN">Unspecified</option>
                 <option value="PRESENT">Presente</option>
                 <option value="ABSENT">Ausente</option>
               </select>
             </label>
-            :<label>VALOR HIPOTÉTICO DE LA SEÑAL
+            :<label>HYPOTHETICAL SIGNAL VALUE
               <input type="number" step="any" value={scenarioValue} placeholder="Introduce un valor"
                 onChange={event=>setScenarioValue(event.target.value)} />
             </label>}
@@ -189,16 +188,16 @@ export function HypothesisConditionalLab({model,context}:Props){
           </label>
         </div>
         {scenario?<div className="sfiHypLabScenarioResult" role="status" aria-live="polite" data-state={scenario.state}>
-          <small>RESULTADO DEL ENSAYO · NO OBSERVADO</small>
+          <small>TEST RESULT · NOT OBSERVED</small>
           <strong>{scenario.label}</strong>
-          {scenario.missing.length?<div className="sfiHypLabScenarioGaps"><span>CONDICIONES PARA UNA PRUEBA ADMISIBLE</span>
+          {scenario.missing.length?<div className="sfiHypLabScenarioGaps"><span>CONDITIONS FOR AN ADMISSIBLE TEST</span>
             <ul>{scenario.missing.map(x=><li key={x}>{x}</li>)}</ul></div>:null}
           <p>{scenario.boundary}</p>
         </div>:null}
-        <p className="sfiHypLabMethodCaution">La compatibilidad entre una afirmación y su indicador debe revisarse: satisfacer un umbral individual no prueba una comparación entre poblaciones. Para volver a contrastar una hipótesis cerrada se necesita un nuevo registro prospectivo, no modificar su historial.</p>
+        <p className="sfiHypLabMethodCaution">Check compatibility between claim and indicator: meeting one individual threshold does not establish a population comparison. Retesting a closed hypothesis requires a new prospective record rather than modifying history.</p>
       </section>
       <details className="sfiHypLabInvariants">
-        <summary>INVARIANTES, VARIABLES Y LÍMITES EXPERIMENTALES</summary>
+        <summary>INVARIANTS, VARIABLES AND EXPERIMENTAL LIMITS</summary>
         <div><strong>VARIABLES MEDIBLES</strong><p>{selection.variables.join(' · ')}</p></div>
         <div><strong>INVARIANTES PREREGISTRADAS</strong>
           <ul>{selection.invariantConditions.map(x=><li key={x}>{x}</li>)}</ul>

@@ -141,7 +141,7 @@ export function SfiFriccionautaPanel() {
       </div>
       {(retrievalWarnings.length || evidenceRefs.length) ? <details className="friccionautaTrace">
         <summary>EVIDENCE / DEGRADATIONS</summary>
-        {retrievalWarnings.length ? <div><strong>Fuentes degradadas</strong>{retrievalWarnings.map((item) => <code key={item}>{item}</code>)}</div> : null}
+        {retrievalWarnings.length ? <div><strong>Degraded sources</strong>{retrievalWarnings.map((item) => <code key={item}>{item}</code>)}</div> : null}
         {evidenceRefs.length ? <div><strong>Referencias recuperadas</strong>{evidenceRefs.slice(0, 40).map((item) => <code key={item}>{item}</code>)}</div> : null}
       </details> : null}
     </article> : <div className="friccionautaEmpty">

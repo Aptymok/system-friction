@@ -13,7 +13,7 @@ export default async function SolicitarPage({searchParams}:{searchParams:Promise
  const params=await searchParams;
  const initial=SFI_PUBLIC_SERVICES.some(s=>s.slug===params.servicio)?String(params.servicio):'';
  return <main className="sfiServices sfiServicesRequest" id="contenido"><div className="sfiServicesWrap">
-   <nav className="sfiServicesBreadcrumb" aria-label="Ruta"><Link href="/servicios">Services</Link><span>/</span><span>Request an assessment</span></nav>
+   <nav className="sfiServicesBreadcrumb" aria-label="Breadcrumb"><Link href="/servicios">Services</Link><span>/</span><span>Request an assessment</span></nav>
    <div className="sfiServicesRequestLayout">
     <header><p className="sfiServicesKicker">FIRST CONTACT · NO ACCOUNT</p>
       <h1>Start with <em>your question.</em></h1>

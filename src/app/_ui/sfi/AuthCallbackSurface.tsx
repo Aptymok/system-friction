@@ -85,7 +85,7 @@ export function AuthCallbackSurface() {
     <section className="sfiAuthPanel"><header className="sfiAuthHeader"><strong>SFI. ACCESS</strong></header>
       <h1>Confirming identity</h1>
       <p role="status">{message}</p>
-      <a href="/login">Volver a ingresar</a> · <a href="/forgot">Solicitar otro enlace</a>
+      <a href="/login">Sign in again</a> · <a href="/forgot">Solicitar otro enlace</a>
     </section>
   </main>;
 }

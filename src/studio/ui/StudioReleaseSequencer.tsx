@@ -152,15 +152,12 @@ export default function StudioReleaseSequencer({objects,sessions}:{objects:Row[]
     display:'grid',gap:12,background:'rgba(16,37,49,.35)'}}>
     <strong style={{fontSize:18}}>Secuenciador de singles y fechas de estreno</strong>
     <p style={{fontSize:12,color:'#aebfca',margin:0,lineHeight:1.6}}>
-      Selecciona las obras existentes y ordénalas. El calendario compara tres hipótesis:
-      continuidad elegida, progresión acústica y contraste acústico. Las últimas dos sólo
-      se habilitan cuando hay mediciones persistidas para todas las obras.
-      Ninguna se presenta como óptimo social validado.
+      Select existing works and order them. The schedule compares chosen continuity, acoustic progression and acoustic contrast. The last two require persisted measurements for all works. None is presented as a validated social optimum.
     </p>
     {usable.length===0?<p style={{fontSize:12,color:'#d4bca2'}}>
-      No hay atractores con proyectos registrados en Studio Field.
+      No attractors with registered projects in Studio Field.
     </p>:<>
-      <label style={{display:'grid',gap:6}}>Atractor / sesión
+      <label style={{display:'grid',gap:6}}>Attractor / session
         <select style={ctrl} value={sessionId} onChange={e=>{
           setSelectedSession(e.target.value);setOrderedIds([]);setFeatures([]);
           setResult(null);setMeasurementStatus('');
@@ -169,7 +166,7 @@ export default function StudioReleaseSequencer({objects,sessions}:{objects:Row[]
         </select>
       </label>
       <div style={{display:'grid',gap:6}}>
-        <strong style={{fontSize:12}}>Obras y proyectos declarados</strong>
+        <strong style={{fontSize:12}}>Declared works and projects</strong>
         <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(190px,1fr))',gap:7}}>
           {candidates.map(node=><label key={node.id} style={{fontSize:12,color:'#dfedf6'}}>
             <input type="checkbox" checked={validSelected.includes(node.id)} onChange={()=>toggle(node.id)}/>
@@ -178,7 +175,7 @@ export default function StudioReleaseSequencer({objects,sessions}:{objects:Row[]
         </div>
       </div>
       {validSelected.length>0&&<div style={{display:'grid',gap:5}}>
-        <strong style={{fontSize:12}}>Orden de obras elegido por el operador</strong>
+        <strong style={{fontSize:12}}>Operator-selected work order</strong>
         {validSelected.map((id,index)=>{
           const node=candidates.find(n=>n.id===id)!;
           return <div key={id} style={{display:'flex',gap:8,alignItems:'center',
@@ -190,20 +187,20 @@ export default function StudioReleaseSequencer({objects,sessions}:{objects:Row[]
         })}
       </div>}
       <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(160px,1fr))',gap:8}}>
-        <label style={{display:'grid',gap:5}}>Fecha de planificación
+        <label style={{display:'grid',gap:5}}>Planning date
           <input type="date" style={ctrl} value={earliest} onChange={e=>setEarliest(e.target.value)}/>
         </label>
-        <label style={{display:'grid',gap:5}}>Separación entre singles (semanas)
+        <label style={{display:'grid',gap:5}}>Weeks between singles
           <input type="number" min={1} max={16} style={ctrl} value={spacing}
             onChange={e=>setSpacing(Number(e.target.value))}/>
         </label>
-        <label style={{display:'grid',gap:5}}>Hipótesis de secuencia
+        <label style={{display:'grid',gap:5}}>Sequence hypothesis
           <select style={ctrl} value={scenario} onChange={e=>
             setScenario(e.target.value as 'DECLARED'|'NARRATIVE_DECLARED'|'ENERGY_RAMP'|'ENERGY_CONTRAST')}>
             <option value="DECLARED">Orden declarado</option>
-            <option value="NARRATIVE_DECLARED">Orden desde vínculos PRECEDES registrados</option>
-            <option value="ENERGY_RAMP">Progresión de energía medida</option>
-            <option value="ENERGY_CONTRAST">Contraste de energía medida</option>
+            <option value="NARRATIVE_DECLARED">Order from recorded PRECEDES links</option>
+            <option value="ENERGY_RAMP">Measured energy progression</option>
+            <option value="ENERGY_CONTRAST">Measured energy contrast</option>
           </select>
         </label>
       </div>
@@ -211,24 +208,23 @@ export default function StudioReleaseSequencer({objects,sessions}:{objects:Row[]
         border:'1px solid rgba(152,200,224,.18)'}}>
         <strong style={{fontSize:12}}>Movimiento observado y eventos culturales futuros</strong>
         <p style={{fontSize:11,color:'#a9c1cf',margin:0}}>
-          Los titulares no acreditan preferencias del público ni indican fechas futuras.
-          Registra un evento con fecha y URL documentada para detectar conflictos.
+          Headlines establish neither audience preferences nor future dates. Register a dated event and documented URL to detect conflicts.
         </p>
         <button type="button" onClick={readObservedWorld} style={{...btn,justifySelf:'start'}}>
           CONSULTAR WORLD VECTOR
         </button>
         {worldStatus&&<span style={{fontSize:11,color:'#b5d7e4'}}>
-          Observación: {worldStatus} · Referencias públicas: {worldCount}
+          Observation: {worldStatus} · Public references: {worldCount}
         </span>}
         <input style={ctrl} value={eventTitle} onChange={e=>setEventTitle(e.target.value)}
-          placeholder="Nombre del evento cultural"/>
+          placeholder="Cultural event name"/>
         <input type="date" style={ctrl} value={eventDate} onChange={e=>setEventDate(e.target.value)}/>
         <input type="url" style={ctrl} value={eventUrl} onChange={e=>setEventUrl(e.target.value)}
           placeholder="https://fuente-del-evento"/>
         <button type="button" onClick={addFutureEvent} disabled={futureEvents.length>=12}
           style={{...btn,justifySelf:'start'}}>INCORPORAR EVENTO</button>
         {futureEvents.map((event,index)=><div key={index} style={{display:'flex',gap:8,fontSize:11}}>
-          <span style={{flex:1}}>{event.date} · {event.title} · fecha declarada</span>
+          <span style={{flex:1}}>{event.date} · {event.title} · declared date</span>
           <button type="button" style={btn} onClick={()=>{
             setFutureEvents(events=>events.filter((_,i)=>i!==index));setResult(null);
           }}>RETIRAR</button>
@@ -242,11 +238,11 @@ export default function StudioReleaseSequencer({objects,sessions}:{objects:Row[]
           style={{...btn,background:'#25634f'}}>PROPONER SECUENCIA Y FECHAS</button>
       </div>
       {measurementStatus&&<span style={{fontSize:11,color:'#a8ccde'}}>
-        Estado de mediciones: {measurementStatus}. Su disponibilidad no demuestra calibración cultural.
+        Measurement state: {measurementStatus}. Availability does not establish cultural calibration.
       </span>}
       {ready&&result&&<>
         <table style={{fontSize:11,borderCollapse:'collapse'}}>
-          <thead><tr>{['Orden','Single','Fecha tentativa','Último día para pitch Spotify','T1 / contraste'].map(t=>
+          <thead><tr>{['Orden','Single',"Tentative date","Spotify pitch deadline","T1 / contrast"].map(t=>
             <th key={t} style={{padding:8,textAlign:'left',borderBottom:'1px solid #547a8e'}}>{t}</th>)}</tr></thead>
           <tbody>{result.schedule.map((item,index)=><tr key={item.itemId}>
             <td style={{padding:8}}>{index+1}</td><td style={{padding:8}}>{item.title}</td>
@@ -262,17 +258,15 @@ export default function StudioReleaseSequencer({objects,sessions}:{objects:Row[]
           </div>)}
         </div>}
         <p style={{fontSize:11,color:'#d4b99e',margin:0}}>
-          Convención industrial de viernes y plazo mínimo de pitch: fuente Spotify for Artists
-          y New Music Fridays. Los viernes no garantizan atención, listas editoriales ni rendimiento.
-          La optimización cultural permanece sin contraste empírico.
+          Friday industry convention and minimum pitch window: Spotify for Artists and New Music Fridays. Fridays do not guarantee attention, editorial playlists or performance. Cultural optimization remains empirically uncontrasted.
         </p>
         <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
           <button type="button" style={btn} onClick={()=>saveDownload(
             'studio-release-sequence.json',JSON.stringify(result,null,2))}>
-            DESCARGAR SECUENCIA CON FUENTES
+            DOWNLOAD SEQUENCE WITH SOURCES
           </button>
           <button type="button" disabled={archiveBusy} style={btn} onClick={archive}>
-            {archiveBusy?'PERSISTIENDO…':'GUARDAR SECUENCIA EN STUDIO'}
+            {archiveBusy?'PERSISTIENDO…':"SAVE SEQUENCE IN STUDIO"}
           </button>
         </div>
       </>}

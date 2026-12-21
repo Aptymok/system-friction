@@ -5,7 +5,6 @@ import {
 } from '@/integrations/auth/institutionalInvitation';
 import { requireFounderPage } from '@/root/system/access/server';
 import { changeInstitutionalAccountPermissionsAction, suspendInstitutionalAccountAction, deleteInstitutionalAccountAction } from '@/integrations/auth/institutionalAccountAdministration';
-import { InstitutionalSurfaceRail } from '@/app/_ui/sfi/InstitutionalSurfaceRail';
 import './root-access.css';
 
 export const dynamic = 'force-dynamic';
@@ -14,18 +13,18 @@ const STATES: Record<string, string> = {
   permisos_actualizados: 'Access permissions updated. ROOT authority was not granted.',
   cuenta_suspendida: 'Institutional access suspended. Historical evidence remains.',
   suspendida_revisar_perfil: 'Access suspended; the profile restriction requires review.',
-  cuenta_eliminada: 'Identidad eliminada de Auth y del registro de ACCESS; evidencia conservada.',
+  cuenta_eliminada: 'Identity deleted from Auth and the access registry; evidence preserved.',
   eliminada_pendiente_depuracion: 'Identity deleted; the access record requires review.',
   identidad_no_eliminada: 'Access suspended; authentication identity deletion did not complete.',
   identidad_no_verificada: 'The authentication identity does not match the record. No identity was deleted.',
   eliminacion_no_confirmada: 'Confirm deletion by entering the exact email address.',
   cuenta_protegida: 'ROOT and sovereign identities are protected.',
-  cuenta_no_encontrada: 'La cuenta no existe en ACCESS.',
-  cuenta_no_editable: 'El estado actual no permite modificar los permisos.',
+  cuenta_no_encontrada: 'Account not found in access registry.',
+  cuenta_no_editable: 'The current state does not permit permission changes.',
   conflicto_permisos: 'The account changed. Reload Access before trying again.',
   perfil_no_actualizado: 'The institutional profile could not be updated.',
   perfil_no_disponible: 'The institutional profile is unavailable.',
-  sin_cambios: 'No hubo cambios en permisos.',
+  sin_cambios: 'No permission changes.',
 
   enviada: 'Invitation sent. The person must open the email and define their own password.',
   recuperacion_enviada: 'Credential recovery requested. The user must open the new email, set a password and sign in. Their existing permissions were not changed.',
@@ -66,7 +65,7 @@ export default async function RootAccessPage({
 
   return (
     <main className="rootAccessShell">
-      <InstitutionalSurfaceRail surface="ACCESS" state={access.available?'AVAILABLE':'DEGRADED'} detail={access.source==='NEON_CONTINUITY'?'CONTINUITY READ':'PRIMARY READ'}/>
+
       <section className="rootAccessLiveOverview" aria-label="Live governed access overview" data-sfi-instrument="ACCESS-OPERATIVE-1.0">
         <aside className="rootAccessLiveIdentity">
           <small>ACCESS / OPERATIONAL</small><h2>IDENTITY<br/>IS NOT<br/>AUTHORITY.</h2>
@@ -134,7 +133,7 @@ export default async function RootAccessPage({
                   {grant.email.trim().toLowerCase() !== 'jmarin@systemfriction.org' ? <>
                     {['ACTIVE','INVITED'].includes(grant.status) ? <form action={changeInstitutionalAccountPermissionsAction} className="rootAccessForm">
                       <input type="hidden" name="grantId" value={grant.id}/>
-                      <label>PERMISOS DE LA CUENTA
+                      <label>ACCOUNT PERMISSIONS
                         <select name="accessClass" defaultValue={grant.accessClass}>
                           <option value="INSTITUTIONAL_OBSERVER">Observador</option>
                           <option value="INSTITUTIONAL_OPERATOR">Operador</option>
@@ -144,14 +143,14 @@ export default async function RootAccessPage({
                     </form> : null}
                     {grant.status !== 'SUSPENDED' ? <form action={suspendInstitutionalAccountAction}>
                       <input type="hidden" name="grantId" value={grant.id}/>
-                      <button type="submit">SUSPENDER ACCESO</button>
+                      <button type="submit">SUSPEND ACCESS</button>
                     </form> : null}
                     <details>
-                      <summary>ELIMINAR CUENTA</summary>
+                      <summary>DELETE ACCOUNT</summary>
                       <p>Delete the authentication identity and institutional access. Scientific and audit records are retained.</p>
                       <form action={deleteInstitutionalAccountAction} className="rootAccessForm">
                         <input type="hidden" name="grantId" value={grant.id}/>
-                        <label>Escribe el correo completo para confirmar
+                        <label>Enter the full email address to confirm
                           <input name="confirmation" type="email" required placeholder={grant.email} autoComplete="off"/>
                         </label>
                         <button type="submit">Confirm deletion</button>

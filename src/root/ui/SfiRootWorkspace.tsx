@@ -5,7 +5,6 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { useSearchParams } from 'next/navigation';
 import { useAuthState } from '@/app/_ui/auth/AuthProvider';
 import { SfiFriccionautaPanel } from './SfiFriccionautaPanel';
-import { InstitutionalSurfaceRail } from '../../app/_ui/sfi/InstitutionalSurfaceRail';
 import {projectCaseLabel} from '@/root/caseDisplayName';
 import './SfiRootWorkspace.css';
 
@@ -492,7 +491,7 @@ export function SfiRootWorkspace({ enabled, decisionOnly = false, missionOnly = 
   </section>;
 
   return <div className="rootWorkspace" data-root-visual-contract="SFI-ROOT-VISUAL-2.0" data-root-module-count="dynamic">
-    <InstitutionalSurfaceRail surface="ROOT" state={readState}/>
+
 
     {(error || notice) && <div className={`rootToast ${error ? 'error' : ''}`}><span>{error || notice}</span><button onClick={() => { setError(null); setNotice(null); }}>×</button></div>}
 

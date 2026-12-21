@@ -2,19 +2,26 @@
 import Link from 'next/link';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type CSSProperties } from 'react';
 import { usePathname } from 'next/navigation';
+import { useAuthState } from '@/app/_ui/auth/AuthProvider';
 import { WORLDSPECT_DOMAINS, type WorldSpectVector, type WorldSpectVectorSnapshot } from '@/world/spect/vector-contract';
 import './SfiGenerativeDay.css';
 
-const MENU = [
-  {label:'Institute',links:[['About SFI','/institution'],['Founder','/juan'],['Accessibility','/accessibility'],['Privacy','/privacy'],['Terms','/terms']]},
-  {label:'Research',links:[['Research repository','/repository']]},
-  {label:'Observatory',links:[['World observation','/observatory'],['World Vector','/world-vector'],['Timeline','/timeline'],['Field','/field']]},
-  {label:'Laboratory',links:[['Method Lab','/method-lab'],['Studio','/studio']]},
-  {label:'Applications',links:[['Capabilities','/servicios'],['Start an inquiry','/servicios/solicitar'],['Projects & tasks','/reality-chain'],['New case','/cases/new'] ]},
-  {label:'Knowledge',links:[['Publications','/publications'],['History','/history/mutations']]},
-  {label:'Community',links:[['Contact','/contact']]},
-  {label:'Access',links:[['Sign in','/login'],['Create account','/signup'],['Account security','/account/security'],['ROOT','/root'],['Discovery','/root/discovery'],['Evidence review','/root/evidence-review'],['Integrations','/integrations'],['Twin','/twin/learning'],['Signal','/signal/new'],['Access administration','/root/access']]},
-] as const;
+type FunctionLink={label:string;href:string;access?:'signed-in'|'root'|'guest'};
+type FunctionGroup={label:string;links:FunctionLink[]};
+const FUNCTIONS:FunctionGroup[]=[
+  {label:'Observe',links:[{label:'World readings & sources',href:'/observatory'},{label:'History & temporal reconstruction',href:'/timeline',access:'signed-in'},{label:'Published observations',href:'/observatory/reports'}]},
+  {label:'Investigate',links:[{label:'Hypotheses, experiments & projection',href:'/method-lab',access:'signed-in'},{label:'Material & media analysis',href:'/studio',access:'signed-in'}]},
+  {label:'Apply',links:[{label:'Explore capabilities',href:'/servicios'},{label:'Describe a problem',href:'/servicios/solicitar'},{label:'Projects · tasks · evidence',href:'/reality-chain',access:'signed-in'},{label:'Create a project or task',href:'/cases/new',access:'signed-in'}]},
+  {label:'Knowledge',links:[{label:'Research, methods & publications',href:'/repository'},{label:'Institutional record',href:'/history/mutations',access:'signed-in'}]},
+  {label:'Institute',links:[{label:'About the institute',href:'/institution'},{label:'Founder',href:'/juan'},{label:'Contact & collaboration',href:'/contact'},{label:'Accessibility',href:'/accessibility'},{label:'Privacy',href:'/privacy'},{label:'Terms',href:'/terms'}]},
+  {label:'Govern',links:[{label:'Authority & decisions',href:'/root',access:'root'},{label:'Agents & delegated work',href:'/governance',access:'signed-in'},{label:'Learning & continuity',href:'/twin/learning',access:'root'},{label:'Evidence admission',href:'/root/evidence-review',access:'root'},{label:'Discovery & propagation',href:'/root/discovery',access:'root'},{label:'Register a signal',href:'/signal/new',access:'signed-in'}]},
+  {label:'Access',links:[{label:'Sign in',href:'/login',access:'guest'},{label:'Create account',href:'/signup',access:'guest'},{label:'Security',href:'/account/security',access:'signed-in'},{label:'Connections',href:'/integrations',access:'signed-in'},{label:'Access administration',href:'/root/access',access:'root'}]},
+];
+function activeFunction(path:string){
+  return FUNCTIONS.flatMap(group=>group.links.map(link=>({...link,group:group.label})))
+    .filter(link=>path===link.href||path.startsWith(link.href+'/'))
+    .sort((a,b)=>b.href.length-a.href.length)[0];
+}
 
 const NX=128, NY=80;
 const clamp=(n:number)=>Math.max(0,Math.min(1,n));
@@ -215,26 +222,34 @@ export function drawWorldField(canvas:HTMLCanvasElement,vectors:WorldSpectVector
   render(0);return ()=>{stopped=true;cancelAnimationFrame(frame);};
 }
 
-const WorldFieldContext=createContext<{snapshot:WorldSpectVectorSnapshot|null;availability:'loading'|'active'|'unavailable'}>({snapshot:null,availability:'loading'});
+type ProjectFocus={project:string;task:string|null;cutoff:string|null};
+const WorldFieldContext=createContext<{snapshot:WorldSpectVectorSnapshot|null;availability:'loading'|'active'|'unavailable';focusProject:(focus:ProjectFocus|null)=>void}>({snapshot:null,availability:'loading',focusProject:()=>{}});
 export const useObservedWorldField=()=>useContext(WorldFieldContext);
 export function SfiGenerativeDay({children}:{children:ReactNode}){
   const path=usePathname()||'/';
   const home=path==='/';
+  const auth=useAuthState();
+  const signedIn=auth.status==='authenticated';
+  const sovereign=signedIn&&['root','system'].includes(auth.identity?.role.toLowerCase()??'');
+  const currentFunction=activeFunction(path);
+  const groups=FUNCTIONS.map(group=>({...group,links:group.links.filter(link=>!link.access||link.access==='guest'&&!signedIn||link.access==='signed-in'&&signedIn||link.access==='root'&&sovereign)})).filter(group=>group.links.length);
   const identityGate=/^\/(login|forgot|reset|verify|signup|auth-unavailable)(\/|$)/.test(path);
   const canvas=useRef<HTMLCanvasElement>(null);
+  const panel=useRef<HTMLDivElement>(null);
   const [snapshot,setSnapshot]=useState<WorldSpectVectorSnapshot|null>(null);
   const [availability,setAvailability]=useState<'loading'|'active'|'unavailable'>('loading');
   const [selected,select]=useState<string|null>(null);
   const [menu,setMenu]=useState<string|null>(null);
   const [clock,setClock]=useState('');
   const [paused,setPaused]=useState(false);
+  const [projectFocus,focusProject]=useState<ProjectFocus|null>(null);
   const [motionAllowed,setMotionAllowed]=useState(false);
   useEffect(()=>{
     const media=window.matchMedia('(prefers-reduced-motion: reduce)');
     const sync=()=>setMotionAllowed(!media.matches);sync();media.addEventListener('change',sync);
     return()=>media.removeEventListener('change',sync);
   },[]);
-  useEffect(()=>{setMenu(null);select(null)},[path]);
+  useEffect(()=>{setMenu(null);select(null);panel.current?.scrollTo({top:0,left:0})},[path]);
   useEffect(()=>{
     let alive=true;
     let pending=false;
@@ -264,19 +279,22 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
   },[]);
   useEffect(()=>{
     let dispose:()=>void=()=>{},scheduled=0;
-    const redraw=()=>{dispose();if(canvas.current)dispose=drawWorldField(canvas.current,snapshot?.vectors??[],home&&motionAllowed&&!paused,availability==='active')};
+    const redraw=()=>{dispose();if(canvas.current)dispose=drawWorldField(canvas.current,snapshot?.vectors??[],motionAllowed&&!paused,availability==='active')};
     const resize=()=>{cancelAnimationFrame(scheduled);scheduled=requestAnimationFrame(redraw)};
     redraw();window.addEventListener('resize',resize);
-    return()=>{dispose();cancelAnimationFrame(scheduled);window.removeEventListener('resize',resize)};
+    const observer=new ResizeObserver(resize);if(canvas.current)observer.observe(canvas.current);
+    const visibility=()=>{if(!document.hidden)resize()};document.addEventListener('visibilitychange',visibility);
+    return()=>{dispose();cancelAnimationFrame(scheduled);observer.disconnect();window.removeEventListener('resize',resize);document.removeEventListener('visibilitychange',visibility)};
   },[snapshot,home,motionAllowed,paused,availability]);
   const active=snapshot?.vectors.filter(usable)??[];
   const selectedVector=active.find(v=>v.domain===selected);
-  const nav=MENU.find(item=>item.label===menu);
-  return <WorldFieldContext.Provider value={{snapshot,availability}}>
-    <div className="sfiDayScene" data-home={home} aria-hidden="true"><canvas ref={canvas}/></div>
+  const nav=groups.find(item=>item.label===menu);
+  return <WorldFieldContext.Provider value={{snapshot,availability,focusProject}}>
+    <div className="sfiInstitutionField" data-mode={home?'field':identityGate?'identity':'workspace'}>
+    <div className="sfiDayScene" aria-hidden="true"><canvas ref={canvas}/></div>
     <div className="sfiDayFrame" aria-hidden="true"/>
-    <div className="sfiFieldTop"><Link href="/">SFI</Link><span>WORLD FIELD</span><span className="sfiFieldState">{availability==='active'?'OBSERVATION AVAILABLE':snapshot?'LAST OBSERVATION · READ UNAVAILABLE':availability==='loading'?'READING':'NO OBSERVATION'}</span></div>
-    {home&&<aside className="sfiFieldInspector" aria-label="Explore the observed world domains">
+    <div className="sfiFieldTop"><Link href="/">SFI</Link><span>{home?'WORLD FIELD':currentFunction?.group??'Institute'}</span><span className="sfiFieldState">{availability==='active'?'OBSERVATION AVAILABLE':snapshot?'LAST OBSERVATION · READ UNAVAILABLE':availability==='loading'?'READING':'NO OBSERVATION'}</span></div>
+    {!identityGate&&<aside className="sfiFieldInspector" aria-label="Explore the observed world domains">
       <div className="sfiFieldDomains">{active.map(v=>{
         const [x,y]=DOMAIN_POSITION[v.domain];
         return <button type="button" key={v.domain} style={{'--node-x':`${x*100}%`,'--node-y':`${y*100}%`} as CSSProperties}
@@ -287,19 +305,24 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
         <h2>{domainLabel(selectedVector.domain)}</h2>
         <dl><div><dt>Value</dt><dd>{selectedVector.value.toFixed(3)}</dd></div><div><dt>Sources</dt><dd>{selectedVector.source_count}</dd></div><div><dt>Trust index</dt><dd>{selectedVector.trust.toFixed(3)}</dd></div><div><dt>Persistence</dt><dd>{selectedVector.persistence.toFixed(3)}</dd></div><div><dt>Volatility</dt><dd>{selectedVector.volatility.toFixed(3)}</dd></div><div><dt>Degradation</dt><dd>{selectedVector.degradation.toFixed(3)}</dd></div></dl>
         {selectedVector.domain==='AFFECTIVE'&&<small>World-level proxy, not measured individual affect.</small>}
-        <Link href="/world-vector">Inspect sources and observation ↗</Link>
+        <Link href="/observatory?lens=world-vector">Inspect sources and observation ↗</Link><button type="button" onClick={()=>select(null)}>Close reading</button>
       </div>}
     </aside>}
+    {path==='/reality-chain'&&projectFocus&&<div className="sfiFieldProjectFocus" aria-label="Project in focus"><small>PROJECT IN FOCUS</small><strong>{projectFocus.project}</strong>{projectFocus.task&&<span>{projectFocus.task}</span>}{projectFocus.cutoff&&<small>Case as of {projectFocus.cutoff}</small>}<small>Current world context · project effect not inferred</small></div>}
     {!identityGate&&<nav className="sfiFieldNav" aria-label="Institutional navigation">
-      {nav&&<div className="sfiFieldSubnav" id="sfi-field-subnav"><h2>{nav.label}</h2>{nav.links.map(([label,href])=><Link key={href} href={href} onClick={()=>setMenu(null)}>{label}<span aria-hidden="true">↗</span></Link>)}</div>}
-      <div className="sfiFieldRail">{MENU.map(item=><button type="button" key={item.label} onClick={()=>setMenu(menu===item.label?null:item.label)} onKeyDown={e=>{if(e.key==='Escape')setMenu(null)}} aria-expanded={menu===item.label} aria-controls={menu===item.label?'sfi-field-subnav':undefined}><i/>{item.label}</button>)}</div>
+      {nav&&<div className="sfiFieldSubnav" id="sfi-field-subnav"><h2>{nav.label}</h2>{nav.links.map(({label,href})=><Link key={href} href={href} aria-current={currentFunction?.href===href?'page':undefined} onClick={()=>setMenu(null)}>{label}<span aria-hidden="true">↗</span></Link>)}{nav.label==='Access'&&signedIn&&<form action="/logout" method="post"><button type="submit">Sign out</button></form>}</div>}
+      <div className="sfiFieldRail"><Link href="/" aria-current={home?'page':undefined}><i/>Field</Link>{groups.map(item=><button type="button" key={item.label} onClick={()=>setMenu(menu===item.label?null:item.label)} onKeyDown={e=>{if(e.key==='Escape')setMenu(null)}} data-active={currentFunction?.group===item.label} aria-expanded={menu===item.label} aria-controls={menu===item.label?'sfi-field-subnav':undefined}><i/>{item.label}</button>)}</div>
     </nav>}
     <footer className="sfiDayHud">
       <span>{clock}</span>
       {snapshot&&<span>OBS {new Date(snapshot.observed_at).toISOString().slice(0,16).replace('T',' ')} UTC · {active.length}/{WORLDSPECT_DOMAINS.length} DOMAINS</span>}
       <span>SIMULATED STREAMLINES · OBSERVED INPUTS</span>
-      {home&&motionAllowed&&<button type="button" onClick={()=>setPaused(p=>!p)} aria-pressed={paused}>{paused?'RESUME':'PAUSE'}</button>}
+      {motionAllowed&&<button type="button" onClick={()=>setPaused(p=>!p)} aria-pressed={paused}>{paused?'RESUME':'PAUSE'}</button>}
     </footer>
-    {children}
+    {home||identityGate?<div className="sfiPageContent">{children}</div>:<section className="sfiWorkspacePanel" aria-label={currentFunction?.label??'Institutional workspace'}>
+      <header className="sfiWorkspaceBar"><span>{currentFunction?.group??'Institute'} / {currentFunction?.label??'Record'}</span><Link href="/" aria-label="Return to full world field">Full field ↗</Link></header>
+      <div ref={panel} className="sfiPageContent sfiWorkspaceReading">{children}</div>
+    </section>}
+    </div>
   </WorldFieldContext.Provider>;
 }

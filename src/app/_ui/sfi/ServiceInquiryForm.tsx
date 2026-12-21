@@ -1,8 +1,12 @@
 'use client';
+import { useRouter } from 'next/navigation';
+import { useAuthState } from '@/app/_ui/auth/AuthProvider';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { SFI_PUBLIC_SERVICES, SFI_PUBLIC_INQUIRY_EMAIL } from '@/app/_shared/public/sfiServiceCatalog';
 
 export function ServiceInquiryForm({initialSlug}:{initialSlug:string}){
+ const auth=useAuthState();
+ const router=useRouter();
  const [slug,setSlug]=useState(initialSlug);
  const [name,setName]=useState('');
  const [email,setEmail]=useState('');
@@ -55,14 +59,14 @@ export function ServiceInquiryForm({initialSlug}:{initialSlug:string}){
    setTransferError(true);
    return;
   }
-  window.location.assign('/login?next=%2Fcases%2Fnew');
+  router.push(auth.status==='authenticated'?'/cases/new':'/login?next=%2Fcases%2Fnew');
  }
  async function copy(){
   try {await navigator.clipboard.writeText(message);setCopied(true);}
   catch {setCopied(false);}
  }
  return <div className="sfiServicesInquiry">
-   <form onSubmit={prepare} aria-label="Preparar una solicitud sin crear cuenta">
+   <form onSubmit={prepare} aria-label="Prepare an inquiry without creating an account">
      <label>Interested service
        <select value={slug} onChange={e=>{setSlug(e.target.value);setPrepared(false);}}>
         <option value="">I need help choosing</option>

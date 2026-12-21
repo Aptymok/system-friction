@@ -96,9 +96,9 @@ export default function StudioMediaWorkspace() {
   }
 
   return <section style={{border:'1px solid rgba(127,200,245,.24)',padding:20,display:'grid',gap:12,marginTop:20}}>
-    <h2 style={{margin:0,fontSize:23,fontWeight:550}}>Video, imagen y documentos</h2>
-    <p style={{margin:0,color:'#b6c6cd',fontSize:13}}>Revisa el material real, conserva el original y ejecuta las mediciones correspondientes. No es una simulación de generación.</p>
-    <label style={{fontSize:13}}>Selecciona el archivo
+    <h2 style={{margin:0,fontSize:23,fontWeight:550}}>Video, images and documents</h2>
+    <p style={{margin:0,color:'#b6c6cd',fontSize:13}}>Inspect real material, preserve its original and run the appropriate measurements. Not a generation simulation.</p>
+    <label style={{fontSize:13}}>Select file
       <input style={{display:'block',marginTop:8,width:'100%'}} type="file" disabled={busy}
         accept=".mp4,.mov,.webm,.mkv,.m4v,.png,.jpg,.jpeg,.webp,.gif,.tif,.tiff,.pdf,.docx,.txt,.md,.json,.csv,.tsv,.zip"
         onChange={e=>{ setFile(e.target.files?.[0] ?? null);setUrl(null);setDuration(null);setDimensions('');setConsent(false);setObjectId(null);setPrepared(null);setBytesUploaded(false);setExpected('');setError('');setStatus('');setResult(null); }}/>
@@ -107,24 +107,24 @@ export default function StudioMediaWorkspace() {
     {video && url && <div style={{display:'grid',gap:8}}>
       <video key={url} src={url} controls preload="metadata" style={{width:'100%',maxHeight:420,background:'#000'}}
         onLoadedMetadata={event=>{const v=event.currentTarget;setDuration(Number.isFinite(v.duration)?v.duration:null);setDimensions(v.videoWidth+' × '+v.videoHeight)}}/>
-      <span>{duration === null ? 'Duración no medida en este navegador' : duration.toFixed(3)+' s · '+dimensions}</span>
-      <label style={{fontSize:12}}>Duración esperada en segundos (opcional; evita aceptar un render parcial)
+      <span>{duration === null ? "Duration not measured in this browser" : duration.toFixed(3)+' s · '+dimensions}</span>
+      <label style={{fontSize:12}}>Expected duration in seconds (optional; prevents accepting a partial render)
         <input type="number" min="0.1" step="0.001" value={expected} disabled={busy || Boolean(prepared)} onChange={e=>setExpected(e.target.value)}
           style={{display:'block',background:'#111d22',color:'#fff',padding:7,border:'1px solid #567283',width:'100%',maxWidth:200}}/>
       </label>
-      {mismatch && <p role="alert" style={{color:'#ffb4a8',margin:0}}>Duración no confirmada o diferente de la solicitada. No se registrará como resultado de esa duración.</p>}
+      {mismatch && <p role="alert" style={{color:'#ffb4a8',margin:0}}>Duration is unconfirmed or differs from the request. It will not be registered as a result of that duration.</p>}
     </div>}
     <label style={{display:'flex',gap:9,fontSize:12,alignItems:'flex-start'}}>
       <input type="checkbox" checked={consent} disabled={busy} onChange={e=>setConsent(e.target.checked)}/>
-      Soy titular de este archivo y autorizo guardar una copia privada y analizarla.
+      I own this file and authorize private storage and analysis.
     </label>
     <button style={button} type="button" disabled={!file||!consent||busy||(video&&mismatch&&!objectId)} onClick={()=>void run()}>
-      {busy?'Procesando…':objectId?'Reintentar análisis del original guardado':'Guardar y analizar'}
+      {busy?'Procesando…':objectId?"Retry analysis of saved original":"Save and analyze"}
     </button>
     {status && <p role="status" style={{margin:0,color:'#b5ddc9'}}>{status}</p>}
     {error && <p role="alert" style={{margin:0,color:'#ffb4a8'}}>{error}</p>}
-    {objectId && <a href={'/studio?objectId='+encodeURIComponent(objectId)} style={{color:'#a9e2ff'}}>Abrir expediente guardado</a>}
-    {result && <div style={{fontSize:12,color:'#b5ddc9'}}>Estado del analizador: {result.status ?? 'respuesta recibida'} · {typeof result.featureCount==='number'?result.featureCount+' mediciones':'ver expediente'}.
+    {objectId && <a href={'/studio?objectId='+encodeURIComponent(objectId)} style={{color:'#a9e2ff'}}>Open saved dossier</a>}
+    {result && <div style={{fontSize:12,color:'#b5ddc9'}}>Analyzer state: {result.status ?? 'respuesta recibida'} · {typeof result.featureCount==='number'?result.featureCount+' mediciones':'ver expediente'}.
       {result.warnings?.length ? <p>Limitaciones: {result.warnings.join(' · ')}</p> : null}</div>}
   </section>;
 }

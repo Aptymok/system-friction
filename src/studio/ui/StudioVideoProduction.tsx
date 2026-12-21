@@ -36,33 +36,33 @@ export default function StudioVideoProduction({objectId}:{objectId:string}) {
     return()=>window.clearTimeout(timer);
   },[visible,busy,error,waiting,run]);
   return <details onToggle={event=>setVisible(event.currentTarget.open)} style={{marginTop:24,border:'1px solid rgba(148,202,224,.22)',padding:16}}>
-    <summary style={{cursor:'pointer',fontWeight:600}}>Generación de video · motor externo</summary>
+    <summary style={{cursor:'pointer',fontWeight:600}}>Video generation · external engine</summary>
     {visible && <div style={{display:'grid',gap:10,marginTop:14,fontSize:13}}>
-      <p style={{margin:0,color:'#b6c6cd'}}>Texto a video con proveedor explícito. El expediente sirve como referencia de procedencia; no se envía su imagen ni se promete continuidad entre fotogramas.</p>
-      <strong>{ready===true?'Configuración detectada · acceso al modelo aún no verificado':ready===false?'Motor sin habilitar en este despliegue':'Estado del motor no comprobado'}</strong>
+      <p style={{margin:0,color:'#b6c6cd'}}>Text to video with an explicit provider. The dossier is a provenance reference; its image is not sent and continuity between frames is not promised.</p>
+      <strong>{ready===true?"Configuration detected · model access not verified":ready===false?"Engine not enabled in this deployment":"Engine state not verified"}</strong>
       {model&&<span>Modelo configurado: {model}</span>}
       <button type="button" disabled={busy} onClick={()=>void load()}>Actualizar trabajos</button>
-      <label>Descripción del video
+      <label>Video description
         <textarea rows={4} maxLength={4000} value={prompt} disabled={busy||ready!==true} onChange={e=>setPrompt(e.target.value)} style={{display:'block',width:'100%',background:'#0e1c22',color:'#edf8ff',padding:9}}/>
       </label>
-      <label>Duración objetivo (2–12 segundos)
+      <label>Target duration (2–12 seconds)
         <input type="number" min={2} max={12} step={0.1} value={seconds} disabled={busy||ready!==true} onChange={e=>setSeconds(e.target.value)} style={{display:'block',background:'#0e1c22',color:'#edf8ff',padding:7}}/>
       </label>
       <label style={{display:'flex',gap:8}}><input type="checkbox" checked={consent} disabled={busy||ready!==true} onChange={e=>setConsent(e.target.checked)}/>
-        Autorizo enviar esta descripción al proveedor y ejecutar una generación, que puede generar cargos. Sin cambio automático de proveedor ni reintento de pago.
+        I authorize sending this description to the provider and executing one generation, which may incur charges. No automatic provider switch or paid retry.
       </label>
       <button type="button" disabled={busy||ready!==true||!consent||!prompt.trim()||!(Number(seconds)>=2&&Number(seconds)<=12)||jobs.some(j=>j.state==='running'||j.state==='queued')}
         onClick={()=>{setConsent(false);void run({action:'submit',jobId:crypto.randomUUID(),prompt,expectedSeconds:Number(seconds),costAuthorized:true});}}>
-        {busy?'Procesando…':'Solicitar una generación'}
+        {busy?'Procesando…':"Request generation"}
       </button>
       {error&&<p role="alert" style={{margin:0,color:'#ffb4a8'}}>{error}</p>}
       {jobs.map(job=><div key={job.id} style={{borderTop:'1px solid #476273',paddingTop:8,display:'grid',gap:5}}>
-        <strong>{job.stage==='STORED_REVIEW_REQUIRED'?'Archivo completo por duración · revisión humana pendiente':job.stage==='STORED_DURATION_MISMATCH'?'Archivo guardado · duración insuficiente o diferente':job.stage==='MATERIALIZING'?'Materializando resultado · no iniciar otra generación':job.stage==='SUBMISSION_UNCONFIRMED'?'Solicitud no confirmada · no repetir automáticamente':job.state==='running'?'En cola o generación externa':job.stage??job.state}</strong>
+        <strong>{job.stage==='STORED_REVIEW_REQUIRED'?"File complete by duration · human review pending":job.stage==='STORED_DURATION_MISMATCH'?"File saved · duration insufficient or different":job.stage==='MATERIALIZING'?"Materializing result · do not start another generation":job.stage==='SUBMISSION_UNCONFIRMED'?"Request unconfirmed · do not retry automatically":job.state==='running'?"Queued or external generation":job.stage??job.state}</strong>
         <span>Objetivo: {job.expectedSeconds??'—'} s · Medido: {job.actualSeconds??'no observado'}{typeof job.actualSeconds==='number'?' s':''}</span>
         {job.providerStatus&&<span>Proveedor: {job.providerStatus}</span>}
         {job.reason&&<span role="alert" style={{color:'#ffb4a8'}}>{job.reason}</span>}
-        {job.state==='running'&&job.stage==='WAITING'&&<button type="button" disabled={busy} onClick={()=>void run({action:'inspect',jobId:job.id})}>Consultar resultado sin volver a generar</button>}
-        {job.outputObjectId&&<a href={'/studio?objectId='+encodeURIComponent(job.outputObjectId)} style={{color:'#a9e2ff'}}>Abrir archivo resultante / expediente</a>}
+        {job.state==='running'&&job.stage==='WAITING'&&<button type="button" disabled={busy} onClick={()=>void run({action:'inspect',jobId:job.id})}>Check result without regenerating</button>}
+        {job.outputObjectId&&<a href={'/studio?objectId='+encodeURIComponent(job.outputObjectId)} style={{color:'#a9e2ff'}}>Open resulting file / dossier</a>}
         {job.outputObjectId&&['STORED_REVIEW_REQUIRED','STORED_DURATION_MISMATCH'].includes(job.stage??'')&&<video controls preload="metadata" style={{width:'100%',maxHeight:360,background:'#000'}} src={'/api/studio/objects/'+encodeURIComponent(job.outputObjectId)+'/content'}/>}
       </div>)}
     </div>}

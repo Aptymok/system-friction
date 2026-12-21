@@ -35,7 +35,7 @@ export function RealityChainCaseInspector({objects,caseId}:{objects:CaseObject[]
   return !q||[o.kind,o.epistemicRole,o.canonicalRef?.id,JSON.stringify(o.payload)].join(' ').toLocaleLowerCase().includes(q);
  }),[objects,filter,query]);
  const focused=objects.find(o=>o.id===selected);
- return <section aria-label="Explorador detallado del expediente" style={{padding:'1.5rem',background:'#060605',color:'#E8DDC3',border:'1px solid rgba(200,169,81,.48)',margin:'0',fontFamily:'Noto Sans,Arial,sans-serif'}}>
+ return <section aria-label="Detailed dossier explorer" style={{padding:'1.5rem',background:'#060605',color:'#E8DDC3',border:'1px solid rgba(200,169,81,.48)',margin:'0',fontFamily:'Noto Sans,Arial,sans-serif'}}>
   <h2 style={{fontSize:'1.3rem',fontFamily:'Noto Serif Display,Georgia,serif',color:'#C8A951'}}>EXPEDIENTE / EXPLORADOR</h2>
   <p>Inspect saved records. A record does not automatically become evidence or an observed outcome.</p>
   <p><strong>{objects.length} objetos</strong> · Caso <code>{caseId}</code></p>
@@ -43,7 +43,7 @@ export function RealityChainCaseInspector({objects,caseId}:{objects:CaseObject[]
    <button type="button" aria-pressed={filter==='ALL'} onClick={()=>{setFilter('ALL');setSelected(null);setLimit(40);}}>Todos ({objects.length})</button>
    {CATEGORIES.map(g=><button type="button" key={g.key} aria-pressed={filter===g.key} onClick={()=>{setFilter(g.key);setSelected(null);setLimit(40);}}>{g.label} ({objects.filter(o=>g.kinds.includes(o.kind)).length})</button>)}
   </div>
-  <label>Buscar dentro del expediente
+  <label>Search the dossier
    <input style={{display:'block',width:'100%',padding:10,margin:'8px 0 16px',background:'#11110f',color:'#E8DDC3',border:'1px solid rgba(200,169,81,.4)'}} value={query} onChange={e=>{setQuery(e.target.value);setSelected(null);setLimit(40);}} placeholder="Reference, content, type, decision…" />
   </label>
   <p>{filtered.length} coincidencias. Se muestran {Math.min(limit,filtered.length)}.</p>
@@ -59,11 +59,11 @@ export function RealityChainCaseInspector({objects,caseId}:{objects:CaseObject[]
      <p><strong>Referencia:</strong> {focused.canonicalRef?.id||'No representada'}</p>
      <p><strong>Registrado:</strong> {focused.createdAt}</p>
      <p><strong>Observado:</strong> {focused.observedAt||'No representado'}</p>
-     <p><strong>Fuentes:</strong> {focused.sourceRefs?.map(r=>r.id).join(', ')||'Sin referencias'}</p>
-     <p><strong>Registros relacionados:</strong> {focused.recordRefs?.map(r=>r.id).join(', ')||'Sin referencias'}</p>
-     <p><strong>Evidencias relacionadas:</strong> {focused.evidenceRefs?.map(r=>r.id).join(', ')||'Sin referencias'}</p>
+     <p><strong>Sources:</strong> {focused.sourceRefs?.map(r=>r.id).join(', ')||"No references"}</p>
+     <p><strong>Registros relacionados:</strong> {focused.recordRefs?.map(r=>r.id).join(', ')||"No references"}</p>
+     <p><strong>Evidencias relacionadas:</strong> {focused.evidenceRefs?.map(r=>r.id).join(', ')||"No references"}</p>
      <h4>Contenido persistido</h4><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',maxHeight:380,overflowY:'auto',color:'#E8DDC3',background:'#10100e',padding:12,border:'1px solid rgba(200,169,81,.25)'}}>{stringify(focused.payload)}</pre>
-     </>:<p>Selecciona un objeto para consultar su contenido, procedencia y referencias.</p>}
+     </>:<p>Select an object to inspect its content, provenance and references.</p>}
    </article>
   </div>
  </section>;

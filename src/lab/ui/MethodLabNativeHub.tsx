@@ -228,16 +228,16 @@ export function MethodLabNativeHub({ initialState, initialSessions, evidenceOpti
           <label>WHAT DO YOU WANT TO TEST?<textarea value={automaticObjective} onChange={event=>setAutomaticObjective(event.target.value)} placeholder="Describe the question, hypothesis or systemic friction…" /></label>
           {automaticProtocol==='economic_simulation' ? <>
             {automaticEconomic ? <>
-              <label>ESCALA DE OBSERVACIÓN<select value={economicSource} onChange={e=>setEconomicSource(e.target.value as 'COUNTRY'|'MEXICO')}><option value="COUNTRY">País · anual · Banco Mundial</option><option value="MEXICO">México por entidad · trimestral · ENOE</option></select></label>
-              {economicSource==='COUNTRY'?<label>PAÍS DEL PROYECTO<input value={economicCountry} onChange={e=>setEconomicCountry(e.target.value)} placeholder="Irlanda, Japón, México…"/></label>:<label>TERRITORIO DE OBSERVACIÓN
+              <label>OBSERVATION SCALE<select value={economicSource} onChange={e=>setEconomicSource(e.target.value as 'COUNTRY'|'MEXICO')}><option value="COUNTRY">Country · annual · World Bank</option><option value="MEXICO">Mexico by state · quarterly · ENOE</option></select></label>
+              {economicSource==='COUNTRY'?<label>PROJECT COUNTRY<input value={economicCountry} onChange={e=>setEconomicCountry(e.target.value)} placeholder="Ireland, Japan, Mexico…"/></label>:<label>OBSERVATION TERRITORY
               <select value={economicGeography} onChange={e=>setEconomicGeography(e.target.value)}>
-                <option value="">Seleccionar territorio…</option>
+                <option value="">Select territory…</option>
                 {economicGeographies.map((name,i)=><option key={i} value={String(i).padStart(2,'0')}>{name}</option>)}
               </select>
             </label>}</> : null}
-            <label>HORIZONTE {automaticEconomic?(economicSource==='MEXICO'?'(TRIMESTRES)':'(AÑOS)'):'(PERIODOS DE LA SERIE)'}<input type="number" min="1" max="12" value={economicHorizon} onChange={e=>setEconomicHorizon(Number(e.target.value))}/></label>
+            <label>HORIZONTE {automaticEconomic?(economicSource==='MEXICO'?'(TRIMESTRES)':"(YEARS)"):"(SERIES PERIODS)"}<input type="number" min="1" max="12" value={economicHorizon} onChange={e=>setEconomicHorizon(Number(e.target.value))}/></label>
           </> : null}
-          <div className="mlh-auto-reading"><span>AUTO PROTOCOL · {automaticProtocol.replaceAll('_',' ')}</span><span>{automaticEconomic?(economicSource==='MEXICO'?'EVIDENCIA · ENOE por territorio':'EVIDENCIA · Banco Mundial por país'):`EVIDENCE · ${preparedEvidence.length} persisted references`}</span></div>
+          <div className="mlh-auto-reading"><span>AUTO PROTOCOL · {automaticProtocol.replaceAll('_',' ')}</span><span>{automaticEconomic?(economicSource==='MEXICO'?"EVIDENCE · ENOE by territory":"EVIDENCE · World Bank by country"):`EVIDENCE · ${preparedEvidence.length} persisted references`}</span></div>
           <button type="button" className="mlh-action" disabled={Boolean(busy)||!automaticObjective.trim()||(automaticEconomic?(economicSource==='MEXICO'?!economicGeography:!economicCountry.trim()):preparedEvidence.length===0)||(automaticProtocol==='economic_simulation'&&(!Number.isInteger(economicHorizon)||economicHorizon<1||economicHorizon>12))} onClick={()=>void execute('AUTO METHOD LAB RUN',runAutomaticExperiment)}>{busy==='AUTO METHOD LAB RUN'?'RUNNING EXPERIMENT…':'RUN EXPERIMENT'}</button>
           <p className="mlh-boundary">SIMULATED ≠ OBSERVED · The automatically chosen protocol and persisted sources do not prove validation or a real-world RETURN.</p>
         </details>

@@ -217,33 +217,30 @@ export default function StudioCampaignDesk({objects,sessions}:{objects:Row[];ses
   return <section style={{padding:16,border:'1px solid rgba(144,205,233,.34)',
     background:'rgba(15,34,50,.35)',display:'grid',gap:13}}>
     <span style={{fontSize:11,color:'#8bc9e5',letterSpacing:'.15em'}}>
-      CAMPAÑAS · CONTINUIDAD Y FECHAS
+      CAMPAIGNS · CONTINUITY AND DATES
     </span>
     <h2 style={{fontSize:22,margin:0,fontWeight:500}}>Planificar desde un atractor existente</h2>
     <p style={{fontSize:12,color:'#aac2d1',margin:0,lineHeight:1.5}}>
-      Elige una sesión y una obra registrada. El plan recupera únicamente vínculos declarados:
-      no inventa antecedentes KXTXR, publicaciones, autorizaciones ni resultados.
-      Una propuesta puede funcionar sin completar todo el álbum.
+      Choose a session and a registered work. The plan uses declared links only: it does not invent KXTXR history, publications, permissions or results. A proposal can work without completing an entire album.
     </p>
-    <label style={{display:'grid',gap:5}}>Sesión de Studio
+    <label style={{display:'grid',gap:5}}>Studio session
       <select value={selectedSessionId} onChange={e=>{setSessionId(e.target.value);setAnchorId('');setPlan(null);setHistory([]);}} style={ctrl}>
         {knownSessions.map(session=><option key={text(session.id)} value={text(session.id)}>
           {text(session.title)||text(session.id)}</option>)}
       </select>
     </label>
     {!knownSessions.length&&<p style={{fontSize:12,color:'#d6bb9a',margin:0}}>
-      No hay una sesión con atractor registrado. Se necesita declarar el atractor mediante Studio Field;
-      Studio no inventará una genealogía para mostrar un ejemplo.
+      No session with a registered attractor. Declare the attractor in Studio Field; Studio will not invent a genealogy for an example.
     </p>}
     {knownSessions.length>0&&<>
       <label style={{display:'grid',gap:5}}>Describe el encargo
         <input value={intent} onChange={e=>setIntent(e.target.value)}
-          placeholder="Campaña post-release de QUE NO" style={ctrl}/>
+          placeholder="QUE NO post-release campaign" style={ctrl}/>
       </label>
       <button type="button" onClick={interpret} style={{...btn,justifySelf:'start'}}>
         INTERPRETAR ENCARGO CONTRA NODOS REALES
       </button>
-      <label style={{display:'grid',gap:5}}>Obra, proyecto o atractor
+      <label style={{display:'grid',gap:5}}>Work, project or attractor
         <select value={selectedAnchorId} onChange={e=>{setAnchorId(e.target.value);setPlan(null);}} style={ctrl}>
           {sessionNodes.map(node=><option key={node.id} value={node.id}>
             {node.kind.toUpperCase()} · {node.label}
@@ -256,7 +253,7 @@ export default function StudioCampaignDesk({objects,sessions}:{objects:Row[];ses
             {PHASES.map(p=><option key={p} value={p}>{PRETTY[p]}</option>)}
           </select>
         </label>
-        <label style={{display:'grid',gap:5}}>Inicio
+        <label style={{display:'grid',gap:5}}>Start
           <input type="date" value={startDate} onChange={e=>setStartDate(e.target.value)} style={ctrl}/>
         </label>
         <label style={{display:'grid',gap:5}}>Semanas
@@ -274,7 +271,7 @@ export default function StudioCampaignDesk({objects,sessions}:{objects:Row[];ses
         </div>
       </div>
       <div style={{display:'grid',gap:6}}>
-        <strong style={{fontSize:12}}>Materiales por producir</strong>
+        <strong style={{fontSize:12}}>Materials to produce</strong>
         <div style={{display:'flex',gap:12,flexWrap:'wrap'}}>
           {(['PHOTOGRAPH','VIDEO','TEXT','AUDIO'] as const).map(format=><label key={format} style={{fontSize:12}}>
             <input type="checkbox" checked={formats.includes(format)}
@@ -288,17 +285,17 @@ export default function StudioCampaignDesk({objects,sessions}:{objects:Row[];ses
       </label>
       <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
         <button type="button" disabled={worldBusy} onClick={readWorld} style={btn}>
-          {worldBusy?'LEYENDO MUNDO…':'CONSULTAR MOVIMIENTO OBSERVADO DEL MUNDO'}
+          {worldBusy?'LEYENDO MUNDO…':"READ OBSERVED WORLD CHANGE"}
         </button>
         <button type="button" disabled={!selectedAnchorId} onClick={build}
-          style={{...btn,background:'#24624d'}}>GENERAR PLAN Y CONTRASTE</button>
+          style={{...btn,background:'#24624d'}}>GENERATE PLAN AND CONTRAST</button>
         <button type="button" disabled={historyLoading} onClick={loadHistory} style={btn}>
-          RECUPERAR CAMPAÑAS ANTERIORES
+          RETRIEVE PREVIOUS CAMPAIGNS
         </button>
       </div>
       {world&&<p style={{fontSize:11,color:'#c8e0e9',margin:0}}>
-        World: {world.sourceStatus??'SIN ESTADO'} ·
-        {' '+(world.observations?.length??0)+' referencias públicas'} ·
+        World: {world.sourceStatus??"NO STATE"} ·
+        {' '+(world.observations?.length??0)+" public references"} ·
         No se deducen tendencias de audiencia ni eventos futuros desde titulares.
       </p>}
       {validPlan&&<>
@@ -306,11 +303,11 @@ export default function StudioCampaignDesk({objects,sessions}:{objects:Row[];ses
           <strong>{plan.anchor.title} · {PRETTY[plan.phase]}</strong>
           <span style={{fontSize:12,color:'#b6c9d4'}}>
             {plan.timeWindow.start} → {plan.timeWindow.end} · {plan.schedule.length} asignaciones ·
-            {' '+plan.continuity.relationCount+' vínculos registrados'}
+            {' '+plan.continuity.relationCount+" recorded links"}
           </span>
           <span style={{fontSize:12,color:'#b6c9d4'}}>
-            Antecedentes: {plan.ancestry.map(n=>n.title).join(' / ')||'NINGUNO REGISTRADO'} ·
-            Descendientes: {plan.descendants.map(n=>n.title).join(' / ')||'NINGUNO REGISTRADO'}
+            Antecedentes: {plan.ancestry.map(n=>n.title).join(' / ')||"NONE REGISTERED"} ·
+            Descendientes: {plan.descendants.map(n=>n.title).join(' / ')||"NONE REGISTERED"}
           </span>
           <span style={{fontSize:12,color:'#bfe2ef'}}>
             Continuidad narrativa declarada:
@@ -318,12 +315,12 @@ export default function StudioCampaignDesk({objects,sessions}:{objects:Row[];ses
               plan.anchor.title,...plan.narrativeLineage.successors.map(n=>n.title)].join(' → ')}
           </span>
           <span style={{fontSize:11,color:'#d6ba9d'}}>
-            Estado: PROPUESTA. No hay publicación, inversión, hipótesis ganadora ni RETURN ejecutado.
+            State: PROPOSAL. No publication, investment, winning hypothesis or executed RETURN.
           </span>
         </div>
         <div style={{overflowX:'auto'}}>
           <table style={{borderCollapse:'collapse',width:'100%',fontSize:11}}>
-            <thead><tr>{['Fecha','Canal','Formato','Acción','T1'].map(label=>
+            <thead><tr>{["Date",'Canal','Formato',"Action",'T1'].map(label=>
               <th key={label} style={{padding:7,textAlign:'left',borderBottom:'1px solid #506c7f'}}>{label}</th>)}
             </tr></thead>
             <tbody>{plan.schedule.map((item,index)=><tr key={index}>
@@ -336,14 +333,13 @@ export default function StudioCampaignDesk({objects,sessions}:{objects:Row[];ses
           </table>
         </div>
         {plan.releaseWindows.length>0&&<div style={{display:'grid',gap:6}}>
-          <strong>Ventanas de estreno propuestas, sin ranking calibrado</strong>
+          <strong>Proposed release windows, not a calibrated ranking</strong>
           {plan.releaseWindows.map(item=><p key={item.date} style={{fontSize:12,margin:0}}>
-            {item.date} · Coincidencias de eventos futuros documentados: {item.conflicts.length} ·
-            Estado: REQUIERE CONTRASTE
+            {item.date} · Coincidencias de eventos futuros documentados: {item.conflicts.length} · State: CONTRAST REQUIRED
           </p>)}
         </div>}
         {plan.schedule.some(s=>s.format==='PHOTOGRAPH')&&<details>
-          <summary>Seis direcciones fotográficas para producción</summary>
+          <summary>Six photographic directions for production</summary>
           <div style={{display:'grid',gap:8,paddingTop:10}}>
             {Array.from({length:6},(_,index)=><pre key={index} style={{
               whiteSpace:'pre-wrap',padding:10,background:'#142c39',fontSize:11,
@@ -353,23 +349,23 @@ export default function StudioCampaignDesk({objects,sessions}:{objects:Row[];ses
         <div style={{display:'flex',flexWrap:'wrap',gap:8}}>
           <button type="button" style={btn} onClick={()=>download(
             'studio-campaign-'+plan.anchor.title.replace(/[^a-z0-9]+/gi,'-')+'.json',
-            JSON.stringify(plan,null,2),'application/json')}>DESCARGAR PLAN Y EVIDENCIA JSON</button>
+            JSON.stringify(plan,null,2),'application/json')}>DOWNLOAD PLAN AND EVIDENCE JSON</button>
           <button type="button" style={btn} onClick={()=>download(
             'studio-campaign-schedule.csv',csv(plan),'text/csv')}>DESCARGAR CALENDARIO CSV</button>
           <button type="button" style={btn} onClick={()=>download(
             'studio-campaign-proposal.ics',calendar(plan),'text/calendar')}>CALENDARIO ICS</button>
           <button type="button" style={{...btn,background:'#24624d'}}
-            disabled={saving} onClick={save}>{saving?'GUARDANDO…':'GUARDAR PLAN EN STUDIO'}</button>
+            disabled={saving} onClick={save}>{saving?'GUARDANDO…':"SAVE PLAN IN STUDIO"}</button>
         </div>
       </>}
       {validPlan&&<StudioCampaignReturnPanel sessionId={selectedSessionId}
         planEventId={archivedPlanId}/>}
       {history.length>0&&<div style={{display:'grid',gap:6}}>
-        <strong>Expedientes de campaña persistidos</strong>
+        <strong>Persisted campaign dossiers</strong>
         {history.map(entry=><button key={entry.id} type="button"
           onClick={()=>{
             if(!entry.plan?.planningInputs){
-              setStatus('Este expediente histórico no incluye el contrato de entradas necesario para restaurarlo.');
+              setStatus("This historical dossier lacks the input contract needed to restore it.");
               return;
             }
             const h=entry.plan.planningInputs;
@@ -381,10 +377,10 @@ export default function StudioCampaignDesk({objects,sessions}:{objects:Row[];ses
             setPlanInputsKey(JSON.stringify([selectedSessionId,h.anchorId,h.phase,h.startDate,
               h.weeks,h.channels,h.assetFormats,value,null]));
             setArchivedPlanId(entry.id);
-            setStatus('Expediente recuperado de Studio con sus restricciones originales. Sin publicación ejecutada.');
+            setStatus("Dossier retrieved from Studio with its original restrictions. No publication executed.");
           }}
           style={{...btn,textAlign:'left'}}>
-          {entry.createdAt} · {entry.plan?.anchor.title??'Sin plan legible'} ·
+          {entry.createdAt} · {entry.plan?.anchor.title??"No readable plan"} ·
           {' '+(entry.plan?.phase??'desconocida')}
         </button>)}
       </div>}
