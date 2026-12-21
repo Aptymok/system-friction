@@ -73,6 +73,12 @@ WorldSpect provides admissible observed inputs. Temporal degradation, persistenc
 
 Remove duplicate scene consoles, parallel navigation, obsolete panorama art/video and generated decorative assets once the existing capability is reachable from this interface. Specialist functions preserve their internal controls; do not remove historical evidence, weaken permissions, or promote any implementation to operational RETURN by visual integration alone.
 
+### World field identity and temporal screening
+
+- The founder's gold hexagonal mark (six inner vertices and one displaced node) replaces the existing shared `public/icon.svg` asset; the same asset serves the header and browser favicon. No alternative brand assets or second navigation are added. The lower function rail is the sole global navigator.
+- WorldSpect's existing longitudinal reader provides a bounded, read-only temporal screen of at most 16 persisted snapshots. It compares only a contiguous suffix of compatible source IDs/count and derivation mode; inadequate trust, degradation, source changes or ambiguous times break comparability. A minimum of five baseline samples and two held-out observations is required. The declared robust threshold is a screening rule, not a calibrated probability. Same-direction co-occurrences are displayed as derived links, never causal relations.
+- Preserve the persisted observation timestamp rather than the current read time. The field only renders temporal candidates for its matching snapshot. Unavailable history, insufficient history and no detected deviation remain distinct; no missing measurement becomes zero change. Candidates are pointers for the existing investigation function and do not automatically open work, certify phenomena, authorize intervention, or bypass the governed mission queue.
+
 ### Authenticated field interaction
 
 - An empty-point probe reads the same relaxed model potential as the plotted field. Coordinates are semantic and viewport-relative, not geographical. Input contributions, snapshot recency and missing observations must be explicit.

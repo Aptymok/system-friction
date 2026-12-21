@@ -4,7 +4,7 @@ import { ATLAS_INDICATORS, validateAtlasObservationAdmission } from './atlas/ind
 import { aggregateDomain, aggregateWorldSpect, selectPersistedDomainReading } from './vector-aggregator';
 import { calculateWorldSpectSnapshot, type WorldSpectVectorCell as LegacyWorldSpectVectorCell } from './worldspect';
 import { legacyWorldSpectNormalization, type SourceObservation } from './source-adapter-contract';
-import { aggregatePersistedWorldSpectSources, derivePersistedWorldSpectIndexes, derivePersistedWorldSpectSnapshot } from './persisted-source-aggregator';
+import { aggregatePersistedWorldSpectSources, derivePersistedWorldSpectIndexes, derivePersistedWorldSpectSnapshot, screenWorldSpectTemporalSignals, type TemporalSnapshotInput } from './persisted-source-aggregator';
 
 function observation(overrides: Partial<SourceObservation> = {}): SourceObservation {
   return {
@@ -156,6 +156,7 @@ test('persisted snapshot derivation preserves canonical source-level dynamics', 
   });
   const affective = result.vectors.find((vector) => vector.domain === 'AFFECTIVE');
   assert.equal(result.basis, 'CANONICAL_RAW_OBSERVATIONS');
+  assert.equal(affective?.observed_at, '2026-12-13T00:00:00.000Z');
   assert.equal(affective?.velocity, 0.2);
   assert.equal(affective?.volatility, 0.3);
   assert.equal(affective?.persistence, 0.4);
@@ -192,4 +193,41 @@ test('persisted domain projections preserve canonical layer priority and AFFECTI
   assert.deepEqual(affective, { value: 0.35, sourceCount: 1, trust: 0.7, selectedLayer: 'AFFECTIVE_PROXY', sourceKeys: ['affective_proxy'] });
   const missing = selectPersistedDomainReading('AFFECTIVE', [sources[0]]);
   assert.equal(missing, null);
+});
+
+function temporalHistory(values:number[]):TemporalSnapshotInput[] {
+  return values.map((value,i)=>{
+    const observed_at=new Date(Date.UTC(2026,11,13,i)).toISOString();
+    return {id:`test-${i}`,observed_at,derivation_basis:'CANONICAL_RAW_OBSERVATIONS',vectors:['ECONOMY','TECH'].map(domain=>({
+      domain:domain as 'ECONOMY'|'TECH',value,velocity:0.2,volatility:0.1,persistence:0.5,source_count:1,trust:0.8,degradation:0.1,observed_at,status:'ACTIVE',sources:[domain+'-source'],
+    }))};
+  });
+}
+test('temporal screening identifies repeated deviations and co-occurrence with provenance',()=>{
+  const rows=temporalHistory([.30,.30,.31,.29,.30,.48,.64]);
+  const screen=screenWorldSpectTemporalSignals(rows);
+  assert.equal(screen.snapshotId,'test-6');
+  assert.equal(screen.signals.length,2);
+  assert.equal(screen.signals[0].state,'REPEATED_DEVIATION');
+  assert.equal(screen.signals[0].delta,.34);
+  assert.equal(screen.signals[0].baseline,.3);
+  assert.deepEqual(screen.signals[0].snapshotIds,rows.map(row=>row.id));
+  assert.equal(screen.configurations.length,1);
+  assert.equal(screen.configurations[0].epistemicClass,'DERIVED');
+});
+test('stable and insufficient time series do not produce signal candidates',()=>{
+  const rows=temporalHistory([.30,.30,.31,.29,.30,.31,.32]);
+  assert.equal(screenWorldSpectTemporalSignals(rows).status,'NO_DEVIATION_DETECTED');
+  assert.equal(screenWorldSpectTemporalSignals(rows.slice(1)).status,'INSUFFICIENT_COMPARABLE_HISTORY');
+});
+test('source-panel changes, degradation, and conflicting snapshot times break comparability',()=>{
+  const rows=temporalHistory([.30,.30,.31,.29,.30,.48,.64]);
+  rows[5].vectors[0].sources=['new-source'];
+  rows[5].vectors[1].degradation=.9;
+  assert.equal(screenWorldSpectTemporalSignals(rows).status,'INSUFFICIENT_COMPARABLE_HISTORY');
+  const clean=temporalHistory([.30,.30,.31,.29,.30,.48,.64]);
+  assert.equal(screenWorldSpectTemporalSignals([...clean,{...clean[3],id:'conflict'}]).status,'INSUFFICIENT_COMPARABLE_HISTORY');
+  const ambiguous=screenWorldSpectTemporalSignals([...clean,{...clean[6],id:'conflict'}]);
+  assert.equal(ambiguous.snapshotId,null);
+  assert.equal(ambiguous.signals.length,0);
 });

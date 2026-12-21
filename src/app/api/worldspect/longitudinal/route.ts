@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 import { WORLDSPECT_DOMAINS, type WorldSpectVector } from '@/world/spect/vector-contract';
-import { derivePersistedWorldSpectSnapshot, type PersistedWorldSpectSource } from '@/world/spect/persisted-source-aggregator';
+import { derivePersistedWorldSpectSnapshot, screenWorldSpectTemporalSignals, comparableWorldVectors, type PersistedWorldSpectSource } from '@/world/spect/persisted-source-aggregator';
 
 export const dynamic = 'force-dynamic';
 
@@ -56,7 +56,9 @@ function opportunityFor(vector: WorldSpectVector) {
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  const limit = Math.min(120, Math.max(5, Number(url.searchParams.get('limit') ?? 60)));
+  const compact=url.searchParams.get('view')==='field';
+  const requested=Number(url.searchParams.get('limit')??60);
+  const limit=compact?16:Math.min(120,Math.max(5,Number.isFinite(requested)?Math.floor(requested):60));
   const service = createServiceSupabaseClient();
 
   const { data, error } = await service
@@ -69,8 +71,8 @@ export async function GET(request: Request) {
     return NextResponse.json({ ok: false, status: 'history_unavailable', reason: error.message, timeline: [] }, { status: 200 });
   }
 
-  const timeline = rows(data).map((row) => {
-    const observedAt = String(row.observed_at ?? row.created_at ?? new Date().toISOString());
+  const timeline = rows(data).filter(row=>typeof row.id==='string'&&typeof row.observed_at==='string'&&Number.isFinite(Date.parse(row.observed_at))).map((row) => {
+    const observedAt = String(row.observed_at);
     const sources = toSources(row.sources);
     const rawObservations = record(row.raw_payload).observations;
     const derivation = derivePersistedWorldSpectSnapshot({ sources, observedAt, rawObservations });
@@ -118,15 +120,18 @@ export async function GET(request: Request) {
 
   const latest = timeline[timeline.length - 1] ?? null;
   const previous = timeline[timeline.length - 2] ?? null;
+  const temporalScreen=screenWorldSpectTemporalSignals(timeline);
+  if(compact)return NextResponse.json({ok:true,screen:temporalScreen},{headers:{'cache-control':'no-store'}});
   const regimeChanged = Boolean(latest && previous && latest.regime !== previous.regime);
   const vectorDeltas = latest && previous
     ? latest.vectors.map((vector) => {
       const old = previous.vectors.find((item) => item.domain === vector.domain);
+      const comparable=latest.derivation_basis===previous.derivation_basis&&Date.parse(latest.observed_at)>Date.parse(previous.observed_at)&&comparableWorldVectors(vector,old);
       return {
         domain: vector.domain,
-        persistence_delta: Number((vector.persistence - Number(old?.persistence ?? 0)).toFixed(4)),
-        degradation_delta: Number((vector.degradation - Number(old?.degradation ?? 0)).toFixed(4)),
-        opportunity_delta: Number((opportunityFor(vector) - (old ? opportunityFor(old) : 0)).toFixed(4)),
+        persistence_delta: comparable&&old?Number((vector.persistence-old.persistence).toFixed(4)):null,
+        degradation_delta: comparable&&old?Number((vector.degradation-old.degradation).toFixed(4)):null,
+        opportunity_delta: comparable&&old?Number((opportunityFor(vector)-opportunityFor(old)).toFixed(4)):null,
       };
     })
     : [];
@@ -139,6 +144,7 @@ export async function GET(request: Request) {
     previous,
     regimeChanged,
     vectorDeltas,
+    temporalScreen,
     timeline,
     explanation: 'Longitudinal view derived from persisted worldspect_snapshots. No synthetic snapshots are generated.',
   });

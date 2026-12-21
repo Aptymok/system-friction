@@ -1,5 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="System Friction Institute">
-  <rect width="64" height="64" fill="#080807"/>
-  <path d="M27 9 46 20 46 42 27 53 8 42 8 20Z" fill="none" stroke="#bfa15a" stroke-width="1.2"/>
-  <g fill="#e8ddc3"><circle cx="27" cy="9" r="3"/><circle cx="46" cy="20" r="3"/><circle cx="46" cy="42" r="3"/><circle cx="27" cy="53" r="3"/><circle cx="8" cy="42" r="3"/><circle cx="8" cy="20" r="3"/><circle cx="57" cy="31" r="3"/></g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="System Friction Institute">
+  <defs>
+    <linearGradient id="wire" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff0b6"/><stop offset=".52" stop-color="#f0d577"/><stop offset="1" stop-color="#c5a34d"/></linearGradient>
+    <radialGradient id="node" cx=".36" cy=".30" r=".72"><stop stop-color="#fff8ce"/><stop offset=".48" stop-color="#efd47a"/><stop offset="1" stop-color="#b3923d"/></radialGradient>
+  </defs>
+  <rect width="100" height="100" fill="#050504"/>
+  <g fill="none" stroke="url(#wire)" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M50 14.7 80.5 32.3 80.5 67.7 50 85.3 19.5 67.7 19.5 32.3Z" stroke-width=".95"/>
+    <path d="M50 24.7 71.8 37.3 71.8 62.7 50 75.3 28.2 62.7 28.2 37.3Z" stroke-width=".74"/>
+    <path d="M50 29.9 67.4 40 67.4 60 50 70.1 32.6 60 32.6 40Z" stroke-width="1"/>
+    <path d="M50 14.7V85.3 M19.5 32.3 80.5 67.7 M80.5 32.3 19.5 67.7" stroke-width=".74"/>
+  </g>
+  <g fill="url(#node)" stroke="#f8e5a0" stroke-width=".35">
+    <circle cx="50" cy="29.9" r="1.75"/><circle cx="67.4" cy="40" r="1.75"/><circle cx="67.4" cy="60" r="1.75"/>
+    <circle cx="50" cy="70.1" r="1.75"/><circle cx="32.6" cy="60" r="1.75"/><circle cx="32.6" cy="40" r="1.75"/>
+    <circle cx="72.9" cy="50" r="1.48"/>
+  </g>
 </svg>

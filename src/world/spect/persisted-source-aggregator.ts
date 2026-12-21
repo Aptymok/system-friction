@@ -1,4 +1,4 @@
-import { WORLDSPECT_DOMAINS, type WorldSpectDomain, type WorldSpectVector } from './vector-contract';
+import { WORLDSPECT_DOMAINS, type WorldSpectDomain, type WorldSpectVector, type WorldTemporalScreen, type WorldTemporalSignal } from './vector-contract';
 import { aggregateWorldSpect } from './vector-aggregator';
 import type { SourceObservation } from './source-adapter-contract';
 
@@ -161,7 +161,8 @@ export function derivePersistedWorldSpectSnapshot(input: {
       source_count: vector.sourceCount,
       trust: vector.trust,
       degradation: vector.degradation,
-      observed_at: vector.observedAt || input.observedAt,
+      // The persisted snapshot is the temporal reference, not the time of this read.
+      observed_at: input.observedAt,
       status: vector.status === 'ACTIVE' ? 'ACTIVE' : 'BOOTSTRAPPED',
       sources: vector.sources,
     }));
@@ -177,5 +178,94 @@ export function derivePersistedWorldSpectSnapshot(input: {
     vectors,
     indexes: derivePersistedWorldSpectIndexes(vectors),
     basis: 'LEGACY_SOURCE_RECONSTRUCTION',
+  };
+}
+
+export type TemporalSnapshotInput = {
+  id: string;
+  observed_at: string;
+  derivation_basis: PersistedWorldSpectDerivation['basis'];
+  vectors: WorldSpectVector[];
+};
+
+function sourceSignature(vector: WorldSpectVector | undefined): string | null {
+  if (!vector || vector.status !== 'ACTIVE' || !Number.isFinite(vector.value) || vector.value < 0 || vector.value > 1 ||
+      !Number.isFinite(vector.trust) || vector.trust < .35 || vector.trust > 1 ||
+      !Number.isFinite(vector.degradation) || vector.degradation > .65 || vector.degradation < 0 ||
+      !Number.isInteger(vector.source_count) || vector.source_count < 1 ||
+      !vector.sources?.length || vector.sources.some(source=>typeof source!=='string'||!source.trim())) return null;
+  const sources = [...vector.sources].sort();
+  return JSON.stringify([vector.source_count, sources]);
+}
+
+export function comparableWorldVectors(a:WorldSpectVector|undefined,b:WorldSpectVector|undefined) {
+  const first=sourceSignature(a),second=sourceSignature(b);
+  return first!==null&&first===second;
+}
+
+function median(values:number[]) {
+  const sorted=[...values].sort((a,b)=>a-b),mid=Math.floor(sorted.length/2);
+  return sorted.length%2?sorted[mid]:(sorted[mid-1]+sorted[mid])/2;
+}
+
+/** Longitudinal screen on the same WorldSpect snapshot archive. No source
+ * interpolation, fabricated time, external cause, forecast, or persisted
+ * hypothesis. Thresholds are declared screening criteria, not calibrated
+ * probabilities. Like any aggregate, a matching source identity does not
+ * guarantee independent source coverage or invariant measurement semantics. */
+export function screenWorldSpectTemporalSignals(input:TemporalSnapshotInput[]):WorldTemporalScreen {
+  const byTime=new Map<number,TemporalSnapshotInput>();
+  const conflicted=new Set<number>();
+  for(const row of input) {
+    const time=Date.parse(row.observed_at);
+    if(!row.id||!Number.isFinite(time))continue;
+    if(byTime.has(time)&&byTime.get(time)!.id!==row.id)conflicted.add(time);
+    byTime.set(time,row);
+  }
+  // Ambiguous same-time snapshots cannot silently choose a historical state.
+  const lastConflict=Math.max(-Infinity,...conflicted);
+  const ordered=[...byTime.entries()].filter(([time])=>time>lastConflict).sort((a,b)=>a[0]-b[0]).slice(-16).map(([,row])=>row);
+  const latest=ordered.at(-1);
+  const latestTime=Math.max(-Infinity,...byTime.keys());
+  const latestAmbiguous=conflicted.has(latestTime);
+  const signals:WorldTemporalSignal[]=[],comparableDomains:WorldSpectDomain[]=[],insufficientDomains:WorldSpectDomain[]=[];
+  const round=(n:number)=>Number(n.toFixed(4));
+  for(const domain of WORLDSPECT_DOMAINS){
+    const current=latest?.vectors.find(v=>v.domain===domain);
+    if(!latest||latestAmbiguous||!sourceSignature(current)){insufficientDomains.push(domain);continue}
+    const series:Array<{row:TemporalSnapshotInput;vector:WorldSpectVector}>=[];
+    // Require a contiguous suffix: a source-panel/basis break blocks the
+    // comparison instead of stitching incompatible observations together.
+    for(let i=ordered.length-1;i>=0;i--){
+      const row=ordered[i],vector=row.vectors.find(v=>v.domain===domain);
+      if(row.derivation_basis!==latest.derivation_basis||!comparableWorldVectors(current,vector)||!vector)break;
+      series.unshift({row,vector});
+    }
+    if(series.length<7){insufficientDomains.push(domain);continue;}
+    const now=series.at(-1)!,prior=series.at(-2)!,base=series.slice(0,-2);
+    const baseline=median(base.map(item=>item.vector.value));
+    const mad=median(base.map(item=>Math.abs(item.vector.value-baseline)));
+    const threshold=Math.max(.08,3*1.4826*mad);
+    comparableDomains.push(domain);
+    const delta=now.vector.value-baseline,priorDelta=prior.vector.value-baseline;
+    if(Math.abs(delta)<threshold)continue;
+    signals.push({
+      domain,direction:delta>0?'RISING':'FALLING',
+      state:Math.sign(delta)===Math.sign(priorDelta)&&Math.abs(priorDelta)>=threshold?'REPEATED_DEVIATION':'DEVIATION',
+      value:round(now.vector.value),baseline:round(baseline),delta:round(delta),threshold:round(threshold),
+      sampleCount:series.length,sourceIds:[...new Set(now.vector.sources)].sort(),windowStart:series[0].row.observed_at,
+      observedAt:now.row.observed_at,snapshotIds:series.map(item=>item.row.id),
+    });
+  }
+  signals.sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta));
+  const configurations=(['RISING','FALLING'] as const).flatMap(direction=>{
+    const domains=signals.filter(s=>s.direction===direction).map(s=>s.domain);
+    return domains.length>=2?[{direction,domains,epistemicClass:'DERIVED' as const}]:[];
+  });
+  return {
+    status:signals.length?'SIGNAL_CANDIDATES':comparableDomains.length?'NO_DEVIATION_DETECTED':'INSUFFICIENT_COMPARABLE_HISTORY',
+    snapshotId:latestAmbiguous?null:latest?.id??null,observedAt:latestAmbiguous?null:latest?.observed_at??null,
+    inspectedSnapshots:ordered.length,comparableDomains,insufficientDomains,signals,configurations,
+    criterion:'Declared screen: last 2 samples versus median of ≥5 prior comparable snapshots; absolute deviation ≥ max(0.08, 3 × 1.4826 × MAD). Same source IDs/count and derivation mode; trust ≥ 0.35, degradation ≤ 0.65. Co-occurrence is not correlation or causation; a repeated deviation is not proof of persistence or RETURN.',
   };
 }

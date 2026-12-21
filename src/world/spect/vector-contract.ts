@@ -141,3 +141,35 @@ export function normalizeWorldSpectLensDomain(
 }
 
 
+
+/** A reproducible observation target, not a diagnosis or empirical RETURN. */
+export type WorldTemporalSignal = {
+  domain: WorldSpectDomain;
+  direction: 'RISING' | 'FALLING';
+  state: 'DEVIATION' | 'REPEATED_DEVIATION';
+  value: number;
+  baseline: number;
+  delta: number;
+  threshold: number;
+  sampleCount: number;
+  sourceIds: string[];
+  windowStart: string;
+  observedAt: string;
+  snapshotIds: string[];
+};
+
+export type WorldTemporalScreen = {
+  status: 'SIGNAL_CANDIDATES' | 'NO_DEVIATION_DETECTED' | 'INSUFFICIENT_COMPARABLE_HISTORY';
+  snapshotId: string | null;
+  observedAt: string | null;
+  inspectedSnapshots: number;
+  comparableDomains: WorldSpectDomain[];
+  insufficientDomains: WorldSpectDomain[];
+  signals: WorldTemporalSignal[];
+  configurations: Array<{
+    direction: WorldTemporalSignal['direction'];
+    domains: WorldSpectDomain[];
+    epistemicClass: 'DERIVED';
+  }>;
+  criterion: string;
+};

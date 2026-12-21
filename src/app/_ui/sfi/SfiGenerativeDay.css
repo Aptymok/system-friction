@@ -6,7 +6,7 @@
 .sfiPageContent{position:relative;z-index:1;overflow-x:clip}
 
 .sfiFieldTop,.sfiDayHud,.sfiFieldNav,.sfiFieldInspector{font:10px/1.4 var(--sfi-font-mono,'JetBrains Mono',monospace);letter-spacing:.12em;color:var(--sfi-field-ink);position:fixed;z-index:75}
-.sfiFieldTop{left:calc(var(--sfi-field-margin) + 12px);right:calc(var(--sfi-field-margin) + 12px);top:calc(var(--sfi-field-margin) + 12px);display:flex;align-items:baseline;gap:14px;pointer-events:none}
+.sfiFieldTop{left:calc(var(--sfi-field-margin) + 12px);right:calc(var(--sfi-field-margin) + 12px);top:calc(var(--sfi-field-margin) + 12px);display:flex;align-items:center;gap:14px;pointer-events:none}
 .sfiFieldTop a{font:400 24px/1 Georgia,serif;letter-spacing:.16em;color:var(--sfi-field-gold);text-decoration:none;pointer-events:auto}
 .sfiFieldState{margin-left:auto;text-align:right;color:#c8a951}
 .sfiDayHud{bottom:8px;left:var(--sfi-field-margin);right:var(--sfi-field-margin);display:flex;justify-content:space-between;gap:12px;color:#b8b09c;font-size:9px;pointer-events:none}
@@ -116,23 +116,14 @@
 .sfiWorkspaceBar small{display:block;font:11px/1.3 ui-monospace,monospace;color:var(--sfi-field-gold)}
 .sfiWorkspaceBar h1{font:400 clamp(22px,2vw,32px)/1.12 Georgia,serif;letter-spacing:-.02em;margin:4px 0;color:var(--sfi-field-ink)}
 .sfiWorkspaceBar p{font:14px/1.45 system-ui,sans-serif;color:#c9c4b8;margin:4px 0 0;max-width:72ch}
-.sfiWorkspaceGuide{display:none}
 @media(min-width:851px){
 .sfiInstitutionField[data-mode=workspace]:not([data-function=Observe]){--field-pane:clamp(180px,19vw,285px)}
-.sfiInstitutionField[data-mode=workspace]:not([data-function=Observe]) :is(.sfiDayScene,.sfiFieldInspector){height:clamp(120px,24vh,240px);bottom:auto}
 .sfiInstitutionField[data-mode=workspace]:not([data-function=Observe]) .sfiFieldDomains button span{display:none}
 .sfiInstitutionField[data-mode=workspace]:not([data-function=Observe]) .sfiFieldDomains button[aria-pressed=true] span,.sfiInstitutionField[data-mode=workspace]:not([data-function=Observe]) .sfiFieldDomains button:focus-visible span{display:block}
-.sfiInstitutionField[data-mode=workspace]:not([data-function=Observe]) .sfiWorkspaceGuide{position:fixed;z-index:21;left:var(--field-side);top:calc(var(--field-top) + clamp(120px,24vh,240px) + 12px);bottom:var(--field-bottom);width:var(--field-pane);display:flex;flex-direction:column;overflow:auto;gap:2px;padding:12px 8px;border-top:1px solid var(--sfi-field-rule);background:#071019}
-.sfiWorkspaceGuide h2{font:400 21px Georgia,serif;margin:0 0 8px;color:var(--sfi-field-ink)}
-.sfiWorkspaceGuide a{padding:10px 6px;border-left:2px solid transparent;color:#d9d2c0;font:13px/1.4 system-ui,sans-serif;text-decoration:none}
-.sfiWorkspaceGuide a[aria-current=page]{border-color:var(--sfi-field-gold);color:#f6dfb0;background:#172431}
-.sfiWorkspaceGuide .sfiWorldContextLink{margin-top:auto;color:var(--sfi-field-gold)}
-.sfiInstitutionField[data-mode=workspace]:not([data-function=Observe]) .sfiFieldProjectFocus{display:none}
 .sfiInstitutionField[data-mode=workspace]:not([data-function=Observe]) .sfiWorkspaceReading .rcProjectNode{grid-template-columns:minmax(0,1fr) minmax(0,1.7fr)}
 .sfiInstitutionField[data-mode=workspace]:not([data-function=Observe]) .sfiWorkspaceReading .rcThreeHorizonBottom{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 }
 @media(max-width:850px){
-.sfiInstitutionField[data-mode=workspace]:not([data-function=Observe]){--field-height:clamp(70px,12svh,110px)}
 .sfiWorkspaceBar{padding:8px 10px}.sfiWorkspaceBar h1{font-size:20px}.sfiWorkspaceBar p{font-size:12px}
 }
 
@@ -197,5 +188,16 @@
 .sfiEpistemicLegend [data-status=NOT_OBSERVED] i{border-top:1px dotted #779ac0}
 .sfiEpistemicLegend [data-status=BLOCKED] i{border-top:1px solid #d16f61;border-right:2px solid #d16f61;height:6px}
 .sfiEpistemicLegend [data-status=CONTRADICTED] i{height:7px;border:0;background:linear-gradient(11deg,transparent 44%,#c36c8e 46% 54%,transparent 56%),linear-gradient(-11deg,transparent 44%,#c36c8e 46% 54%,transparent 56%)}
-@media(min-width:851px){.sfiInstitutionField{--field-side:var(--sfi-editorial-left);--field-top:calc(var(--sfi-editorial-top) + 53px);--field-bottom:calc(var(--sfi-editorial-top) + 66px)}.sfiWorkspacePanel{right:var(--sfi-editorial-right)}.sfiWorldOutside{right:2px}.sfiFieldReading{right:calc(var(--sfi-editorial-right) + 12px)}.sfiInstitutionField[data-mode=workspace] .sfiFieldReading{right:6px}}
+@media(min-width:851px){.sfiInstitutionField{--field-side:var(--sfi-editorial-left);--field-top:calc(var(--sfi-editorial-top) + 63px);--field-bottom:calc(var(--sfi-editorial-top) + 66px)}.sfiWorkspacePanel{right:var(--sfi-editorial-right)}.sfiWorldOutside{right:2px}.sfiFieldReading{right:calc(var(--sfi-editorial-right) + 12px)}.sfiInstitutionField[data-mode=workspace] .sfiFieldReading{right:6px}}
 @media(max-width:850px){:root{--sfi-editorial-left:24px;--sfi-editorial-right:16px;--sfi-editorial-top:20px}.sfiFieldProjects{right:var(--sfi-editorial-right);left:var(--sfi-editorial-left)}.sfiDayFrame:before{width:5px}}
+
+/* Signal candidates share the field inspector; the lower rail remains the global navigator. */
+.sfiSignalControl{pointer-events:auto;border:1px solid var(--sfi-field-rule);padding:6px 9px;background:#0b0b0aee;color:#b5d5bd;font:inherit;letter-spacing:inherit;cursor:pointer;white-space:nowrap}
+.sfiSignalControl:focus-visible{outline:1px solid var(--sfi-field-gold);outline-offset:3px}
+.sfiSignalReading{width:min(340px,calc(100vw - 50px));max-height:56vh;overflow:auto;letter-spacing:0}
+.sfiSignalReading p,.sfiSignalDetail p{font:13px/1.45 system-ui,sans-serif}
+.sfiSignalList{display:grid;gap:2px;margin:12px 0}
+.sfiSignalList button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;text-align:left;padding:9px 0;border:0;border-top:1px dashed #78aa86;background:transparent;color:var(--sfi-field-ink);font:inherit;cursor:pointer}
+.sfiSignalList button strong{color:#b5d5bd}.sfiSignalList button small{grid-column:1/-1;color:#b9bcb1}
+.sfiSignalDetail{border-top:1px dashed #78aa86;padding:10px 0;overflow-wrap:anywhere;letter-spacing:0}
+@media(max-width:850px){.sfiFieldTop{gap:7px}.sfiFieldTop>a img{width:30px;height:30px}.sfiFieldTop>span:not(.sfiFieldState){display:none}.sfiFieldState{font-size:7px}.sfiSignalControl{font-size:8px;padding:5px}.sfiSignalReading{max-height:40svh}.sfiFieldTop>a{gap:4px}}

@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode,
 import { projectCaseLabel } from '@/root/caseDisplayName';
 import { usePathname } from 'next/navigation';
 import { useAuthState } from '@/app/_ui/auth/AuthProvider';
-import { WORLDSPECT_DOMAINS, type WorldSpectVector, type WorldSpectVectorSnapshot } from '@/world/spect/vector-contract';
+import { WORLDSPECT_DOMAINS, type WorldSpectVector, type WorldSpectVectorSnapshot, type WorldTemporalScreen } from '@/world/spect/vector-contract';
 import './SfiGenerativeDay.css';
 
 type FunctionLink={label:string;href:string;access?:'signed-in'|'root'|'guest'};
@@ -165,7 +165,7 @@ function fieldNodes(vectors:WorldSpectVector[]):FieldNode[]{
  * The only inputs are measured-domain records; the filaments are numerical
  * visualization, NOT evidence of physical flows, edges or future trajectories.
  * Raster sampling is bounded; rendering resolution is independent of the grid. */
-export function drawWorldField(canvas:HTMLCanvasElement,vectors:WorldSpectVector[],motion:boolean,current=true,onProbeReader?:(reader:ProbeReader)=>void){
+export function drawWorldField(canvas:HTMLCanvasElement,vectors:WorldSpectVector[],motion:boolean,current=true,onProbeReader?:(reader:ProbeReader)=>void,screen:WorldTemporalScreen|null=null){
   const context=canvas.getContext('2d',{alpha:false});if(!context)return ()=>{};
   const width=Math.max(1,canvas.clientWidth||window.innerWidth),height=Math.max(1,canvas.clientHeight||window.innerHeight);
   const scale=Math.min(window.devicePixelRatio||1,1.7,Math.sqrt(2_200_000/(width*height)));
@@ -283,6 +283,17 @@ export function drawWorldField(canvas:HTMLCanvasElement,vectors:WorldSpectVector
     c.lineWidth=primary?.9:.55;c.strokeStyle=rgba(f.rgb,(primary?.58:.26)*(.65+f.strength));
     path(f.points,-.85);c.stroke();path(f.points,.85);c.stroke();
   }
+  // Derived simultaneous deviations: connect observed domain positions only.
+  // No direction of causation, geographic position or fabricated relationship.
+  for(const configuration of screen?.configurations??[]){
+    const related=configuration.domains.map(domain=>nodes.find(n=>n.vector.domain===domain)).filter(n=>n!==undefined);
+    if(related.length<2)continue;
+    const hub=related[0];c.setLineDash([7,5]);c.strokeStyle=rgba('120,170,134',.85);c.lineWidth=1.3;
+    for(const node of related.slice(1)){
+      c.beginPath();c.moveTo(hub.x*width,hub.y*height);c.lineTo(node.x*width,node.y*height);c.stroke();
+    }
+    c.setLineDash([]);
+  }
   // Exactly one luminous node for each active observed domain. Its radius,
   // halo and color are a visual encoding, not an estimate of physical size.
   for(const n of nodes){
@@ -293,6 +304,12 @@ export function drawWorldField(canvas:HTMLCanvasElement,vectors:WorldSpectVector
     c.beginPath();c.arc(x,y,core+5,0,Math.PI*2);c.lineWidth=.7;c.strokeStyle=rgba('196,169,91',.78);c.stroke();
     c.beginPath();c.arc(x,y,core,0,Math.PI*2);c.fillStyle=rgba(n.rgb,.81);c.fill();
     c.beginPath();c.arc(x,y,core*.47,0,Math.PI*2);c.fillStyle=rgba('255,244,212',.93);c.fill();
+    const signal=screen?.signals.find(s=>s.domain===n.vector.domain);
+    if(signal){
+      const r=core+10+Math.min(16,Math.abs(signal.delta)*35);
+      c.setLineDash([5,3]);c.strokeStyle=rgba('120,170,134',.98);c.lineWidth=1.8;
+      c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.stroke();c.setLineDash([]);
+    }
   }
   c.globalCompositeOperation='source-over';
   // Keep title and bottom navigation legible without putting opaque boxes over
@@ -346,6 +363,10 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
   const panel=useRef<HTMLDivElement>(null);
   const [snapshot,setSnapshot]=useState<WorldSpectVectorSnapshot|null>(null);
   const [availability,setAvailability]=useState<'loading'|'active'|'unavailable'>('loading');
+  const [temporalScreen,setTemporalScreen]=useState<WorldTemporalScreen|null>(null);
+  const [screenStatus,setScreenStatus]=useState<'loading'|'ready'|'unavailable'>('loading');
+  const [signalOpen,setSignalOpen]=useState(false);
+  const matchedScreen=availability==='active'&&snapshot&&temporalScreen?.snapshotId===snapshot.id?temporalScreen:null;
   const [selected,select]=useState<string|null>(null);
   const [menu,setMenu]=useState<string|null>(null);
   const [clock,setClock]=useState('');
@@ -379,10 +400,11 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
     const sync=()=>setMotionAllowed(!media.matches);sync();media.addEventListener('change',sync);
     return()=>media.removeEventListener('change',sync);
   },[]);
-  useEffect(()=>{setMenu(null);select(null);setProbePoint(null);setProbe(null);panel.current?.scrollTo({top:0,left:0})},[path]);
+  useEffect(()=>{setMenu(null);select(null);setSignalOpen(false);setProbePoint(null);setProbe(null);panel.current?.scrollTo({top:0,left:0})},[path]);
   useEffect(()=>{
     let alive=true;
     let pending=false;
+    let screenedId:string|null=null;
     const controller=new AbortController();
     async function read(){
       if(pending||document.hidden)return;
@@ -393,6 +415,16 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
         const snap=payload?.snapshot as WorldSpectVectorSnapshot|undefined;
         if(!r.ok||payload.status!=='ACTIVE'||!snap||!Array.isArray(snap.vectors)||!snap.vectors.some(usable)||!Number.isFinite(Date.parse(snap.observed_at)))throw new Error('No observed field');
         if(alive){setSnapshot(previous=>previous?.id===snap.id?previous:snap);setAvailability('active')}
+        if(alive&&screenedId!==snap.id){
+          setScreenStatus('loading');setTemporalScreen(null);
+          try{
+            const response=await fetch('/api/worldspect/longitudinal?view=field',{cache:'no-store',signal:controller.signal});
+            const result=await response.json();
+            const screen=result?.screen as WorldTemporalScreen|undefined;
+            if(!response.ok||!result.ok||!screen||screen.snapshotId!==snap.id||!Array.isArray(screen.signals)||!Array.isArray(screen.configurations)||!Array.isArray(screen.comparableDomains))throw new Error('Matching history unavailable');
+            if(alive){setTemporalScreen(screen);setScreenStatus('ready');screenedId=snap.id;}
+          }catch{if(alive)setScreenStatus('unavailable')}
+        }
       }catch{if(alive)setAvailability('unavailable')}
       finally{pending=false;}
     }
@@ -409,17 +441,18 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
   },[]);
   useEffect(()=>{
     let dispose:()=>void=()=>{},scheduled=0;
-    const redraw=()=>{dispose();probeReader.current=null;if(canvas.current)dispose=drawWorldField(canvas.current,snapshot?.vectors??[],motionAllowed&&!paused,availability==='active',reader=>{probeReader.current=reader;setProbe(pointRef.current?reader(pointRef.current):null)})};
+    const redraw=()=>{dispose();probeReader.current=null;if(canvas.current)dispose=drawWorldField(canvas.current,snapshot?.vectors??[],motionAllowed&&!paused,availability==='active',reader=>{probeReader.current=reader;setProbe(pointRef.current?reader(pointRef.current):null)},matchedScreen)};
     const resize=()=>{cancelAnimationFrame(scheduled);scheduled=requestAnimationFrame(redraw)};
     redraw();window.addEventListener('resize',resize);
     const observer=new ResizeObserver(resize);if(canvas.current)observer.observe(canvas.current);
     const visibility=()=>{if(!document.hidden)resize()};document.addEventListener('visibilitychange',visibility);
     return()=>{dispose();cancelAnimationFrame(scheduled);observer.disconnect();window.removeEventListener('resize',resize);document.removeEventListener('visibilitychange',visibility)};
-  },[snapshot,home,motionAllowed,paused,availability]);
+  },[snapshot,home,motionAllowed,paused,availability,matchedScreen]);
   const active=snapshot?.vectors.filter(usable)??[];
   const selectedVector=active.find(v=>v.domain===selected);
+  const selectedSignal=matchedScreen?.signals.find(s=>s.domain===selected);
   const inspectPoint=(point:FieldPoint)=>{
-    select(null);setProbePoint(point);setProbe(probeReader.current?.(point)??null);
+    setSignalOpen(false);select(null);setProbePoint(point);setProbe(probeReader.current?.(point)??null);
   };
   const projectSelection=visibleIndex?.projects.find(p=>p.id===fieldProject);
   const nav=groups.find(item=>item.label===menu);
@@ -427,14 +460,23 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
     <div className="sfiInstitutionField" data-mode={home?'field':identityGate?'identity':'workspace'} data-function={viewGroup} data-authenticated={signedIn}>
     <div className="sfiDayScene"><canvas ref={canvas} aria-hidden="true"/>{signedIn&&!identityGate&&<button type="button" className="sfiFieldProbe" aria-label="Inspect tension at a point in the world field" onClick={e=>{const rect=e.currentTarget.getBoundingClientRect();inspectPoint(e.detail===0?{x:.5,y:.5}:{x:clamp((e.clientX-rect.left)/rect.width),y:clamp((e.clientY-rect.top)/rect.height)})}}/>}</div>
     <div className="sfiDayFrame" aria-hidden="true"/>
-    <div className="sfiFieldTop"><Link href="/" aria-label="System Friction Institute home"><img src="/icon.svg" alt="" width={30} height={30}/><span>SFI</span></Link><span>{home?'WORLD FIELD':currentFunction?.group??'Institute'}</span><span className="sfiFieldState">{availability==='active'?'OBSERVATION AVAILABLE':snapshot?'LAST OBSERVATION · READ UNAVAILABLE':availability==='loading'?'READING':'NO OBSERVATION'}</span></div>
+    <div className="sfiFieldTop"><Link href="/" aria-label="System Friction Institute home"><img src="/icon.svg" alt="" width={42} height={42}/><span>SFI</span></Link><span>{home?'WORLD FIELD':currentFunction?.group??'Institute'}</span><span className="sfiFieldState">{availability==='active'?'OBSERVATION AVAILABLE':snapshot?'LAST OBSERVATION · READ UNAVAILABLE':availability==='loading'?'READING':'NO OBSERVATION'}</span>{!identityGate&&<button className="sfiSignalControl" type="button" aria-expanded={signalOpen} aria-label="Inspect temporal signal candidates" onClick={()=>{setSignalOpen(v=>!v);select(null);setProbePoint(null);setProbe(null)}}>{matchedScreen?`SIGNALS · ${matchedScreen.signals.length}`:screenStatus==='loading'&&availability!=='unavailable'?'SCREENING':'HISTORY UNAVAILABLE'}</button>}</div>
     {!identityGate&&<aside className="sfiFieldInspector" aria-label="Explore the observed world domains">
       <div className="sfiFieldDomains">{active.map(v=>{
         const [x,y]=DOMAIN_POSITION[v.domain];
         return <button type="button" key={v.domain} style={{'--node-x':`${x*100}%`,'--node-y':`${y*100}%`} as CSSProperties}
           aria-label={`Inspect ${domainLabel(v.domain)}`} aria-pressed={selected===v.domain}
-          onClick={()=>{setProbePoint(null);setProbe(null);select(selected===v.domain?null:v.domain)}}><i/><span>{domainLabel(v.domain)}</span></button>;
+          onClick={()=>{setSignalOpen(false);setProbePoint(null);setProbe(null);select(selected===v.domain?null:v.domain)}}><i/><span>{domainLabel(v.domain)}</span></button>;
       })}</div>
+      {signalOpen&&<div className="sfiFieldReading sfiSignalReading">
+        <h2>Temporal signal candidates</h2>
+        {matchedScreen?<><p>{matchedScreen.comparableDomains.length}/{WORLDSPECT_DOMAINS.length} domains comparable · {matchedScreen.inspectedSnapshots} archived observations.</p>
+        <small>Snapshot: {matchedScreen.observedAt ? new Date(matchedScreen.observedAt).toISOString() : 'Unavailable'}</small>
+        {matchedScreen.signals.length===0?<p>{matchedScreen.comparableDomains.length?'No deviation detected by this screen.':'Insufficient comparable history. No conclusion.'}</p>:<div className="sfiSignalList">{matchedScreen.signals.map(signal=><button type="button" key={signal.domain} onClick={()=>{setSignalOpen(false);select(signal.domain)}}><span>{domainLabel(signal.domain)}</span><strong>{signal.delta>0?'+':''}{signal.delta.toFixed(3)}</strong><small>{signal.state==='REPEATED_DEVIATION'?'Repeated deviation':'Deviation'} · {signal.sampleCount} samples</small></button>)}</div>}
+        {matchedScreen.configurations.map(configuration=><p key={configuration.direction}><b>Derived co-occurrence:</b> {configuration.domains.map(domainLabel).join(' · ')}. Not a causal relation.</p>)}
+        <details><summary>Screening criterion</summary><p>{matchedScreen.criterion}</p></details></>:<p>{screenStatus==='loading'&&availability!=='unavailable'?'Reading archived observations…':'Matching archived history unavailable. No conclusion.'}</p>}
+        <Link href="/observatory">Inspect world observations ↗</Link><button type="button" onClick={()=>setSignalOpen(false)}>Close reading</button>
+      </div>}
       {signedIn&&probePoint&&<div className="sfiFieldReading sfiPointReading">
         <h2>Local field reading</h2>
         {probe?<><dl><div><dt>Model potential</dt><dd>{probe.potential.toFixed(4)}</dd></div><div><dt>Diffusion coefficient</dt><dd>{probe.diffusivity.toFixed(3)}</dd></div><div><dt>Weighted volatility</dt><dd>{probe.volatility.toFixed(3)}</dd></div></dl>
@@ -445,11 +487,12 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
       {selectedVector&&<div className="sfiFieldReading">
         <h2>{domainLabel(selectedVector.domain)}</h2>
         <dl><div><dt>Value</dt><dd>{selectedVector.value.toFixed(3)}</dd></div><div><dt>Sources</dt><dd>{selectedVector.source_count}</dd></div><div><dt>Trust index</dt><dd>{selectedVector.trust.toFixed(3)}</dd></div><div><dt>Persistence</dt><dd>{selectedVector.persistence.toFixed(3)}</dd></div><div><dt>Volatility</dt><dd>{selectedVector.volatility.toFixed(3)}</dd></div><div><dt>Degradation</dt><dd>{selectedVector.degradation.toFixed(3)}</dd></div></dl>
+        {selectedSignal&&<div className="sfiSignalDetail"><small>DERIVED TEMPORAL CANDIDATE</small><p>{selectedSignal.delta>0?'+':''}{selectedSignal.delta.toFixed(3)} from baseline {selectedSignal.baseline.toFixed(3)} · {selectedSignal.state==='REPEATED_DEVIATION'?'repeated deviation':'deviation'}.</p><small>{selectedSignal.sampleCount} comparable snapshots · from {selectedSignal.windowStart.slice(0,10)}. Sources: {selectedSignal.sourceIds.join(', ')}</small></div>}
         {selectedVector.domain==='AFFECTIVE'&&<small>World-level proxy, not measured individual affect.</small>}
         <Link href="/observatory?lens=world-vector">Inspect sources and observation ↗</Link><button type="button" onClick={()=>select(null)}>Close reading</button>
       </div>}
     </aside>}
-    {!identityGate&&<div className="sfiWorldOutside"><button type="button" title="World conditions" aria-expanded={worldRail} onClick={()=>setWorldRail(v=>!v)}>◎</button>{worldRail&&<div className="sfiWorldOutsideMenu"><Link href="/observatory">World conditions</Link><details className="sfiEpistemicLegend"><summary>Reading the field</summary>{['OBSERVED','DECLARED','DERIVED','INFERRED','HYPOTHESIZED','SIMULATED','UNKNOWN','NOT_OBSERVED','BLOCKED','CONTRADICTED'].map(status=><span key={status} data-status={status}><i/>{status.replaceAll('_',' ').toLowerCase()}</span>)}</details><Link href="/observatory/reports">Published observations</Link>{signedIn&&<Link href="/timeline">Historical reconstruction</Link>}{active.map(v=><button key={v.domain} onClick={()=>{setProbePoint(null);setProbe(null);select(v.domain);setWorldRail(false)}}>{domainLabel(v.domain)}</button>)}</div>}</div>}
+    {!identityGate&&<div className="sfiWorldOutside"><button type="button" title="World conditions" aria-expanded={worldRail} onClick={()=>setWorldRail(v=>!v)}>◎</button>{worldRail&&<div className="sfiWorldOutsideMenu"><Link href="/observatory">World conditions</Link><details className="sfiEpistemicLegend"><summary>Reading the field</summary>{['OBSERVED','DECLARED','DERIVED','INFERRED','HYPOTHESIZED','SIMULATED','UNKNOWN','NOT_OBSERVED','BLOCKED','CONTRADICTED'].map(status=><span key={status} data-status={status}><i/>{status.replaceAll('_',' ').toLowerCase()}</span>)}</details><Link href="/observatory/reports">Published observations</Link>{signedIn&&<Link href="/timeline">Historical reconstruction</Link>}{active.map(v=><button key={v.domain} onClick={()=>{setSignalOpen(false);setProbePoint(null);setProbe(null);select(v.domain);setWorldRail(false)}}>{domainLabel(v.domain)}</button>)}</div>}</div>}
     {signedIn&&home&&<section className="sfiFieldProjects" aria-label="Your recorded projects and tasks">
       <header><strong>Your field</strong><Link href="/cases/new" aria-label="New project" title="New project">+</Link><Link href="/method-lab" title="Laboratory">L</Link><Link href={sovereign?'/root':'/governance'} title="Agent actions">A</Link><Link href={sovereign?'/history/mutations':'/reality-chain'} title="Activity and records">B</Link></header>
       {indexError?<p>Projects could not be read. <Link href="/reality-chain">Open work area ↗</Link></p>:!visibleIndex?<p>Reading your projects…</p>:<>
@@ -464,11 +507,6 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
       {projectSelection&&<small>Recorded links only · project effect on the world is not inferred.</small>}
     </section>}
     {path==='/reality-chain' &&projectFocus&&<div className="sfiFieldProjectFocus" aria-label="Project in focus"><small>PROJECT IN FOCUS</small><strong>{projectFocus.project}</strong>{projectFocus.task&&<span>{projectFocus.task}</span>}{projectFocus.cutoff&&<small>Case as of {projectFocus.cutoff}</small>}<small>Current world context · project effect not inferred</small></div>}
-    {!home&&!identityGate&&<aside className="sfiWorkspaceGuide" aria-label="Current area navigation">
-      <h2>{viewGroup}</h2>
-      {(groups.find(group=>group.label===viewGroup)?.links??[]).map(link=><Link href={link.href} key={link.href} aria-current={currentFunction?.href===link.href?'page':undefined}>{link.label}</Link>)}
-      <Link className="sfiWorldContextLink" href="/observatory">World readings ↗</Link>
-    </aside>}
     {!identityGate&&<nav className="sfiFieldNav" aria-label="Institutional navigation">
       {nav&&<div className="sfiFieldSubnav" id="sfi-field-subnav"><h2>{nav.label}</h2>{nav.links.map(({label,href})=><Link key={href} href={href} aria-current={currentFunction?.href===href?'page':undefined} onClick={()=>setMenu(null)}>{label}<span aria-hidden="true">↗</span></Link>)}{nav.label==='Access'&&signedIn&&<form action="/logout" method="post"><button type="submit">Sign out</button></form>}</div>}
       <div className="sfiFieldRail"><Link href="/" aria-current={home?'page':undefined}><i/>Field</Link>{groups.map(item=><button type="button" key={item.label} onClick={()=>setMenu(menu===item.label?null:item.label)} onKeyDown={e=>{if(e.key==='Escape')setMenu(null)}} data-active={currentFunction?.group===item.label} aria-expanded={menu===item.label} aria-controls={menu===item.label?'sfi-field-subnav':undefined}><i/>{item.label}</button>)}</div>
