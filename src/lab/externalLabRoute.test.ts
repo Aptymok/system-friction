@@ -381,10 +381,11 @@ test('a persisted simulated run with an unconfirmed external receipt reports a p
 
 test('economic protocol can resolve existing, public measured world evidence without opening that source to other protocols',async()=>{
   const world={id:'world-1',source_id:'worldbank-fp-cpi-totl-zg',publisher:'World Bank',observation_kind:'measurement',source_url:'https://api.worldbank.org/v2/country/WLD/indicator/FP.CPI.TOTL.ZG',observed_at:'2025-12-31T00:00:00Z',released_at:null,fetched_at:'2026-12-17T21:52:25Z',confidence:0.9,payload:{indicator:'FP.CPI.TOTL.ZG',date:'2025',value:3.17},raw_hash:'sha256:qa',availability:'available'};
+  const region={...world,id:'region-1',source_id:'inegi-indicators',publisher:'INEGI',observation_kind:'statistical_series_point',source_url:'https://www.inegi.org.mx/servicios/api_indicadores.html',payload:{indicatorId:'qa',geography:'01',referencePeriod:'2026/03',frequency:'TRIMESTRAL',unit:'percent',value:2.8}};
   const calls:string[]=[];
   const exports:Record<string,any>={};
   const code=ts.transpileModule(readFileSync('src/lab/persistedEvidenceResolver.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
-  const db={from:(table:string)=>{calls.push(table);const q={select:()=>q,in:async()=>({data:table==='world_source_observations'?[world]:[],error:null})};return q;}};
+  const db={from:(table:string)=>{calls.push(table);const q={select:()=>q,in:async()=>({data:table==='world_source_observations'?[world,region]:[],error:null})};return q;}};
   vm.runInNewContext(code,{exports,require:(id:string)=>id==='server-only'?{}:{createServiceSupabaseClient:()=>db}});
   await assert.rejects(exports.resolveMethodLabEvidence([world.id]),/METHOD_LAB_PERSISTED_EVIDENCE_NOT_FOUND/);
   assert.ok(!calls.includes('world_source_observations'));
@@ -394,6 +395,10 @@ test('economic protocol can resolve existing, public measured world evidence wit
   assert.equal(result[0].payload.availableAt,world.fetched_at);
   assert.equal(result[0].payload.payload.value,3.17);
   assert.equal(result[0].payload.rawHash,world.raw_hash);
+  const regional=await exports.resolveMethodLabEvidence([region.id],{allowPublicWorldObservations:true});
+  assert.equal(regional[0].payload.payload.geography,'01');
+  assert.equal(regional[0].payload.observationKind,'statistical_series_point');
+  assert.equal(regional[0].payload.availableAt,region.fetched_at);
 });
 
 test('economic abstention retains persisted analysis without advertising a successful projection',async()=>{

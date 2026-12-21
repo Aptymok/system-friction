@@ -122,10 +122,11 @@ gtag('config', '${GA_ID}');`}
         </Script>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }} />
         <SfiLanguageProvider>
-          <SfiGenerativeDay />
+          <SfiGenerativeDay>
           <SfiPublicHeader global/>
           <div className="sfiPageContent"><AuthProvider>{children}</AuthProvider></div>
           <SfiConsentBanner />
+          </SfiGenerativeDay>
         </SfiLanguageProvider>
       </body>
     </html>

@@ -107,3 +107,56 @@ test('public OECD/FRED Mexican unemployment replay: compare withheld three-month
   assert.equal(result.series[0].retrospective.selected,'LINEAR_TREND');
   assert.ok(mae(forecast)<mae(withheld.map(()=>training[training.length-1])),'this one replay beats persistence; it is not general prospective proof');
 });
+
+test('INEGI Aguascalientes ENOE quarterly replay with observed release boundaries; withheld 2026 quarters are not fitted',()=>{
+  // State, all persons, unadjusted unemployment rate (% of PEA).
+  // 2024 comparison values are published in 2025 bulletins and 2026-02 bulletin;
+  // not treated as known in 2024. All training bulletin releases precede 2026-03-01.
+  const records=[
+    ['2024-Q1',3.0,'2025-05-27','2025/enoe/enoe2025_05_Ags.pdf'],
+    ['2024-Q2',3.4,'2025-08-26','2025/enoe/enoe2025_08_Ags.pdf'],
+    ['2024-Q3',4.2,'2025-11-26','2025/enoe/enoe2025_11_Ags.pdf'],
+    ['2024-Q4',2.3,'2026-02-24','2026/enoe/enoe2026_02_Ags.pdf'],
+    ['2025-Q1',2.1,'2025-05-27','2025/enoe/enoe2025_05_Ags.pdf'],
+    ['2025-Q2',3.0,'2025-08-26','2025/enoe/enoe2025_08_Ags.pdf'],
+    ['2025-Q3',3.2,'2025-11-26','2025/enoe/enoe2025_11_Ags.pdf'],
+    ['2025-Q4',2.7,'2026-02-24','2026/enoe/enoe2026_02_Ags.pdf'],
+    ['2026-Q1',2.2,'2026-05-26','2026/enoe/enoe2026_05_Ags.pdf'],
+    ['2026-Q2',2.6,'2026-08-25','2026/enoe/enoe2026_08_Ags.pdf'],
+    ['2026-Q3',2.8,'2026-11-25','2026/enoe/enoe2026_11.pdf'],
+  ] as const;
+  // Offline test uses a release-vintage reconstruction, not a claim of SFI's
+  // own historical ingestion or an institutional persisted forecast.
+  const evidence:KernelEvidence[]=records.map(([period,value,released,path])=>({
+    id:'LOCAL_PUBLIC_RELEASE:'+period,source:'INEGI ENOE',confidence:1,payload:{
+      epistemicClass:'IMPORTED',availableAt:released+'T23:59:59Z',
+      sourceUrl:'https://www.inegi.org.mx/contenidos/saladeprensa/boletines/'+path,
+      payload:{economicObservations:[{seriesId:'INEGI:ENOE:AGS:TD',indicator:'unemployment_rate',scope:'MX-AGS',unit:'percent_of_labor_force',frequency:'QUARTERLY',period,value}]}
+    }
+  }));
+  const output=economicContext(evidence,{scope:'MX-AGS',knowledgeCutoff:'2026-03-01T00:00:00Z',horizonPeriods:3});
+  const series=output.series[0];
+  assert.equal(series.observationCount,8);
+  assert.equal(series.latestPeriod,'2025-Q4');
+  assert.deepEqual(series.forecast.map((x:any)=>x.period),['2026-Q1','2026-Q2','2026-Q3']);
+  assert.ok(series.forecast.every((x:any)=>x.epistemicClass==='SIMULATED'));
+  const actual=records.slice(8).map(r=>r[1]);
+  const mae=actual.reduce((sum,a,i)=>sum+Math.abs(a-series.forecast[i].value),0)/3;
+  const persistenceMae=actual.reduce((sum,a)=>sum+Math.abs(a-2.7),0)/3;
+  console.log('INEGI regional replay',JSON.stringify({selected:series.retrospective.selected,forecast:series.forecast,actual,mae,persistenceMae}));
+  assert.ok(Number.isFinite(mae));
+  assert.equal(economicContext(evidence,{scope:'MEX',horizonPeriods:3}).status,'ABSTAIN');
+});
+
+test('INEGI ledger adapter preserves geography, period and units; ambiguous frequency and future quarter abstain',()=>{
+  const point=(referencePeriod:string,frequency:string):KernelEvidence=>({
+    id:'regional-point',source:'world_source_observations:inegi-indicators',confidence:.8,payload:{
+      persistenceSource:'world_source_observations',publisher:'INEGI',observationKind:'statistical_series_point',epistemicClass:'IMPORTED',
+      availableAt:'2026-12-20T20:00:00Z',payload:{indicatorId:'QA',geography:'01',unit:'percent',referencePeriod,frequency,value:2.8}
+    }
+  });
+  const result=economicContext([point('2026/03','TRIMESTRAL')],{scope:'MX-INEGI:01',horizonPeriods:1});
+  assert.equal(result.series[0].latestPeriod,'2026-Q3');
+  assert.equal(result.series[0].observationCount,1);
+  for(const bad of [point('2026/03','unknown'),point('2026/04','TRIMESTRAL')])assert.equal(economicContext([bad],{scope:'MX-INEGI:01',horizonPeriods:1}).series.length,0);
+});

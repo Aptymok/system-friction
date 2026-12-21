@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import { WORLDSPECT_DOMAINS, type WorldSpectVector, type WorldSpectVectorSnapshot } from '@/world/spect/vector-contract';
 import './SfiGenerativeDay.css';
@@ -10,8 +10,8 @@ const MENU = [
   {label:'Research',links:[['Research repository','/repository']]},
   {label:'Observatory',links:[['World observation','/observatory'],['World Vector','/world-vector'],['Timeline','/timeline'],['Field','/field']]},
   {label:'Laboratory',links:[['Method Lab','/method-lab'],['Studio','/studio']]},
-  {label:'Applications',links:[['Capabilities','/servicios'],['Start an inquiry','/servicios/solicitar'],['Projects & cases','/cases'],['New case','/cases/new'] ]},
-  {label:'Knowledge',links:[['Publications','/publications'],['Reality Chain','/reality-chain'],['History','/history/mutations']]},
+  {label:'Applications',links:[['Capabilities','/servicios'],['Start an inquiry','/servicios/solicitar'],['Projects & tasks','/reality-chain'],['New case','/cases/new'] ]},
+  {label:'Knowledge',links:[['Publications','/publications'],['History','/history/mutations']]},
   {label:'Community',links:[['Contact','/contact']]},
   {label:'Access',links:[['Sign in','/login'],['Create account','/signup'],['Account security','/account/security'],['ROOT','/root'],['Discovery','/root/discovery'],['Evidence review','/root/evidence-review'],['Integrations','/integrations'],['Twin','/twin/learning'],['Signal','/signal/new'],['Access administration','/root/access']]},
 ] as const;
@@ -89,7 +89,9 @@ function drawWorldField(canvas:HTMLCanvasElement, vectors:WorldSpectVector[], mo
   return ()=>{stopped=true;cancelAnimationFrame(frame)};
 }
 
-export function SfiGenerativeDay(){
+const WorldFieldContext=createContext<{snapshot:WorldSpectVectorSnapshot|null;availability:'loading'|'active'|'unavailable'}>({snapshot:null,availability:'loading'});
+export const useObservedWorldField=()=>useContext(WorldFieldContext);
+export function SfiGenerativeDay({children}:{children:ReactNode}){
   const path=usePathname()||'/';
   const home=path==='/';
   const identityGate=/^\/(login|forgot|reset|verify|signup|auth-unavailable)(\/|$)/.test(path);
@@ -138,7 +140,7 @@ export function SfiGenerativeDay(){
   const active=snapshot?.vectors.filter(usable)??[];
   const selectedVector=active.find(v=>v.domain===selected);
   const nav=MENU.find(item=>item.label===menu);
-  return <>
+  return <WorldFieldContext.Provider value={{snapshot,availability}}>
     <div className="sfiDayScene" aria-hidden="true"><canvas ref={canvas}/></div>
     <div className="sfiDayFrame" aria-hidden="true"/>
     <div className="sfiFieldTop"><Link href="/">SFI</Link><span>WORLD FIELD</span><span className="sfiFieldState">{availability==='active'?'OBSERVATION AVAILABLE':snapshot?'LAST OBSERVATION · READ UNAVAILABLE':availability==='loading'?'READING':'NO OBSERVATION'}</span></div>
@@ -161,5 +163,6 @@ export function SfiGenerativeDay(){
       <span>SIMULATED FIELD · OBSERVED INPUTS</span>
       {home&&motionAllowed&&<button type="button" onClick={()=>setPaused(p=>!p)} aria-pressed={paused}>{paused?'RESUME':'PAUSE'}</button>}
     </footer>
-  </>;
+    {children}
+  </WorldFieldContext.Provider>;
 }

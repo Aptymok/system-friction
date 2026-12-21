@@ -15,3 +15,9 @@ test('short scope respects readable width',()=>{
  const label=summarizeCaseScope('Analyze the observed state of a case with documented sources and unresolved gaps.',65);
  assert.ok(label&&label.length<=66);
 });
+
+test('project task title preserves the declared question rather than the subject category',()=>{
+ const row=projectCaseLabel({id:'case-3',subject:'ORGANIZATION',scope:'Should Nissan expand hiring in Aguascalientes.\nInvestigate labor-market supply and hiring constraints.'});
+ assert.equal(row.title,'Should Nissan expand hiring in Aguascalientes');
+ assert.equal(row.caseType,'ORGANIZATION');
+});

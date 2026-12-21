@@ -1,8 +1,8 @@
 import type { KernelContext, KernelEvidence, KernelSimulation } from '../kernelContext';
 
-const MODEL = 'SFI-ECONOMIC-TEMPORAL-BASELINE-2.0';
+const MODEL = 'SFI-ECONOMIC-TEMPORAL-BASELINE-2.1';
 type Row = Record<string, unknown>;
-type Frequency = 'MONTHLY' | 'ANNUAL';
+type Frequency = 'MONTHLY' | 'QUARTERLY' | 'ANNUAL';
 type Observation = {
   seriesId: string; indicator: string; scope: string; unit: string; frequency: Frequency;
   period: string; ordinal: number; value: number; evidenceId: string; availableAt: string;
@@ -18,11 +18,13 @@ const WB_INDICATORS: Record<string, string> = {
 
 function ordinal(period: string, frequency: Frequency): number | null {
   if (frequency === 'ANNUAL' && /^\d{4}$/.test(period)) return +period;
+  const q=/^(\d{4})-Q([1-4])$/.exec(period);
+  if(frequency==='QUARTERLY')return q?+q[1]*4+ +q[2]-1:null;
   const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(period);
   return frequency === 'MONTHLY' && m ? +m[1] * 12 + +m[2] - 1 : null;
 }
 function periodAt(index: number, frequency: Frequency) {
-  return frequency === 'ANNUAL' ? String(index) : `${Math.floor(index / 12)}-${String(index % 12 + 1).padStart(2, '0')}`;
+  return frequency === 'ANNUAL' ? String(index) : frequency==='QUARTERLY'?`${Math.floor(index/4)}-Q${index%4+1}`: `${Math.floor(index / 12)}-${String(index % 12 + 1).padStart(2, '0')}`;
 }
 
 function readObservations(evidence: KernelEvidence, cutoff: number | null): Observation[] {
@@ -48,14 +50,26 @@ function readObservations(evidence: KernelEvidence, cutoff: number | null): Obse
         frequency: 'ANNUAL', period: String(upstream.date ?? ''), value: upstream.value }];
     }
   }
+  if(envelope.persistenceSource==='world_source_observations'&&envelope.publisher==='INEGI'&&envelope.observationKind==='statistical_series_point'&&!explicit.length){
+    const indicator=text(upstream.indicatorId), geo=text(upstream.geography), unit=text(upstream.unit), rawPeriod=text(upstream.referencePeriod);
+    const label=text(upstream.frequency)?.toUpperCase();
+    const frequency=label==='QUARTERLY'||label==='TRIMESTRAL'?'QUARTERLY':label==='MONTHLY'||label==='MENSUAL'?'MONTHLY':label==='ANNUAL'||label==='ANUAL'?'ANNUAL':null;
+    // Opaque catalog identifiers are never guessed. An explicitly declared
+    // quarterly frequency disambiguates INEGI's yyyy/nn reference period.
+    let period=rawPeriod?.replace('/','-');
+    if(frequency==='QUARTERLY'&&period){const q=/^(\d{4})-(?:Q|T|0)?([1-4])$/.exec(period);period=q?`${q[1]}-Q${q[2]}`:undefined;}
+    if(indicator&&geo&&unit&&frequency&&period)candidates=[{seriesId:`INEGI:${indicator}:${geo}`,indicator,scope:`MX-INEGI:${geo}`,unit,frequency,period,value:upstream.value}];
+  }
   return candidates.flatMap(candidate => {
     const v = row(candidate);
     const seriesId = text(v.seriesId), indicator = text(v.indicator), scope = text(v.scope), unit = text(v.unit), period = text(v.period);
-    const frequency = v.frequency === 'MONTHLY' || v.frequency === 'ANNUAL' ? v.frequency : null;
+    const frequency = v.frequency === 'MONTHLY' || v.frequency === 'QUARTERLY' || v.frequency === 'ANNUAL' ? v.frequency : null;
     const value = typeof v.value === 'number' && Number.isFinite(v.value) ? v.value : null;
     if (!seriesId || !indicator || !scope || !unit || !period || !frequency || value === null) return [];
     const index = ordinal(period, frequency);
-    const periodTime = Date.parse(frequency === 'ANNUAL' ? period + '-12-31' : period + '-01');
+    const year=Number(period.slice(0,4));
+    const month=frequency==='ANNUAL'?12:frequency==='QUARTERLY'?Number(period.slice(-1))*3:Number(period.slice(-2));
+    const periodTime=Date.UTC(year,month,1)-1;
     if (index === null || !Number.isFinite(periodTime) || periodTime > cutoff) return [];
     return [{seriesId, indicator, scope, unit, frequency, period, ordinal:index, value, evidenceId: evidence.id, availableAt:new Date(available).toISOString()}];
   });

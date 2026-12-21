@@ -2,19 +2,21 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './RealityChainWorkbench.css';
+import Link from 'next/link';
+import {useObservedWorldField} from './SfiGenerativeDay';
+import {projectCaseLabel} from '@/root/caseDisplayName';
 import { RealityChainCaseInspector } from './RealityChainCaseInspector';
 import { RealityChainAuditPanel, type RealityChainAuditRead } from './RealityChainAuditPanel';
 
 type Ref={id:string;hash?:string|null;version?:string|null};
 type CaseObject={id:string;kind:string;epistemicRole:string;canonicalRef:Ref;sourceRefs:Ref[];recordRefs:Ref[];evidenceRefs:Ref[];payload:Record<string,unknown>;observedAt:string|null;createdAt:string};
 type CaseRecord={id:string;subject:string;scope:string;status:string;projectId?:string|null;createdAt:string;updatedAt:string;tenantId:string;serviceProfileId:string;temporalWindow:{cutoff:string;timezone:string;basis:string}};
-type Project={id:string;name:string;caseCount:number;tenantId:string;description:string};
+type Project={id:string;name:string;caseCount:number;tenantId:string;description:string;attractorRef?:Ref|null;trajectoryRef?:Ref|null};
 type CaseEnvelope={caseRecord:CaseRecord;objects:CaseObject[];readiness?:{missingSources:string[];readyForAnalysis:boolean}};
 type CaseInactivity={inactiveCycles:number;threshold:number;verifiedReviewCount:number;action:string};
 type RealityReadReview={caseId:string;inactivity?:CaseInactivity;inputHash:string;closure:{certified:boolean;disposition:string};temporal:{t0:{cutoff:string|null};t1:{cutoff:string|null}};gaps:string[];gapExplanations:string[];nextObservation:string};
 type Fragment={paragraph:number;page:number|null;pageBasis:string;text:string;start:number|null;end:number|null};
 type Extraction={source:{filename:string;mime:string;size:number;sha256:string;modifiedAt:string|null};extraction:{parser:string;pageCount:number|null;fragmentCount:number;returnedFragments:number;complete:boolean;warnings:string[];fragments:Fragment[]}};
-type Profile={id?:string;serviceProfileId?:string;name?:string;label?:string};
 const STEPS=[
   {name:'WORLD',role:'An external condition or event — only if grounded in a record or observation.'},
   {name:'SIGNAL',role:'Information that calls for attention; not automatically corroboration or counterevidence.'},
@@ -26,8 +28,6 @@ const STEPS=[
   {name:'RETURN',role:'Observed effects and contrast against prior expectations; an action receipt is not a measured outcome.'},
   {name:'LEARNING',role:'Governed integration of what changed after a real-world RETURN; case closure is not automatically learning.'},
 ] as const;
-// Reuses eight existing visual assets from PR #744, leaving LEARNING without a fabricated ninth image.
-const STAGE_ARTWORK=Array.from({length:8},(_,index)=>`/assets/sfi/instruments/SFI_RCH_${String(index+1).padStart(2,'0')}.png`);
 const FULL_METHOD=['WORLD','CAPTURE','EVIDENCE','TRANSFORMATION','INFERENCE (CONDITIONAL)','VERIFICATION','AUTHORITY','ACTION','RETURN'] as const;
 const TRANSVERSAL=['PROVENANCE','UNCERTAINTY','SIGNAL','COUNTEREVIDENCE','APPLICABLE OBLIGATION','ABSTAIN / ESCALATE / REJECT'] as const;
 const KIND_TO_STEP:Record<string,number>={SOURCE:-1,RECORD:-1,OBSERVATION:2,EVIDENCE:3,HYPOTHESIS:4,ANALYSIS:4,EPISTEMIC_ASSESSMENT:4,UNRESOLVED_QUESTION:4,CONTRADICTION:4,GOVERNANCE_DECISION:5,RECOMMENDATION:4,INTERVENTION:6,INSTRUMENT_RUN:4,RETURN:7,TRAJECTORY:4};
@@ -53,10 +53,10 @@ function download(name:string,content:string,type:string){
  link.href=url;link.download=name;document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 export function RealityChainWorkbench(){
- const scroll=useRef<HTMLDivElement>(null);
+ const {snapshot,availability}=useObservedWorldField();
+ const requestSequence=useRef(0);
  const [cases,setCases]=useState<CaseRecord[]>([]);
  const [projects,setProjects]=useState<Project[]>([]);
- const [profiles,setProfiles]=useState<Profile[]>([]);
  const [caseId,setCaseId]=useState('');
  const [caseToLink,setCaseToLink]=useState('');
  const [screen,setScreen]=useState(0);
@@ -67,10 +67,6 @@ export function RealityChainWorkbench(){
  const [chainAudit,setChainAudit]=useState<RealityChainAuditRead|null>(null);
  const [activeStep,setActiveStep]=useState(0);
  const [selectedObject,setSelectedObject]=useState<string|null>(null);
- const [newCase,setNewCase]=useState(false);
- const [title,setTitle]=useState('');
- const [scope,setScope]=useState('');
- const [profileId,setProfileId]=useState('');
  const [working,setWorking]=useState(false);
  const [message,setMessage]=useState('');
  const [error,setError]=useState('');
@@ -79,38 +75,41 @@ export function RealityChainWorkbench(){
  const [extraction,setExtraction]=useState<Extraction|null>(null);
  const [sourceRef,setSourceRef]=useState<Ref|null>(null);
  const [chosen,setChosen]=useState<number[]>([]);
- const [showMethod,setShowMethod]=useState(false);
  const [cutoff,setCutoff]=useState('');
  const [generatedAt,setGeneratedAt]=useState('');
+ const [loading,setLoading]=useState(false);
  const refreshCases=useCallback(async()=>{
-  const [c,p]=await Promise.all([requestJson('/api/cases'),requestJson('/api/cases/service-profiles')]);
-  setCases(Array.isArray(c.cases)?c.cases:[]);setProjects(Array.isArray(c.projects)?c.projects:[]);
-  setProfiles(Array.isArray(p.profiles)?p.profiles:[]);
+  const c=await requestJson('/api/cases');
+  const nextCases:CaseRecord[]=Array.isArray(c.cases)?c.cases:[];
+  const nextProjects:Project[]=Array.isArray(c.projects)?c.projects:[];
+  setCases(nextCases);setProjects(nextProjects);
+  return {cases:nextCases,projects:nextProjects};
  },[]);
  const loadCase=useCallback(async(id:string)=>{
-  setChainReview(null);setChainAudit(null);
-  if(!id){setCaseData(null);setReports([]);return;}
-  const [detail,saved]=await Promise.all([requestJson('/api/cases/'+encodeURIComponent(id)),requestJson('/api/cases/'+encodeURIComponent(id)+'/reports')]);
-  setCaseData(detail);setReports(Array.isArray(saved.reports)?saved.reports:[]);
+  const sequence=++requestSequence.current;
+  setChainReview(null);setChainAudit(null);setCaseData(null);setReports([]);
+  if(!id){setLoading(false);return;}
+  setLoading(true);
+  try{
+   const [detail,saved]=await Promise.all([requestJson('/api/cases/'+encodeURIComponent(id)),requestJson('/api/cases/'+encodeURIComponent(id)+'/reports')]);
+   if(sequence!==requestSequence.current)return;
+   if(detail.caseRecord?.id!==id)throw new Error('Case identity mismatch.');
+   setCaseData(detail);setReports(Array.isArray(saved.reports)?saved.reports:[]);
+  }catch(e){if(sequence===requestSequence.current)setError(String((e as Error).message));}
+  finally{if(sequence===requestSequence.current)setLoading(false);}
  },[]);
- useEffect(()=>{refreshCases().then(()=>{const incoming=new URLSearchParams(window.location.search).get('case');if(incoming)setCaseId(incoming);}).catch(e=>setError(String(e.message??e)));},[refreshCases]);
- useEffect(()=>{loadCase(caseId).catch(e=>{setError(String(e.message??e));setCaseData(null);});setExtraction(null);setSourceRef(null);setChosen([]);setSelectedObject(null);},[caseId,loadCase]);
- useEffect(()=>{
-   const element=scroll.current;if(!element)return;
-   const update=()=>setScreen(Math.max(0,Math.min(2,Math.round(element.scrollLeft/Math.max(element.clientWidth,1)))));
-   element.addEventListener('scroll',update,{passive:true});
-   const wheel=(event:WheelEvent)=>{
-     const node=event.target as HTMLElement;
-     if(event.ctrlKey||event.metaKey||node.closest('input,select,textarea,.rcExtracted,.rcRecordList,.rcTimelineEntries,.rcThreePane'))return;
-     const delta=Math.abs(event.deltaX)>Math.abs(event.deltaY)?event.deltaX:event.deltaY;
-     if(Math.abs(delta)<2)return;
-     event.preventDefault();element.scrollBy({left:delta,behavior:'auto'});
-   };
-   element.addEventListener('wheel',wheel,{passive:false});
-   return()=>{element.removeEventListener('wheel',wheel);element.removeEventListener('scroll',update);};
- },[]);
+ useEffect(()=>{let alive=true;refreshCases().then(index=>{
+  if(!alive)return;
+  const incoming=new URLSearchParams(window.location.search);
+  const requested=incoming.get('case'), requestedProject=incoming.get('project');
+  const selectedCase=index.cases.find(item=>item.id===requested);
+  if(selectedCase){setProjectId(selectedCase.projectId??'ALL');setCaseId(selectedCase.id);}
+  else if(requested)setError('The requested case is not available to this account.');
+  else if(requestedProject&&index.projects.some(p=>p.id===requestedProject))setProjectId(requestedProject);
+ }).catch(e=>{if(alive)setError(String(e.message??e));});return()=>{alive=false;requestSequence.current++};},[refreshCases]);
+ useEffect(()=>{void loadCase(caseId);setExtraction(null);setSourceRef(null);setChosen([]);setSelectedObject(null);setFile(null);setExternalRef('');setCaseToLink('');setCutoff('');},[caseId,loadCase]);
  const reviewRealityChain=async()=>{
-  if(!caseId||working)return;
+  if(!caseData||caseData.caseRecord.id!==caseId||working)return;
   setWorking(true);setError('');
   try {
    const result=await requestJson('/api/cases/'+encodeURIComponent(caseId)+'?includeRealityChain=1');
@@ -123,7 +122,7 @@ export function RealityChainWorkbench(){
   } finally{setWorking(false);}
  };
  const closeAdministrative=async()=>{
-  if(!caseId||working)return;
+  if(!caseData||caseData.caseRecord.id!==caseId||working)return;
   setWorking(true);setError('');
   try {
    const response=await requestJson('/api/cases/'+encodeURIComponent(caseId),{
@@ -142,7 +141,7 @@ export function RealityChainWorkbench(){
   } finally{setWorking(false);}
  };
  const visibleCases=useMemo(()=>cases.filter(c=>projectId==='ALL'||c.projectId===projectId),[cases,projectId]);
- const objects=caseData?.objects??[];
+ const objects=caseData?.caseRecord.id===caseId?caseData.objects:[];
  const ordered=useMemo(()=>[...objects].sort((a,b)=>Date.parse(a.createdAt)-Date.parse(b.createdAt)),[objects]);
  // Known-at requires a persisted row by the selected cutoff: backdated observedAt
  // alone cannot smuggle a later document into an earlier epistemic snapshot.
@@ -154,20 +153,9 @@ export function RealityChainWorkbench(){
  const focused=asOfObjects.find(o=>o.id===selectedObject)??null;
  const sourceObjects=asOfObjects.filter(o=>o.kind==='SOURCE');
  const stageCoverage=STEPS.map((_,index)=>asOfObjects.filter(o=>stageFor(o)===index).length);
- const scrollTo=(part:number)=>{const target=Math.max(0,Math.min(2,part));const el=scroll.current;el?.scrollTo({left:el.clientWidth*target,behavior:'smooth'});setScreen(target);};
- const makeCase=async()=>{
-  if(!title.trim()||!scope.trim()||!profileId){setError('Subject, scope and an existing service profile are required.');return;}
-  setWorking(true);setError('');
-  try{
-   const now=new Date().toISOString();
-   const created=await requestJson('/api/cases',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
-    resource:'CASE',serviceProfileId:profileId,subject:title.trim(),scope:scope.trim(),...(projectId!=='ALL'?{projectId,tenantId:projects.find(p=>p.id===projectId)?.tenantId}:{}),
-    systemBoundaryRef:{id:'user-scope:'+crypto.randomUUID(),version:'1.0',hash:null},
-    temporalWindow:{mode:'LONGITUDINAL',basis:'OBSERVED_TIME',start:null,end:null,cutoff:now,timezone:'UTC',reconstructionAsOf:null,horizon:null}
-   })});
-   await refreshCases();setCaseId(created.case.id);setNewCase(false);setMessage('Case registered in your existing personal case platform. No evidence or authority was created.');
-  }catch(e){setError(String((e as Error).message));}finally{setWorking(false);}
- };
+ const selectedProject=projects.find(p=>p.id===projectId);
+ const showScreen=(part:number)=>{setScreen(Math.max(0,Math.min(2,part)));};
+ const changeCase=(id:string)=>{if(working||id===caseId)return;requestSequence.current++;setCaseData(null);setReports([]);setCaseId(id);const entry=cases.find(c=>c.id===id);if(entry?.projectId)setProjectId(entry.projectId);setSelectedObject(null);setError('');setMessage('');};
  const extract=async()=>{
   if(!file){setError('Choose a local document first.');return;}
   setWorking(true);setError('');setMessage('');
@@ -179,7 +167,7 @@ export function RealityChainWorkbench(){
   }catch(e){setError(String((e as Error).message));}finally{setWorking(false);}
  };
  const register=async()=>{
-  if(!caseId||!extraction)return;
+  if(!caseData||caseData.caseRecord.id!==caseId||!extraction)return;
   setWorking(true);setError('');
   try{
    const src=extraction.source;
@@ -255,7 +243,7 @@ export function RealityChainWorkbench(){
   setGeneratedAt(document.generatedAt);setMessage('Download generated: complete represented case JSON and SFI V4 printable HTML. This is a working trace report, not a governed institutional certification.');
  };
  const createInstitutionalReport=async()=>{
-  if(!caseId)return;
+  if(!caseData||caseData.caseRecord.id!==caseId)return;
   setWorking(true);setError('');
   try{
    await requestJson('/api/cases/'+encodeURIComponent(caseId)+'/reports',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({claims:[],deliveryFormats:['JSON'],
@@ -267,7 +255,7 @@ export function RealityChainWorkbench(){
   const linkedCaseObjects=objects.filter(o=>o.kind==='RECORD'&&o.payload?.contract==='SFI-CROSS-CASE-SOURCE-REFERENCE-1.0');
   const availableToLink=cases.filter(candidate=>candidate.id!==caseId&&candidate.tenantId===caseData?.caseRecord.tenantId);
   const linkExistingCase=async()=>{
-    if(!caseId||!caseToLink)return;
+    if(!caseData||caseData.caseRecord.id!==caseId||!caseToLink)return;
     setWorking(true);setError('');
     try{
       await requestJson('/api/cases/'+encodeURIComponent(caseId)+'/linked-cases',{
@@ -279,7 +267,7 @@ export function RealityChainWorkbench(){
     }catch(e){setError(String((e as Error).message));}finally{setWorking(false);}
   };
   const uploadOriginal=async()=>{
-    if(!caseId||!file)return;
+    if(!caseData||caseData.caseRecord.id!==caseId||!file)return;
     if(file.size>25*1024*1024){setError('SOURCE_MAX_FILE_SIZE_25_MB');return;}
     setWorking(true);setError('');setMessage('');
     try{
@@ -310,63 +298,60 @@ export function RealityChainWorkbench(){
 
  return <main className="rcOperational rcThreeMode" aria-label="Authenticated Reality Chain">
   <header className="rcOperationalHead">
-    <span>REALITY CHAIN · INSTITUTIONAL RECONSTRUCTION</span>
-    <strong>KNOWN THEN ≠ KNOWN NOW</strong>
-    <button type="button" aria-current={screen===0?'step':undefined} onClick={()=>scrollTo(0)}>01 · OBSERVE</button>
-    <button type="button" aria-current={screen===1?'step':undefined} onClick={()=>scrollTo(1)}>02 · ASSESS</button>
-    <button type="button" aria-current={screen===2?'step':undefined} onClick={()=>scrollTo(2)}>03 · ACT & LEARN</button>
+    <span>APPLICATIONS · PROJECT FIELD</span>
+    <strong>Reality Chain</strong>
+    <button type="button" aria-current={screen===0?'step':undefined} onClick={()=>showScreen(0)}>Observe</button>
+    <button type="button" aria-current={screen===1?'step':undefined} onClick={()=>showScreen(1)}>Assess</button>
+    <button type="button" aria-current={screen===2?'step':undefined} onClick={()=>showScreen(2)}>Act & learn</button>
   </header>
 
   <div className="rcGlobalCaseBar">
     <label>PROJECT
-      <select value={projectId} onChange={e=>{setProjectId(e.target.value);setCaseId('')}}>
+      <select disabled={working} value={projectId} onChange={e=>{setProjectId(e.target.value);changeCase('')}}>
         <option value="ALL">ALL ACCESSIBLE PROJECTS</option>
         {projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
       </select>
     </label>
-    <label>CASE
-      <select value={caseId} onChange={e=>{setCaseId(e.target.value);setSelectedObject(null)}}>
+    <label>TASK / CASE
+      <select disabled={working} value={caseId} onChange={e=>changeCase(e.target.value)}>
         <option value="">SELECT A PERSISTED CASE</option>
-        {visibleCases.map(c=><option key={c.id} value={c.id}>{c.subject} · {c.status}</option>)}
+        {visibleCases.map(c=><option key={c.id} value={c.id}>{projectCaseLabel(c).title} · {c.status}</option>)}
       </select>
     </label>
     <label>RECONSTRUCT AS OF
       <input type="date" value={cutoff} onChange={e=>setCutoff(e.target.value)}/>
     </label>
-    <button type="button" onClick={()=>setNewCase(!newCase)}>{newCase?'CANCEL INTAKE':'+ NEW CASE'}</button>
-    <span>{caseData?caseData.caseRecord.status:'NO CASE SELECTED'} · {objects.length} RECORDED OBJECTS</span>
-    {newCase?<div className="rcGlobalNewCase">
-      <label>CASE SUBJECT<input value={title} onChange={e=>setTitle(e.target.value)} maxLength={160}/></label>
-      <label>CASE SCOPE<textarea value={scope} onChange={e=>setScope(e.target.value)} maxLength={2000} rows={2}/></label>
-      <label>AUTHORIZED SERVICE PROFILE
-        <select value={profileId} onChange={e=>setProfileId(e.target.value)}>
-          <option value="">SELECT PROFILE</option>
-          {profiles.map((p,i)=><option key={i} value={p.id??p.serviceProfileId??''}>{p.name??p.label??p.id??p.serviceProfileId}</option>)}
-        </select>
-      </label>
-      <button type="button" disabled={working||!profileId} onClick={makeCase}>REGISTER CASE IN CASE PLATFORM</button>
-    </div>:null}
+    <Link className="rcThreeLink" href={'/cases/new'+(selectedProject?'?project='+encodeURIComponent(selectedProject.id):'')}>{selectedProject?'+ Task / case':'+ Project or case'}</Link>
+    <span>{loading?'READING CASE':caseData?caseData.caseRecord.status:'NO CASE SELECTED'} · {objects.length} RECORDED OBJECTS</span>
   </div>
-
-  <div className="rcOperationalScroller" ref={scroll} aria-label="Reality Chain three-screen horizontal reconstruction">
+  {selectedProject&&<section className="rcProjectNode"><h2>{selectedProject.name}</h2><p>{selectedProject.description||'No target description recorded.'}</p><div>{visibleCases.map(c=><button key={c.id} type="button" disabled={working} aria-pressed={c.id===caseId} onClick={()=>changeCase(c.id)}><i/>{projectCaseLabel(c).title}<small>{c.status}</small></button>)}{!visibleCases.length&&<span>No tasks/cases recorded.</span>}</div></section>}
+  {caseData&&<section className="rcTaskObjects" aria-label="Task evidence and records">
+    <h3>{projectCaseLabel(caseData.caseRecord).title}</h3>
+    <div>{asOfObjects.filter(o=>['SOURCE','RECORD','EVIDENCE','OBSERVATION','TRAJECTORY','RETURN'].includes(o.kind)).map(o=><button key={o.id} type="button" aria-pressed={selectedObject===o.id} onClick={()=>{setSelectedObject(o.id);showScreen(1)}}>{o.kind} · {payloadDescription(o).slice(0,80)}</button>)}</div>
+    {!asOfObjects.length&&<span>No recorded objects at this cutoff.</span>}
+  </section>}
+  <div className="rcWorldContext">
+    <span>World context · {availability==='active'?'observed inputs':snapshot?'last observation; current read unavailable':'no observation available'}</span>
+    {snapshot&&<><time dateTime={snapshot.observed_at}>{date(snapshot.observed_at)}</time>{snapshot.vectors.filter(v=>v.status==='ACTIVE'&&v.source_count>0).map(v=><span key={v.domain}>{v.domain.replaceAll('_',' ')} {v.value.toFixed(3)}</span>)}</>}
+    <Link href="/world-vector">Inspect sources ↗</Link><small>Global context, not a measured project effect. Historical case cutoff does not backdate this live reading.</small>
+  </div>
+  <div className="rcOperationalScroller" aria-label="Reality Chain case work">
     <div className="rcOperationalTrack">
-      <div className="rcBackdrop" aria-hidden="true"/>
-
-      <section className="rcHorizon rcThreeHorizon" aria-label="Screen 1 · World, Signal, Observation">
+      <section hidden={screen!==0} className="rcHorizon rcThreeHorizon" aria-label="Screen 1 · World, Signal, Observation">
         <div className="rcThreeHorizonTop">
-          <div className="rcScreenIdentifier">01 / 03</div>
+
           <h1>WORLD · SIGNAL · OBSERVATION</h1>
           <p>What existed, what attracted attention, and what was actually recorded.</p>
           <div className="rcThreeStageBand">
             {STEPS.slice(0,3).map((stage,index)=><button key={stage.name} type="button" onClick={()=>{setActiveStep(index);setSelectedObject(null)}} aria-pressed={activeStep===index}>
-              <small>0{index+1}</small><img className="rcStageArtwork" src={STAGE_ARTWORK[index]} alt="" loading="lazy"/><strong>{stage.name}</strong><span>{stage.role}</span><em>{stageCoverage[index]} REPRESENTED</em>
+              <strong>{stage.name}</strong><em>{stageCoverage[index]} REPRESENTED</em>
             </button>)}
           </div>
         </div>
         <div className="rcThreeHorizonBottom">
           <section className="rcThreePane">
             <h2>CASE / OBSERVATION CONTEXT</h2>
-            <strong>{caseData?.caseRecord.subject??'SELECT A CASE ABOVE'}</strong>
+            <strong>{caseData?projectCaseLabel(caseData.caseRecord).title:'SELECT A CASE ABOVE'}</strong>
             <p>{caseData?.caseRecord.scope??'Only cases authorized for this account will be readable here.'}</p>
             <dl><div><dt>STATE</dt><dd>{caseData?.caseRecord.status??'NOT SELECTED'}</dd></div>
             <div><dt>SYSTEM BOUNDARY</dt><dd>{caseData?.caseRecord.serviceProfileId??'NOT REPRESENTED'}</dd></div>
@@ -376,26 +361,26 @@ export function RealityChainWorkbench(){
             <h2>INSPECT THE SELECTED BOUNDARY</h2>
             <strong>{STEPS[activeStep].name}</strong><p>{STEPS[activeStep].role}</p>
             <p>{stageObjects.length} objects represented in this epistemic stage.</p>
-            <div className="rcRecordList">{stageObjects.slice(0,12).map(o=><button key={o.id} type="button" onClick={()=>{setSelectedObject(o.id);scrollTo(1)}}><time>{date(o.createdAt)}</time><strong>{safeText(o.payload.label??o.payload.statement??o.kind)}</strong></button>)}</div>
+            <div className="rcRecordList">{stageObjects.slice(0,12).map(o=><button key={o.id} type="button" onClick={()=>{setSelectedObject(o.id);showScreen(1)}}><time>{date(o.createdAt)}</time><strong>{safeText(o.payload.label??o.payload.statement??o.kind)}</strong></button>)}</div>
             {!stageObjects.length?<p>NOT OBSERVED IN THE CURRENT CASE RECORD.</p>:null}
           </section>
           <section className="rcThreePane rcObservatoryWallMonitor">
             <h2>LONGITUDINAL TRACE</h2>
             <p>Recorded time is not necessarily event time. A later receipt does not retroactively change prior knowledge.</p>
-            <div className="rcTimelineEntries">{asOfObjects.slice(0,16).map(o=><button key={o.id} type="button" onClick={()=>{setSelectedObject(o.id);scrollTo(1)}}><time>{date(o.createdAt)}</time><strong>{o.kind} · {o.epistemicRole}</strong></button>)}</div>
+            <div className="rcTimelineEntries">{asOfObjects.slice(0,16).map(o=><button key={o.id} type="button" onClick={()=>{setSelectedObject(o.id);showScreen(1)}}><time>{date(o.createdAt)}</time><strong>{o.kind} · {o.epistemicRole}</strong></button>)}</div>
             {!asOfObjects.length?<p>NO PERSISTED OBJECTS FOR THIS HISTORICAL READING.</p>:null}
           </section>
         </div>
       </section>
 
-      <section className="rcHorizon rcThreeHorizon" aria-label="Screen 2 · Evidence, Inference, Authority">
+      <section hidden={screen!==1} className="rcHorizon rcThreeHorizon" aria-label="Screen 2 · Evidence, Inference, Authority">
         <div className="rcThreeHorizonTop">
-          <div className="rcScreenIdentifier">02 / 03</div>
+
           <h1>EVIDENCE · INFERENCE · AUTHORITY</h1>
           <p>What the records support, what remains an interpretation, and who may decide.</p>
           <div className="rcThreeStageBand">
             {STEPS.slice(3,6).map((stage,index)=><button key={stage.name} type="button" onClick={()=>{setActiveStep(index+3);setSelectedObject(null)}} aria-pressed={activeStep===index+3}>
-              <small>0{index+4}</small><img className="rcStageArtwork" src={STAGE_ARTWORK[index+3]} alt="" loading="lazy"/><strong>{stage.name}</strong><span>{stage.role}</span><em>{stageCoverage[index+3]} REPRESENTED</em>
+              <strong>{stage.name}</strong><em>{stageCoverage[index+3]} REPRESENTED</em>
             </button>)}
           </div>
         </div>
@@ -407,8 +392,8 @@ export function RealityChainWorkbench(){
               <input type="file" accept=".pdf,.docx,.txt,.md,.csv,.tsv,.json,.xlsx,.zip,.png,.jpg" onChange={e=>setFile(e.target.files?.[0]??null)}/>
             </label>
             <div className="rcThreeActions">
-              <button type="button" disabled={!caseId||!file||working} onClick={extract}>EXTRACT TEXT TEMPORARILY · MAX 6 MB</button>
-              <button type="button" disabled={!caseId||!file||working} onClick={uploadOriginal}>STORE SOURCE PRIVATELY · MAX 25 MB</button>
+              <button type="button" disabled={!caseData||!file||working} onClick={extract}>EXTRACT TEXT TEMPORARILY · MAX 6 MB</button>
+              <button type="button" disabled={!caseData||!file||working} onClick={uploadOriginal}>STORE SOURCE PRIVATELY · MAX 25 MB</button>
             </div>
             {extraction?<><div className="rcSourceSummary">
               <strong>{extraction.source.filename}</strong>
@@ -417,7 +402,7 @@ export function RealityChainWorkbench(){
               <span>{extraction.extraction.complete?'EXTRACTION WITHIN PARSER LIMITS':'PARTIAL / REVIEW REQUIRED'}</span>
             </div>
               <label>OPTIONAL EXTERNAL SOURCE REFERENCE<input value={externalRef} onChange={e=>setExternalRef(e.target.value)} maxLength={1800}/></label>
-              <button type="button" disabled={!!sourceRef||!caseId||working} onClick={register}>{sourceRef?'SOURCE REGISTERED':'REGISTER SOURCE METADATA'}</button>
+              <button type="button" disabled={!!sourceRef||!caseData||working} onClick={register}>{sourceRef?'SOURCE REGISTERED':'REGISTER SOURCE METADATA'}</button>
               <div className="rcExtracted">{extraction.extraction.fragments.map((part,index)=><label key={index} className="rcExtractedItem"><input type="checkbox" checked={chosen.includes(index)} onChange={e=>setChosen(old=>e.target.checked?[...old,index]:old.filter(x=>x!==index))}/><span><b>{part.page===null?'PAGE UNKNOWN':'PAGE '+part.page} · PARAGRAPH {part.paragraph}</b><p>{part.text}</p><small>TEXT OFFSETS: {part.start??'UNKNOWN'}–{part.end??'UNKNOWN'}</small></span></label>)}</div>
               <button type="button" disabled={!sourceRef||!chosen.length||working} onClick={savePassages}>PRESERVE SELECTED PASSAGES AS RECORDS</button>
             </>:null}
@@ -452,15 +437,15 @@ export function RealityChainWorkbench(){
         </div>
       </section>
 
-      <section className="rcHorizon rcThreeHorizon" aria-label="Screen 3 · Execution, Return, Learning">
+      <section hidden={screen!==2} className="rcHorizon rcThreeHorizon" aria-label="Screen 3 · Execution, Return, Learning">
         <div className="rcThreeHorizonTop">
-          <div className="rcScreenIdentifier">03 / 03</div>
+
           <h1>EXECUTION · RETURN · LEARNING</h1>
           <p>What was done, what reality returned, and what was actually integrated.</p>
           <div className="rcThreeStageBand">
             {STEPS.slice(6,9).map((stage,index)=><button key={stage.name} type="button" onClick={()=>{setActiveStep(index+6);setSelectedObject(null)}} aria-pressed={activeStep===index+6}>
-              <small>0{index+7}</small>{index<2?<img className="rcStageArtwork" src={STAGE_ARTWORK[index+6]} alt="" loading="lazy"/>:null}<strong>{stage.name}{stage.name==='LEARNING'?<svg className="rcLearningIcon" viewBox="0 0 48 48" role="img" aria-label="Learning"><path d="M24 11c-6-4-12-4-19-2v27c7-2 13-2 19 2 6-4 12-4 19-2V9c-7-2-13-2-19 2Z" fill="none" stroke="currentColor" strokeWidth="2"/><path d="M24 11v27M29 23l4 4 8-10" fill="none" stroke="currentColor" strokeWidth="2"/></svg>:null}</strong>
-              <span>{stage.role}</span><em>{stageCoverage[index+6]} REPRESENTED</em>
+              <strong>{stage.name}</strong>
+              <em>{stageCoverage[index+6]} REPRESENTED</em>
             </button>)}
           </div>
         </div>
@@ -471,10 +456,10 @@ export function RealityChainWorkbench(){
             <label>REFERENCE ANOTHER AUTHORIZED CASE
               <select value={caseToLink} onChange={e=>setCaseToLink(e.target.value)}>
                 <option value="">SELECT SOURCE CASE</option>
-                {availableToLink.map(item=><option key={item.id} value={item.id}>{item.subject}</option>)}
+                {availableToLink.map(item=><option key={item.id} value={item.id}>{projectCaseLabel(item).title}</option>)}
               </select>
             </label>
-            <button type="button" disabled={working||!caseToLink} onClick={linkExistingCase}>ADD GOVERNED CROSS-CASE REFERENCE</button>
+            <button type="button" disabled={working||!caseData||!caseToLink} onClick={linkExistingCase}>ADD GOVERNED CROSS-CASE REFERENCE</button>
             <div className="rcRecordList">{linkedCaseObjects.map(o=><div className="rcRecordItem" key={o.id}><strong>{safeText(o.payload.referencedCaseSubject,'CROSS-CASE SOURCE')}</strong><small>{safeText(o.payload.referencedCaseId)}</small><span>NOT YET QUALIFIED AS EVIDENCE</span></div>)}</div>
             {!linkedCaseObjects.length?<p>NO CROSS-CASE REFERENCES OBSERVED.</p>:null}
           </section>

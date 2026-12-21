@@ -87,7 +87,8 @@ export async function resolveMethodLabEvidence(evidenceIds:string[], options: { 
       .in('id',unresolved);
     if(world.error)throw new Error(`METHOD_LAB_WORLD_EVIDENCE_READ_FAILED:${world.error.message}`);
     for(const item of rows(world.data)){
-      if(item.availability!=='available'||item.observation_kind!=='measurement'||!text(item.fetched_at)||!text(item.raw_hash))continue;
+      const measured=item.observation_kind==='measurement'||(item.publisher==='INEGI'&&item.source_id==='inegi-indicators'&&item.observation_kind==='statistical_series_point');
+      if(item.availability!=='available'||!measured||!text(item.fetched_at)||!text(item.raw_hash))continue;
       const id=String(item.id);
       const fetched=String(item.fetched_at), released=text(item.released_at);
       const availableAt=released && Date.parse(released)>Date.parse(fetched)?released:fetched;
