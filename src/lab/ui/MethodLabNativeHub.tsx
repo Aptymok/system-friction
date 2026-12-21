@@ -69,6 +69,7 @@ type Props = {
   initialSessions: Session[];
   evidenceOptions: EvidenceOption[];
   evidenceWarnings: string[];
+  economicGeographies:readonly string[];
 };
 
 type JsonRecord = Record<string, unknown>;
@@ -94,21 +95,23 @@ function formatTime(value: string | null) {
 }
 
 function chooseProtocol(objective:string): 'economic_simulation' | 'sociotechnical_simulation' {
-  return /(econom|market|capital|price|cost|inflation|labor|trade|finance|budget|resource|fiscal|monetary)/i.test(objective)
+  return /(econom|market|mercado|capital|price|precio|cost|inflaci|labor|empleo|contrat|vacante|salario|trade|comercio|finan|budget|presupuesto|recurso|fiscal|monetar)/i.test(objective)
     ? 'economic_simulation' : 'sociotechnical_simulation';
 }
 function suggestedEvidence(options:EvidenceOption[],objective:string):string[] {
   const tokens=objective.toLowerCase().split(/[^a-záéíóúñ0-9]+/i).filter(word=>word.length>2);
   const ranked=options.map((item,index)=>({item,index,score:tokens.reduce((score,word)=>score+([item.label,item.kind,item.caseId??'',item.source].join(' ').toLowerCase().includes(word)?4:0),0)})).sort((a,b)=>b.score-a.score || a.index-b.index);
-  return (ranked.filter(item=>item.score>0).length?ranked.filter(item=>item.score>0):ranked).slice(0,6).map(item=>item.item.id);
+  return ranked.filter(item=>item.score>0).slice(0,6).map(item=>item.item.id);
 }
 
-export function MethodLabNativeHub({ initialState, initialSessions, evidenceOptions, evidenceWarnings }: Props) {
+export function MethodLabNativeHub({ initialState, initialSessions, evidenceOptions, evidenceWarnings, economicGeographies }: Props) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<string>('');
   const [result, setResult] = useState<JsonRecord | null>(null);
   const [evidenceSearch, setEvidenceSearch] = useState('');
+  const [economicGeography,setEconomicGeography]=useState('');
+  const [economicHorizon,setEconomicHorizon]=useState(3);
   const [automaticObjective,setAutomaticObjective] = useState('');
   const [selectedEvidence, setSelectedEvidence] = useState<string[]>([]);
   const [simulationProtocol, setSimulationProtocol] = useState<'sociotechnical_simulation' | 'economic_simulation' | 'mihm_foundation_diagnostic'>('sociotechnical_simulation');
@@ -125,7 +128,27 @@ export function MethodLabNativeHub({ initialState, initialSessions, evidenceOpti
 
   const automaticProtocol=chooseProtocol(automaticObjective);
   const automaticEvidence=useMemo(()=>suggestedEvidence(evidenceOptions,automaticObjective),[evidenceOptions,automaticObjective]);
-  const preparedEvidence=selectedEvidence.length?selectedEvidence:automaticEvidence;
+  const automaticEconomic=automaticProtocol==='economic_simulation'&&!selectedEvidence.length;
+  const preparedEvidence=selectedEvidence.length?selectedEvidence:automaticEconomic?[]:automaticEvidence;
+
+  async function runAutomaticExperiment(){
+    const request={protocolId:automaticProtocol,evidenceIds:preparedEvidence,parameters:{
+      objective:automaticObjective.trim(),
+      preparationMode:automaticEconomic?'PUBLIC_ENOE_SCOPE':selectedEvidence.length?'MANUAL_EVIDENCE_OVERRIDE':'AUTO_EVIDENCE_SELECTION',
+      ...(automaticProtocol==='economic_simulation'?{horizonPeriods:economicHorizon}:{}),
+      ...(automaticEconomic?{scope:`MX-INEGI:${economicGeography}`}:{}),
+    },cognitiveSpineContextRefs:[]};
+    try{return await postJson('/api/root/method-lab/simulate',request);}
+    catch(error){
+      // Only a pre-execution missing-evidence outcome permits acquisition and
+      // one retry. Never rerun after a timeout, persistence or audit failure.
+      if(!automaticEconomic||!(error instanceof Error)||error.message!=='METHOD_LAB_PUBLIC_ENOE_EVIDENCE_INSUFFICIENT')throw error;
+      setMessage('Actualizando evidencia oficial de INEGI…');
+      await postJson('/api/root/cognitive-twin/national-field',{publicEnoeGeography:economicGeography});
+      setMessage('Contrastando las series recuperadas…');
+      return await postJson('/api/root/method-lab/simulate',request);
+    }
+  }
 
   async function execute(label: string, action: () => Promise<JsonRecord>) {
     setBusy(label);
@@ -134,7 +157,7 @@ export function MethodLabNativeHub({ initialState, initialSessions, evidenceOpti
     try {
       const payload = await action();
       setResult(payload);
-      setMessage(`${label}: OK`);
+      setMessage(payload.projectionOutcome==='ABSTAIN'? 'Análisis registrado: evidencia insuficiente para proyectar.' : `${label}: OK`);
       router.refresh();
     } catch (error) {
       setMessage(`${label}: ${error instanceof Error ? error.message : String(error)}`);
@@ -201,11 +224,17 @@ export function MethodLabNativeHub({ initialState, initialSessions, evidenceOpti
         <details className="mlh-panel mlh-auto-experiment mlh-tile" data-tone="gold" open>
           <summary className="mlh-tile-trigger"><span><strong>Define what you want to test.</strong><small>Objective → protocol → evidence → run</small></span><span className="mlh-tile-chevron" aria-hidden="true">⌄</span></summary>
           <label>WHAT DO YOU WANT TO TEST?<textarea value={automaticObjective} onChange={event=>setAutomaticObjective(event.target.value)} placeholder="Describe the question, hypothesis or systemic friction…" /></label>
-          <div className="mlh-auto-reading"><span>AUTO PROTOCOL · {automaticProtocol.replaceAll('_',' ')}</span><span>EVIDENCE · {preparedEvidence.length} persisted references</span><span>MODEL ACCESS · MCP · {initialState.modelAccess?.status ?? 'UNKNOWN'}</span></div>
-          <button type="button" className="mlh-action" disabled={Boolean(busy)||!automaticObjective.trim()||preparedEvidence.length===0} onClick={()=>void execute('AUTO METHOD LAB RUN',()=>postJson('/api/root/method-lab/simulate',{
-            protocolId:automaticProtocol,evidenceIds:preparedEvidence,
-            parameters:{objective:automaticObjective.trim(),preparationMode:selectedEvidence.length?'MANUAL_EVIDENCE_OVERRIDE':'AUTO_EVIDENCE_SELECTION'},cognitiveSpineContextRefs:[],
-          }))}>{busy==='AUTO METHOD LAB RUN'?'RUNNING EXPERIMENT…':'RUN EXPERIMENT'}</button>
+          {automaticProtocol==='economic_simulation' ? <>
+            {automaticEconomic ? <label>TERRITORIO DE OBSERVACIÓN
+              <select value={economicGeography} onChange={e=>setEconomicGeography(e.target.value)}>
+                <option value="">Seleccionar territorio…</option>
+                {economicGeographies.map((name,i)=><option key={i} value={String(i).padStart(2,'0')}>{name}</option>)}
+              </select>
+            </label> : null}
+            <label>HORIZONTE {automaticEconomic?'(TRIMESTRES)':'(PERIODOS DE LA SERIE)'}<input type="number" min="1" max="12" value={economicHorizon} onChange={e=>setEconomicHorizon(Number(e.target.value))}/></label>
+          </> : null}
+          <div className="mlh-auto-reading"><span>AUTO PROTOCOL · {automaticProtocol.replaceAll('_',' ')}</span><span>{automaticEconomic?'EVIDENCIA · ENOE oficial por territorio':`EVIDENCE · ${preparedEvidence.length} persisted references`}</span></div>
+          <button type="button" className="mlh-action" disabled={Boolean(busy)||!automaticObjective.trim()||(automaticEconomic?!economicGeography:preparedEvidence.length===0)||(automaticProtocol==='economic_simulation'&&(!Number.isInteger(economicHorizon)||economicHorizon<1||economicHorizon>12))} onClick={()=>void execute('AUTO METHOD LAB RUN',runAutomaticExperiment)}>{busy==='AUTO METHOD LAB RUN'?'RUNNING EXPERIMENT…':'RUN EXPERIMENT'}</button>
           <p className="mlh-boundary">SIMULATED ≠ OBSERVED · The automatically chosen protocol and persisted sources do not prove validation or a real-world RETURN.</p>
         </details>
         <div className="mlh-two-col">
@@ -229,7 +258,7 @@ export function MethodLabNativeHub({ initialState, initialSessions, evidenceOpti
                 </label>
               ))}
             </div>
-            <button className="mlh-action" disabled={Boolean(busy) || selectedEvidence.length === 0} onClick={() => execute('METHOD LAB RUN', () => postJson('/api/root/method-lab/simulate', { protocolId: simulationProtocol, evidenceIds: selectedEvidence, parameters: {}, cognitiveSpineContextRefs: [] }))}>
+            <button className="mlh-action" disabled={Boolean(busy) || selectedEvidence.length === 0} onClick={() => execute('METHOD LAB RUN', () => postJson('/api/root/method-lab/simulate', { protocolId: simulationProtocol, evidenceIds: selectedEvidence, parameters: simulationProtocol==='economic_simulation'?{horizonPeriods:economicHorizon}:{}, cognitiveSpineContextRefs: [] }))}>
               {busy === 'METHOD LAB RUN' ? 'RUNNING…' : `RUN WITH ${selectedEvidence.length} EVIDENCE ITEMS`}
             </button>
             {simulationProtocol === 'economic_simulation' ? <p className="mlh-boundary">Economic Simulation runs only with genuinely admissible economic or world evidence; execution count alone is not a validation target.</p> : null}

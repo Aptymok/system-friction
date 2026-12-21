@@ -12,6 +12,7 @@ import { readMethodLabState } from '@/lab/readModel';
 import { readMihmOperationalShadow, readMihmRegistryInventory } from '@/methods/mihm/operationalShadowRead';
 import { readHypothesisConditionalBranches } from '@/world/observatory/hypothesisConditionalBranches';
 import { HypothesisConditionalLab } from '@/world/ui/HypothesisConditionalLab';
+import { ENOE_GEOGRAPHIES } from '@/world/observatory/inegiNationalField';
 import { readMethodLabEvidenceOptions } from '@/lab/readHubEvidence';
 import { readInstitutionalEvidenceInventory } from '@/memory/evidence/readInstitutionalEvidenceInventory';
 import { InstitutionalEvidenceInventory } from '@/root/ui/InstitutionalEvidenceInventory';
@@ -140,6 +141,7 @@ export default async function MethodLabPage() {
         initialSessions={sessionViews}
         evidenceOptions={evidence.options}
         evidenceWarnings={evidence.warnings}
+        economicGeographies={ENOE_GEOGRAPHIES}
       />
       {conditional.model ? <HypothesisConditionalLab model={conditional.model} context="METHOD_LAB" />
         : <section role="status">Hypothesis conditional laboratory unavailable: {conditional.error}. No conditional branches have been inferred.</section>}

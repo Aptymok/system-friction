@@ -19,10 +19,15 @@ export async function POST(request: Request) {
   const evidenceIds = Array.isArray(body.evidenceIds)
     ? body.evidenceIds.filter((value): value is string => typeof value === 'string' && value.trim().length > 0)
     : [];
-  if (!evidenceIds.length) return NextResponse.json({ ok: false, error: 'persisted_evidence_ids_required' }, { status: 400 });
   const parameters = body.parameters && typeof body.parameters === 'object' && !Array.isArray(body.parameters)
     ? body.parameters as Record<string, unknown>
     : {};
+  const publicEnoeScope = protocolId==='economic_simulation'&&parameters.preparationMode==='PUBLIC_ENOE_SCOPE'&&typeof parameters.scope==='string'
+    ? parameters.scope : undefined;
+  if(parameters.preparationMode==='PUBLIC_ENOE_SCOPE'&&(!publicEnoeScope||!/^MX-INEGI:(0[0-9]|[12][0-9]|3[0-2])$/.test(publicEnoeScope)||evidenceIds.length||
+    typeof parameters.horizonPeriods!=='number'||!Number.isInteger(parameters.horizonPeriods)||parameters.horizonPeriods<1||parameters.horizonPeriods>12))
+    return NextResponse.json({ok:false,error:'public_enoe_geography_and_horizon_required'}, {status:400});
+  if(!publicEnoeScope&&!evidenceIds.length)return NextResponse.json({ok:false,error:'persisted_evidence_ids_required'},{status:400});
   const cognitiveSpineContextRefs = Array.isArray(body.cognitiveSpineContextRefs)
     ? [...new Set(body.cognitiveSpineContextRefs.filter((value): value is string => typeof value === 'string' && value.trim().length > 0))]
     : [];
@@ -36,6 +41,7 @@ export async function POST(request: Request) {
           actorId: gate.ctx.user.id,
           parameters,
           cognitiveSpineContextRefs,
+          publicEnoeScope,
         });
     const cognitiveSpine = 'cognitiveSpine' in result ? result.cognitiveSpine : null;
     const audit = await auditRootAction({
@@ -46,7 +52,8 @@ export async function POST(request: Request) {
         labAnalysisId: result.labAnalysisId,
         labRunId: result.run.labRunId,
         resultHash: result.run.resultHash,
-        evidenceIds,
+        evidenceIds: result.run.evidenceRefs,
+        publicEnoeScope:publicEnoeScope??null,
         epistemicClass: result.run.epistemicClass,
         validationLevel: result.run.validationLevel,
         cognitiveSpineSnapshotId: cognitiveSpine?.snapshotId ?? null,

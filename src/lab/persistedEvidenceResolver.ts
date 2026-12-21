@@ -8,6 +8,58 @@ const rows=(v:unknown):Row[]=>Array.isArray(v)?v.filter((x):x is Row=>Boolean(x)
 const text=(v:unknown)=>typeof v==='string'&&v.trim()?v.trim():null;
 const number01=(v:unknown)=>{if(v===null||v===undefined||(typeof v==='string'&&!v.trim()))throw new Error('METHOD_LAB_EVIDENCE_CONFIDENCE_UNASSESSED');const n=typeof v==='number'?v:typeof v==='string'?Number(v):Number.NaN;if(!Number.isFinite(n))throw new Error('METHOD_LAB_EVIDENCE_CONFIDENCE_INVALID');return Math.max(0,Math.min(1,n));};
 
+const PUBLIC_WORLD_FIELDS='id,source_id,publisher,observation_kind,source_url,observed_at,released_at,fetched_at,confidence,payload,raw_hash,availability';
+function projectPublicWorldObservation(item:Row):KernelEvidence|null{
+  const measured=item.observation_kind==='measurement'||(item.publisher==='INEGI'&&['inegi-indicators','inegi-enoe-public'].includes(String(item.source_id))&&item.observation_kind==='statistical_series_point');
+  const fetched=text(item.fetched_at), released=text(item.released_at);
+  if(item.availability!=='available'||!measured||!text(item.id)||!fetched||!Number.isFinite(Date.parse(fetched))||!text(item.raw_hash))return null;
+  if(released&&!Number.isFinite(Date.parse(released)))return null;
+  const availableAt=released&&Date.parse(released)>Date.parse(fetched)?released:fetched;
+  return {id:String(item.id),source:`world_source_observations:${text(item.source_id)??'measurement'}`,
+    confidence:number01(item.confidence),payload:{
+      persistenceSource:'world_source_observations',publisher:text(item.publisher),observationKind:item.observation_kind,
+      sourceUrl:text(item.source_url),observedAt:text(item.observed_at),releasedAt:released,availableAt,fetchedAt:fetched,
+      epistemicClass:'IMPORTED',rawHash:text(item.raw_hash),payload:item.payload
+    }};
+}
+
+export async function resolvePublicEnoeEvidence(scope:string, cutoff:string):Promise<KernelEvidence[]>{
+  const match=/^MX-INEGI:(0[0-9]|[12][0-9]|3[0-2])$/.exec(scope);
+  const cutoffTime=Date.parse(cutoff);
+  if(!match||!Number.isFinite(cutoffTime))throw new Error('METHOD_LAB_PUBLIC_ENOE_SCOPE_OR_CUTOFF_INVALID');
+  const db=createServiceSupabaseClient();
+  const result=await db.from('world_source_observations').select(PUBLIC_WORLD_FIELDS)
+    .eq('source_id','inegi-enoe-public').eq('publisher','INEGI').eq('availability','available')
+    .eq('observation_kind','statistical_series_point').eq('payload->>geography',match[1])
+    .lte('fetched_at',cutoff).lte('released_at',cutoff).lte('observed_at',cutoff)
+    .order('observed_at',{ascending:false}).order('fetched_at',{ascending:false}).order('id',{ascending:true}).limit(96);
+  if(result.error)throw new Error(`METHOD_LAB_PUBLIC_ENOE_EVIDENCE_READ_FAILED:${result.error.message}`);
+  const allowed=new Map([['ENOE:participation_rate','percent_of_population_age_15_plus'],['ENOE:unemployment_rate','percent_of_labor_force'],['ENOE:underemployment_rate','percent_of_employed_population'],['ENOE:labor_informality_rate','percent_of_employed_population']]);
+  const periodSets=new Map<string,Set<number>>();
+  const evidence:KernelEvidence[]=[];
+  for(const item of rows(result.data)){
+    const p=typeof item.payload==='object'&&item.payload!==null?item.payload as Row:{};
+    const period=/^(\d{4})-Q([1-4])$/.exec(String(p.referencePeriod));
+    const observed=Date.parse(String(item.observed_at)),released=Date.parse(String(item.released_at)),fetched=Date.parse(String(item.fetched_at));
+    if(item.source_id!=='inegi-enoe-public'||item.publisher!=='INEGI'||p.geography!==match[1]||allowed.get(String(p.indicatorId))!==p.unit||!allowed.has(String(p.indicatorId))||!period||p.frequency!=='QUARTERLY'||typeof p.value!=='number'||!Number.isFinite(p.value)||p.value<0||p.value>100||
+      ![observed,released,fetched].every(t=>Number.isFinite(t)&&t<=cutoffTime)||observed>=released||observed!==Date.UTC(+period[1],+period[2]*3,1)-1)continue;
+    const projected=projectPublicWorldObservation(item);
+    if(!projected)continue;
+    const ordinal=+period[1]*4+ +period[2]-1;
+    const set=periodSets.get(String(p.indicatorId))??new Set<number>();set.add(ordinal);periodSets.set(String(p.indicatorId),set);
+    evidence.push(projected);
+  }
+  const asOf=new Date(cutoffTime),lastComplete=asOf.getUTCFullYear()*4+Math.floor(asOf.getUTCMonth()/3)-1;
+  // This automatic operation requires coverage of ALL four declared rates.
+  // A partial collection is not silently represented as a complete field.
+  const complete=[...allowed.keys()].every(key=>{
+    const periods=[...(periodSets.get(key)??[])].sort((a,b)=>a-b);
+    return periods.length>=6&&periods.every((p,i)=>i===0||p===periods[i-1]+1)&&lastComplete-periods[periods.length-1]<=1;
+  });
+  if(!complete)throw new Error('METHOD_LAB_PUBLIC_ENOE_EVIDENCE_INSUFFICIENT');
+  return evidence;
+}
+
 export async function resolveMethodLabEvidence(evidenceIds:string[], options: { allowPublicWorldObservations?: boolean } = {}):Promise<KernelEvidence[]>{
   const requested=[...new Set(evidenceIds.filter(Boolean))];
   if(!requested.length)throw new Error('METHOD_LAB_EVIDENCE_IDS_REQUIRED');
@@ -83,21 +135,12 @@ export async function resolveMethodLabEvidence(evidenceIds:string[], options: { 
   // Only the economic runner opts into this read; no new writer or private-plane access.
   if(options.allowPublicWorldObservations && unresolved.length){
     const world=await db.from('world_source_observations')
-      .select('id,source_id,publisher,observation_kind,source_url,observed_at,released_at,fetched_at,confidence,payload,raw_hash,availability')
+      .select(PUBLIC_WORLD_FIELDS)
       .in('id',unresolved);
     if(world.error)throw new Error(`METHOD_LAB_WORLD_EVIDENCE_READ_FAILED:${world.error.message}`);
     for(const item of rows(world.data)){
-      const measured=item.observation_kind==='measurement'||(item.publisher==='INEGI'&&['inegi-indicators','inegi-enoe-public'].includes(String(item.source_id))&&item.observation_kind==='statistical_series_point');
-      if(item.availability!=='available'||!measured||!text(item.fetched_at)||!text(item.raw_hash))continue;
-      const id=String(item.id);
-      const fetched=String(item.fetched_at), released=text(item.released_at);
-      const availableAt=released && Date.parse(released)>Date.parse(fetched)?released:fetched;
-      resolved.set(id,{id,source:`world_source_observations:${text(item.source_id)??'measurement'}`,
-        confidence:number01(item.confidence),payload:{
-          persistenceSource:'world_source_observations',publisher:text(item.publisher),observationKind:item.observation_kind,
-          sourceUrl:text(item.source_url),observedAt:text(item.observed_at),releasedAt:released,availableAt, fetchedAt:fetched,
-          epistemicClass:'IMPORTED',rawHash:text(item.raw_hash),payload:item.payload
-        }});
+      const evidence=projectPublicWorldObservation(item);
+      if(evidence)resolved.set(evidence.id,evidence);
     }
   }
   const missing=requested.filter(id=>!resolved.has(id));

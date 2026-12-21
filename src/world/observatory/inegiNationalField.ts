@@ -301,7 +301,7 @@ async function collectDenueStateCounts(token: string): Promise<NationalObservati
 
 // Official ENOE quarterly national bulletins have a common state table. Keep
 // the acquisition lane inside this collector and the existing world ledger.
-const ENOE_GEOGRAPHIES = [
+export const ENOE_GEOGRAPHIES = [
   'Estados Unidos Mexicanos','Aguascalientes','Baja California','Baja California Sur','Campeche',
   'Coahuila de Zaragoza','Colima','Chiapas','Chihuahua','Ciudad de México','Durango','Guanajuato',
   'Guerrero','Hidalgo','Jalisco','México','Michoacán de Ocampo','Morelos','Nayarit','Nuevo León',
@@ -337,7 +337,7 @@ export function enoeBulletinCandidates(now: Date) {
 }
 function positiveModulo(m:number,n:number){return ((m%n)+n)%n;}
 
-export async function parseEnoeBulletin(bytes: Uint8Array, source: {period:string;url:string}, includeStates:boolean, now:Date):Promise<NationalObservation[]> {
+export async function parseEnoeBulletin(bytes: Uint8Array, source: {period:string;url:string}, includeStates:boolean, now:Date, selectedGeography?:string):Promise<NationalObservation[]> {
   if(bytes.length>8_000_000||Buffer.from(bytes.subarray(0,5)).toString()!=='%PDF-')throw new Error('ENOE_INVALID_PDF');
   const {PDFParse}=await import('pdf-parse');
   const parser=new PDFParse({data:bytes});
@@ -375,8 +375,8 @@ export async function parseEnoeBulletin(bytes: Uint8Array, source: {period:strin
       if(!match)throw new Error(`ENOE_STATE_ROW_MISSING_OR_CHANGED:${label}`);
       const rates=match[1].trim().split(/\s+/).map(Number);
       if(rates.length!==9||rates.some(n=>!Number.isFinite(n)||n<0||n>100))throw new Error(`ENOE_INVALID_RATES:${label}`);
-      if(index!==0&&!includeStates)continue;
       const geo=String(index).padStart(2,'0');
+      if(selectedGeography!==undefined?geo!==selectedGeography:index!==0&&!includeStates)continue;
       for(const rate of ENOE_RATES){
         const indicatorId=`ENOE:${rate.key}`, value=rates[rate.column];
         records.push({
@@ -396,7 +396,7 @@ export async function parseEnoeBulletin(bytes: Uint8Array, source: {period:strin
   } finally {await parser.destroy();}
 }
 
-async function collectPublicEnoe(includeStates:boolean,now:Date){
+async function collectPublicEnoe(includeStates:boolean,now:Date,selectedGeography?:string){
   const observations:NationalObservation[]=[], warnings:string[]=[];
   const candidates=enoeBulletinCandidates(now);
   for(let i=0;i<candidates.length&&new Set(observations.map(o=>o.observedAt)).size<ENOE_WINDOW;i++){
@@ -406,7 +406,7 @@ async function collectPublicEnoe(includeStates:boolean,now:Date){
       if(!response.ok)throw new Error(`HTTP_${response.status}`);
       const length=Number(response.headers.get('content-length'));
       if(length>8_000_000)throw new Error('ENOE_DOCUMENT_TOO_LARGE');
-      observations.push(...await parseEnoeBulletin(new Uint8Array(await response.arrayBuffer()),source,includeStates,now));
+      observations.push(...await parseEnoeBulletin(new Uint8Array(await response.arrayBuffer()),source,includeStates,now,selectedGeography));
     } catch(error){warnings.push(`enoe:${source.period}:${error instanceof Error?error.message:String(error)}`);}
   }
   return {observations,warnings};
@@ -470,7 +470,7 @@ export function readInegiNationalFieldConfiguration() {
   };
 }
 
-export async function ingestInegiNationalField(input?: { includeStates?: boolean; includeDenue?: boolean }) {
+export async function ingestInegiNationalField(input?: { includeStates?: boolean; includeDenue?: boolean; publicEnoeGeography?:string }) {
   const specs = configuredIndicatorSpecs();
   const indicatorKey = indicatorsToken();
   const denueKey = denueToken();
@@ -478,7 +478,8 @@ export async function ingestInegiNationalField(input?: { includeStates?: boolean
   const collected: NationalObservation[] = [];
   let publicEnoeCoverage: {expectedQuarters:number;observedQuarters:string[];complete:boolean}|null=null;
 
-  if (indicatorKey) {
+  if(input?.publicEnoeGeography!==undefined&&!/^(0[0-9]|[12][0-9]|3[0-2])$/.test(input.publicEnoeGeography))throw new Error('INEGI_PUBLIC_ENOE_GEOGRAPHY_INVALID');
+  if (indicatorKey&&!input?.publicEnoeGeography) {
     const expanded = input?.includeStates
       ? specs.flatMap((spec) => spec.geography === '00'
         ? [spec, ...STATE_CODES.map((geography) => ({ ...spec, geography }))]
@@ -490,12 +491,12 @@ export async function ingestInegiNationalField(input?: { includeStates?: boolean
       else warnings.push(`indicator:${expanded[index].key}:${expanded[index].geography}:${String(result.reason)}`);
     });
   } else {
-    const publicEnoe=await collectPublicEnoe(input?.includeStates===true,new Date());
+    const publicEnoe=await collectPublicEnoe(input?.includeStates===true,new Date(),input?.publicEnoeGeography);
     collected.push(...publicEnoe.observations);
     const observedQuarters=[...new Set(publicEnoe.observations.map(o=>String(o.payload.referencePeriod)))].sort();
     const complete=observedQuarters.length===ENOE_WINDOW&&observedQuarters.every((p,i)=>i===0||Number(p.slice(0,4))*4+Number(p.slice(-1))===Number(observedQuarters[i-1].slice(0,4))*4+Number(observedQuarters[i-1].slice(-1))+1);
     publicEnoeCoverage={expectedQuarters:ENOE_WINDOW,observedQuarters,complete};
-    warnings.push('INEGI_API_NOT_CONFIGURED_USING_PUBLIC_ENOE',...publicEnoe.warnings);
+    warnings.push(input?.publicEnoeGeography?'INEGI_PUBLIC_ENOE_GEOGRAPHIC_SCOPE':'INEGI_API_NOT_CONFIGURED_USING_PUBLIC_ENOE',...publicEnoe.warnings);
   }
 
   if (input?.includeDenue) {

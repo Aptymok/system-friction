@@ -22,9 +22,12 @@ export async function POST(request: Request) {
   if (!gate.ok) return NextResponse.json(gate.body, { status: gate.status });
 
   const body = await request.json().catch(() => ({})) as Row;
+  const publicEnoeGeography=body.publicEnoeGeography;
+  if(publicEnoeGeography!==undefined&&(typeof publicEnoeGeography!=='string'||!/^(0[0-9]|[12][0-9]|3[0-2])$/.test(publicEnoeGeography)))return NextResponse.json({ok:false,error:'public_enoe_geography_invalid'},{status:400});
   const result = await ingestInegiNationalField({
     includeStates: body.includeStates === true,
-    includeDenue: body.includeDenue === true,
+    includeDenue: publicEnoeGeography===undefined&&body.includeDenue === true,
+    publicEnoeGeography:publicEnoeGeography as string|undefined,
   });
 
   const audit = await auditRootAction({
@@ -40,7 +43,8 @@ export async function POST(request: Request) {
       sources: result.sources,
       warningCount: result.warnings.length,
       includeStates: body.includeStates === true,
-      includeDenue: body.includeDenue === true,
+      includeDenue: publicEnoeGeography===undefined&&body.includeDenue === true,
+      publicEnoeGeography:publicEnoeGeography??null,
       epistemicClass: result.epistemicClass,
       noAutomaticFrictionReading: result.noAutomaticFrictionReading,
       noAutomaticHypothesisPromotion: result.noAutomaticHypothesisPromotion,

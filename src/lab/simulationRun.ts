@@ -8,7 +8,7 @@ import { METHOD_LAB_CONTRACT_VERSION, assertMethodLabRunEnvelope, type MethodLab
 import { methodLabProtocol } from './registry';
 import { specializedModel } from './specializedModels';
 import { materializeMethodLabCognitiveSpineContext } from './cognitiveSpineContext';
-import { resolveMethodLabEvidence } from './persistedEvidenceResolver';
+import { resolveMethodLabEvidence, resolvePublicEnoeEvidence } from './persistedEvidenceResolver';
 import { recordCognitiveTwinExperience } from '@/core/cognitive-twin/experience';
 
 const SIMULATION_PROTOCOL_AGENTS: Partial<Record<MethodLabProtocolId, string[]>> = {
@@ -31,6 +31,8 @@ export async function runMethodLabSimulation(input: {
   actorId: string;
   parameters?: Record<string, unknown>;
   cognitiveSpineContextRefs?: string[];
+  /** Internal ROOT-only discovery option, not part of the external Lab contract. */
+  publicEnoeScope?: string;
 }) {
   const definition = methodLabProtocol(input.protocolId);
   if (!definition) throw new Error('METHOD_LAB_PROTOCOL_NOT_REGISTERED');
@@ -43,7 +45,13 @@ export async function runMethodLabSimulation(input: {
 
   const startedAt = new Date().toISOString();
   const labRunId = crypto.randomUUID();
-  const evidence = await resolveMethodLabEvidence(input.evidenceIds, { allowPublicWorldObservations: input.protocolId === 'economic_simulation' });
+  if(input.publicEnoeScope&&(input.protocolId!=='economic_simulation'||input.evidenceIds.length||input.parameters?.scope!==input.publicEnoeScope))throw new Error('METHOD_LAB_PUBLIC_ENOE_SCOPE_INVALID');
+  const requestedCutoff=input.parameters?.knowledgeCutoff;
+  const cutoff=requestedCutoff===undefined?startedAt:typeof requestedCutoff==='string'&&Number.isFinite(Date.parse(requestedCutoff))&&Date.parse(requestedCutoff)<=Date.parse(startedAt)?new Date(requestedCutoff).toISOString():null;
+  if(input.publicEnoeScope&&!cutoff)throw new Error('METHOD_LAB_PUBLIC_ENOE_CUTOFF_INVALID');
+  const evidence=input.publicEnoeScope
+    ? await resolvePublicEnoeEvidence(input.publicEnoeScope,cutoff!)
+    : await resolveMethodLabEvidence(input.evidenceIds, { allowPublicWorldObservations: input.protocolId === 'economic_simulation' });
   const initialEvidenceIds = evidence.map((item) => item.id);
   const evidenceSources = evidence.map((item) => item.source);
 
@@ -133,7 +141,7 @@ export async function runMethodLabSimulation(input: {
     protocolVersion: definition.version,
     epistemicClass: 'SIMULATED',
     validationLevel: 'SIMULATION',
-    datasetHash: hash({ evidenceIds: initialEvidenceIds, evidenceSources }),
+    datasetHash: hash({ evidenceIds: initialEvidenceIds, evidenceSources, evidenceDigests:evidence.map(item=>hash(item.payload)) }),
     parametersHash: hash({ parameters: input.parameters ?? {}, cognitiveSpineContextRefs: cognitiveSpine.requestedContextRefs }),
     seed: null,
     codeCommit: process.env.GITHUB_SHA ?? process.env.VERCEL_GIT_COMMIT_SHA ?? null,

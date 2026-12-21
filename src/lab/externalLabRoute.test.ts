@@ -413,3 +413,30 @@ test('economic abstention retains persisted analysis without advertising a succe
   assert.equal(body.tracePersisted,true);assert.equal(body.projectionOutcome,'ABSTAIN');
   assert.equal(body.retryAllowed,false);
 });
+
+
+test('ROOT public ENOE discovery requires comparable measured series, geography, publication and acquisition time',async()=>{
+  const metrics=[['participation_rate','percent_of_population_age_15_plus'],['unemployment_rate','percent_of_labor_force'],['underemployment_rate','percent_of_employed_population'],['labor_informality_rate','percent_of_employed_population']];
+  const fixture=metrics.flatMap(([name,unit])=>Array.from({length:8},(_,i)=>{
+    const ordinal=2024*4+3+i,year=Math.floor(ordinal/4),quarter=ordinal%4+1,observed=Date.UTC(year,quarter*3,1)-1;
+    return {id:name+'-'+i,source_id:'inegi-enoe-public',publisher:'INEGI',observation_kind:'statistical_series_point',source_url:'https://www.inegi.org.mx/example.pdf',observed_at:new Date(observed).toISOString(),released_at:new Date(observed+60*86400000).toISOString(),fetched_at:'2026-12-20T20:00:00Z',confidence:.98,payload:{indicatorId:'ENOE:'+name,geography:'01',referencePeriod:year+'-Q'+quarter,frequency:'QUARTERLY',unit,value:i+1},raw_hash:'qa',availability:'available'};
+  }));
+  let sourceRows=[...fixture,{...fixture[0],id:'other-geo',payload:{...fixture[0].payload,geography:'02'}},{...fixture[0],id:'future-acquisition',fetched_at:'2026-12-21T00:00:00Z'}];
+  const calls:unknown[][]=[];
+  const exports:Record<string,any>={};
+  const code=ts.transpileModule(readFileSync('src/lab/persistedEvidenceResolver.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+  const q={select:()=>q,eq:(...args:unknown[])=>{calls.push(args);return q;},lte:(...args:unknown[])=>{calls.push(args);return q;},order:()=>q,limit:async(n:number)=>{assert.equal(n,96);return {data:sourceRows,error:null}}};
+  vm.runInNewContext(code,{exports,require:(id:string)=>id==='server-only'?{}:{createServiceSupabaseClient:()=>({from:(table:string)=>{assert.equal(table,'world_source_observations');return q;}})}});
+  const cutoff='2026-12-20T23:00:00Z';
+  const actual=await exports.resolvePublicEnoeEvidence('MX-INEGI:01',cutoff);
+  assert.equal(actual.length,32);
+  assert.ok(calls.some(a=>a[0]==='payload->>geography'&&a[1]==='01'));
+  assert.ok(calls.some(a=>a[0]==='fetched_at'&&a[1]===cutoff));
+  assert.ok(actual.every((x:any)=>x.payload.epistemicClass==='IMPORTED'&&x.payload.payload.geography==='01'));
+  await assert.rejects(exports.resolvePublicEnoeEvidence('MX-INEGI:99',cutoff),/SCOPE_OR_CUTOFF_INVALID/);
+  await assert.rejects(exports.resolvePublicEnoeEvidence('MX-INEGI:01','2026-12-19T23:00:00Z'),/EVIDENCE_INSUFFICIENT/);
+  sourceRows=fixture.filter(x=>x.payload.indicatorId!=='ENOE:underemployment_rate');
+  await assert.rejects(exports.resolvePublicEnoeEvidence('MX-INEGI:01',cutoff),/EVIDENCE_INSUFFICIENT/);
+  sourceRows=fixture.map(x=>({...x,payload:{...x.payload,unit:'unknown'}}));
+  await assert.rejects(exports.resolvePublicEnoeEvidence('MX-INEGI:01',cutoff),/EVIDENCE_INSUFFICIENT/);
+});
