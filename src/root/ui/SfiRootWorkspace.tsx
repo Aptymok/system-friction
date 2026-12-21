@@ -49,7 +49,7 @@ function HumanReportBody({ value }: { value: unknown }) {
   })}</div>;
 }
 
-export function SfiRootWorkspace({ enabled, decisionOnly = false, missionOnly = false }: { enabled: boolean; decisionOnly?: boolean; missionOnly?: boolean }) {
+export function SfiRootWorkspace({ enabled, decisionOnly = false, missionOnly = false, observationDraft }: { enabled: boolean; decisionOnly?: boolean; missionOnly?: boolean; observationDraft?: {target:string;purpose:string} | null }) {
   const search = useSearchParams();
   const auth=useAuthState();
   const userKey=auth.identity?.userId??'unknown';
@@ -265,6 +265,13 @@ export function SfiRootWorkspace({ enabled, decisionOnly = false, missionOnly = 
     setWorldSpectClocks(null);
     setWorldSpectClocksError(null);
   }, [userKey]);
+
+  useEffect(() => {
+    if(!missionOnly||!observationDraft)return;
+    setSelectedMissionTarget(observationDraft.target);
+    setSelectedMissionId('SFI-C06:evidence_hunter');
+    setMissionPurpose(observationDraft.purpose.slice(0,4000));
+  },[missionOnly,observationDraft,userKey]);
 
   useEffect(() => { void loadBase(false); }, [loadBase]);
   useEffect(() => { if (selectedId) void loadDossier(selectedId,false); else setDossier(null); setNote(''); }, [selectedId, loadDossier]);

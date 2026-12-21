@@ -682,15 +682,84 @@ function buildPositions(nodes: GraphNode[], reading: 'CURRENT_STATE'|'HIERARCHY'
   return { positions, types, width, height };
 }
 
+type NarrativePart = {heading:string;text:string;refs:string[]};
+type PassportReading = {
+  eventId:string;recordedAt:string;analyzedAt:string;subject:string;
+  narrative:{sections:NarrativePart[];nextObservation:NarrativePart};
+  sources:{ref:string;label:string;record?:unknown}[];totalLinked:number;
+};
+function PassportNarrativeReader({kind,reference,active=true,onObserve}:{kind:'node'|'event';reference:string;active?:boolean;onObserve?:(part:NarrativePart,reading:PassportReading)=>void}){
+  const [reading,setReading]=useState<PassportReading|null>(null);
+  const [busy,setBusy]=useState(false);
+  const [notice,setNotice]=useState('');
+  const [loading,setLoading]=useState(true);
+  const [openedSource,setOpenedSource]=useState<string|null>(null);
+  useEffect(()=>{
+    if(!active)return;
+    let cancelled=false;
+    setLoading(true);
+    fetch('/api/root/agentic/neural-graph',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({operation:'passport_read',kind,ref:reference}),cache:'no-store'})
+      .then(async response=>{const data=await response.json();if(cancelled)return;if(!response.ok||!data.ok)throw Error('read');setReading(data.reading??null);})
+      .catch(()=>{if(!cancelled)setNotice('The saved analysis could not be retrieved. You can try again.');})
+      .finally(()=>{if(!cancelled)setLoading(false);});
+    return()=>{cancelled=true;};
+  },[active,kind,reference]);
+  const analyze=async()=>{
+    if(busy)return;
+    setBusy(true);setNotice('');
+    try{
+      const response=await fetch('/api/root/agentic/neural-graph',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({operation:'passport_analyze',kind,ref:reference}),cache:'no-store'});
+      const data=await response.json();
+      if(!response.ok||!data.ok||!data.reading)throw Error(data.error??'unavailable');
+      setReading(data.reading);
+    }catch(error){
+      const reason=error instanceof Error?error.message:'';
+      setNotice(reason==='passport_model_unavailable'?'The analysis service did not respond. The original record remains available.':reason==='passport_analysis_unbound'||reason==='passport_analysis_invalid'?'The proposed analysis could not be tied to its source records. Nothing was saved. Try again.':'The new analysis could not be confirmed. The original records have not been changed.');
+    }finally{setBusy(false);}
+  };
+  const parts=reading?.narrative?.sections??[];
+  const sourceLabels=new Map((reading?.sources??[]).map(source=>[source.ref,source.label]));
+  const sourceRecord=reading?.sources?.find(source=>source.ref===openedSource);
+  const renderPart=(part:NarrativePart,index:number)=><article key={index} className="rootPassportNarrativePart">
+    <h3>{part.heading}</h3><p>{part.text}</p>
+    <div className="rootPassportNarrativeSources">{part.refs.map(ref=><button type="button" key={ref} onClick={()=>setOpenedSource(openedSource===ref?null:ref)} aria-expanded={openedSource===ref}>{sourceLabels.get(ref)??'Source record'}</button>)}</div>
+    {part.refs.includes(openedSource??'')&&<details open className="rootTechnicalDisclosure"><summary>{sourceRecord?.label??'Source record'}</summary><p><small>{openedSource}</small></p>{sourceRecord?.record!=null&&<pre className="rootPassportSourceExcerpt">{JSON.stringify(sourceRecord.record,null,2)}</pre>}</details>}
+  </article>;
+  return <section className="rootPassportQuestion rootPassportNarrative" aria-label="Individual record analysis">
+    <h3>Understand this record</h3>
+    {loading&&<p role="status">Looking for the saved analysis…</p>}
+    {!loading&&!reading&&!notice&&<p>Read the source material below, or investigate this specific record to understand what happened, why it matters and what could verify the explanation.</p>}
+    {reading&&<>
+      <p className="rootPassportNarrativeDate">Analysis recorded {date(reading.recordedAt)}. Based on {reading.sources?.length??0} source records in a bounded reading.</p>
+      {parts.map(renderPart)}
+      {reading.narrative?.nextObservation&&<div className="rootPassportNextObservation"><h4>What to observe next</h4>{renderPart(reading.narrative.nextObservation,parts.length)}{onObserve&&<button type="button" className="rootPassportAnalyzeButton" onClick={()=>onObserve(reading.narrative.nextObservation,reading)}>Prepare observation mission</button>}</div>}
+      <details className="rootTechnicalDisclosure"><summary>Analysis provenance</summary><p>Saved analysis: {reading.eventId}</p><p>This is a retrospective interpretation of the cited material, not a newly measured result.</p></details>
+    </>}
+    <button className="rootPassportAnalyzeButton" type="button" disabled={busy||loading} onClick={()=>void analyze()}>{busy?'Investigating this record…':reading?'Review current source records':'Investigate this record'}</button>
+    {notice&&<p role="status">{notice}</p>}
+  </section>;
+}
+function recordedMaterial(node:GraphNode){
+  const keys=['statement','observedOutcome','observedReturn','objective','subject','summary','description','scope','question','purpose','hypothesis','inference','interpretation','result','outcome','measurement','measurements','value','unit','sourceName','sourceUrl','observedAt','temporalWindow','validationStartsAt','validationEndsAt','retainedAssumptions','rejectedAssumptions','missingVariables','limitations'];
+  const entries=keys.flatMap(key=>{
+    const raw=node.attributes[key];
+    if(raw===undefined||raw===null||raw==='')return [];
+    const value=typeof raw==='string'?raw:JSON.stringify(raw);
+    if(!value||value==='[]'||value==='{}')return [];
+    return [{key,value:value.slice(0,2400)}];
+  });
+  return entries;
+}
 type ReconstructionField = {value:unknown;classification:string;sourceRefs:string[];rationale:string};
-type ReconstructionItem = {originalEventId:string;reconstructionEventId:string;status:string;assessment?:{fields:Record<string,ReconstructionField>}};
-function HistoricalReconstructionControl(){
+type ReconstructionItem = {originalEventId:string;reconstructionEventId:string;status:string;narrative?:PassportReading;assessment?:{fields:Record<string,ReconstructionField>}};
+function HistoricalReconstructionControl({onObserve}:{onObserve?:(part:NarrativePart,reading:PassportReading)=>void}){
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState('');
   const [items,setItems]=useState<ReconstructionItem[]>([]);
   const [cursor,setCursor]=useState(0);
   const [cutoff,setCutoff]=useState<number|undefined>(undefined);
   const [recorded,setRecorded]=useState(0);
+  const [readEvent,setReadEvent]=useState<string|null>(null);
   const [complete,setComplete]=useState(false);
   const run=async(persist:boolean)=>{
     if(busy)return;
@@ -699,35 +768,39 @@ function HistoricalReconstructionControl(){
       let next=persist?cursor:0;
       let through=persist?cutoff:undefined;
       // Explicit bounded run, not a recurring scheduler; preview performs no writes.
-      for(let batch=0;batch<(persist?10:1);batch++){
-        const response=await fetch('/api/sfi/events',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({operation:'reconstruct_history',afterSequence:next,throughSequence:through,limit:5,persist}),cache:'no-store'});
+      for(let batch=0;batch<(persist?5:1);batch++){
+        const response=await fetch('/api/sfi/events',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({operation:'reconstruct_history',afterSequence:next,throughSequence:through,limit:5,persist,investigate:persist}),cache:'no-store'});
         const data=await response.json();
         if(Array.isArray(data.results)){
-          setItems(data.results);
-          if(persist){const confirmed=data.results.filter((item:ReconstructionItem)=>['PERSISTED_READ_BACK','EXISTING_READ_BACK'].includes(item.status)).length;setRecorded(value=>value+confirmed);}
+          if(persist){
+            setItems(prior=>[...new Map([...prior,...data.results].map((item:ReconstructionItem)=>[item.originalEventId,item])).values()].slice(-50));
+            const confirmed=data.results.filter((item:ReconstructionItem)=>!!item.narrative).length;setRecorded(value=>value+confirmed);
+          }else setItems(data.results);
         }
         if(persist&&typeof data.nextAfterSequence==='number'){next=data.nextAfterSequence;setCursor(next);}
         if(persist&&typeof data.throughSequence==='number'){through=data.throughSequence;setCutoff(through);}
-        if(!response.ok||data.ok!==true)throw new Error(data.error??'Reconstruction unavailable');
+        if(!response.ok||data.ok!==true)throw new Error('The individual analysis could not be confirmed. The reconstructed record is retained; continue to retry that event.');
         if(!persist)break;
         if(data.complete===true){setComplete(true);break;}
       }
-      setNotice(persist?'Recorded reconstructions were independently read back. Unknown fields remain visible.':'Preview only. No records were written.');
+      setNotice(persist?'Reconstruction and individual narrative were saved and checked. Open each event to read what SFI recovered.':'Preview only. No records were written.');
     }catch(error){setNotice(error instanceof Error?error.message:'Reconstruction unavailable');}
     finally{setBusy(false);}
   };
   return <details className="rootPassportMissions">
     <summary>Historical reconstruction</summary>
     <section className="rootPassportQuestion">
-      <p>Reconstruct each original event from its own record and explicitly linked records. Preserve the original, distinguish inference from observation, and retain unknown fields.</p>
+      <p>Recover the history of each event from its original record and related material. Investigate each event independently to understand its significance and what to verify next.</p>
       <button type="button" disabled={busy} onClick={()=>void run(false)}>Preview first five events</button>
-      <button type="button" disabled={busy||complete} onClick={()=>void run(true)}>{busy?'Working…':cursor>0?'Continue reconstruction':'Start reconstruction'}</button>
-      <p role="status">{recorded} reconstructions read back in this session.{complete?' Historical cutoff reached.':' Each run handles up to 50 original events.'} {notice}</p>
-      {items.map(item=><details key={item.reconstructionEventId} className="rootTechnicalDisclosure">
-        <summary>{representedText(item.assessment?.fields.eventName?.value,'Historical event')} · {displayLabel(item.status)}</summary>
+      <button type="button" disabled={busy||complete} onClick={()=>void run(true)}>{busy?'Working…':cursor>0?'Continue with next five events':'Reconstruct and investigate next five'}</button>
+      <p role="status">{recorded} events individually reconstructed and analyzed in this session.{complete?' Historical cutoff reached.':' Each run investigates up to five events.'} {notice}</p>
+      {items.map(item=><article key={item.reconstructionEventId} className="rootPassportHistoricalItem">
+        <button type="button" onClick={()=>setReadEvent(readEvent===item.originalEventId?null:item.originalEventId)} aria-expanded={readEvent===item.originalEventId}>{representedText(item.assessment?.fields.eventName?.value,'Historical event')}</button>
+        {readEvent===item.originalEventId&&<PassportNarrativeReader key={item.originalEventId} kind="event" reference={item.originalEventId} onObserve={onObserve}/>}
+        <details className="rootTechnicalDisclosure"><summary>Original and reconstructed fields</summary>
         <dl>{Object.entries(item.assessment?.fields??{}).map(([name,field])=><div key={name}><dt>{displayLabel(name)} · {displayLabel(field.classification)}</dt><dd>{representedText(field.value,'Unknown')} — {field.rationale}</dd></div>)}</dl>
         <p>Original event: {item.originalEventId}</p>
-      </details>)}
+      </details></article>)}
     </section>
   </details>;
 }
@@ -747,6 +820,7 @@ export function RootNeuralGraphView({
   const shellRef=useRef<HTMLElement>(null);
   const missionsRef=useRef<HTMLDetailsElement>(null);
   const [missionsOpen,setMissionsOpen]=useState(false);
+  const [observationDraft,setObservationDraft]=useState<{target:string;purpose:string}|null>(null);
   const passportRef=useRef<HTMLElement>(null);
   const graphRef=useRef<HTMLElement>(null);
   // ROOT is a fixed viewport with independent readers; no horizontal navigation.
@@ -881,6 +955,14 @@ export function RootNeuralGraphView({
     fieldHistory:selected.fieldHistory,
     selectedCutoff:knowledgeCutoffSelection?.nodeId===selected.id ? knowledgeCutoffSelection.cutoff : null,
   }):null;
+  const prepareObservation=(part:NarrativePart,analysis:PassportReading,node?:GraphNode)=>{
+    const caseId=node?.type==='case'?node.attributes.sourceId:node?.attributes.caseId;
+    const projectId=node?.type==='project'?node.attributes.sourceId:node?.attributes.projectId;
+    const target=typeof caseId==='string'&&caseId?'CASE:'+caseId:typeof projectId==='string'&&projectId?'PROJECT:'+projectId:'';
+    setObservationDraft({target,purpose:('Investigate '+(node?.label??analysis.subject)+'. '+part.text+' Obtain dated primary or independent source records that can discriminate the proposed explanation. Record what was actually retrieved, the source and observation time, and conflicting findings; do not treat the existing analysis as an observed result. Analysis reference: '+analysis.eventId+'. Source records: '+part.refs.join(', ')).slice(0,4000)});
+    openMissions();
+    requestAnimationFrame(()=>missionsRef.current?.scrollIntoView({behavior:'smooth',block:'start'}));
+  };
   const selectedEdges = useMemo(
     () => selected
       ? graph.edges.filter((edge) => edge.source === selected.id || edge.target === selected.id)
@@ -1092,22 +1174,21 @@ export function RootNeuralGraphView({
             <span>Institutional record</span>
             <h1>Reality Passport</h1>
             <button type="button" className="rootBackToGraph" onClick={closePassport}>← Back to the field</button>
-            <p>Read what is known, what is uncertain, and what actually happened.</p>
+            <p>Explore the record, its sources and the changes they document.</p>
           </header>
           <details className="rootPassportMissions" ref={missionsRef}
             onToggle={event=>setMissionsOpen(event.currentTarget.open)}
             data-root-field-missions="SFI-C07-VISIBLE-IN-ACTUAL-ROOT-1.0">
             <summary>Agent missions, actions and receipts</summary>
-            {missionsOpen&&<SfiRootWorkspace enabled missionOnly/>}
+            {missionsOpen&&<SfiRootWorkspace enabled missionOnly observationDraft={observationDraft}/>}
           </details>
-          <HistoricalReconstructionControl/>
+          <HistoricalReconstructionControl onObserve={(part,analysis)=>prepareObservation(part,analysis)}/>
           <div className="rootGovernanceSingleReading">
             {selected ? (
               <>
                 <header className="rootPassportIdentity">
                   <span>{displayLabel(fieldCategory(selected))}</span>
                   <h2>{selected.label}</h2>
-                  <p className="rootPassportPlainState">{displayLabel(selected.realityPassport?.epistemicState ?? selected.reality?.state ?? representedText(selected.attributes.epistemicClass,'UNKNOWN'))}</p>
                   <details className="rootTechnicalDisclosure">
                     <summary>Record identifiers and source</summary>
                   <dl>
@@ -1120,6 +1201,7 @@ export function RootNeuralGraphView({
                   </dl>
                   </details>
                 </header>
+                <PassportNarrativeReader key={selected.id} kind="node" reference={selected.id} active={passportOpen} onObserve={(part,analysis)=>prepareObservation(part,analysis,selected)}/>
                 <details className="rootTechnicalDisclosure rootPassportTechnical">
                   <summary>Technical evidence, method and temporal analysis</summary>
                 <section className="rootPassportQuestion rootPassportDecoding" aria-label="Visual decoding for selected object">
@@ -1266,51 +1348,11 @@ export function RootNeuralGraphView({
 
                 </details>
                 <section className="rootPassportQuestion">
-                  <h3>What do we know?</h3>
-                  <p>{representedText(selected.attributes.observedOutcome ?? selected.attributes.statement ?? selected.attributes.evidenceKind,'No observation statement represented for this object.')}</p>
-                  <p>{selected.lineage.length} source references and {qualifiedRelationCount(selected,graph.edges)} evidence-linked connections. These counts do not establish independent confirmation.</p>
-                  <details className="rootTechnicalDisclosure"><summary>Source record</summary><p>{selected.provenance || 'Not recorded'}</p></details>
-                </section>
-                <section className="rootPassportQuestion">
-                  <h3>What do we infer?</h3>
-                  <p>{representedText(selected.attributes.hypothesis ?? selected.attributes.inference ?? selected.attributes.model ?? selected.attributes.objective,'No testable hypothesis or inference represented in this object.')}</p>
-                  <details className="rootTechnicalDisclosure"><summary>Method reference</summary><p>{selected.methodResult?.methodId ?? 'Not recorded'} · {selected.methodResult?.epistemicClass ?? 'UNKNOWN'}</p></details>
-                </section>
-                <section className="rootPassportQuestion">
-                  <h3>What was authorized?</h3>
-                  <p>Authority: {displayLabel(selected.realityPassport?.authority.state ?? selected.reality?.authority ?? 'UNKNOWN')}.</p>
-                  <details className="rootTechnicalDisclosure"><summary>Authority record</summary><p>Authority expansion: {representedText(selected.realityPassport?.authority.authorityExpanded,'NOT REPRESENTED')}. Permissions to mint RETURN or promote canon remain governed by their actual contracts.</p></details>
-                </section>
-                <section className="rootPassportQuestion">
-                  <h3>What was done?</h3>
-                  <p>Recorded action: {displayLabel(selected.realityPassport?.authority.executionState ?? selected.reality?.executionState ?? 'NOT OBSERVED')}.</p>
-                  <p>An authorized decision or proposed action does not prove execution.</p>
-                </section>
-                <section className="rootPassportQuestion">
-                  <h3>How did reality respond?</h3>
-                  <p>Outcome: {displayLabel(selected.realityPassport?.returnState.status ?? 'UNKNOWN')}.</p>
-                  <details className="rootTechnicalDisclosure"><summary>Recorded changes over time</summary>
-                  <p>Method contrast: {selected.methodResult?.contrastStatus ?? 'NOT REPRESENTED'} · Epochs: {selected.fieldHistory?.epochCount ?? 'NOT OBSERVED'}.</p>
-                  <h4>FIELD HISTORY</h4>
-                  {selected.fieldHistory?.recentEpochs?.length?<ol className="rootPassportHistory">{selected.fieldHistory.recentEpochs.slice(-5).reverse().map(epoch=><li key={epoch.eventId}><time>{date(epoch.occurredAt)}</time><span>{humanize(epoch.previousState ?? 'UNKNOWN')} → {humanize(epoch.state ?? 'UNKNOWN')}</span></li>)}</ol>:<p>The available record cannot establish a before-and-after comparison.</p>}
-                  </details>
-                </section>
-                <section className="rootPassportQuestion">
-                  <h3>What did we learn?</h3>
-                  <p>Learning: {displayLabel(selected.learningState?.state ?? 'NOT REPRESENTED')}.</p>
-                  <p>{selected.learningState?.boundary ?? 'Learning cannot be asserted as integrated without a recorded governed decision.'}</p>
-                </section>
-                <section className="rootPassportQuestion rootPassportContrast">
-                  <h3>Does the evidence support the claim?</h3>
-                  <dl>
-                    <div><dt>SUPPORTING RELATIONS</dt><dd>{selected.realityPassport?.provenance.supportingRelationCount ?? 'NOT REPRESENTED'}</dd></div>
-                    <div><dt>CONTRADICTING RELATIONS</dt><dd>{selected.realityPassport?.provenance.contradictionCount ?? 'NOT REPRESENTED'}</dd></div>
-                    <div><dt>INDEPENDENT SOURCES</dt><dd>NOT ESTABLISHED</dd></div>
-                    <div><dt>CALIBRATED CONFIDENCE</dt><dd>NOT CALIBRATED</dd></div>
-                    <div><dt>VERIFICATION</dt><dd>{selected.realityPassport?.verification.state ?? 'UNKNOWN'}</dd></div>
-                    <div><dt>NEXT DISCRIMINATING OBSERVATION</dt><dd>{selected.realityPassport?.verification.nextBestObservation ?? 'NOT REPRESENTED'}</dd></div>
-                  </dl>
-                  <p>No confidence percentage is inferred from graph degree, citations, agents or relation counts.</p>
+                  <h3>Material in the record</h3>
+                  {recordedMaterial(selected).length
+                    ? <dl className="rootPassportMaterial">{recordedMaterial(selected).map(item=><div key={item.key}><dt>{displayLabel(item.key)}</dt><dd>{item.value}</dd></div>)}</dl>
+                    : <p>{selected.label} is the recorded title. Its connected records and source references are available below; investigate them before drawing conclusions.</p>}
+                  {selected.fieldHistory?.recentEpochs?.length?<details className="rootTechnicalDisclosure"><summary>Dated records</summary><ol className="rootPassportHistory">{selected.fieldHistory.recentEpochs.slice(-5).reverse().map(epoch=><li key={epoch.eventId}><time>{date(epoch.occurredAt)}</time><span>{humanize(epoch.previousState??'Unknown')} → {humanize(epoch.state??'Unknown')}</span></li>)}</ol></details>:null}
                 </section>
                 <section className="rootPassportQuestion">
                   <h3>Connected records · {selectedEdges.length}</h3>
@@ -1323,8 +1365,7 @@ export function RootNeuralGraphView({
                 </details>
                 <section className="rootPassportQuestion">
                   <h3>Continue the work</h3>
-                  <p>Actions open existing workspaces. Selecting an object does not authorize execution or change its canonical record.</p>
-                  <p className="rootReferenceActionLinks">Open Evidence Review, Method Lab or Reality Chain to continue within your existing permissions.</p>
+                  <p className="rootReferenceActionLinks"><a href="/reality-chain">Explore case evidence</a> · <a href="/method-lab">Run a controlled comparison</a></p>
                 </section>
               </>
             ) : <div className="rootPassportWaiting">{requestedNode?<><h2>This case is not in the admitted graph</h2><p>This reference does not identify an admitted canonical node. No Reality Passport is fabricated.</p><p><a href={'/reality-chain?case='+encodeURIComponent(requestedNode)}>Inspect the authorized Case Platform record in Reality Chain ↗</a></p></>:<><h2>Select a record in the field</h2><p>The Reality Passport will appear here. Structural orientation does not manufacture observations or relations.</p></>}<p>{graph.nodes.length} admitted nodes · {graph.edges.length} admitted edges.</p></div>}

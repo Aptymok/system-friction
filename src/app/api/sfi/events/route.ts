@@ -1,9 +1,11 @@
 import { NextResponse } from 'next/server';
 import { requireRootActor, requireRootViewer } from '@/root/server';
-import { appendEpistemicEvent, streamEpistemicEvents, reconstructHistoricalEventBatch, HISTORICAL_RECONSTRUCTION_EVENT } from '@/memory/events/eventStore';
+import { appendEpistemicEvent, streamEpistemicEvents, reconstructHistoricalEventBatch, HISTORICAL_RECONSTRUCTION_EVENT, PASSPORT_ANALYSIS_EVENT } from '@/memory/events/eventStore';
+import { analyzePassportRecord } from '@/agents/services/neuralGraphAgent';
 import { isEpistemicClass } from '../../../../../packages/events/src/schema';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
 
 export async function GET() {
   const gate = await requireRootViewer('root.sfi.events.read');
@@ -33,10 +35,24 @@ export async function POST(request: Request) {
     const throughSequence=input.throughSequence===undefined?undefined:Number(input.throughSequence);
     const limit=Number(input.limit??5);
     if(!Number.isSafeInteger(afterSequence)||afterSequence<0||!Number.isSafeInteger(limit)||limit<1||limit>5||(throughSequence!==undefined&&(!Number.isSafeInteger(throughSequence)||throughSequence<afterSequence)))return NextResponse.json({ok:false,error:'invalid_reconstruction_batch_bounds'},{status:400});
-    const result=await reconstructHistoricalEventBatch({actorId:gate.ctx.user.id,afterSequence,throughSequence,limit,persist:input.persist===true});
+    // An interpreted backfill advances only after the individual analysis has
+    // been saved and read back. Bounded to one model request per HTTP call.
+    const investigate=input.investigate===true&&input.persist===true;
+    const result=await reconstructHistoricalEventBatch({actorId:gate.ctx.user.id,afterSequence,throughSequence,limit:investigate?1:limit,persist:input.persist===true});
+    if(investigate&&result.ok&&result.results?.length){
+      const item=result.results[0] as {originalEventId:string};
+      try {
+        const narrative=await analyzePassportRecord({kind:'event',ref:item.originalEventId,actorId:gate.ctx.user.id});
+        if(!narrative.ok||!narrative.reading)return NextResponse.json({...result,ok:false,complete:false,nextAfterSequence:afterSequence,error:narrative.ok?'event_analysis_missing':narrative.error},{status:503,headers:{'Cache-Control':'private, no-store'}});
+        return NextResponse.json({...result,results:[{...item,narrative:narrative.reading}]},{headers:{'Cache-Control':'private, no-store'}});
+      }catch{
+        return NextResponse.json({...result,ok:false,complete:false,nextAfterSequence:afterSequence,error:'event_analysis_unavailable'},{status:503,headers:{'Cache-Control':'private, no-store'}});
+      }
+    }
     return NextResponse.json(result,{status:result.ok?200:503,headers:{'Cache-Control':'private, no-store'}});
   }
   const eventName = typeof input.eventName === 'string' ? input.eventName.trim() : '';
+  if(eventName===PASSPORT_ANALYSIS_EVENT)return NextResponse.json({ok:false,error:'use_passport_analysis_operation'},{status:400});
   if(eventName===HISTORICAL_RECONSTRUCTION_EVENT)return NextResponse.json({ok:false,error:'use_historical_reconstruction_operation'},{status:400});
   const epistemicClass = input.epistemicClass;
   const confidence = Number(input.confidence);

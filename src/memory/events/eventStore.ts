@@ -179,6 +179,7 @@ export async function streamRecentEpistemicEvents(limit = 100) {
 
 /** Retrospective reconstruction is an additional event, never a rewrite. */
 export const HISTORICAL_RECONSTRUCTION_EVENT = 'SFI_EVENT_RECONSTRUCTED';
+export const PASSPORT_ANALYSIS_EVENT = 'SFI_REALITY_PASSPORT_ANALYZED';
 const RECONSTRUCTION_VERSION = 'SFI-HISTORICAL-EVENT-RECONSTRUCTION-1.0';
 type HistoricalRow = Record<string, unknown>;
 function historicalRow(value: unknown): HistoricalRow {

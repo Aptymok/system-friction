@@ -1562,3 +1562,16 @@ body .rootEditorialField[data-root-layout] :is(.rootPassportQuestion p,.rootPass
 }
 .rootAtlasScale span:first-child{color:#e5c67b;letter-spacing:.16em}
 @media(max-width:680px){.rootAtlasScale{left:8px;bottom:8px;max-width:calc(100% - 16px);font-size:9px}}
+
+/* Passport: the individual narrative is the reading; source and protocol
+   metadata remain available as secondary disclosure. */
+.rootPassportNarrativePart{padding:16px 0;border-bottom:1px solid rgba(210,188,149,.18)}
+.rootPassportNarrativeSources{display:flex;flex-wrap:wrap;gap:6px;margin:9px 0}
+.rootPassportNarrativeSources button{font-size:11px!important;max-width:100%;overflow-wrap:anywhere;border:1px solid rgba(210,188,149,.24);background:transparent;padding:6px 9px;color:#d8c5a1;text-align:left}
+.rootPassportNextObservation{margin:18px 0;padding:14px;border-left:2px solid #c9a765;background:rgba(201,167,101,.07)}
+.rootPassportAnalyzeButton{margin-top:14px;padding:10px 14px;border:1px solid #c9a765;background:rgba(201,167,101,.12);color:#f3ead8;cursor:pointer}
+.rootPassportAnalyzeButton:disabled{opacity:.65;cursor:wait}
+.rootPassportMaterial{display:grid;gap:10px}
+.rootPassportMaterial dd{white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0;font-size:15px;line-height:1.65}
+.rootPassportHistoricalItem{padding:10px 0;border-bottom:1px solid rgba(210,188,149,.18)}
+.rootPassportSourceExcerpt{font:12px/1.6 monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto;color:#e9e1d4}
