@@ -324,7 +324,21 @@ export function RealityChainWorkbench(){
     <Link className="rcThreeLink" href={'/cases/new'+(selectedProject?'?project='+encodeURIComponent(selectedProject.id):'')}>{selectedProject?'+ Task / case':'+ Project or case'}</Link>
     <span>{loading?'READING CASE':caseData?caseData.caseRecord.status:'NO CASE SELECTED'} · {objects.length} RECORDED OBJECTS</span>
   </div>
-  {selectedProject&&<section className="rcProjectNode"><h2>{selectedProject.name}</h2><p>{selectedProject.description||'No target description recorded.'}</p><div>{visibleCases.map(c=><button key={c.id} type="button" disabled={working} aria-pressed={c.id===caseId} onClick={()=>changeCase(c.id)}><i/>{projectCaseLabel(c).title}<small>{c.status}</small></button>)}{!visibleCases.length&&<span>No tasks/cases recorded.</span>}</div></section>}
+  {selectedProject&&<section className="rcProjectNode" aria-label="Recorded project hierarchy">
+    <div className="rcAttractor"><i aria-hidden="true"/><div><h2>{selectedProject.name}</h2>{selectedProject.description&&<p>{selectedProject.description}</p>}</div></div>
+    <div className="rcTaskBranches">
+      {visibleCases.map(c=><div className="rcTaskBranch" key={c.id}>
+        <button type="button" disabled={working} aria-pressed={c.id===caseId} onClick={()=>changeCase(c.id)}><i aria-hidden="true"/><span>{projectCaseLabel(c).title}<small>{c.status}</small></span></button>
+        {c.id===caseId&&caseData?.caseRecord.id===caseId&&<div className="rcEvidenceBranches">
+          {asOfObjects.filter(o=>o.kind==='EVIDENCE').map(o=><button key={o.id} type="button" aria-pressed={selectedObject===o.id}
+            onClick={()=>{setSelectedObject(o.id);setActiveStep(3);showScreen(1)}} title={payloadDescription(o)}><i aria-hidden="true"/><span>{payloadDescription(o).slice(0,90)}</span></button>)}
+          {!asOfObjects.some(o=>o.kind==='EVIDENCE')&&<small>No admitted evidence at this cutoff.</small>}
+        </div>}
+      </div>)}
+      {!visibleCases.length&&<span>No tasks/cases recorded.</span>}
+    </div>
+    <small className="rcHierarchyBoundary">Recorded project → task → evidence links. Not inferred causal relations.</small>
+  </section>}
   {caseData&&<section className="rcTaskObjects" aria-label="Task evidence and records">
     <h3>{projectCaseLabel(caseData.caseRecord).title}</h3>
     <div>{asOfObjects.filter(o=>['SOURCE','RECORD','EVIDENCE','OBSERVATION','TRAJECTORY','RETURN'].includes(o.kind)).map(o=><button key={o.id} type="button" aria-pressed={selectedObject===o.id} onClick={()=>{setSelectedObject(o.id);showScreen(1)}}>{o.kind} · {payloadDescription(o).slice(0,80)}</button>)}</div>

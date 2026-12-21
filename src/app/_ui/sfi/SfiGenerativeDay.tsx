@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type CSSProperties } from 'react';
 import { usePathname } from 'next/navigation';
 import { WORLDSPECT_DOMAINS, type WorldSpectVector, type WorldSpectVectorSnapshot } from '@/world/spect/vector-contract';
 import './SfiGenerativeDay.css';
@@ -16,77 +16,203 @@ const MENU = [
   {label:'Access',links:[['Sign in','/login'],['Create account','/signup'],['Account security','/account/security'],['ROOT','/root'],['Discovery','/root/discovery'],['Evidence review','/root/evidence-review'],['Integrations','/integrations'],['Twin','/twin/learning'],['Signal','/signal/new'],['Access administration','/root/access']]},
 ] as const;
 
-const NX=120, NY=76;
+const NX=128, NY=80;
 const clamp=(n:number)=>Math.max(0,Math.min(1,n));
+const lerp=(a:number,b:number,t:number)=>a+(b-a)*t;
 function usable(v:WorldSpectVector){
   return v.status==='ACTIVE'&&v.source_count>0&&Number.isFinite(v.value)&&Number.isFinite(v.trust)&&v.trust>0&&
-    Number.isFinite(v.degradation)&&v.degradation<1&&Number.isFinite(v.persistence)&&Number.isFinite(v.volatility);
+    Number.isFinite(v.degradation)&&v.degradation<1&&Number.isFinite(v.persistence)&&Number.isFinite(v.volatility)&&
+    WORLDSPECT_DOMAINS.includes(v.domain);
 }
 const domainLabel=(name:string)=>name.toLowerCase().replaceAll('_',' ').replace(/^./,s=>s.toUpperCase());
+// The layout is semantic and invariant across observations. Neither a map nor
+// a causal graph. Only nodes with actual admissible WorldSpect inputs appear.
+const DOMAIN_POSITION:Record<WorldSpectVector['domain'],readonly[number,number]>={
+  CULTURAL:[.365,.205],ECONOMY:[.535,.485],GEO_DIGITAL:[.665,.215],GEOPOLITICAL:[.845,.33],
+  BIO:[.765,.59],CLIMATE:[.605,.755],INSTITUTIONAL:[.445,.68],MEMETIC:[.185,.455],
+  TECH:[.695,.425],AFFECTIVE:[.385,.39],
+};
+const WARM='246,182,89',COOL='115,185,247';
+type FieldPoint={x:number;y:number};
+type FieldNode={vector:WorldSpectVector;x:number;y:number;strength:number;persistence:number;volatility:number;rgb:string};
+type Filament={points:FieldPoint[];rgb:string;strength:number;speed:number};
+function fieldNodes(vectors:WorldSpectVector[]):FieldNode[]{
+  return WORLDSPECT_DOMAINS.flatMap(domain=>{
+    const vector=vectors.find(v=>v.domain===domain&&usable(v));if(!vector)return [];
+    const [x,y]=DOMAIN_POSITION[domain],persistence=clamp(vector.persistence),volatility=clamp(vector.volatility);
+    const strength=clamp(vector.value)*clamp(vector.trust)*(1-clamp(vector.degradation));
+    return [{vector,x,y,strength,persistence,volatility,rgb:persistence>=volatility?WARM:COOL}];
+  });
+}
 
-/** Display-only diffusion/relaxation on a fixed semantic plane. Positions are
- * stable domain coordinates, not geography or inferred causal relationships.
- * A numerical field is not a measurement of physical viscosity. */
-function drawWorldField(canvas:HTMLCanvasElement, vectors:WorldSpectVector[], motion:boolean){
-  const context=canvas.getContext('2d',{alpha:false});
-  if(!context)return ()=>{};
-  canvas.width=NX;canvas.height=NY;
-  const image=context.createImageData(NX,NY);
-  const target=new Float32Array(NX*NY), diffusivity=new Float32Array(NX*NY);
-  let field=new Float32Array(NX*NY), next=new Float32Array(NX*NY);
-  const active=vectors.filter(usable);
+/** Deterministic numerical potential, diffusion and simulated streamlines.
+ * The only inputs are measured-domain records; the filaments are numerical
+ * visualization, NOT evidence of physical flows, edges or future trajectories.
+ * Raster sampling is bounded; rendering resolution is independent of the grid. */
+export function drawWorldField(canvas:HTMLCanvasElement,vectors:WorldSpectVector[],motion:boolean,current=true){
+  const context=canvas.getContext('2d',{alpha:false});if(!context)return ()=>{};
+  const width=Math.max(1,canvas.clientWidth||window.innerWidth),height=Math.max(1,canvas.clientHeight||window.innerHeight);
+  const scale=Math.min(window.devicePixelRatio||1,1.7,Math.sqrt(2_200_000/(width*height)));
+  canvas.width=Math.max(1,Math.round(width*scale));canvas.height=Math.max(1,Math.round(height*scale));
+  context.setTransform(canvas.width/width,0,0,canvas.height/height,0,0);
+  const aspect=Math.max(.7,Math.min(2.5,width/height));
+  const nodes=fieldNodes(vectors),count=NX*NY;
+  const target=new Float32Array(count),diffusivity=new Float32Array(count),swirl=new Float32Array(count);
+  let field=new Float32Array(count),next=new Float32Array(count);
+  const idx=(x:number,y:number)=>y*NX+x;
+  // A Gaussian contribution from each admitted observation; uncertainty reduces
+  // its strength, persistence reduces spatial diffusion, volatility widens it.
   for(let y=0;y<NY;y++)for(let x=0;x<NX;x++){
-    const i=y*NX+x, px=x/(NX-1),py=y/(NY-1);
-    let sum=0,weight=0,viscosity=0;
-    for(const vector of active){
-      const k=WORLDSPECT_DOMAINS.indexOf(vector.domain);
-      if(k<0)continue;
-      const angle=k*2*Math.PI/WORLDSPECT_DOMAINS.length-Math.PI/2;
-      const sx=.5+.37*Math.cos(angle),sy=.5+.37*Math.sin(angle);
-      const dx=(px-sx)*1.18,dy=py-sy;
-      const spread=.035+.045*clamp(vector.volatility);
+    const i=idx(x,y),px=x/(NX-1),py=y/(NY-1);
+    let potential=0,weight=0,persist=0,vol=0;
+    for(const n of nodes){
+      const dx=(px-n.x)*aspect,dy=py-n.y,spread=.021+.048*n.volatility;
       const kernel=Math.exp(-(dx*dx+dy*dy)/spread);
-      const reliability=clamp(vector.trust)*(1-clamp(vector.degradation));
-      const w=kernel*reliability;
-      sum+=w*clamp(vector.value);
-      weight+=w;
-      viscosity+=w*clamp(vector.persistence);
+      const w=kernel*n.strength;
+      // A narrow kernel keeps the local potential centered on an actual
+      // observed domain instead of painting unresolved maxima as new nodes.
+      const local=n.strength*.9*Math.exp(-(dx*dx+dy*dy)/.0032);
+      potential+=w+local;weight+=w+local;persist+=(w+local)*n.persistence;vol+=(w+local)*n.volatility;
     }
-    target[i]=weight>0?clamp(sum/(weight+.15)):0;
-    diffusivity[i]=weight>0?.18/(1+3*viscosity/weight):.12;
-    field[i]=target[i]*.65;
+    target[i]=potential;field[i]=potential;
+    diffusivity[i]=weight>1e-8?.18/(1+3*persist/weight):.12;
+    swirl[i]=weight>1e-8?vol/weight:0;
   }
-  let frame=0,last=0,stopped=false,steps=0;
-  function draw(t:number){
-    if(stopped)return;
-    if(document.hidden){if(motion)frame=requestAnimationFrame(draw);return}
-    if(t-last<60&&motion){frame=requestAnimationFrame(draw);return}last=t;
-    for(let pass=0;pass<(motion?3:24);pass++){
-      for(let y=0;y<NY;y++)for(let x=0;x<NX;x++){
-        const i=y*NX+x,c=field[i],left=field[y*NX+Math.max(0,x-1)],right=field[y*NX+Math.min(NX-1,x+1)],up=field[Math.max(0,y-1)*NX+x],down=field[Math.min(NY-1,y+1)*NX+x];
-        next[i]=clamp(c+diffusivity[i]*(left+right+up+down-4*c)+.035*(target[i]-c));
-      }
-      [field,next]=[next,field];steps++;
-    }
+  // Fixed-step diffusion/relaxation with a stable coefficient; same snapshot
+  // produces the same equilibrium regardless of frame rate or device.
+  for(let k=0;k<24;k++){
     for(let y=0;y<NY;y++)for(let x=0;x<NX;x++){
-      const i=y*NX+x,v=field[i],gx=field[y*NX+Math.min(x+1,NX-1)]-v,gy=field[Math.min(y+1,NY-1)*NX+x]-v;
-      const slope=Math.min(1,Math.sqrt(gx*gx+gy*gy)*18);
-      const phase=v*19-(motion?steps*.006:0);
-      const contour=Math.pow(Math.max(0,Math.cos(phase*2*Math.PI)),24);
-      const light=active.length?clamp(v*.85+slope*.37+contour*slope*.33):0;
-      // Muted blue-black ink with warm highlights; no ornamental random data.
-      const glow=Math.pow(light,2.4);
-      const j=i*4;
-      image.data[j]=4+Math.round(light*46+glow*59);
-      image.data[j+1]=8+Math.round(light*72+glow*30);
-      image.data[j+2]=13+Math.round(light*84+glow*12);
-      image.data[j+3]=255;
+      const i=idx(x,y),c=field[i],lap=field[idx(Math.max(0,x-1),y)]+field[idx(Math.min(NX-1,x+1),y)]+
+        field[idx(x,Math.max(0,y-1))]+field[idx(x,Math.min(NY-1,y+1))]-4*c;
+      next[i]=Math.max(0,c+diffusivity[i]*lap+.035*(target[i]-c));
     }
-    context!.putImageData(image,0,0);
-    if(motion)frame=requestAnimationFrame(draw);
+    [field,next]=[next,field];
   }
-  draw(100);
-  return ()=>{stopped=true;cancelAnimationFrame(frame)};
+  const sample=(data:Float32Array,x:number,y:number)=>{
+    const u=clamp(x)*(NX-1),v=clamp(y)*(NY-1),a=Math.floor(u),b=Math.floor(v),rx=u-a,ry=v-b;
+    return lerp(lerp(data[idx(a,b)],data[idx(Math.min(NX-1,a+1),b)],rx),
+      lerp(data[idx(a,Math.min(NY-1,b+1))],data[idx(Math.min(NX-1,a+1),Math.min(NY-1,b+1))],rx),ry);
+  };
+  const flow=(p:FieldPoint)=>{
+    const dx=1/(NX-1),dy=1/(NY-1);
+    const gx=(sample(field,p.x+dx,p.y)-sample(field,p.x-dx,p.y))/(2*dx*aspect);
+    const gy=(sample(field,p.x,p.y+dy)-sample(field,p.x,p.y-dy))/(2*dy);
+    // An explicitly simulated rotational component lets filaments bend around
+    // the stable coordinates instead of drawing invented inter-domain links.
+    const turn=.29+1.1*sample(swirl,p.x,p.y),mag=Math.hypot(gx,gy);
+    if(mag<.00004)return null;
+    const u=(gx-gy*turn),v=(gy+gx*turn),length=Math.hypot(u,v);
+    const step=.009*(.45+sample(diffusivity,p.x,p.y)/.18);
+    return {x:step*u/(aspect*length),y:step*v/length};
+  };
+  const integrate=(seed:FieldPoint,direction:number)=>{
+    let p=seed;const points:FieldPoint[]=[];
+    for(let step=0;step<75;step++){
+      const v=flow(p);if(!v)break;
+      const mid={x:p.x+v.x*direction/2,y:p.y+v.y*direction/2};
+      const m=flow(mid);if(!m)break;
+      const n={x:p.x+direction*m.x,y:p.y+direction*m.y};
+      if(n.x<.012||n.x>.988||n.y<.025||n.y>.966)break;
+      if(points.length>18&&Math.hypot(n.x-points[points.length-18].x,n.y-points[points.length-18].y)<.005)break;
+      points.push(n);p=n;
+    }
+    return points;
+  };
+  const filaments:Filament[]=[];
+  for(const n of nodes){
+    // Deterministic angular seeds, not fake observation points. Their count,
+    // extent and opacity are modulated by the measured domain's value/quality.
+    const total=n.strength>0?Math.round(24+48*Math.sqrt(n.strength)):0;
+    for(let i=0;i<total;i++){
+      const theta=i*2.399963229728653,r=.019+.16*((i%11)/10)*(.65+n.volatility);
+      const seed={x:n.x+Math.cos(theta)*r/aspect,y:n.y+Math.sin(theta)*r};
+      if(seed.x<=0||seed.x>=1||seed.y<=0||seed.y>=1)continue;
+      const points=[...integrate(seed,-1).reverse(),seed,...integrate(seed,1)];
+      if(points.length<14)continue;
+      filaments.push({points,rgb:n.rgb,strength:n.strength,speed:.45+clamp(Math.abs(n.vector.velocity))});
+    }
+  }
+  // Cache the generated base in memory; no assets, external requests, GPU
+  // shader dependency, timers or writes. Only the small tracer overlay animates.
+  const base=document.createElement('canvas');base.width=canvas.width;base.height=canvas.height;
+  const c=base.getContext('2d',{alpha:false});if(!c)return ()=>{};
+  c.setTransform(canvas.width/width,0,0,canvas.height/height,0,0);
+  const background=c.createLinearGradient(0,height*.1,width,height);
+  background.addColorStop(0,'#060b12');background.addColorStop(.47,'#091827');background.addColorStop(1,'#040912');
+  c.fillStyle=background;c.fillRect(0,0,width,height);
+  const opacity=current?1:.47;
+  const rgba=(rgb:string,alpha:number)=>`rgba(${rgb},${Math.max(0,Math.min(1,opacity*alpha))})`;
+  // Subtle equipotential contours: numerical field topology, no decorative
+  // stars or false points. Marching squares uses actual potential samples.
+  const maximum=field.reduce((m,v)=>Math.max(m,v),0);
+  if(maximum>0){
+    c.lineWidth=.5;
+    for(let l=1;l<=12;l++){
+      const level=maximum*l/13;c.strokeStyle=rgba('104,156,205',.025+(l%3===0?.045:0));c.beginPath();
+      for(let y=0;y<NY-1;y++)for(let x=0;x<NX-1;x++){
+        const corners=[{x,y,v:field[idx(x,y)]},{x:x+1,y,v:field[idx(x+1,y)]},{x:x+1,y:y+1,v:field[idx(x+1,y+1)]},{x,y:y+1,v:field[idx(x,y+1)]}];
+        const hits:FieldPoint[]=[];
+        for(let j=0;j<4;j++){
+          const a=corners[j],b=corners[(j+1)%4];
+          if((a.v<level)===(b.v<level))continue;
+          const t=(level-a.v)/(b.v-a.v);
+          hits.push({x:lerp(a.x,b.x,t)*width/(NX-1),y:lerp(a.y,b.y,t)*height/(NY-1)});
+        }
+        for(let j=0;j+1<hits.length;j+=2){c.moveTo(hits[j].x,hits[j].y);c.lineTo(hits[j+1].x,hits[j+1].y);}
+      }
+      c.stroke();
+    }
+  }
+  const path=(points:FieldPoint[])=>{
+    c.beginPath();c.moveTo(points[0].x*width,points[0].y*height);
+    for(let i=1;i<points.length;i++)c.lineTo(points[i].x*width,points[i].y*height);
+  };
+  c.lineJoin='round';c.lineCap='round';c.globalCompositeOperation='screen';
+  for(let k=0;k<filaments.length;k++){
+    const f=filaments[k],primary=k%7===0;
+    path(f.points);c.lineWidth=primary?2.8:1.5;c.strokeStyle=rgba(f.rgb,(primary?.085:.032)*(.45+f.strength));c.stroke();
+    c.lineWidth=primary?1.1:.45;c.strokeStyle=rgba(f.rgb,(primary?.65:.23)*(.5+f.strength));c.stroke();
+  }
+  // Exactly one luminous node for each active observed domain. Its radius,
+  // halo and color are a visual encoding, not an estimate of physical size.
+  for(const n of nodes){
+    const x=n.x*width,y=n.y*height,core=3+6*Math.sqrt(n.strength),radius=core*(4.2+2*n.volatility);
+    const halo=c.createRadialGradient(x,y,0,x,y,radius);
+    halo.addColorStop(0,rgba(n.rgb,.66));halo.addColorStop(.23,rgba(n.rgb,.25));halo.addColorStop(1,rgba(n.rgb,0));
+    c.fillStyle=halo;c.fillRect(x-radius,y-radius,radius*2,radius*2);
+    c.beginPath();c.arc(x,y,core+3,0,Math.PI*2);c.lineWidth=.7;c.strokeStyle=rgba(n.rgb,.58);c.stroke();
+    c.beginPath();c.arc(x,y,core,0,Math.PI*2);c.fillStyle=rgba(n.rgb,.81);c.fill();
+    c.beginPath();c.arc(x,y,core*.47,0,Math.PI*2);c.fillStyle=rgba('255,244,212',.93);c.fill();
+  }
+  c.globalCompositeOperation='source-over';
+  // Keep title and bottom navigation legible without putting opaque boxes over
+  // the actual field.
+  const veil=c.createLinearGradient(0,0,width*.52,0);
+  veil.addColorStop(0,'rgba(3,8,15,.58)');veil.addColorStop(.56,'rgba(3,8,15,.13)');veil.addColorStop(1,'rgba(3,8,15,0)');
+  c.fillStyle=veil;c.fillRect(0,0,width,height);
+
+  let frame=0,last=-Infinity,stopped=false;
+  const render=(time:number)=>{
+    if(stopped)return;
+    if(document.hidden){if(motion)frame=requestAnimationFrame(render);return}
+    if(motion&&time-last<65){frame=requestAnimationFrame(render);return}last=time;
+    context.drawImage(base,0,0,width,height);
+    if(motion&&current){
+      // Small light tracers display field movement; the latent numerical paths
+      // and observed values never change in the absence of a new snapshot.
+      context.globalCompositeOperation='screen';
+      for(let i=0;i<filaments.length;i+=5){
+        const f=filaments[i],t=((time*.00008*f.speed+i*.137)%1+1)%1;
+        const j=t*(f.points.length-1),lo=Math.floor(j),hi=Math.min(f.points.length-1,lo+1),p=f.points[lo],q=f.points[hi];
+        const x=lerp(p.x,q.x,j-lo)*width,y=lerp(p.y,q.y,j-lo)*height;
+        context.beginPath();context.arc(x,y,1.1+f.strength,0,Math.PI*2);
+        context.fillStyle=rgba(f.rgb,.58);context.fill();
+      }
+      context.globalCompositeOperation='source-over';
+    }
+    if(motion)frame=requestAnimationFrame(render);
+  };
+  render(0);return ()=>{stopped=true;cancelAnimationFrame(frame);};
 }
 
 const WorldFieldContext=createContext<{snapshot:WorldSpectVectorSnapshot|null;availability:'loading'|'active'|'unavailable'}>({snapshot:null,availability:'loading'});
@@ -136,19 +262,30 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
     document.addEventListener('visibilitychange',visibility);
     return()=>{alive=false;controller.abort();clearInterval(updates);clearInterval(times);document.removeEventListener('visibilitychange',visibility)};
   },[]);
-  useEffect(()=>{if(canvas.current)return drawWorldField(canvas.current,snapshot?.vectors??[],home&&motionAllowed&&!paused)},[snapshot,home,motionAllowed,paused]);
+  useEffect(()=>{
+    let dispose:()=>void=()=>{},scheduled=0;
+    const redraw=()=>{dispose();if(canvas.current)dispose=drawWorldField(canvas.current,snapshot?.vectors??[],home&&motionAllowed&&!paused,availability==='active')};
+    const resize=()=>{cancelAnimationFrame(scheduled);scheduled=requestAnimationFrame(redraw)};
+    redraw();window.addEventListener('resize',resize);
+    return()=>{dispose();cancelAnimationFrame(scheduled);window.removeEventListener('resize',resize)};
+  },[snapshot,home,motionAllowed,paused,availability]);
   const active=snapshot?.vectors.filter(usable)??[];
   const selectedVector=active.find(v=>v.domain===selected);
   const nav=MENU.find(item=>item.label===menu);
   return <WorldFieldContext.Provider value={{snapshot,availability}}>
-    <div className="sfiDayScene" aria-hidden="true"><canvas ref={canvas}/></div>
+    <div className="sfiDayScene" data-home={home} aria-hidden="true"><canvas ref={canvas}/></div>
     <div className="sfiDayFrame" aria-hidden="true"/>
     <div className="sfiFieldTop"><Link href="/">SFI</Link><span>WORLD FIELD</span><span className="sfiFieldState">{availability==='active'?'OBSERVATION AVAILABLE':snapshot?'LAST OBSERVATION · READ UNAVAILABLE':availability==='loading'?'READING':'NO OBSERVATION'}</span></div>
     {home&&<aside className="sfiFieldInspector" aria-label="Explore the observed world domains">
-      <div className="sfiFieldDomains">{active.map(v=><button type="button" key={v.domain} aria-pressed={selected===v.domain} onClick={()=>select(selected===v.domain?null:v.domain)}><i/>{domainLabel(v.domain)}</button>)}</div>
+      <div className="sfiFieldDomains">{active.map(v=>{
+        const [x,y]=DOMAIN_POSITION[v.domain];
+        return <button type="button" key={v.domain} style={{'--node-x':`${x*100}%`,'--node-y':`${y*100}%`} as CSSProperties}
+          aria-label={`Inspect ${domainLabel(v.domain)}`} aria-pressed={selected===v.domain}
+          onClick={()=>select(selected===v.domain?null:v.domain)}><i/><span>{domainLabel(v.domain)}</span></button>;
+      })}</div>
       {selectedVector&&<div className="sfiFieldReading">
         <h2>{domainLabel(selectedVector.domain)}</h2>
-        <dl><div><dt>Value</dt><dd>{selectedVector.value.toFixed(3)}</dd></div><div><dt>Sources</dt><dd>{selectedVector.source_count}</dd></div><div><dt>Trust index</dt><dd>{selectedVector.trust.toFixed(3)}</dd></div><div><dt>Persistence</dt><dd>{selectedVector.persistence.toFixed(3)}</dd></div></dl>
+        <dl><div><dt>Value</dt><dd>{selectedVector.value.toFixed(3)}</dd></div><div><dt>Sources</dt><dd>{selectedVector.source_count}</dd></div><div><dt>Trust index</dt><dd>{selectedVector.trust.toFixed(3)}</dd></div><div><dt>Persistence</dt><dd>{selectedVector.persistence.toFixed(3)}</dd></div><div><dt>Volatility</dt><dd>{selectedVector.volatility.toFixed(3)}</dd></div><div><dt>Degradation</dt><dd>{selectedVector.degradation.toFixed(3)}</dd></div></dl>
         {selectedVector.domain==='AFFECTIVE'&&<small>World-level proxy, not measured individual affect.</small>}
         <Link href="/world-vector">Inspect sources and observation ↗</Link>
       </div>}
@@ -160,7 +297,7 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
     <footer className="sfiDayHud">
       <span>{clock}</span>
       {snapshot&&<span>OBS {new Date(snapshot.observed_at).toISOString().slice(0,16).replace('T',' ')} UTC · {active.length}/{WORLDSPECT_DOMAINS.length} DOMAINS</span>}
-      <span>SIMULATED FIELD · OBSERVED INPUTS</span>
+      <span>SIMULATED STREAMLINES · OBSERVED INPUTS</span>
       {home&&motionAllowed&&<button type="button" onClick={()=>setPaused(p=>!p)} aria-pressed={paused}>{paused?'RESUME':'PAUSE'}</button>}
     </footer>
     {children}

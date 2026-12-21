@@ -1,7 +1,7 @@
 /* Single institutional world field and persistent navigation. */
 :root{--sfi-field-margin:clamp(16px,3.1vw,52px);--sfi-field-rule:#c8a95155;--sfi-field-ink:#e8ddc3;--sfi-field-gold:#c8a951}
 .sfiDayScene{position:fixed;inset:0;z-index:0;overflow:hidden;background:#04080d;pointer-events:none}
-.sfiDayScene canvas{width:100%;height:100%;display:block;object-fit:fill}
+.sfiDayScene canvas{width:100%;height:100%;display:block}.sfiDayScene[data-home=false] canvas{opacity:.5}
 .sfiDayFrame{position:fixed;inset:var(--sfi-field-margin);z-index:69;border:1px solid var(--sfi-field-rule);pointer-events:none}
 .sfiPageContent{position:relative;z-index:1;overflow-x:clip}
 .sfiGlobalHeader,.sfiPublicTopbar,.sfiPublicChromeSpacer,[data-sfi-unified-nav]{display:none!important}
@@ -21,29 +21,35 @@
 .sfiFieldSubnav h2{font:400 22px/1.2 Georgia,serif;margin:0 0 10px;color:var(--sfi-field-gold)}
 .sfiFieldSubnav a{padding:9px 0;border-top:1px solid var(--sfi-field-rule);display:flex;justify-content:space-between;color:var(--sfi-field-ink);font:400 16px/1.3 Georgia,serif;text-decoration:none;letter-spacing:0}
 .sfiFieldSubnav a:hover,.sfiFieldSubnav a:focus-visible,.sfiFieldRail button:hover,.sfiFieldDomains button:hover{color:#f7d88c}
-.sfiFieldInspector{top:calc(var(--sfi-field-margin) + 55px);right:calc(var(--sfi-field-margin) + 12px);max-width:250px}
-.sfiFieldDomains{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px}
-.sfiFieldDomains button{text-align:left;padding:8px 2px;color:#ded6c5;letter-spacing:.03em}
-.sfiFieldDomains button i{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--sfi-field-gold);margin-right:6px}
-.sfiFieldDomains button[aria-pressed=true]{color:#ffdc8a}
-.sfiFieldReading{padding:13px;background:#080d13e8;border:1px solid var(--sfi-field-rule)}
+/* A domain's hit target shares the canvas's normalized coordinates. */
+.sfiFieldInspector{inset:0;max-width:none;pointer-events:none}
+.sfiFieldDomains{position:absolute;inset:0;pointer-events:none}
+.sfiFieldDomains button{position:absolute;left:var(--node-x);top:var(--node-y);transform:translate(-50%,-50%);width:44px;height:44px;display:grid;place-items:center;padding:0;pointer-events:auto;color:#d9d4c6;letter-spacing:.025em;white-space:nowrap;font-size:9px}
+.sfiFieldDomains button i{width:25px;height:25px;display:block;border:1px solid transparent;border-radius:50%;transition:border-color .2s,box-shadow .2s}
+.sfiFieldDomains button span{position:absolute;top:calc(50% + 13px);left:calc(50% + 9px);text-shadow:0 1px 6px #02060d,0 1px 10px #02060d;color:#d4dfdf}
+.sfiFieldDomains button:hover i,.sfiFieldDomains button:focus-visible i,.sfiFieldDomains button[aria-pressed=true] i{border-color:#f7d88cb0;box-shadow:0 0 15px #e2b3617d}
+.sfiFieldDomains button[aria-pressed=true] span{color:#ffe2a4}
+.sfiFieldReading{position:absolute;top:calc(var(--sfi-field-margin) + 46px);right:calc(var(--sfi-field-margin) + 12px);width:min(270px,calc(100vw - 50px));padding:16px;background:#07111bf2;border:1px solid var(--sfi-field-rule);pointer-events:auto;backdrop-filter:blur(12px)}
 .sfiFieldReading h2{font:400 24px Georgia,serif;margin:0 0 8px}
-.sfiFieldReading dl{margin:0 0 10px}.sfiFieldReading dl div{display:flex;justify-content:space-between;padding:4px 0;border-top:1px solid var(--sfi-field-rule)}
+.sfiFieldReading dl{margin:0 0 10px}.sfiFieldReading dl div{display:flex;justify-content:space-between;padding:5px 0;border-top:1px solid var(--sfi-field-rule)}
 .sfiFieldReading dd{margin:0}.sfiFieldReading a{color:var(--sfi-field-gold);display:block;margin-top:8px}
-.sfiFieldHome{min-height:100svh;display:grid;align-content:center;justify-items:start;padding:calc(var(--sfi-field-margin) + 44px);padding-bottom:calc(var(--sfi-field-margin) + 100px);background:transparent!important;color:var(--sfi-field-ink);position:relative}
-.sfiFieldHome h1{font:400 clamp(43px,8vw,130px)/.94 var(--sfi-font-serif,Georgia),serif;letter-spacing:-.055em;margin:0 0 36px;text-shadow:0 3px 30px #0007;max-width:70vw}
-.sfiFieldHome form{width:min(620px,65vw);display:flex;align-items:center;gap:14px;border-bottom:1px solid var(--sfi-field-gold);padding:0 0 6px}
+.sfiFieldHome{min-height:100svh;display:grid;align-content:end;justify-items:start;padding:calc(var(--sfi-field-margin) + 32px);padding-bottom:max(calc(var(--sfi-field-margin) + 75px),14svh);background:transparent!important;color:var(--sfi-field-ink);position:relative}
+.sfiFieldHome h1{font:400 clamp(42px,5.4vw,92px)/.95 var(--sfi-font-serif,Georgia),serif;letter-spacing:-.055em;margin:0 0 22px;text-shadow:0 3px 26px #000a;max-width:45vw}
+.sfiFieldHome form{width:min(480px,39vw);display:flex;align-items:center;gap:14px;border-bottom:1px solid var(--sfi-field-gold);padding:0 0 6px}
 .sfiFieldHome input{width:100%;background:#070c1270;color:#f4eedc;border:0;font:400 clamp(17px,2vw,24px)/1.2 Georgia,serif;padding:12px 6px}
 .sfiFieldHome input::placeholder{color:#d3c9b4}
 .sfiFieldHome form button{background:none;color:var(--sfi-field-gold);font:26px Georgia,serif;cursor:pointer;border:0;padding:5px 8px}
 .sfiFieldHome small{margin-top:12px;color:#b4ad9b;font:10px/1.4 monospace}
 .sfiFieldHome :focus-visible,.sfiFieldNav :focus-visible,.sfiFieldInspector :focus-visible,.sfiDayHud :focus-visible{outline:1px solid #e5c67b;outline-offset:3px}
 @media(max-width:850px){
-.sfiFieldInspector{top:calc(var(--sfi-field-margin) + 42px);left:calc(var(--sfi-field-margin) + 12px);right:calc(var(--sfi-field-margin) + 12px);max-width:none}
-.sfiFieldDomains{grid-template-columns:repeat(5,minmax(0,1fr));gap:1px}.sfiFieldDomains button{font-size:8px;letter-spacing:0;padding:5px 0}
-.sfiFieldReading{max-width:270px;margin-left:auto}
-.sfiFieldHome{padding:calc(var(--sfi-field-margin) + 20px);padding-top:160px;padding-bottom:145px}
-.sfiFieldHome h1{max-width:100%;font-size:clamp(48px,10vw,96px)}.sfiFieldHome form{width:100%}
+.sfiFieldInspector{top:calc(var(--sfi-field-margin) + 42px);left:calc(var(--sfi-field-margin) + 12px);right:calc(var(--sfi-field-margin) + 12px);bottom:auto}
+.sfiFieldDomains{position:relative;inset:auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
+.sfiFieldDomains button{position:relative;top:auto;left:auto;transform:none;display:flex;align-items:center;gap:4px;width:auto;min-height:30px;height:auto;font-size:8px;letter-spacing:0;text-align:left;padding:3px 1px}
+.sfiFieldDomains button i{width:5px;height:5px;flex-shrink:0;background:var(--sfi-field-gold);border:0}
+.sfiFieldDomains button span{position:static;font-size:8px}
+.sfiFieldReading{top:100%;right:0;max-width:270px;margin-left:auto}
+.sfiFieldHome{padding:calc(var(--sfi-field-margin) + 16px);padding-top:165px;padding-bottom:145px}
+.sfiFieldHome h1{max-width:100%;font-size:clamp(43px,9.4vw,76px)}.sfiFieldHome form{width:100%}
 .sfiFieldRail{grid-template-columns:repeat(4,minmax(0,1fr));row-gap:11px}.sfiFieldRail button{padding:9px 1px 2px;font-size:9px}
 .sfiDayHud{gap:4px;flex-wrap:wrap;font-size:7px;bottom:3px}.sfiFieldTop{font-size:8px}
 }

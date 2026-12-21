@@ -19,13 +19,24 @@
 .rcOperational select,.rcOperational input,.rcOperational textarea{max-width:100%;width:100%;color:var(--rc-cream);background:#080d13;border:1px solid var(--rc-rule);padding:9px;font:14px/1.4 Arial,sans-serif}
 .rcOperational input[type=checkbox]{width:auto;accent-color:var(--rc-gold)}
 .rcTaskObjects{padding:9px 0;border-bottom:1px solid var(--rc-rule)}.rcTaskObjects h3{font:400 20px Georgia,serif;margin:0 0 7px}.rcTaskObjects>div{display:flex;gap:6px;flex-wrap:wrap;max-height:150px;overflow:auto}.rcTaskObjects button{font-size:11px;padding:6px 9px}
-.rcProjectNode{padding:18px 0;border-bottom:1px solid var(--rc-rule)}
-.rcProjectNode h2{font:400 28px/1.15 Georgia,serif;margin:0 0 8px}
-.rcProjectNode p{white-space:pre-wrap;margin:0 0 14px;max-width:85ch}
-.rcProjectNode>div{display:flex;gap:8px;flex-wrap:wrap;align-items:stretch}
-.rcProjectNode button{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border-top-color:var(--rc-gold)}
-.rcProjectNode i{height:6px;width:6px;border-radius:50%;background:var(--rc-gold)}
-.rcProjectNode small{font:10px monospace}
+/* The graph encodes recorded membership, never hypothetical causal links. */
+.rcProjectNode{position:relative;padding:24px 0 18px;border-bottom:1px solid var(--rc-rule);display:grid;grid-template-columns:minmax(180px,1fr) minmax(320px,2.5fr);gap:22px 30px;align-items:center}
+.rcProjectNode h2{font:400 clamp(21px,2.1vw,31px)/1.12 Georgia,serif;margin:0 0 7px;overflow-wrap:anywhere}
+.rcProjectNode p{white-space:pre-wrap;margin:0;color:#c8c0b0;font:13px/1.5 Georgia,serif;max-width:38ch;overflow-wrap:anywhere}
+.rcAttractor{display:flex;gap:14px;align-items:center;position:relative}
+.rcAttractor>i{width:16px;height:16px;flex-shrink:0;border-radius:50%;background:#fff0bc;border:2px solid #d8a953;box-shadow:0 0 0 6px #d8a95329,0 0 25px #e4aa59aa}
+.rcTaskBranches{position:relative;display:grid;gap:14px;max-height:360px;overflow:auto;padding:8px 8px 8px 22px;border-left:1px solid #d6a95c7a}
+.rcTaskBranch{position:relative;display:grid;grid-template-columns:minmax(145px,1fr) minmax(0,1fr);align-items:center;gap:14px}
+.rcTaskBranch:before{content:"";position:absolute;left:-22px;top:50%;width:22px;border-top:1px solid #d6a95c7a}
+.rcProjectNode button{display:flex;align-items:center;gap:10px;white-space:normal;overflow-wrap:anywhere;text-align:left;border-color:#b9985d57;border-left-color:#dbb768;background:#0b1521ba;padding:10px 12px;font:14px/1.3 Georgia,serif}
+.rcProjectNode button[aria-pressed=true]{border-color:#e8c17e;box-shadow:0 0 15px #d8a05a25}
+.rcProjectNode button i{height:7px;width:7px;flex-shrink:0;border-radius:50%;background:#efc576;box-shadow:0 0 9px #efc576a0}
+.rcProjectNode button small{display:block;font:9px/1.3 monospace;color:#afa797;margin-top:4px}
+.rcEvidenceBranches{display:grid;gap:5px;position:relative;max-height:154px;overflow:auto;padding:4px 0 4px 14px;border-left:1px solid #8bbbec88}
+.rcEvidenceBranches button{font-size:12px;padding:6px 7px;border-color:#8bbbec44;border-left-color:#8bbbec}
+.rcEvidenceBranches button i{height:5px;width:5px;background:#b4dfff;box-shadow:0 0 8px #8bbbec}
+.rcHierarchyBoundary{grid-column:1/-1;font:10px/1.4 monospace;color:#b2ab9e}
+@media(max-width:850px){.rcProjectNode{grid-template-columns:1fr;gap:14px}.rcTaskBranches{max-height:440px}.rcTaskBranch{grid-template-columns:1fr}.rcEvidenceBranches{margin-left:12px}.rcAttractor>i{width:12px;height:12px}}
 .rcWorldContext{font-size:11px;gap:7px 14px}.rcWorldContext a{color:var(--rc-gold)}.rcWorldContext small{flex-basis:100%;color:#bcb5a9}
 .rcThreeHorizon[hidden]{display:none!important}
 .rcThreeHorizon{padding-top:20px}
