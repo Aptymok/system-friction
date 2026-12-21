@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireRootActor, requireRootViewer } from '@/root/server';
-import { appendEpistemicEvent, streamEpistemicEvents } from '@/memory/events/eventStore';
+import { appendEpistemicEvent, streamEpistemicEvents, reconstructHistoricalEventBatch, HISTORICAL_RECONSTRUCTION_EVENT } from '@/memory/events/eventStore';
 import { isEpistemicClass } from '../../../../../packages/events/src/schema';
 
 export const dynamic = 'force-dynamic';
@@ -28,7 +28,16 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: 'event_object_required' }, { status: 400 });
   }
   const input = body as Record<string, unknown>;
+  if(input.operation==='reconstruct_history'){
+    const afterSequence=Number(input.afterSequence??0);
+    const throughSequence=input.throughSequence===undefined?undefined:Number(input.throughSequence);
+    const limit=Number(input.limit??5);
+    if(!Number.isSafeInteger(afterSequence)||afterSequence<0||!Number.isSafeInteger(limit)||limit<1||limit>5||(throughSequence!==undefined&&(!Number.isSafeInteger(throughSequence)||throughSequence<afterSequence)))return NextResponse.json({ok:false,error:'invalid_reconstruction_batch_bounds'},{status:400});
+    const result=await reconstructHistoricalEventBatch({actorId:gate.ctx.user.id,afterSequence,throughSequence,limit,persist:input.persist===true});
+    return NextResponse.json(result,{status:result.ok?200:503,headers:{'Cache-Control':'private, no-store'}});
+  }
   const eventName = typeof input.eventName === 'string' ? input.eventName.trim() : '';
+  if(eventName===HISTORICAL_RECONSTRUCTION_EVENT)return NextResponse.json({ok:false,error:'use_historical_reconstruction_operation'},{status:400});
   const epistemicClass = input.epistemicClass;
   const confidence = Number(input.confidence);
   const source = input.source && typeof input.source === 'object' && !Array.isArray(input.source)

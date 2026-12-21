@@ -1,10 +1,10 @@
 import 'server-only';
 
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
-import { readOperationalCase, assertTenantAccess } from '@/core/case-platform/repository';
+import { assertTenantAccess } from '@/core/case-platform/repository';
 import { validateMissionDispatchRequest } from './missionDispatch';
 import { canonicalQueuedRequestDigest } from './queuedMissionWorker';
-import { checkC07CaseQueueState } from './queuedMissionCaseGate';
+import { checkC07WorkObjectQueueState } from './queuedMissionCaseGate';
 import { readSfiMissionQuota } from '@/core/operations/sfiCostMeter';
 import { readPrimaryCognitiveExecutionReceipt } from '@/memory/data-plane/dataPlaneRpc';
 
@@ -91,6 +91,10 @@ export async function readOwnedC07Mission(jobId:string,actorId:string):Promise<Q
     outcome:{
       verification:'PRIMARY_RECEIPT_CONFIRMED',
       eventId:job.receipt_event_id,
+      targets:Array.isArray(refs.targets)?refs.targets:[],
+      purpose:typeof refs.objective==='string'?refs.objective:null,
+      agentInsight:metadata.agentInsight??null,
+      cognitivePlan:refs.cognitivePlan??null,
       scientificResult:'INDEPENDENT_EVIDENCE_AND_RETURN_NOT_CONFIRMED',
       caseSourceInventory:{
         references:numeric(sourceInventory.sourcePointers),
@@ -113,7 +117,7 @@ export async function readOwnedC07Mission(jobId:string,actorId:string):Promise<Q
 
 export async function enqueueAuthorizedC07Mission(value:Row,actorId:string):Promise<QueuedMissionIntakeResponse> {
   if (process.env.SFI_C07_MISSION_QUEUE_ENABLED !== 'true') {
-    return {status:409,body:{ok:false,error:'queue_not_released',instruction:'No production migration or release was authorized.'}};
+    return {status:409,body:{ok:false,error:'queue_not_released',instruction:'The mission queue is not enabled in this deployment.'}};
   }
   const mission=validateMissionDispatchRequest(value);
   if (!mission.ok) return {status:mission.status,body:{ok:false,error:mission.error}};
@@ -121,36 +125,31 @@ export async function enqueueAuthorizedC07Mission(value:Row,actorId:string):Prom
   const targets=Array.isArray(value.targets)?value.targets as Row[]:[];
   const anchors=Array.isArray(value.anchors)?value.anchors as Row[]:[];
   const key=text(value.idempotencyKey,160);
-  if (!key || key.length<8 || targets.length!==1 || targets[0].kind!=='CASE'
-    || !text(targets[0].id) || !anchors.length
-    || anchors.some(a=>a.kind!=='CASE'||a.id!==targets[0].id)
+  const target=targets[0];
+  if (!key || key.length<8 || targets.length!==1 || !target || !['CASE','PROJECT'].includes(String(target.kind))
+    || !text(target.id) || !anchors.length
+    || anchors.some(a=>a.kind!==target.kind||a.id!==target.id)
     || (Array.isArray(value.sourceUrls)&&value.sourceUrls.length)
     || (Array.isArray(value.evidenceIds)&&value.evidenceIds.length)) {
-    return {status:400,body:{ok:false,error:'queue_requires_single_case_read_only_request'}};
+    return {status:400,body:{ok:false,error:'queue_requires_single_case_or_project_read_only_request'}};
   }
-  // Canary releases fail closed outside the one authorized case.
-  const canaryCase = process.env.SFI_C07_CANARY_CASE_ID;
-  if (!canaryCase || String(targets[0].id) !== canaryCase) {
-    return {status:403,body:{ok:false,error:'case_outside_authorized_canary'}};
-  }
-  const caseRecord=await readOperationalCase(String(targets[0].id),actorId).catch(()=>null);
-  if (!caseRecord) {
-    return {status:403,body:{ok:false,error:'case_not_authorized'}};
-  }
-  // Case Platform READ permission is insufficient to order autonomous work.
-  const writeRole=await assertTenantAccess(caseRecord.caseRecord.tenantId,actorId,'WRITE').catch(()=>null);
-  if (!writeRole) return {status:403,body:{ok:false,error:'case_write_authority_required'}};
-  const eligible = checkC07CaseQueueState({
-    status:caseRecord.caseRecord.status,
-    updatedAt:caseRecord.caseRecord.updatedAt,
-    deletedAt:null,
+  const kind=target.kind as 'CASE'|'PROJECT';
+  const db=createServiceSupabaseClient();
+  const targetRead=kind==='CASE'
+    ? await db.from('sfi_cases').select('id,tenant_id,status,updated_at,deleted_at').eq('id',String(target.id)).is('deleted_at',null).maybeSingle()
+    : await db.from('sfi_projects').select('id,tenant_id,status,updated_at').eq('id',String(target.id)).maybeSingle();
+  if(targetRead.error||!targetRead.data) return {status:403,body:{ok:false,error:'work_object_not_authorized_or_unavailable'}};
+  const workObject=targetRead.data as Row;
+  const tenantId=String(workObject.tenant_id);
+  const writeRole=await assertTenantAccess(tenantId,actorId,'WRITE').catch(()=>null);
+  if (!writeRole) return {status:403,body:{ok:false,error:'work_object_write_authority_required'}};
+  const eligible = checkC07WorkObjectQueueState(kind,{
+    status:workObject.status,updatedAt:workObject.updated_at,deletedAt:workObject.deleted_at,
   });
-  if (!eligible.ok) {
-    return {status:409,body:{ok:false,error:eligible.reason}};
-  }
+  if (!eligible.ok) return {status:409,body:{ok:false,error:eligible.reason}};
   const permittedKeys=['agentId','missionId','purpose','anchors','targets','timeRange','direction','parameters','requestedOutputs','governanceContext'];
   const payload={ ...Object.fromEntries(permittedKeys.filter(k=>value[k]!==undefined).map(k=>[k,value[k]])),
-    caseRevision:eligible.revision };
+    workObjectRevision:eligible.revision };
   // Cost is not inferred from a successful job: reserve scarce daily/monthly
   // operation slots before the bounded queue claim. Unknown usage fails closed.
   const quota=await readSfiMissionQuota();
@@ -161,7 +160,7 @@ export async function enqueueAuthorizedC07Mission(value:Row,actorId:string):Prom
       boundary:'Admission workload cap; no unobserved USD cost inferred.'}};
   }
   const receipt=await createServiceSupabaseClient().rpc('sfi_c07_enqueue_mission_v1',{
-    p_tenant_id:caseRecord.caseRecord.tenantId,
+    p_tenant_id:tenantId,
     p_actor_id:actorId,p_mission_id:mission.mission.missionId,
     p_agent_id:mission.mission.agentId,p_idempotency_key:key,
     p_request_digest:canonicalQueuedRequestDigest(payload),

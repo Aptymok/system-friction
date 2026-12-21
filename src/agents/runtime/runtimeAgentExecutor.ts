@@ -90,6 +90,13 @@ function compactExecutionMetadata(agentId: string, context: KernelContext) {
   for (const key of keys) {
     if (metadata[key] !== undefined) refs[key] = metadata[key];
   }
+  // The orchestrator's actual deterministic deliverable must survive receipt
+  // persistence. Keep only bounded planning identifiers; this is not dispatch.
+  if(agentId==='meta_orchestrator'&&metadata.cognitivePlan){
+    const plan=row(metadata.cognitivePlan);
+    const boundedStrings=(value:unknown)=>Array.isArray(value)?value.filter((entry):entry is string=>typeof entry==='string').slice(0,32).map(entry=>entry.slice(0,200)):[];
+    refs.cognitivePlan={executionOrder:boundedStrings(plan.executionOrder),missingInputs:boundedStrings(plan.missingInputs),selectionMode:plan.selectionMode,classification:'DERIVED_OPERATIONAL_PLAN_NOT_DISPATCHED'};
+  }
   // Persist a bounded, numeric C07 outcome alongside the canonical receipt.
   // Never place private source bodies, URLs or full case claims in this global
   // compact ledger; the ROOT job-detail route enforces owner authorization.

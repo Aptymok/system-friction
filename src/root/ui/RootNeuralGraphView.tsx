@@ -682,6 +682,56 @@ function buildPositions(nodes: GraphNode[], reading: 'CURRENT_STATE'|'HIERARCHY'
   return { positions, types, width, height };
 }
 
+type ReconstructionField = {value:unknown;classification:string;sourceRefs:string[];rationale:string};
+type ReconstructionItem = {originalEventId:string;reconstructionEventId:string;status:string;assessment?:{fields:Record<string,ReconstructionField>}};
+function HistoricalReconstructionControl(){
+  const [busy,setBusy]=useState(false);
+  const [notice,setNotice]=useState('');
+  const [items,setItems]=useState<ReconstructionItem[]>([]);
+  const [cursor,setCursor]=useState(0);
+  const [cutoff,setCutoff]=useState<number|undefined>(undefined);
+  const [recorded,setRecorded]=useState(0);
+  const [complete,setComplete]=useState(false);
+  const run=async(persist:boolean)=>{
+    if(busy)return;
+    setBusy(true);setNotice('');
+    try{
+      let next=persist?cursor:0;
+      let through=persist?cutoff:undefined;
+      // Explicit bounded run, not a recurring scheduler; preview performs no writes.
+      for(let batch=0;batch<(persist?10:1);batch++){
+        const response=await fetch('/api/sfi/events',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({operation:'reconstruct_history',afterSequence:next,throughSequence:through,limit:5,persist}),cache:'no-store'});
+        const data=await response.json();
+        if(Array.isArray(data.results)){
+          setItems(data.results);
+          if(persist){const confirmed=data.results.filter((item:ReconstructionItem)=>['PERSISTED_READ_BACK','EXISTING_READ_BACK'].includes(item.status)).length;setRecorded(value=>value+confirmed);}
+        }
+        if(persist&&typeof data.nextAfterSequence==='number'){next=data.nextAfterSequence;setCursor(next);}
+        if(persist&&typeof data.throughSequence==='number'){through=data.throughSequence;setCutoff(through);}
+        if(!response.ok||data.ok!==true)throw new Error(data.error??'Reconstruction unavailable');
+        if(!persist)break;
+        if(data.complete===true){setComplete(true);break;}
+      }
+      setNotice(persist?'Recorded reconstructions were independently read back. Unknown fields remain visible.':'Preview only. No records were written.');
+    }catch(error){setNotice(error instanceof Error?error.message:'Reconstruction unavailable');}
+    finally{setBusy(false);}
+  };
+  return <details className="rootPassportMissions">
+    <summary>Historical reconstruction</summary>
+    <section className="rootPassportQuestion">
+      <p>Reconstruct each original event from its own record and explicitly linked records. Preserve the original, distinguish inference from observation, and retain unknown fields.</p>
+      <button type="button" disabled={busy} onClick={()=>void run(false)}>Preview first five events</button>
+      <button type="button" disabled={busy||complete} onClick={()=>void run(true)}>{busy?'Working…':cursor>0?'Continue reconstruction':'Start reconstruction'}</button>
+      <p role="status">{recorded} reconstructions read back in this session.{complete?' Historical cutoff reached.':' Each run handles up to 50 original events.'} {notice}</p>
+      {items.map(item=><details key={item.reconstructionEventId} className="rootTechnicalDisclosure">
+        <summary>{representedText(item.assessment?.fields.eventName?.value,'Historical event')} · {displayLabel(item.status)}</summary>
+        <dl>{Object.entries(item.assessment?.fields??{}).map(([name,field])=><div key={name}><dt>{displayLabel(name)} · {displayLabel(field.classification)}</dt><dd>{representedText(field.value,'Unknown')} — {field.rationale}</dd></div>)}</dl>
+        <p>Original event: {item.originalEventId}</p>
+      </details>)}
+    </section>
+  </details>;
+}
+
 export function RootNeuralGraphView({
   graph,
   agents=[],
@@ -1050,6 +1100,7 @@ export function RootNeuralGraphView({
             <summary>Agent missions, actions and receipts</summary>
             {missionsOpen&&<SfiRootWorkspace enabled missionOnly/>}
           </details>
+          <HistoricalReconstructionControl/>
           <div className="rootGovernanceSingleReading">
             {selected ? (
               <>

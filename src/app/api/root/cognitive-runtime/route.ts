@@ -12,7 +12,6 @@ import { enqueueAuthorizedC07Mission, readOwnedC07Mission, readOwnedC07MissionSu
 import { runBoundedC07QueuedMission } from '@/agents/runtime/queuedMissionWorker';
 import { readObservedSfiCognitiveRuntime } from '@/agents/runtime/observedRuntime';
 import { planCognitiveQuestion } from '@/agents/runtime/planning';
-import {listOperationalCases} from '@/core/case-platform/repository';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -48,23 +47,8 @@ export async function GET(request: Request) {
     return NextResponse.json(result.body, {status:result.status,headers:{'Cache-Control':'private, no-store'}});
   }
 
-  // Only disclose the configured canary if the authenticated ROOT actor
-  // already has access to that case. Never expose another tenant's ID.
-  const configuredCanary=process.env.SFI_C07_CANARY_CASE_ID;
-  let authorizedCanaryCaseId:string|null=null;
-  if(configuredCanary){
-    try {
-      const visibleCases=await listOperationalCases(gate.ctx.user.id);
-      if(visibleCases.some(item=>item.id===configuredCanary))authorizedCanaryCaseId=configuredCanary;
-    } catch {
-      // Fail closed on case-access read failures, but preserve ROOT's
-      // independent read-only agent catalogue and queue diagnostics.
-    }
-  }
   return NextResponse.json({
     ok: true,
-    authorizedCanaryCaseId,
-    canaryCaseAvailable: Boolean(authorizedCanaryCaseId),
     runtime: await readObservedSfiCognitiveRuntime(),
     agents: SFI_CONVERGED_COGNITIVE_AGENT_REGISTRY.map(compactAgent),
     executionContracts: listExecutionContracts().map(compactExecutionContract),
@@ -91,12 +75,11 @@ export async function POST(request: Request) {
   }
 
   if (operation === 'run_queue_once') {
-    // This is an explicit ROOT canary action, not a bypass of the job lease,
-    // persisted authorization, canary-case gate, or receipt readback.
-    // The worker remains disabled unless the preview queue flag is enabled.
-    const result=await runBoundedC07QueuedMission('root-canary-' + gate.ctx.user.id.replace(/[^-_a-zA-Z0-9]/g,'').slice(0,48));
+    // Explicit ROOT request through the existing worker, preserving lease,
+    // authorization, revision, quota and receipt checks.
+    const result=await runBoundedC07QueuedMission('root-mission-' + gate.ctx.user.id.replace(/[^-_a-zA-Z0-9]/g,'').slice(0,48));
     return NextResponse.json({ok:result.ok, operation, result,
-      boundary:'Manual preview canary does not certify autonomous scheduling or observed external RETURN.'},
+      boundary:'Manual queue processing does not certify autonomous scheduling or observed external RETURN.'},
       {status:result.ok?200:503,headers:{'Cache-Control':'private, no-store'}});
   }
 

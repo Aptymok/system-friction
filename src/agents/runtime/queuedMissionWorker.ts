@@ -5,7 +5,7 @@ import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 import { assertTenantAccess } from '@/core/case-platform/repository';
 import { executeManualCognitiveAgent } from './manualExecution';
 import { validateMissionDispatchRequest } from './missionDispatch';
-import { checkC07CaseQueueState } from './queuedMissionCaseGate';
+import { checkC07WorkObjectQueueState } from './queuedMissionCaseGate';
 import { readSfiMissionQuota } from '@/core/operations/sfiCostMeter';
 
 export const SFI_C07_QUEUE_WORKER_CONTRACT = 'SFI-C07-QUEUED-CANONICAL-WORKER-1.0' as const;
@@ -64,16 +64,12 @@ export function checkQueuedMissionClaim(value: unknown, nowMs: number = Date.now
   const targets = (payload.targets as unknown[]).map(row);
   const anchors = (payload.anchors as unknown[]).map(row);
   const refs = [...targets,...anchors];
-  const canaryCase = process.env.SFI_C07_CANARY_CASE_ID;
-  if (!canaryCase || !targets[0] || targets[0].id !== canaryCase) {
-    return fail('CASE_OUTSIDE_AUTHORIZED_CANARY');
-  }
-  // Current C07 intake admits only one CASE and same-CASE anchors.
-  if (targets.length !== 1 || targets[0].kind !== 'CASE' || !text(targets[0].id)
+  // Legacy case jobs retain their original digest and admitted revision.
+  if (targets.length !== 1 || !['CASE','PROJECT'].includes(String(targets[0]?.kind)) || !text(targets[0]?.id)
     || anchors.length === 0
-    || anchors.some(v => v.kind !== 'CASE' || v.id !== targets[0].id)
-    || !text(payload.caseRevision)) {
-    return fail('CANONICAL_CASE_REVISION_AND_ANCHORS_REQUIRED');
+    || anchors.some(v => v.kind !== targets[0].kind || v.id !== targets[0].id)
+    || !text(payload.workObjectRevision ?? payload.caseRevision)) {
+    return fail('CANONICAL_WORK_OBJECT_REVISION_AND_ANCHORS_REQUIRED');
   }
   return {
     ok: true as const, id, leaseToken, leaseUntil, tenantId, actorId, executionId,
@@ -126,14 +122,14 @@ export async function runBoundedC07QueuedMission(workerId: string) {
     // active tenant membership (which could include READ-only viewers).
     await assertTenantAccess(tenantId, actorId, 'WRITE');
     for (const target of gate.refs) {
-      const table = target.kind === 'CASE' ? 'sfi_cases' : 'sfi_projects';
-      const targetRead = await db.from(table).select('id,tenant_id,status,updated_at,deleted_at')
-        .eq('id',target.id).eq('tenant_id',tenantId).is('deleted_at',null).maybeSingle();
+      const targetRead=target.kind==='CASE'
+        ? await db.from('sfi_cases').select('id,tenant_id,status,updated_at,deleted_at').eq('id',target.id).eq('tenant_id',tenantId).is('deleted_at',null).maybeSingle()
+        : await db.from('sfi_projects').select('id,tenant_id,status,updated_at').eq('id',target.id).eq('tenant_id',tenantId).maybeSingle();
       if (targetRead.error || !targetRead.data) throw new Error('TENANT_TARGET_ISOLATION_REQUIRED');
-      const caseGate = checkC07CaseQueueState({
-        status:targetRead.data.status,updatedAt:targetRead.data.updated_at,
-        deletedAt:targetRead.data.deleted_at,
-      },text(payload.caseRevision));
+      const targetData=row(targetRead.data);
+      const caseGate = checkC07WorkObjectQueueState(target.kind,{
+        status:targetData.status,updatedAt:targetData.updated_at,deletedAt:targetData.deleted_at,
+      },text(payload.workObjectRevision ?? payload.caseRevision));
       if (!caseGate.ok) throw new Error(caseGate.reason);
     }
     const renewal = await db.rpc('sfi_c07_renew_mission_v1', {

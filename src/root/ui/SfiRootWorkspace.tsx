@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useAuthState } from '@/app/_ui/auth/AuthProvider';
 import { SfiFriccionautaPanel } from './SfiFriccionautaPanel';
@@ -71,8 +71,8 @@ export function SfiRootWorkspace({ enabled, decisionOnly = false, missionOnly = 
   const [missionExecutionContracts, setMissionExecutionContracts] = useState<Row[]>([]);
   const [missionQueueEnabled, setMissionQueueEnabled] = useState(false);
   const [selectedMissionId, setSelectedMissionId] = useState('SFI-C06:meta_orchestrator');
-  const [selectedMissionCaseId, setSelectedMissionCaseId] = useState('');
-  const [authorizedCanaryCaseId,setAuthorizedCanaryCaseId]=useState<string|null>(null);
+  const [selectedMissionTarget, setSelectedMissionTarget] = useState('');
+  const [missionPurpose, setMissionPurpose] = useState('');
   const [caseDirectory,setCaseDirectory]=useState<Row[]|null>(null);
   const [projectDirectory,setProjectDirectory]=useState<Row[]>([]);
   const [caseDirectoryError,setCaseDirectoryError]=useState<string|null>(null);
@@ -136,7 +136,6 @@ export function SfiRootWorkspace({ enabled, decisionOnly = false, missionOnly = 
       setMissionDefinitions(rows(data.missionDefinitions));
       setMissionExecutionContracts(rows(data.executionContracts));
       setMissionQueueEnabled(data.queuedMissionEnabled === true);
-      setAuthorizedCanaryCaseId(txt(data.authorizedCanaryCaseId,'')||null);
     } catch (cause) {
       setMissionQueue(null);
       setMissionQueueError(cause instanceof Error ? cause.message : String(cause));
@@ -167,13 +166,10 @@ export function SfiRootWorkspace({ enabled, decisionOnly = false, missionOnly = 
 
   const runMissionAction=useCallback(async (operation:'queue_mission'|'run_queue_once')=>{
     if(!enabled||missionBusy||!missionQueueEnabled)return;
-    if(operation==='queue_mission'&&(!authorizedCanaryCaseId||selectedMissionCaseId!==authorizedCanaryCaseId)){
-      setMissionActionError('Choose only the case authorized for the C07 trial.');
-      return;
-    }
     const mission=missionDefinitions.find(m=>m.missionId===selectedMissionId);
-    if(operation==='queue_mission'&&(!mission||!selectedMissionCaseId)) {
-      setMissionActionError('Choose a mission and an authorized case.');
+    const [kind,id]=selectedMissionTarget.split(':');
+    if(operation==='queue_mission'&&(!mission||!id||!['CASE','PROJECT'].includes(kind)||!missionPurpose.trim())) {
+      setMissionActionError('Choose a project or case, an agent and describe the work.');
       return;
     }
     setMissionBusy(true);setMissionActionError(null);setMissionActionResult(null);
@@ -182,11 +178,10 @@ export function SfiRootWorkspace({ enabled, decisionOnly = false, missionOnly = 
       if(operation==='queue_mission'&&mission){
         payload.missionId=mission.missionId;
         payload.agentId=mission.agentId;
-        payload.idempotencyKey='root-canary-'+crypto.randomUUID();
-        payload.purpose='Analyze the selected authorized case for '+mission.title+
-          '. Preserve provenance, missing evidence and authority; propose next agent handoff where appropriate. No material action, external RETURN, or promotion.';
-        payload.targets=[{kind:'CASE',id:selectedMissionCaseId}];
-        payload.anchors=[{kind:'CASE',id:selectedMissionCaseId}];
+        payload.idempotencyKey='root-mission-'+crypto.randomUUID();
+        payload.purpose=missionPurpose.trim();
+        payload.targets=[{kind,id}];
+        payload.anchors=[{kind,id}];
         payload.governanceContext={
           subjectType:'NOT_DECLARED', jurisdiction:null,
           containsPersonalData:null, containsSensitiveData:null,
@@ -202,7 +197,7 @@ export function SfiRootWorkspace({ enabled, decisionOnly = false, missionOnly = 
       setMissionActionError(cause instanceof Error?cause.message:String(cause));
       await loadMissionQueue();
     }finally{setMissionBusy(false);}
-  },[enabled,missionBusy,missionQueueEnabled,missionDefinitions,selectedMissionId,selectedMissionCaseId,authorizedCanaryCaseId,loadMissionQueue]);
+  },[enabled,missionBusy,missionQueueEnabled,missionDefinitions,selectedMissionId,selectedMissionTarget,missionPurpose,loadMissionQueue]);
 
   const loadPilotEconomics = useCallback(async () => {
     if (!enabled || pilotEconomicsLoading) return;
@@ -261,6 +256,8 @@ export function SfiRootWorkspace({ enabled, decisionOnly = false, missionOnly = 
     setMissionDefinitions([]);
     setMissionExecutionContracts([]);
     setMissionQueueEnabled(false);
+    setSelectedMissionTarget('');
+    setMissionPurpose('');
     setMissionActionResult(null);
     setMissionActionError(null);
     setPilotEconomics(null);
@@ -279,18 +276,21 @@ export function SfiRootWorkspace({ enabled, decisionOnly = false, missionOnly = 
   const observable = items.filter((item) => item.rootActionRequired !== true);
   const cases = missionOnly ? (caseDirectory ?? []) : rows(base?.caseIndex?.cases);
   const projects = missionOnly ? projectDirectory : rows(base?.caseIndex?.projects);
-  const activeCases = useMemo(() => cases.filter((item) => !['CLOSED', 'REJECTED'].includes(String(item.status).toUpperCase())), [cases]);
-  const selectedCaseRecord=activeCases.find(item=>item.id===selectedMissionCaseId);
-  const selectedMissionRecord=missionDefinitions.find(item=>item.missionId===selectedMissionId);
-  const eligibleCaseMissions=missionDefinitions.filter((mission)=>{
+  const activeCases = cases.filter(item=>['OPEN','OBSERVING','ANALYZING'].includes(String(item.status).toUpperCase()));
+  const activeProjects = projects.filter(item=>String(item.status).toUpperCase()==='ACTIVE');
+  const [selectedTargetKind,selectedTargetId]=selectedMissionTarget.split(':');
+  const targetKind=selectedTargetKind==='PROJECT'?'PROJECT':'CASE';
+  const selectedTargetRecord=(targetKind==='PROJECT'?activeProjects:activeCases).find(item=>String(item.id)===selectedTargetId);
+  const eligibleMissions=missionDefinitions.filter((mission)=>{
     if(mission.executorBound!==true||mission.humanApprovalRequired===true||
       mission.minimumTargets>1||mission.maximumTargets<1||
-      !Array.isArray(mission.inputKinds)||!mission.inputKinds.includes('CASE'))return false;
+      !Array.isArray(mission.inputKinds)||!mission.inputKinds.includes(targetKind))return false;
     const contract=missionExecutionContracts.find(c=>c.agentId===mission.agentId);
     return contract&&Array.isArray(contract.requiredParameters)&&contract.requiredParameters.length===0
       &&contract.timeRange!=='REQUIRED'
-      &&Array.isArray(contract.allowedAnchorKinds)&&contract.allowedAnchorKinds.includes('CASE');
+      &&Array.isArray(contract.allowedAnchorKinds)&&contract.allowedAnchorKinds.includes(targetKind);
   });
+  const selectedMissionRecord=eligibleMissions.find(item=>item.missionId===selectedMissionId);
 
   const readState = base ? (error ? 'DEGRADED' : 'OBSERVED') : (error ? 'DEGRADED' : 'MISSING');
   const pulseValue = (value: number) => base ? value : 'MISSING';
@@ -368,37 +368,31 @@ export function SfiRootWorkspace({ enabled, decisionOnly = false, missionOnly = 
             <small>Read at {when(costMeter.snapshotAt)}. This measures C07 work and reported model spending, not the total infrastructure bill.</small>
           </div>}
         </section>
-        <div className="rootReportItem" data-c07-authorized-canary-control="SFI-C07-OPERATOR-CANARY-1.0">
-          <strong>Governed trial · Agents C06/C07</strong>
-          <p>Agents available under contract: {missionDefinitions.length || 'Not read'} of 21. Selecting an agent does not establish execution. The API verifies membership, write authority, exact revision,
-            trial identity, scope, lease and receipt. This interface does not grant permissions or bypass restrictions.</p>
-          <label htmlFor="sfi-c07-case-choice">Authorized case</label>
-          <select id="sfi-c07-case-choice" value={selectedMissionCaseId}
-            onChange={(event)=>setSelectedMissionCaseId(event.target.value)}>
-            <option value="">Choose a case</option>
-            {activeCases.map(item=><option key={String(item.id)} value={String(item.id)} disabled={item.id!==authorizedCanaryCaseId}>
-              {projectCaseLabel({id:String(item.id),subject:txt(item.subject,''),scope:item.scope,projectName:txt(projects.find(p=>p.id===item.projectId)?.name,''),boundary:txt(item.systemBoundaryRef?.id,'')}).title} · {txt(item.status,'Status unknown')} · {String(item.id).slice(0,8)} {item.id===authorizedCanaryCaseId?'· Authorized trial':'· Not enabled'}
-            </option>)}
+        <div className="rootReportItem" data-c07-authorized-canary-control="SFI-C07-WORK-OBJECT-MISSION-1.0">
+          <strong>Assign an agent</strong>
+          <p>Choose a project or case, select a compatible agent, and describe the work. You can follow its result below.</p>
+          <label htmlFor="sfi-c07-case-choice">Project or case</label>
+          <select id="sfi-c07-case-choice" value={selectedMissionTarget}
+            onChange={(event)=>{setSelectedMissionTarget(event.target.value);setSelectedMissionId('SFI-C06:meta_orchestrator');}}>
+            <option value="">Choose a project or case</option>
+            <optgroup label="Projects">{activeProjects.map(item=><option key={String(item.id)} value={'PROJECT:'+String(item.id)}>{txt(item.name)} · {txt(item.status)}</option>)}</optgroup>
+            <optgroup label="Cases">{activeCases.map(item=><option key={String(item.id)} value={'CASE:'+String(item.id)}>
+              {projectCaseLabel({id:String(item.id),subject:txt(item.subject,''),scope:item.scope,projectName:txt(projects.find(p=>p.id===item.projectId)?.name,''),boundary:txt(item.systemBoundaryRef?.id,'')}).title} · {txt(item.status)}
+            </option>)}</optgroup>
           </select>
-          {caseDirectory===null&&!caseDirectoryError&&<p role="status">Loading case descriptions…</p>}
-          {caseDirectoryError&&<p role="alert">Case names could not be read: {caseDirectoryError}. Do not select an unknown reference.</p>}
-          {missionQueueEnabled&&!authorizedCanaryCaseId&&<p role="alert">
-            No C07 trial case is assigned to this account. Missions remain blocked.
-          </p>}
-          {selectedCaseRecord&&<div className="rootReportHealth" data-c07-case-confirmation="READABLE_CASE_BEFORE_ENQUEUE">
-            <article><span>Selected case</span><strong>{
-              projectCaseLabel({id:String(selectedCaseRecord.id),subject:txt(selectedCaseRecord.subject,''),
-                scope:selectedCaseRecord.scope,
-                projectName:txt(projects.find(p=>p.id===selectedCaseRecord.projectId)?.name,''),
-                boundary:txt(selectedCaseRecord.systemBoundaryRef?.id,'')}).title
-            }</strong></article>
-            <article><span>Status / reference</span><strong>{txt(selectedCaseRecord.status)} · {String(selectedCaseRecord.id).slice(0,8)}</strong></article>
-            <article><span>Recorded scope</span><strong>{txt(selectedCaseRecord.scope,'Scope unavailable')}</strong></article>
+          {missionOnly&&caseDirectory===null&&!caseDirectoryError&&<p role="status">Loading projects and cases…</p>}
+          {caseDirectoryError&&<p role="alert">Projects and cases could not be read: {caseDirectoryError}.</p>}
+          {selectedTargetRecord&&<div className="rootReportHealth">
+            <article><span>Selected {targetKind.toLowerCase()}</span><strong>{txt(targetKind==='PROJECT'?selectedTargetRecord.name:selectedTargetRecord.subject)}</strong></article>
+            <article><span>Scope</span><strong>{txt(targetKind==='PROJECT'?selectedTargetRecord.description:selectedTargetRecord.scope,'Scope unavailable')}</strong></article>
           </div>}
-          <label htmlFor="sfi-c07-mission-choice">Mission</label>
+          <label htmlFor="sfi-c07-purpose">What should the agent do?</label>
+          <textarea id="sfi-c07-purpose" value={missionPurpose} maxLength={4000} rows={4} onChange={event=>setMissionPurpose(event.target.value)} placeholder="Describe the question, desired result, or work to investigate."/>
+          <label htmlFor="sfi-c07-mission-choice">Agent</label>
           <select id="sfi-c07-mission-choice" value={selectedMissionId}
             onChange={(event)=>setSelectedMissionId(event.target.value)}>
-            {eligibleCaseMissions.map(m=><option key={String(m.missionId)} value={String(m.missionId)}>
+            {!selectedMissionRecord&&<option value="">Choose a compatible agent</option>}
+            {eligibleMissions.map(m=><option key={String(m.missionId)} value={String(m.missionId)}>
               {txt(m.agentName,txt(m.agentId))} · {txt(m.title)}
             </option>)}
           </select>
@@ -407,15 +401,15 @@ export function SfiRootWorkspace({ enabled, decisionOnly = false, missionOnly = 
             <article><span>What it will do</span><strong>{txt(selectedMissionRecord.objective)}</strong></article>
             <article><span>Prerequisite</span><strong>{txt(selectedMissionRecord.prerequisite)}</strong></article>
           </div>}
-          <button type="button" disabled={!missionQueueEnabled||missionBusy||!selectedMissionCaseId||
-            !eligibleCaseMissions.some(m=>m.missionId===selectedMissionId)}
+          <button type="button" disabled={!missionQueueEnabled||missionBusy||!selectedTargetRecord||!missionPurpose.trim()||
+            !selectedMissionRecord}
             onClick={()=>void runMissionAction('queue_mission')}>
-            {missionBusy?'Working…':'Queue authorized mission'}
+            {missionBusy?'Working…':'Send agent'}
           </button>
           <button type="button" disabled={!missionQueueEnabled||missionBusy} onClick={()=>void runMissionAction('run_queue_once')}>
-            Run one pending mission (governed trial)
+            Process one pending mission
           </button>
-          {missionActionError&&<p role="alert">Trial not executed: {missionActionError}</p>}
+          {missionActionError&&<p role="alert">Mission could not be submitted: {missionActionError}</p>}
           {missionActionResult&&<div className="rootReportHealth">
             <article><span>Operation</span><strong>{txt(missionActionResult.operation)}</strong></article>
             <article><span>Observed status</span><State value={missionActionResult.state||missionActionResult.result?.state}/></article>
@@ -423,7 +417,7 @@ export function SfiRootWorkspace({ enabled, decisionOnly = false, missionOnly = 
           </div>}
         </div>
         {!missionQueueEnabled&&missionQueue&&<p role="alert">
-          C07 is disabled or unreleased in this environment. Agent and contract inspection remains available, but execution is blocked.
+          The mission queue is unavailable in this deployment. You can inspect agents; no execution is confirmed.
         </p>}
         {missionQueueLoading && <div className="rootEmpty">Checking governed mission queue…</div>}
         {missionQueueError && <div className="rootEmpty" role="alert">Queue read unavailable: {missionQueueError}. No zero count is inferred.</div>}
@@ -452,7 +446,12 @@ export function SfiRootWorkspace({ enabled, decisionOnly = false, missionOnly = 
               {missionDetailLoading&&<p>Reading primary receipt…</p>}
               {missionDetailError&&<p role="alert">The result could not be verified: {missionDetailError}</p>}
               {missionDetail&&<>
+                <article><span>Assigned to</span><strong>{rows(missionDetail.outcome?.targets).map(target=>txt(target.title,txt(target.id))).join(' · ')||'Not recorded'}</strong></article>
+                <article><span>Requested work</span><strong>{txt(missionDetail.outcome?.purpose,'Not recorded')}</strong></article>
                 <article><span>Independent receipt</span><strong>{txt(missionDetail.outcome?.verification)}</strong></article>
+                {missionDetail.outcome?.cognitivePlan&&<article><span>Proposed agent sequence (not dispatched)</span><strong>{(missionDetail.outcome.cognitivePlan.executionOrder??[]).map((id:string)=>txt(missionDefinitions.find(m=>m.agentId===id)?.agentName,id)).join(' → ')||'No steps recorded'}</strong></article>}
+                {missionDetail.outcome?.cognitivePlan?.missingInputs?.length>0&&<article><span>Missing inputs</span><strong>{missionDetail.outcome.cognitivePlan.missingInputs.join(', ')}</strong></article>}
+                {missionDetail.outcome?.agentInsight&&<details><summary>Read agent findings</summary><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{JSON.stringify(missionDetail.outcome.agentInsight,null,2)}</pre></details>}
                 <article><span>Scientific result</span><strong>{txt(missionDetail.outcome?.scientificResult,'Not observed')}</strong></article>
                 <article><span>Sources recorded / read</span><strong>{
                   String(missionDetail.outcome?.caseSourceInventory?.references??'Not measured')+' / '+
