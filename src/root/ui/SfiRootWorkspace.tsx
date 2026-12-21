@@ -523,6 +523,12 @@ export function SfiRootWorkspace({ enabled, decisionOnly = false, missionOnly = 
       </div>:<span>No persisted world-attention notice can be confirmed from this read.</span>}
     </section>
 
+    <section className="rootRule" aria-label="Autonomous historical reconstruction">
+      <strong>HISTORICAL RECONSTRUCTION · {txt(base?.historicalReconstruction?.status,'NOT OBSERVED').replaceAll('_',' ')}</strong>
+      {base?.historicalReconstruction?.counts?<span>{base.historicalReconstruction.counts.events} events · {base.historicalReconstruction.counts.root} ROOT captures · {base.historicalReconstruction.counts.ledger} institutional ledger records traversed. Last checkpoint: {when(base.historicalReconstruction.recordedAt)}.</span>:<span>No confirmed reconstruction checkpoint in this read.</span>}
+      <span>{base?.scheduledReconstructionEnabled===true?'Automatic bounded continuation enabled.':base?.scheduledReconstructionEnabled===false?'Automatic primary writes restricted by cost policy.':'Automatic status unavailable.'} <Link href="/root/evidence-review">Inspect records and unresolved gaps ↗</Link></span>
+    </section>
+
     <SfiFriccionautaPanel />
 
     {decisionSurface}

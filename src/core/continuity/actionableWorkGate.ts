@@ -1,4 +1,6 @@
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { scheduledEgressEnabled } from './scheduledEgressGuard';
+import { readHistoricalReconstructionWork } from '@/memory/events/eventStore';
 import { hasOpenUniversalCycle, UNIVERSAL_LIFECYCLE_EVENTS } from './universalLifecycleGate';
 
 type Row = Record<string, unknown>;
@@ -55,8 +57,9 @@ export async function readContinuityActionableWorkGate(input?: { requestedCycleI
     };
   }
 
-  const [mirrorMaintenance, c08MissionWork] = await Promise.all([
+  const [mirrorMaintenance, c08MissionWork, historyReconstruction] = await Promise.all([
     readMirrorMaintenanceRequirement(), readC08MissionWorkRequirement(),
+    scheduledEgressEnabled()?readHistoricalReconstructionWork():Promise.resolve({required:false,state:'EGRESS_RESTRICTED' as const}),
   ]);
   const db = createServiceSupabaseClient();
   const [state, proposals, cases, lifecycle, studio] = await Promise.all([
@@ -102,7 +105,7 @@ export async function readContinuityActionableWorkGate(input?: { requestedCycleI
   const activeStudioExperiment = (studio.data ?? []).length > 0;
   const nonNormalContinuityMode = continuityMode !== 'NORMAL';
   const mirrorMaintenanceRequired = mirrorMaintenance.required;
-  const shouldRun = activeProposal || activeCase || openUniversalCycle || activeStudioExperiment || nonNormalContinuityMode || mirrorMaintenanceRequired || c08MissionWork.required;
+  const shouldRun = activeProposal || activeCase || openUniversalCycle || activeStudioExperiment || nonNormalContinuityMode || mirrorMaintenanceRequired || c08MissionWork.required || historyReconstruction.required;
 
   return {
     shouldRun,
@@ -120,6 +123,7 @@ export async function readContinuityActionableWorkGate(input?: { requestedCycleI
       mirrorMaintenanceRequired,
       mirrorMaintenance,
       c08MissionWork,
+      historyReconstruction,
     },
   };
 }

@@ -68,36 +68,36 @@ export function evaluatePossibility(
   const families = nonnegativeInteger(input.sourceFamilies);
   const missing: string[] = [];
   if (observations === null || observations < criterion.minimumObservations) {
-    missing.push('Observaciones admisibles: mínimo ' + criterion.minimumObservations);
+    missing.push('Admissible observations: minimum ' + criterion.minimumObservations);
   }
   if (evidence === null || evidence < minimumEvidence) {
-    missing.push('Evidencia posterior al corte: mínimo ' + minimumEvidence);
+    missing.push('Post-cutoff evidence: minimum ' + minimumEvidence);
   }
   if (families === null || families < minimumSourceFamilies) {
-    missing.push('Familias de fuente: mínimo ' + minimumSourceFamilies);
+    missing.push('Source families: minimum ' + minimumSourceFamilies);
   }
   const sourceFamilyUnverified = criterion.sourceFamilies.length > 0;
 
-  const boundary = 'Ensayo condicional local. No verifica la hipótesis completa, no observa el mundo, no reabre la prueba histórica y no registra un RETURN.';
+  const boundary = 'Local conditional test. It does not validate the full hypothesis, observe the world, reopen the historical test or record a RETURN.';
   if (matchesCriterion === null) {
     return { state:'VALUE_UNSPECIFIED', matchesCriterion, missing,
-      label:'Especifica una señal hipotética para examinar este criterio.', boundary };
+      label:'Specify a hypothetical signal to examine this criterion.', boundary };
   }
   if (!matchesCriterion) {
     return { state:'CRITERION_NOT_MET', matchesCriterion, missing,
-      label:'Con este valor hipotético, el criterio seleccionado no se cumple.', boundary };
+      label:'This hypothetical value does not meet the selected criterion.', boundary };
   }
   if (missing.length) {
     return { state:'SAMPLING_INSUFFICIENT', matchesCriterion, missing,
-      label:'El valor cumpliría el criterio, pero todavía faltan las observaciones o fuentes mínimas.', boundary };
+      label:'The value would meet the criterion, but minimum observations or sources are still missing.', boundary };
   }
   if (sourceFamilyUnverified) {
     return { state:'PROVENANCE_UNVERIFIED', matchesCriterion,
-      missing:['Comprobar observaciones de las fuentes declaradas: ' + criterion.sourceFamilies.join(', ')],
-      label:'El criterio se cumpliría bajo los valores planteados; la procedencia todavía necesita verificación.', boundary };
+      missing:['Verify observations from the declared sources: ' + criterion.sourceFamilies.join(', ')],
+      label:'The criterion would be met under these values; provenance still requires verification.', boundary };
   }
   return { state:'CONDITION_POSSIBLE_IN_SCENARIO', matchesCriterion, missing,
-    label:'El escenario cumple el umbral y los mínimos numéricos declarados. La procedencia y la comparación real siguen sin verificar.', boundary };
+    label:'The scenario meets the declared threshold and numeric minimums. Provenance and real comparison remain unverified.', boundary };
 }
 
 

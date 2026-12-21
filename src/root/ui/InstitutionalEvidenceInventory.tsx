@@ -23,9 +23,10 @@ function displayDate(value: string | null) { return value ? value.replace('T', '
 
 function EventRow({ item }: { item: InstitutionalInventoryItem }) {
   return <li className="sfiEvidenceInventoryRow">
-    <div><strong>{item.title}</strong><small>{item.source} · {item.kind} · {item.epistemicClass}</small></div>
+    <div><strong>{item.title}</strong><small>{item.source} · {item.kind} · {item.epistemicClass.toUpperCase()}</small></div>
     <span>{item.admission.replaceAll('_', ' ')}</span>
     <small>{displayDate(item.recordedAt)} · REF {item.ref || 'MISSING'}</small>
+    {item.reconstruction?<div className="sfiEvidenceReconstruction"><strong>RECONSTRUCTED</strong><p>{item.reconstruction.summary}</p><small>{item.reconstruction.known} recorded · {item.reconstruction.inferred} inferred · {item.reconstruction.unknown} unknown · {item.reconstruction.conflicted} conflicted · {item.reconstruction.related} linked records</small><small>Assessment {displayDate(item.reconstruction.recordedAt)} · {item.reconstruction.ref}</small></div>:<small>RECONSTRUCTION NOT OBSERVED IN THIS READ</small>}
   </li>;
 }
 
@@ -44,14 +45,15 @@ export function InstitutionalEvidenceInventory({ inventory, cases, caseWarnings 
     <div className="sfiEvidenceInventoryColumns">
       {collections.map(({ source, heading, count, empty }) => {
         const items = inventory.items.filter(item => item.source === source);
-        return <details key={source} className="sfiEvidenceInventoryGroup" open={source !== 'epistemic_events'}>
+        const unavailable=inventory.totals[count]===null||inventory.warnings.some(w=>w.startsWith(source+':'));
+        return <details key={source} className="sfiEvidenceInventoryGroup" open>
           <summary><span>{heading}</span><strong>{displayCount(inventory.totals[count])}</strong></summary>
           <p>{source === 'epistemic_events'
             ? 'An execution or RETURN event records activity, not independent verification of its claims.'
             : source === 'root_evidence_entries'
               ? 'Captured record existence is not verification of the submitted claims.'
               : 'Ledger entry existence is not proof that an underlying assertion was validated.'}</p>
-          {items.length === 0 ? <p className="sfiEvidenceInventoryEmpty">{empty}</p>
+          {items.length === 0 ? <p className="sfiEvidenceInventoryEmpty">{unavailable?'Source could not be fully read. No conclusion about its contents.':empty}</p>
             : <ol className="sfiEvidenceInventoryList">{items.map(item => <EventRow key={item.source + ':' + item.ref} item={item} />)}</ol>}
         </details>;
       })}

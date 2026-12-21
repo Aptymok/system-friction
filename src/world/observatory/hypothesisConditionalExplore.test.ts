@@ -68,12 +68,12 @@ test('a counterexample changes only the criterion, not the canonical outcome', (
 test('a matching signal with inadequate evidence remains insufficient', () => {
   const result=evaluatePossibility(branch,10,1,{...sample,evidence:'0'});
   assert.equal(result.state,'SAMPLING_INSUFFICIENT');
-  assert.ok(result.missing.some(x=>x.includes('Evidencia')));
+  assert.ok(result.missing.some(x=>x.includes('Post-cutoff evidence')));
 });
 test('qualified hypothetical numbers never get labeled observed', () => {
   const result=evaluatePossibility(branch,10,1,sample);
   assert.equal(result.state,'CONDITION_POSSIBLE_IN_SCENARIO');
-  assert.match(result.boundary,/No verifica/);
+  assert.match(result.boundary,/does not validate/);
 });
 test('declared source families require provenance verification even with sufficient counts', () => {
   const result=evaluatePossibility({...branch,sourceFamilies:['technology_discourse']},10,1,sample);

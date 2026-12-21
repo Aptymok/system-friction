@@ -14,6 +14,7 @@ export type InstitutionalInventoryItem = {
   admission: InventoryAdmission;
   recordedAt: string | null;
   contentHash: string | null;
+  reconstruction?: {status:'RECONSTRUCTED'; ref:string; recordedAt:string|null; known:number; inferred:number; unknown:number; conflicted:number; related:number; summary:string};
 };
 export type InstitutionalEvidenceInventory = {
   generatedAt: string;
@@ -40,7 +41,7 @@ export function projectLedgerEvidence(item: Row): InstitutionalInventoryItem {
   return {
     ref: string(item.id), title: string(item.source_name) || 'Institutional ledger item',
     source: 'sfi_evidence_ledger', kind: string(item.evidence_kind) || 'evidence',
-    epistemicClass: 'RECORDED', admission: 'LEDGER_RECORDED_CHECK_STATUS',
+    epistemicClass: string(item.trust_level)||'RECORDED', admission: 'LEDGER_RECORDED_CHECK_STATUS',
     recordedAt: at(item.observed_at) ?? at(item.created_at), contentHash: at(item.evidence_hash),
   };
 }
@@ -52,4 +53,22 @@ export function projectOperationalEvent(item: Row): InstitutionalInventoryItem {
     admission: 'EVENT_NOT_ADMITTED', recordedAt: at(item.occurred_at),
     contentHash: null,
   };
+}
+
+const record=(value:unknown):Row=>value&&typeof value==='object'&&!Array.isArray(value)?value as Row:{};
+/** No original payload text or arbitrary inferred values leave this metadata
+ * projection. The assessment is separate from source epistemic class. */
+export function projectReconstruction(row:Row):InstitutionalInventoryItem['reconstruction']|undefined {
+  const payload=record(row.payload);
+  if(payload.kind!=='RECONSTRUCTED'||!string(row.event_id)||!string(row.hash_self))return undefined;
+  const counts=record(payload.counts),fields=record(payload.fields);
+  const numeric=(key:string)=>Number.isSafeInteger(counts[key])&&Number(counts[key])>=0?Number(counts[key]):0;
+  const metadata=typeof payload.originalSource==='string';
+  const values=Object.values(fields);
+  const related=Array.isArray(payload.relatedEventRefs)?payload.relatedEventRefs.length:Array.isArray(payload.relatedRefs)?payload.relatedRefs.length:0;
+  const known=metadata?values.filter(v=>['RECORDED_ORIGINAL','RECORDED_REFERENCE','EXACT_HASH_MATCH'].includes(String(v))).length:numeric('RECORDED_ORIGINAL');
+  const unknown=metadata?values.filter(v=>v==='UNKNOWN').length:numeric('UNKNOWN');
+  const inferred=numeric('INFERRED'),conflicted=numeric('CONFLICTED');
+  return {status:'RECONSTRUCTED',ref:string(row.event_id),recordedAt:at(row.occurred_at),known,inferred,unknown,conflicted,related,
+    summary:metadata?(related?'Exact matching evidence references recovered.':'Original metadata assessed; no matching cross-source identity confirmed.'):'Original event fields and explicit historical links assessed. Conflicting and absent values remain unresolved.'};
 }

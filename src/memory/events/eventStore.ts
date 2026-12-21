@@ -180,6 +180,10 @@ export async function streamRecentEpistemicEvents(limit = 100) {
 /** Retrospective reconstruction is an additional event, never a rewrite. */
 export const HISTORICAL_RECONSTRUCTION_EVENT = 'SFI_EVENT_RECONSTRUCTED';
 export const PASSPORT_ANALYSIS_EVENT = 'SFI_REALITY_PASSPORT_ANALYZED';
+export const EVIDENCE_RECONSTRUCTION_EVENT = 'SFI_EVIDENCE_RECONSTRUCTED';
+export const RECONSTRUCTION_PROGRESS_EVENT = 'SFI_HISTORY_RECONSTRUCTION_PROGRESS';
+const RECONSTRUCTION_GENERATED = [HISTORICAL_RECONSTRUCTION_EVENT, EVIDENCE_RECONSTRUCTION_EVENT, RECONSTRUCTION_PROGRESS_EVENT, PASSPORT_ANALYSIS_EVENT];
+const reconstructionFilter = '('+RECONSTRUCTION_GENERATED.join(',')+')';
 const RECONSTRUCTION_VERSION = 'SFI-HISTORICAL-EVENT-RECONSTRUCTION-1.0';
 type HistoricalRow = Record<string, unknown>;
 function historicalRow(value: unknown): HistoricalRow {
@@ -268,13 +272,13 @@ export function reconstructHistoricalEvent(original: HistoricalRow, related: His
 /** Bounded explicit ROOT operation. Cutoff freezes the eligible historical set.
  * Each successful append is read back; retries reuse the source event identity.
  * Reconstruction events are excluded so the backfill cannot recursively grow. */
-export async function reconstructHistoricalEventBatch(input:{actorId:string;afterSequence:number;throughSequence?:number;limit:number;persist:boolean}){
+export async function reconstructHistoricalEventBatch(input:{actorId:string|null;afterSequence:number;throughSequence?:number;limit:number;persist:boolean}){
   const db=createServiceSupabaseClient();
-  const head=await db.from('epistemic_events').select('sequence').neq('event_name',HISTORICAL_RECONSTRUCTION_EVENT).order('sequence',{ascending:false}).limit(1).maybeSingle();
+  const head=await db.from('epistemic_events').select('sequence').not('event_name','in',reconstructionFilter).order('sequence',{ascending:false}).limit(1).maybeSingle();
   if(head.error)return {ok:false,error:'historical_cutoff_unavailable'};
   const throughSequence=input.throughSequence??Number(head.data?.sequence??0);
   const limit=Math.max(1,Math.min(5,input.limit));
-  const page=await db.from('epistemic_events').select('event_id,event_name,logbook_id,sequence,epistemic_class,confidence,source,actor_id,payload,lineage,uncertainty,occurred_at,created_at,hash_self').neq('event_name',HISTORICAL_RECONSTRUCTION_EVENT).gt('sequence',input.afterSequence).lte('sequence',throughSequence).order('sequence',{ascending:true}).limit(limit);
+  const page=await db.from('epistemic_events').select('event_id,event_name,logbook_id,sequence,epistemic_class,confidence,source,actor_id,payload,lineage,uncertainty,occurred_at,created_at,hash_self').not('event_name','in',reconstructionFilter).gt('sequence',input.afterSequence).lte('sequence',throughSequence).order('sequence',{ascending:true}).limit(limit);
   if(page.error||!page.data)return {ok:false,error:'historical_page_unavailable'};
   const results:unknown[]=[];
   let nextAfterSequence=input.afterSequence;
@@ -282,8 +286,8 @@ export async function reconstructHistoricalEventBatch(input:{actorId:string;afte
     const original=historicalRow(raw);
     const id=String(original.event_id);
     const relationIds=Array.isArray(original.lineage)?original.lineage.filter((item):item is string=>typeof item==='string').slice(0,12):[];
-    const relatedRead=relationIds.length?await db.from('epistemic_events').select('event_id,logbook_id,payload,lineage').in('event_id',relationIds).eq('logbook_id',String(original.logbook_id)).neq('event_name',HISTORICAL_RECONSTRUCTION_EVENT).lte('sequence',throughSequence).order('event_id').limit(12):{data:[],error:null};
-    const linkedRead=await db.from('epistemic_events').select('event_id,logbook_id,payload,lineage').eq('logbook_id',String(original.logbook_id)).neq('event_name',HISTORICAL_RECONSTRUCTION_EVENT).contains('lineage',[id]).lte('sequence',throughSequence).order('sequence').limit(12);
+    const relatedRead=relationIds.length?await db.from('epistemic_events').select('event_id,logbook_id,payload,lineage').in('event_id',relationIds).eq('logbook_id',String(original.logbook_id)).not('event_name','in',reconstructionFilter).lte('sequence',throughSequence).order('event_id').limit(12):{data:[],error:null};
+    const linkedRead=await db.from('epistemic_events').select('event_id,logbook_id,payload,lineage').eq('logbook_id',String(original.logbook_id)).not('event_name','in',reconstructionFilter).contains('lineage',[id]).lte('sequence',throughSequence).order('sequence').limit(12);
     if(relatedRead.error||linkedRead.error)return {ok:false,error:'historical_lineage_unavailable',throughSequence,nextAfterSequence,results};
     const related=Array.from(new Map([...(relatedRead.data??[]),...(linkedRead.data??[])].map(entry=>[String(entry.event_id),historicalRow(entry)])).values()).filter(entry=>entry.event_id!==id).sort((a,b)=>String(a.event_id).localeCompare(String(b.event_id)));
     const assessment=reconstructHistoricalEvent(original,related);
@@ -296,7 +300,7 @@ export async function reconstructHistoricalEventBatch(input:{actorId:string;afte
       if(before.error)return {ok:false,error:'reconstruction_read_unavailable',throughSequence,nextAfterSequence,results};
       if(!before.data){
         const appended=await appendEpistemicEvent({eventId:reconstructionId,eventName:HISTORICAL_RECONSTRUCTION_EVENT,logbookId:String(original.logbook_id),epistemicClass:assessment.counts.INFERRED?'inferred':'derived',confidence:null,source:{sourceId:'historical_reconstruction',sourceType:'retrospective_analysis'},lineage:[id,...assessment.relatedEventRefs],payload:{...assessment,sourceCutoffSequence:throughSequence},actorId:input.actorId,returnMode:'receipt'});
-        if(!appended.ok)return {ok:false,error:appended.error,throughSequence,nextAfterSequence,results};
+        if(!appended.ok){const concurrent=await check();if(concurrent.error||!concurrent.data)return {ok:false,error:appended.error,throughSequence,nextAfterSequence,results};}
       }
       const after=await check();
       const persistedPayload=historicalRow(after.data?.payload);
@@ -307,6 +311,132 @@ export async function reconstructHistoricalEventBatch(input:{actorId:string;afte
     nextAfterSequence=Number(original.sequence);
   }
   return {ok:true,throughSequence,nextAfterSequence,complete:page.data.length<limit||nextAfterSequence>=throughSequence,persist:input.persist,results,boundary:'Completion covers only this bounded historical ledger traversal; unknown fields remain explicit.'};
+}
+
+type EvidenceSource = 'root_evidence_entries' | 'sfi_evidence_ledger';
+type EvidenceCursor = { at:string; id:string };
+type ReconstructionCursor = { eventSequence:number; root:EvidenceCursor|null; ledger:EvidenceCursor|null };
+const RECONSTRUCTION_LOGBOOK = 'SFI_HISTORY_RECONSTRUCTION';
+const initialCursor:ReconstructionCursor = {eventSequence:0,root:null,ledger:null};
+const evidenceColumns = {
+  root_evidence_entries:'id,title,evidence_type,evidence_hash,epistemic_event_id,created_at',
+  sfi_evidence_ledger:'id,source_name,evidence_kind,evidence_hash,observed_at,created_at,trust_level',
+} as const;
+function safeCursor(value:unknown):EvidenceCursor|null {
+  const r=historicalRow(value);
+  return typeof r.at==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.test(r.at)&&Number.isFinite(Date.parse(r.at))&&typeof r.id==='string'&&/^[0-9a-f-]{36}$/i.test(r.id)
+    ? {at:r.at,id:r.id}:null;
+}
+export function isEvidenceAfterCursor(item:EvidenceCursor, cursor:EvidenceCursor|null) {
+  const micros=(at:string)=>Date.parse(at)*1000+Number((at.match(/\.(\d+)/)?.[1]??'').padEnd(6,'0').slice(3,6));
+  return !cursor||micros(item.at)>micros(cursor.at)||(micros(item.at)===micros(cursor.at)&&item.id>cursor.id);
+}
+export async function readHistoricalReconstructionProgress() {
+  const db=createServiceSupabaseClient();
+  const result=await db.from('epistemic_events').select('event_id,occurred_at,payload,hash_self').eq('event_name',RECONSTRUCTION_PROGRESS_EVENT).eq('logbook_id',RECONSTRUCTION_LOGBOOK).order('sequence',{ascending:false}).limit(1).maybeSingle();
+  if(result.error)return {ok:false as const,status:'READ_UNAVAILABLE' as const};
+  if(!result.data)return {ok:true as const,status:'NOT_STARTED' as const,cursor:initialCursor,checkpointId:null,recordedAt:null,counts:{events:0,root:0,ledger:0}};
+  const payload=historicalRow(result.data.payload),raw=historicalRow(payload.cursor),counts=historicalRow(payload.counts);
+  if(!result.data.hash_self||!Number.isSafeInteger(raw.eventSequence)||Number(raw.eventSequence)<0||
+    (raw.root!=null&&!safeCursor(raw.root))||(raw.ledger!=null&&!safeCursor(raw.ledger)))
+    return {ok:false as const,status:'READ_UNAVAILABLE' as const};
+  return {ok:true as const,status:'RECORDED' as const,cursor:{eventSequence:Number(raw.eventSequence),root:safeCursor(raw.root),ledger:safeCursor(raw.ledger)},
+    checkpointId:String(result.data.event_id),recordedAt:String(result.data.occurred_at),
+    counts:{events:Number(counts.events)||0,root:Number(counts.root)||0,ledger:Number(counts.ledger)||0}};
+}
+async function readEvidencePage(source:EvidenceSource,cursor:EvidenceCursor|null,limit:number) {
+  const db=createServiceSupabaseClient();
+  let page=db.from(source).select(evidenceColumns[source]).order('created_at',{ascending:true}).order('id',{ascending:true}).limit(limit);
+  // Tenant-specific ledger objects are not copied to this institutional reconstruction.
+  if(source==='sfi_evidence_ledger')page=page.is('account_id',null);
+  if(cursor)page=page.or('created_at.gt.'+cursor.at+',and(created_at.eq.'+cursor.at+',id.gt.'+cursor.id+')');
+  return page;
+}
+/** Read-only wakeup. A failed read never establishes that the archive is clear. */
+export async function readHistoricalReconstructionWork() {
+  try {
+    const progress=await readHistoricalReconstructionProgress();
+    if(!progress.ok)return {required:false,state:'READ_UNAVAILABLE' as const};
+    const db=createServiceSupabaseClient();
+    const [events,root,ledger]=await Promise.all([
+      db.from('epistemic_events').select('sequence').not('event_name','in',reconstructionFilter).gt('sequence',progress.cursor.eventSequence).order('sequence').limit(1),
+      readEvidencePage('root_evidence_entries',progress.cursor.root,1),
+      readEvidencePage('sfi_evidence_ledger',progress.cursor.ledger,1),
+    ]);
+    const required=Boolean(events.data?.length||root.data?.length||ledger.data?.length);
+    return {required,state:events.error||root.error||ledger.error?'PARTIAL_READ' as const:'READ_CONFIRMED' as const};
+  } catch { return {required:false,state:'READ_UNAVAILABLE' as const}; }
+}
+/** A separate assessment, not a replacement evidence object. Match exact
+ * institutional hash and recorded source link; never invent the content or
+ * assert that matching records independently corroborate a claim. */
+export function reconstructEvidenceMetadata(source:EvidenceSource,original:HistoricalRow,matching:HistoricalRow[]) {
+  const ref=String(original.id);
+  const hash=typeof original.evidence_hash==='string'&&original.evidence_hash?original.evidence_hash:null;
+  const exact=hash?matching.filter(row=>row.evidence_hash===hash&&row.id!==ref):[];
+  const recordedLink=typeof original.epistemic_event_id==='string'&&original.epistemic_event_id?original.epistemic_event_id:null;
+  return {kind:'RECONSTRUCTED',version:RECONSTRUCTION_VERSION,originalSource:source,originalRef:ref,
+    originalHash:hash,recordedAt:typeof original.created_at==='string'?original.created_at:null,
+    sourceObservedAt:typeof original.observed_at==='string'?original.observed_at:null,
+    recordedTrust:typeof original.trust_level==='string'?original.trust_level:null,
+    recordedEventRef:recordedLink,relatedRefs:exact.map(row=>String(row.id)).sort(),
+    fields:{identity:hash?'RECORDED_ORIGINAL':'UNKNOWN',crossSourceIdentity:exact.length?'EXACT_HASH_MATCH':'UNKNOWN',eventLink:recordedLink?'RECORDED_REFERENCE':'UNKNOWN',
+      claimValidity:'UNKNOWN',externalReturn:'UNKNOWN',authority:'UNKNOWN'},
+    boundary:'Retrospective metadata reconstruction. Source references and hash matches do not establish the truth of claims, historical occurrence, authorization, evidence admission or RETURN.'};
+}
+async function reconstructEvidencePage(source:EvidenceSource,cursor:EvidenceCursor|null) {
+  const db=createServiceSupabaseClient(),page=await readEvidencePage(source,cursor,1);
+  if(page.error)return {ok:false as const,error:'evidence_page_unavailable',cursor,processed:0};
+  const item=historicalRow(page.data?.[0]);if(!item.id)return {ok:true as const,cursor,processed:0};
+  const next=safeCursor({at:item.created_at,id:item.id});
+  if(!next||!isEvidenceAfterCursor(next,cursor))return {ok:false as const,error:'invalid_evidence_cursor',cursor,processed:0};
+  const opposite:EvidenceSource=source==='root_evidence_entries'?'sfi_evidence_ledger':'root_evidence_entries';
+  let matching:HistoricalRow[]=[];
+  if(typeof item.evidence_hash==='string'&&item.evidence_hash){
+    let query=db.from(opposite).select('id,evidence_hash').eq('evidence_hash',item.evidence_hash).order('id').limit(8);
+    if(opposite==='sfi_evidence_ledger')query=query.is('account_id',null);
+    const read=await query;if(read.error)return {ok:false as const,error:'evidence_lineage_unavailable',cursor,processed:0};
+    matching=read.data??[];
+  }
+  const assessment=reconstructEvidenceMetadata(source,item,matching);
+  const eventId='evidence-reconstructed:'+sha256(assessment);
+  const check=()=>db.from('epistemic_events').select('event_id,event_name,hash_self,payload').eq('event_id',eventId).maybeSingle();
+  const before=await check();if(before.error)return {ok:false as const,error:'evidence_reconstruction_read_unavailable',cursor,processed:0};
+  if(!before.data)await appendEpistemicEvent({eventId,eventName:EVIDENCE_RECONSTRUCTION_EVENT,logbookId:RECONSTRUCTION_LOGBOOK,epistemicClass:'derived',confidence:null,
+    source:{sourceId:source,sourceType:'retrospective_metadata'},lineage:[assessment.originalRef,...assessment.relatedRefs,...(assessment.recordedEventRef?[assessment.recordedEventRef]:[])],payload:assessment,returnMode:'receipt'});
+  const after=await check();
+  if(after.error||!after.data?.hash_self||after.data.event_name!==EVIDENCE_RECONSTRUCTION_EVENT||sha256(after.data.payload)!==sha256(assessment))
+    return {ok:false as const,error:'evidence_reconstruction_readback_unconfirmed',cursor,processed:0};
+  return {ok:true as const,cursor:next,processed:1};
+}
+/** One small, resumable batch. Use the existing primary-write authority and
+ * cost guard at callers. One deterministic checkpoint per predecessor; a
+ * concurrent invocation cannot overwrite the confirmed cursor. */
+export async function advanceHistoricalReconstruction(actorId:string|null=null) {
+  const db=createServiceSupabaseClient(),progress=await readHistoricalReconstructionProgress();
+  if(!progress.ok)return {ok:false as const,status:progress.status,processed:0};
+  const [events,root,ledger]=await Promise.all([
+    reconstructHistoricalEventBatch({actorId,afterSequence:progress.cursor.eventSequence,limit:3,persist:true}),
+    reconstructEvidencePage('root_evidence_entries',progress.cursor.root),
+    reconstructEvidencePage('sfi_evidence_ledger',progress.cursor.ledger),
+  ]);
+  const errors=[events.ok?null:events.error,root.ok?null:root.error,ledger.ok?null:ledger.error].filter(Boolean);
+  const eventCount=events.results?.length??0;
+  const processed=eventCount+root.processed+ledger.processed;
+  if(!processed)return {ok:errors.length===0,status:errors.length?'BATCH_UNCONFIRMED':'NO_PENDING_RECORDS_OBSERVED',processed:0,progress,errors};
+  const cursor={eventSequence:events.nextAfterSequence??progress.cursor.eventSequence,root:root.cursor,ledger:ledger.cursor};
+  const counts={events:progress.counts.events+eventCount,root:progress.counts.root+root.processed,ledger:progress.counts.ledger+ledger.processed};
+  const checkpointId='reconstruction-progress:'+sha256({previous:progress.checkpointId,version:RECONSTRUCTION_VERSION});
+  // A competing call with the same predecessor can only claim this same ID.
+  const checkpoint={cursor,counts,errors,previous:progress.checkpointId,boundary:'Counts are traversed records, not independently verified claims. Unknowns remain unknown.'};
+  await appendEpistemicEvent({eventId:checkpointId,eventName:RECONSTRUCTION_PROGRESS_EVENT,logbookId:RECONSTRUCTION_LOGBOOK,
+    epistemicClass:'derived',confidence:null,source:{sourceId:'historical_reconstruction',sourceType:'bounded_continuation'},payload:checkpoint,
+    lineage:progress.checkpointId?[progress.checkpointId]:[],actorId,returnMode:'receipt'});
+  const confirmed=await db.from('epistemic_events').select('event_id,event_name,payload,hash_self').eq('event_id',checkpointId).maybeSingle();
+  if(confirmed.error||!confirmed.data?.hash_self||confirmed.data.event_name!==RECONSTRUCTION_PROGRESS_EVENT)
+    return {ok:false as const,status:'CHECKPOINT_UNCONFIRMED',processed:0};
+  if(sha256(confirmed.data.payload)!==sha256(checkpoint))return {ok:true as const,status:'CONCURRENT_CHECKPOINT_RECORDED',processed:0};
+  return {ok:errors.length===0,status:errors.length?'PARTIAL_BATCH_RECORDED':'BATCH_RECORDED',processed,cursor,counts,errors,checkpointId};
 }
 
 /**

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireRootActor, requireRootViewer } from '@/root/server';
-import { appendEpistemicEvent, streamEpistemicEvents, reconstructHistoricalEventBatch, HISTORICAL_RECONSTRUCTION_EVENT, PASSPORT_ANALYSIS_EVENT } from '@/memory/events/eventStore';
+import { appendEpistemicEvent, streamEpistemicEvents, reconstructHistoricalEventBatch, HISTORICAL_RECONSTRUCTION_EVENT, PASSPORT_ANALYSIS_EVENT, EVIDENCE_RECONSTRUCTION_EVENT, RECONSTRUCTION_PROGRESS_EVENT } from '@/memory/events/eventStore';
 import { analyzePassportRecord } from '@/agents/services/neuralGraphAgent';
 import { isEpistemicClass } from '../../../../../packages/events/src/schema';
 
@@ -53,7 +53,7 @@ export async function POST(request: Request) {
   }
   const eventName = typeof input.eventName === 'string' ? input.eventName.trim() : '';
   if(eventName===PASSPORT_ANALYSIS_EVENT)return NextResponse.json({ok:false,error:'use_passport_analysis_operation'},{status:400});
-  if(eventName===HISTORICAL_RECONSTRUCTION_EVENT)return NextResponse.json({ok:false,error:'use_historical_reconstruction_operation'},{status:400});
+  if([HISTORICAL_RECONSTRUCTION_EVENT,EVIDENCE_RECONSTRUCTION_EVENT,RECONSTRUCTION_PROGRESS_EVENT].includes(eventName))return NextResponse.json({ok:false,error:'use_historical_reconstruction_operation'},{status:400});
   const epistemicClass = input.epistemicClass;
   const confidence = Number(input.confidence);
   const source = input.source && typeof input.source === 'object' && !Array.isArray(input.source)

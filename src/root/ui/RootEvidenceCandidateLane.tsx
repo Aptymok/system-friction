@@ -138,7 +138,7 @@ export function RootEvidenceCandidateLane({ proposals }: Props) {
       <div>
         <span>WORKING STATE</span>
         <b>{readiness.state}</b>
-        <small>{readiness.counts.usable ?? readiness.counts.accepted + readiness.counts.candidate}/{readiness.counts.required} necesidades cubiertas · {readiness.basis ?? '—'}</small>
+        <small>{readiness.counts.usable ?? readiness.counts.accepted + readiness.counts.candidate}/{readiness.counts.required} requirements met · {readiness.basis ?? '—'}</small>
       </div>
       <div>
         <span>WHAT NEXT</span>
@@ -146,7 +146,7 @@ export function RootEvidenceCandidateLane({ proposals }: Props) {
         <small>Your intervention: none for source review</small>
       </div>
       <div>
-        <span>RESPONSABLE</span>
+        <span>RESPONSIBLE</span>
         <b>{readiness.owner}</b>
       </div>
     </div>}
@@ -185,8 +185,8 @@ export function RootEvidenceCandidateLane({ proposals }: Props) {
         <p>{candidate.source.snippet || 'No excerpt; SFI preserves the reference and its limits.'}</p>
         <dl>
           <div><dt>Publisher</dt><dd>{candidate.source.publisher ?? '—'}</dd></div>
-          <div><dt>Publicado</dt><dd>{candidate.source.publishedAt ?? '—'}</dd></div>
-          <div><dt>Recuperado</dt><dd>{candidate.source.retrievedAt}</dd></div>
+          <div><dt>Published</dt><dd>{candidate.source.publishedAt ?? '—'}</dd></div>
+          <div><dt>Retrieved</dt><dd>{candidate.source.retrievedAt}</dd></div>
           <div><dt>Reliability</dt><dd>{candidate.source.reliability.toFixed(2)}</dd></div>
           <div><dt>Reference hash</dt><dd>{candidate.source.referenceHash.slice(0, 20)}…</dd></div>
           <div><dt>Content hash</dt><dd>UNOBSERVED</dd></div>

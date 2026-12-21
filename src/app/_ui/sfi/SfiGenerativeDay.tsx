@@ -15,7 +15,7 @@ const FUNCTIONS:FunctionGroup[]=[
   {label:'Apply',links:[{label:'Explore capabilities',href:'/servicios'},{label:'Describe a problem',href:'/servicios/solicitar'},{label:'Projects · tasks · evidence',href:'/reality-chain',access:'signed-in'},{label:'Create a project or task',href:'/cases/new',access:'signed-in'}]},
   {label:'Knowledge',links:[{label:'Research, methods & publications',href:'/repository'},{label:'Institutional record',href:'/history/mutations',access:'signed-in'}]},
   {label:'Institute',links:[{label:'About the institute',href:'/institution'},{label:'Founder',href:'/juan'},{label:'Contact & collaboration',href:'/contact'},{label:'Accessibility',href:'/accessibility'},{label:'Privacy',href:'/privacy'},{label:'Terms',href:'/terms'}]},
-  {label:'Govern',links:[{label:'Authority & decisions',href:'/root',access:'root'},{label:'Agents & delegated work',href:'/governance',access:'signed-in'},{label:'Learning & continuity',href:'/twin/learning',access:'root'},{label:'Evidence admission',href:'/root/evidence-review',access:'root'},{label:'Discovery & propagation',href:'/root/discovery',access:'root'},{label:'Register a signal',href:'/signal/new',access:'signed-in'}]},
+  {label:'Govern',links:[{label:'Authority & decisions',href:'/root',access:'root'},{label:'Agents & delegated work',href:'/governance',access:'signed-in'},{label:'Learning & continuity',href:'/twin/learning',access:'root'},{label:'Evidence & reconstruction',href:'/root/evidence-review',access:'root'},{label:'Discovery & propagation',href:'/root/discovery',access:'root'},{label:'Register a signal',href:'/signal/new',access:'signed-in'}]},
   {label:'Access',links:[{label:'Sign in',href:'/login',access:'guest'},{label:'Create account',href:'/signup',access:'guest'},{label:'Security',href:'/account/security',access:'signed-in'},{label:'Connections',href:'/integrations',access:'signed-in'},{label:'Access administration',href:'/root/access',access:'root'}]},
 ];
 const FUNCTION_PURPOSE:Record<string,readonly [string,string]>={
@@ -100,8 +100,8 @@ const FUNCTION_PURPOSE:Record<string,readonly [string,string]>={
     "Inspect recorded changes and review proposed learning before it becomes institutional knowledge."
   ],
   "/root/evidence-review": [
-    "Can this material be used as evidence?",
-    "Review candidate records and their provenance before admitting or rejecting them."
+    "What has SFI recovered, and what remains unknown?",
+    "Inspect original records, historical assessments, working sources and unresolved gaps."
   ],
   "/root/discovery": [
     "Where can institutional knowledge be found?",
@@ -239,7 +239,7 @@ export function drawWorldField(canvas:HTMLCanvasElement,vectors:WorldSpectVector
       if(p.x>.994||p.y<.008||p.y>.992)break;
       maximum=Math.max(maximum,sample(field,p.x,p.y));points.push(p);
     }
-    if(points.length>6)filaments.push({points,rgb:'91,175,179',strength:clamp(maximum),speed:.65});
+    if(points.length>6)filaments.push({points,rgb:'194,149,70',strength:clamp(maximum),speed:.65});
   }
   // Cache the generated base in memory; no assets, external requests, GPU
   // shader dependency, timers or writes. Only the small tracer overlay animates.
@@ -247,7 +247,7 @@ export function drawWorldField(canvas:HTMLCanvasElement,vectors:WorldSpectVector
   const c=base.getContext('2d',{alpha:false});if(!c)return ()=>{};
   c.setTransform(canvas.width/width,0,0,canvas.height/height,0,0);
   const background=c.createLinearGradient(0,height*.1,width,height);
-  background.addColorStop(0,'#050505');background.addColorStop(.47,'#0b0c0b');background.addColorStop(1,'#080807');
+  background.addColorStop(0,'#050505');background.addColorStop(.47,'#0c0b09');background.addColorStop(1,'#080807');
   c.fillStyle=background;c.fillRect(0,0,width,height);
   const opacity=current?1:.47;
   const rgba=(rgb:string,alpha:number)=>`rgba(${rgb},${Math.max(0,Math.min(1,opacity*alpha))})`;
@@ -257,7 +257,7 @@ export function drawWorldField(canvas:HTMLCanvasElement,vectors:WorldSpectVector
   if(maximum>0){
     c.lineWidth=.5;c.setLineDash([3,4]);
     for(let l=1;l<=8;l++){
-      const level=maximum*l/9;c.strokeStyle=rgba('116,164,135',.035+(l%3===0?.045:0));c.beginPath();
+      const level=maximum*l/9;c.strokeStyle=rgba('181,146,82',.035+(l%3===0?.045:0));c.beginPath();
       for(let y=0;y<NY-1;y++)for(let x=0;x<NX-1;x++){
         const corners=[{x,y,v:field[idx(x,y)]},{x:x+1,y,v:field[idx(x+1,y)]},{x:x+1,y:y+1,v:field[idx(x+1,y+1)]},{x,y:y+1,v:field[idx(x,y+1)]}];
         const hits:FieldPoint[]=[];
@@ -288,7 +288,7 @@ export function drawWorldField(canvas:HTMLCanvasElement,vectors:WorldSpectVector
   for(const configuration of screen?.configurations??[]){
     const related=configuration.domains.map(domain=>nodes.find(n=>n.vector.domain===domain)).filter(n=>n!==undefined);
     if(related.length<2)continue;
-    const hub=related[0];c.setLineDash([7,5]);c.strokeStyle=rgba('120,170,134',.85);c.lineWidth=1.3;
+    const hub=related[0];c.setLineDash([7,5]);c.strokeStyle=rgba('247,210,128',.85);c.lineWidth=1.3;
     for(const node of related.slice(1)){
       c.beginPath();c.moveTo(hub.x*width,hub.y*height);c.lineTo(node.x*width,node.y*height);c.stroke();
     }
@@ -307,7 +307,7 @@ export function drawWorldField(canvas:HTMLCanvasElement,vectors:WorldSpectVector
     const signal=screen?.signals.find(s=>s.domain===n.vector.domain);
     if(signal){
       const r=core+10+Math.min(16,Math.abs(signal.delta)*35);
-      c.setLineDash([5,3]);c.strokeStyle=rgba('120,170,134',.98);c.lineWidth=1.8;
+      c.setLineDash([5,3]);c.strokeStyle=rgba('247,210,128',.98);c.lineWidth=1.8;
       c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.stroke();c.setLineDash([]);
     }
   }
@@ -381,6 +381,7 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
   const [index,setIndex]=useState<FieldIndex|null>(null);
   const [indexError,setIndexError]=useState(false);
   const [fieldProject,setFieldProject]=useState<string|null>(null);
+  const [projectsCollapsed,setProjectsCollapsed]=useState(false);
   const [worldRail,setWorldRail]=useState(false);
   const owner=signedIn?auth.identity?.userId??null:null;
   const visibleIndex=owner&&index?.owner===owner?index:null;
@@ -471,11 +472,11 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
       {signalOpen&&<div className="sfiFieldReading sfiSignalReading">
         <h2>Temporal signal candidates</h2>
         {matchedScreen?<><p>{matchedScreen.comparableDomains.length}/{WORLDSPECT_DOMAINS.length} domains comparable · {matchedScreen.inspectedSnapshots} archived observations.</p>
-        <small>Snapshot: {matchedScreen.observedAt ? new Date(matchedScreen.observedAt).toISOString() : 'Unavailable'}</small>
+        <small>Snapshot: {matchedScreen.observedAt ? new Date(matchedScreen.observedAt).toISOString() : 'Unavailable'}</small>{matchedScreen.insufficientDomains.length>0&&<p>Insufficient comparable history: {matchedScreen.insufficientDomains.map(domainLabel).join(' · ')}. No trajectory inferred for these domains.</p>}{active.some(v=>v.value===0||v.value===1)&&<p>Scale boundary: {active.filter(v=>v.value===0||v.value===1).map(v=>domainLabel(v.domain)).join(' · ')}. The scale may hide further movement.</p>}
         {matchedScreen.signals.length===0?<p>{matchedScreen.comparableDomains.length?'No deviation detected by this screen.':'Insufficient comparable history. No conclusion.'}</p>:<div className="sfiSignalList">{matchedScreen.signals.map(signal=><button type="button" key={signal.domain} onClick={()=>{setSignalOpen(false);select(signal.domain)}}><span>{domainLabel(signal.domain)}</span><strong>{signal.delta>0?'+':''}{signal.delta.toFixed(3)}</strong><small>{signal.state==='REPEATED_DEVIATION'?'Repeated deviation':'Deviation'} · {signal.sampleCount} samples</small></button>)}</div>}
         {matchedScreen.configurations.map(configuration=><p key={configuration.direction}><b>Derived co-occurrence:</b> {configuration.domains.map(domainLabel).join(' · ')}. Not a causal relation.</p>)}
-        <details><summary>Screening criterion</summary><p>{matchedScreen.criterion}</p></details></>:<p>{screenStatus==='loading'&&availability!=='unavailable'?'Reading archived observations…':'Matching archived history unavailable. No conclusion.'}</p>}
-        <Link href="/observatory">Inspect world observations ↗</Link><button type="button" onClick={()=>setSignalOpen(false)}>Close reading</button>
+        <details><summary>Screening criterion</summary><p>{matchedScreen.criterion}</p><p>Gold streamlines: modeled flow. Gold nodes: persistence; blue nodes: volatility. Dashed bright-gold rings and links: derived temporal candidates, not causal effects.</p></details></>:<p>{screenStatus==='loading'&&availability!=='unavailable'?'Reading archived observations…':'Matching archived history unavailable. No conclusion.'}</p>}
+        <Link href="/observatory">Inspect world observations ↗</Link>{signedIn&&<Link href="/timeline#conditional-projection">Explore conditional trajectories ↗</Link>}<button type="button" onClick={()=>setSignalOpen(false)}>Close reading</button>
       </div>}
       {signedIn&&probePoint&&<div className="sfiFieldReading sfiPointReading">
         <h2>Local field reading</h2>
@@ -492,9 +493,10 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
         <Link href="/observatory?lens=world-vector">Inspect sources and observation ↗</Link><button type="button" onClick={()=>select(null)}>Close reading</button>
       </div>}
     </aside>}
-    {!identityGate&&<div className="sfiWorldOutside"><button type="button" title="World conditions" aria-expanded={worldRail} onClick={()=>setWorldRail(v=>!v)}>◎</button>{worldRail&&<div className="sfiWorldOutsideMenu"><Link href="/observatory">World conditions</Link><details className="sfiEpistemicLegend"><summary>Reading the field</summary>{['OBSERVED','DECLARED','DERIVED','INFERRED','HYPOTHESIZED','SIMULATED','UNKNOWN','NOT_OBSERVED','BLOCKED','CONTRADICTED'].map(status=><span key={status} data-status={status}><i/>{status.replaceAll('_',' ').toLowerCase()}</span>)}</details><Link href="/observatory/reports">Published observations</Link>{signedIn&&<Link href="/timeline">Historical reconstruction</Link>}{active.map(v=><button key={v.domain} onClick={()=>{setSignalOpen(false);setProbePoint(null);setProbe(null);select(v.domain);setWorldRail(false)}}>{domainLabel(v.domain)}</button>)}</div>}</div>}
-    {signedIn&&home&&<section className="sfiFieldProjects" aria-label="Your recorded projects and tasks">
-      <header><strong>Your field</strong><Link href="/cases/new" aria-label="New project" title="New project">+</Link><Link href="/method-lab" title="Laboratory">L</Link><Link href={sovereign?'/root':'/governance'} title="Agent actions">A</Link><Link href={sovereign?'/history/mutations':'/reality-chain'} title="Activity and records">B</Link></header>
+    {!identityGate&&<div className="sfiWorldOutside"><button type="button" title="World conditions" aria-expanded={worldRail} onClick={()=>setWorldRail(v=>!v)}>◎</button>{worldRail&&<div className="sfiWorldOutsideMenu"><Link href="/observatory">World conditions</Link><details className="sfiEpistemicLegend"><summary>Reading the field</summary>{['OBSERVED','DECLARED','DERIVED','INFERRED','HYPOTHESIZED','SIMULATED','UNKNOWN','NOT_OBSERVED','RECONSTRUCTED','BLOCKED','CONTRADICTED'].map(status=><span key={status} data-status={status}><i/>{status.replaceAll('_',' ').toLowerCase()}</span>)}</details><Link href="/observatory/reports">Published observations</Link>{signedIn&&<Link href="/timeline">Historical reconstruction</Link>}{active.map(v=><button key={v.domain} onClick={()=>{setSignalOpen(false);setProbePoint(null);setProbe(null);select(v.domain);setWorldRail(false)}}>{domainLabel(v.domain)}</button>)}</div>}</div>}
+    {signedIn&&home&&<section className="sfiFieldProjects" data-collapsed={projectsCollapsed} aria-label="Your recorded projects and tasks">
+      <header><strong>Your field</strong><button type="button" title={projectsCollapsed?"Expand your field":"Minimize your field"} aria-label={projectsCollapsed?"Expand your field":"Minimize your field"} aria-expanded={!projectsCollapsed} aria-controls="sfi-your-field-content" onClick={()=>setProjectsCollapsed(v=>!v)}>{projectsCollapsed?"▴":"−"}</button><Link href="/cases/new" aria-label="New project" title="New project">+</Link><Link href="/method-lab" title="Laboratory">L</Link><Link href={sovereign?'/root':'/governance'} title="Agent actions">A</Link><Link href={sovereign?'/history/mutations':'/reality-chain'} title="Activity and records">B</Link></header>
+      <div id="sfi-your-field-content" hidden={projectsCollapsed}>
       {indexError?<p>Projects could not be read. <Link href="/reality-chain">Open work area ↗</Link></p>:!visibleIndex?<p>Reading your projects…</p>:<>
       {!visibleIndex.projects.length&&!visibleIndex.tasks.length&&<p>No projects or tasks recorded. Create a project to begin.</p>}
       <div className="sfiProjectTopology">{visibleIndex.projects.map(p=><section key={p.id} className="sfiProjectBranch" data-selected={fieldProject===p.id}>
@@ -505,6 +507,7 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
       {visibleIndex.tasks.filter(t=>!visibleIndex.projects.some(p=>p.id===t.projectId)).map(t=><Link className="sfiStandaloneTask" key={t.id} href={'/reality-chain?case='+encodeURIComponent(t.id)}>{projectCaseLabel(t).title}</Link>)}</div>
       </>}
       {projectSelection&&<small>Recorded links only · project effect on the world is not inferred.</small>}
+      </div>
     </section>}
     {path==='/reality-chain' &&projectFocus&&<div className="sfiFieldProjectFocus" aria-label="Project in focus"><small>PROJECT IN FOCUS</small><strong>{projectFocus.project}</strong>{projectFocus.task&&<span>{projectFocus.task}</span>}{projectFocus.cutoff&&<small>Case as of {projectFocus.cutoff}</small>}<small>Current world context · project effect not inferred</small></div>}
     {!identityGate&&<nav className="sfiFieldNav" aria-label="Institutional navigation">

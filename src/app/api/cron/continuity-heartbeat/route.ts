@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 import { readC08MissionWorkRequirement, readContinuityActionableWorkGate } from '@/core/continuity/actionableWorkGate';
-import { scheduledEgressGuardResponse } from '@/core/continuity/scheduledEgressGuard';
+import { advanceHistoricalReconstruction } from '@/memory/events/eventStore';
+import { scheduledEgressEnabled, scheduledEgressGuardResponse } from '@/core/continuity/scheduledEgressGuard';
 import { runBoundedContinuityCycleTrial, runContinuityHeartbeat, runOperationalTransitionWatchdog } from '@/core/continuity/runtime';
 import { runOperationalAutoAdvance } from '@/core/continuity/operationalAutoAdvance';
 import { runStudioAutonomyContinuation } from '@/core/continuity/studioAutonomy';
@@ -271,6 +272,18 @@ export async function GET(request: NextRequest) {
     }, { headers: { 'Cache-Control': 'no-store' } });
   }
 
+  const work=actionableGate.state;
+  // If archive reconstruction is the only pending work, don't wake the entire
+  // cognitive runtime, health probes or model providers just for a small batch.
+  if(!requestedCycleId&&scheduledEgressEnabled()&&work?.historyReconstruction?.required&&work.continuityMode==='NORMAL'&&
+      !work.activeProposal&&!work.activeCase&&!work.openUniversalCycle&&!work.activeStudioExperiment&&!work.mirrorMaintenanceRequired&&!work.c08MissionWork?.required){
+    const historicalReconstruction=await advanceHistoricalReconstruction().catch(()=>({ok:false,status:'RUNTIME_UNAVAILABLE',processed:0}));
+    return NextResponse.json({ok:historicalReconstruction.ok,trigger:authorization.trigger,status:historicalReconstruction.status,
+      continuityScope:'HISTORICAL_RECONSTRUCTION_PRIMARY_ONLY',historicalReconstruction,
+      laneStatus:{historicalReconstruction:historicalReconstruction.status},writesPerformed:historicalReconstruction.processed>0?true:historicalReconstruction.status==='NO_PENDING_RECORDS_OBSERVED'?false:null},
+      {status:historicalReconstruction.ok?200:503,headers:{'Cache-Control':'no-store'}});
+  }
+
   try {
     const result = await runContinuityHeartbeat(authorization.trigger);
     const emergencyHalt = result.mode === 'EMERGENCY_HALT';
@@ -395,6 +408,10 @@ export async function GET(request: NextRequest) {
             ok: false as const, state: 'WORKER_RUNTIME_ERROR', processed: 0,
           }));
 
+    const historicalReconstruction = !requestedCycleId&&!emergencyHalt&&!neonCoreOnly&&scheduledEgressEnabled()&&work?.historyReconstruction?.required
+      ? await advanceHistoricalReconstruction().catch(()=>({ok:false,status:'RUNTIME_UNAVAILABLE',processed:0}))
+      : {ok:true,status:'DEFERRED_OR_IDLE',processed:0};
+
     const targetCycleState = requestedCycleId
       ? neonCoreOnly
         ? { ...deferredEffectfulLane('targetCycleState', requestedCycleId), cycleId: requestedCycleId, state: null }
@@ -413,6 +430,7 @@ export async function GET(request: NextRequest) {
       || returnPlanUpgradeBefore.ok === false
       || returnPlanUpgradeAfter.ok === false
       || universalEmpiricalContinuation.ok === false
+      || historicalReconstruction.ok === false
       || c07QueuedMission.ok === false
       || targetCycleState?.ok === false
       || studioAutonomy.status === 'DEGRADED';
@@ -438,6 +456,7 @@ export async function GET(request: NextRequest) {
       governedExecution: isDeferred(governedExecution) ? 'GOVERNED_EXECUTION_DEFERRED_PRIMARY_WRITE_REQUIRED' : governedExecution.ok === false ? 'GOVERNED_EXECUTION_FAIL' : 'GOVERNED_EXECUTION_PASS',
       studioAutonomy: isDeferred(studioAutonomy) ? 'STUDIO_AUTONOMY_DEFERRED_PRIMARY_WRITE_REQUIRED' : studioAutonomy.status === 'DEGRADED' ? 'STUDIO_AUTONOMY_FAIL' : 'STUDIO_AUTONOMY_PASS',
       c07QueuedMission: c07QueuedMission.state,
+      historicalReconstruction: historicalReconstruction.status,
       targetCycleState: isDeferred(targetCycleState) ? 'TARGET_CYCLE_PROOF_DEFERRED_PRIMARY_WRITE_REQUIRED' : targetCycleState?.ok === false ? 'TARGET_CYCLE_PROOF_FAIL' : 'TARGET_CYCLE_PROOF_PASS',
     };
 
@@ -461,6 +480,7 @@ export async function GET(request: NextRequest) {
       returnPlanUpgradeAfter,
       universalEmpiricalContinuation,
       c07QueuedMission,
+      historicalReconstruction,
       targetCycleState,
       executionRule: emergencyHalt
         ? 'EMERGENCY_HALT suppresses transition writes, operational auto-advance, governed execution dispatch, universal cognitive continuation, empirical continuation and learning writes. Continuity probes may record the halted heartbeat only.'
