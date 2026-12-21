@@ -17,6 +17,112 @@ const FUNCTIONS:FunctionGroup[]=[
   {label:'Govern',links:[{label:'Authority & decisions',href:'/root',access:'root'},{label:'Agents & delegated work',href:'/governance',access:'signed-in'},{label:'Learning & continuity',href:'/twin/learning',access:'root'},{label:'Evidence admission',href:'/root/evidence-review',access:'root'},{label:'Discovery & propagation',href:'/root/discovery',access:'root'},{label:'Register a signal',href:'/signal/new',access:'signed-in'}]},
   {label:'Access',links:[{label:'Sign in',href:'/login',access:'guest'},{label:'Create account',href:'/signup',access:'guest'},{label:'Security',href:'/account/security',access:'signed-in'},{label:'Connections',href:'/integrations',access:'signed-in'},{label:'Access administration',href:'/root/access',access:'root'}]},
 ];
+const FUNCTION_PURPOSE:Record<string,readonly [string,string]>={
+  "/observatory": [
+    "What is happening in the world?",
+    "Explore dated measurements and their sources. A measurement is not a prediction."
+  ],
+  "/timeline": [
+    "What changed, and when?",
+    "Compare dated records and distinguish what was known then from what became known later."
+  ],
+  "/observatory/reports": [
+    "What has SFI actually reported?",
+    "Open published observations and examine the findings and their limitations."
+  ],
+  "/method-lab": [
+    "Can an explanation withstand a test?",
+    "Choose an existing method, examine hypotheses or run a bounded experiment. Simulations are not observations."
+  ],
+  "/studio": [
+    "What can this material tell us?",
+    "Inspect files and use the specialist analysis tools."
+  ],
+  "/servicios": [
+    "How can SFI help?",
+    "Choose an investigation or service based on the problem you need to understand."
+  ],
+  "/servicios/solicitar": [
+    "Tell us what you need.",
+    "Describe the problem and the result you are seeking. This starts an inquiry, not an automatic engagement."
+  ],
+  "/reality-chain": [
+    "What is happening with my projects?",
+    "Select a task, inspect its documents, see what remains unresolved and decide whether to keep working or close administration."
+  ],
+  "/cases/new": [
+    "Start a project or a task.",
+    "Describe the desired outcome or the question you want to investigate."
+  ],
+  "/repository": [
+    "What has SFI developed?",
+    "Find research and publications, open their supporting records and check what remains unverified."
+  ],
+  "/history/mutations": [
+    "What changed in SFI?",
+    "Inspect the recorded history of institutional changes."
+  ],
+  "/institution": [
+    "What is SFI?",
+    "Read about the institute and its research approach."
+  ],
+  "/juan": [
+    "Who founded SFI?",
+    "Find Juan's profile and direct contact channels."
+  ],
+  "/contact": [
+    "Work with SFI.",
+    "Find the appropriate way to contact the institute."
+  ],
+  "/accessibility": [
+    "Accessibility",
+    "Read the accessibility information."
+  ],
+  "/privacy": [
+    "Privacy",
+    "Understand how information is handled."
+  ],
+  "/terms": [
+    "Terms of use",
+    "Read the terms before using the institute's services."
+  ],
+  "/root": [
+    "What needs a decision?",
+    "Inspect the institutional field and review work requiring your authority."
+  ],
+  "/governance": [
+    "What are the agents doing?",
+    "Inspect delegated work, its progress and the decisions it may require."
+  ],
+  "/twin/learning": [
+    "What has actually been learned?",
+    "Inspect recorded changes and review proposed learning before it becomes institutional knowledge."
+  ],
+  "/root/evidence-review": [
+    "Can this material be used as evidence?",
+    "Review candidate records and their provenance before admitting or rejecting them."
+  ],
+  "/root/discovery": [
+    "Where can institutional knowledge be found?",
+    "Review discovery records and their exposure status."
+  ],
+  "/signal/new": [
+    "Report something worth investigating.",
+    "Describe the signal and preserve its source; it is not yet proof."
+  ],
+  "/account/security": [
+    "Keep your account secure.",
+    "Manage existing sign-in and security controls."
+  ],
+  "/integrations": [
+    "Which external tools are connected?",
+    "Review available connections and their access boundaries."
+  ],
+  "/root/access": [
+    "Who may access what?",
+    "Review institutional permissions and existing access requests."
+  ]
+};
 function activeFunction(path:string){
   return FUNCTIONS.flatMap(group=>group.links.map(link=>({...link,group:group.label})))
     .filter(link=>path===link.href||path.startsWith(link.href+'/'))
@@ -232,6 +338,8 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
   const signedIn=auth.status==='authenticated';
   const sovereign=signedIn&&['root','system'].includes(auth.identity?.role.toLowerCase()??'');
   const currentFunction=activeFunction(path);
+  const purpose=currentFunction?FUNCTION_PURPOSE[currentFunction.href]:undefined;
+  const viewGroup=currentFunction?.group??'Institute';
   const groups=FUNCTIONS.map(group=>({...group,links:group.links.filter(link=>!link.access||link.access==='guest'&&!signedIn||link.access==='signed-in'&&signedIn||link.access==='root'&&sovereign)})).filter(group=>group.links.length);
   const identityGate=/^\/(login|forgot|reset|verify|signup|auth-unavailable)(\/|$)/.test(path);
   const canvas=useRef<HTMLCanvasElement>(null);
@@ -290,7 +398,7 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
   const selectedVector=active.find(v=>v.domain===selected);
   const nav=groups.find(item=>item.label===menu);
   return <WorldFieldContext.Provider value={{snapshot,availability,focusProject}}>
-    <div className="sfiInstitutionField" data-mode={home?'field':identityGate?'identity':'workspace'}>
+    <div className="sfiInstitutionField" data-mode={home?'field':identityGate?'identity':'workspace'} data-function={viewGroup}>
     <div className="sfiDayScene" aria-hidden="true"><canvas ref={canvas}/></div>
     <div className="sfiDayFrame" aria-hidden="true"/>
     <div className="sfiFieldTop"><Link href="/">SFI</Link><span>{home?'WORLD FIELD':currentFunction?.group??'Institute'}</span><span className="sfiFieldState">{availability==='active'?'OBSERVATION AVAILABLE':snapshot?'LAST OBSERVATION · READ UNAVAILABLE':availability==='loading'?'READING':'NO OBSERVATION'}</span></div>
@@ -309,6 +417,11 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
       </div>}
     </aside>}
     {path==='/reality-chain'&&projectFocus&&<div className="sfiFieldProjectFocus" aria-label="Project in focus"><small>PROJECT IN FOCUS</small><strong>{projectFocus.project}</strong>{projectFocus.task&&<span>{projectFocus.task}</span>}{projectFocus.cutoff&&<small>Case as of {projectFocus.cutoff}</small>}<small>Current world context · project effect not inferred</small></div>}
+    {!home&&!identityGate&&<aside className="sfiWorkspaceGuide" aria-label="Current area navigation">
+      <h2>{viewGroup}</h2>
+      {(groups.find(group=>group.label===viewGroup)?.links??[]).map(link=><Link href={link.href} key={link.href} aria-current={currentFunction?.href===link.href?'page':undefined}>{link.label}</Link>)}
+      <Link className="sfiWorldContextLink" href="/observatory">World readings ↗</Link>
+    </aside>}
     {!identityGate&&<nav className="sfiFieldNav" aria-label="Institutional navigation">
       {nav&&<div className="sfiFieldSubnav" id="sfi-field-subnav"><h2>{nav.label}</h2>{nav.links.map(({label,href})=><Link key={href} href={href} aria-current={currentFunction?.href===href?'page':undefined} onClick={()=>setMenu(null)}>{label}<span aria-hidden="true">↗</span></Link>)}{nav.label==='Access'&&signedIn&&<form action="/logout" method="post"><button type="submit">Sign out</button></form>}</div>}
       <div className="sfiFieldRail"><Link href="/" aria-current={home?'page':undefined}><i/>Field</Link>{groups.map(item=><button type="button" key={item.label} onClick={()=>setMenu(menu===item.label?null:item.label)} onKeyDown={e=>{if(e.key==='Escape')setMenu(null)}} data-active={currentFunction?.group===item.label} aria-expanded={menu===item.label} aria-controls={menu===item.label?'sfi-field-subnav':undefined}><i/>{item.label}</button>)}</div>
@@ -320,7 +433,7 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
       {motionAllowed&&<button type="button" onClick={()=>setPaused(p=>!p)} aria-pressed={paused}>{paused?'RESUME':'PAUSE'}</button>}
     </footer>
     {home||identityGate?<div className="sfiPageContent">{children}</div>:<section className="sfiWorkspacePanel" aria-label={currentFunction?.label??'Institutional workspace'}>
-      <header className="sfiWorkspaceBar"><span>{currentFunction?.group??'Institute'} / {currentFunction?.label??'Record'}</span><Link href="/" aria-label="Return to full world field">Full field ↗</Link></header>
+      <header className="sfiWorkspaceBar"><div><small>{viewGroup} / {currentFunction?.label??'Record'}</small>{purpose&&<><h1>{purpose[0]}</h1><p>{purpose[1]}</p></>}</div><Link href="/" aria-label="Return to full world field">Full field ↗</Link></header>
       <div ref={panel} className="sfiPageContent sfiWorkspaceReading">{children}</div>
     </section>}
     </div>

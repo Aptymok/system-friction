@@ -28,6 +28,18 @@ const STEPS=[
   {name:'RETURN',role:'Observed effects and contrast against prior expectations; an action receipt is not a measured outcome.'},
   {name:'LEARNING',role:'Governed integration of what changed after a real-world RETURN; case closure is not automatically learning.'},
 ] as const;
+const STEP_LABELS=['World context','Signal','Recorded observation','Evidence','Explanation','Permission','Action taken','Observed outcome','What was learned'] as const;
+function humanGap(value:string){
+ const lower=value.toLowerCase();
+ if(/cierre simultáneo|concurrent.*clos|atomic.*clos/.test(lower))return 'System issue: simultaneous closure protection is not installed. An administrator needs to fix this; it is not evidence you need to upload.';
+ if(/pruebas admitidas|admitted evidence/.test(lower))return 'No material has been accepted as evidence yet. Review and submit supporting documents for admission.';
+ if(/no se encontró una ejecución|no.*linked execution|execution.*not found/.test(lower))return 'There is no record showing that an action was actually carried out.';
+ if(/resultado observado|observed.*outcome|observed.*return/.test(lower))return 'There is no linked observation of what happened after the action.';
+ if(/informe.*conclusiones|report.*conclusion/.test(lower))return 'The report does not yet have conclusions backed by evidence and documented action.';
+ if(/base inicial fechada|baseline|t0.*t1/i.test(lower))return 'No dated starting point is recorded for a before-and-after comparison.';
+ if(/preguntas.*sin resolver|unresolved questions/.test(lower))return 'Some recorded questions are still unanswered.';
+ return value;
+}
 const FULL_METHOD=['WORLD','CAPTURE','EVIDENCE','TRANSFORMATION','INFERENCE (CONDITIONAL)','VERIFICATION','AUTHORITY','ACTION','RETURN'] as const;
 const TRANSVERSAL=['PROVENANCE','UNCERTAINTY','SIGNAL','COUNTEREVIDENCE','APPLICABLE OBLIGATION','ABSTAIN / ESCALATE / REJECT'] as const;
 const KIND_TO_STEP:Record<string,number>={SOURCE:-1,RECORD:-1,OBSERVATION:2,EVIDENCE:3,HYPOTHESIS:4,ANALYSIS:4,EPISTEMIC_ASSESSMENT:4,UNRESOLVED_QUESTION:4,CONTRADICTION:4,GOVERNANCE_DECISION:5,RECOMMENDATION:4,INTERVENTION:6,INSTRUMENT_RUN:4,RETURN:7,TRAJECTORY:4};
@@ -69,6 +81,8 @@ export function RealityChainWorkbench(){
  const [selectedObject,setSelectedObject]=useState<string|null>(null);
  const [working,setWorking]=useState(false);
  const [message,setMessage]=useState('');
+ const [closeConfirm,setCloseConfirm]=useState(false);
+ const [closureGaps,setClosureGaps]=useState<string[]|null>(null);
  const [error,setError]=useState('');
  const [file,setFile]=useState<File|null>(null);
  const [externalRef,setExternalRef]=useState('');
@@ -107,7 +121,7 @@ export function RealityChainWorkbench(){
   else if(requested)setError('The requested case is not available to this account.');
   else if(requestedProject&&index.projects.some(p=>p.id===requestedProject))setProjectId(requestedProject);
  }).catch(e=>{if(alive)setError(String(e.message??e));});return()=>{alive=false;requestSequence.current++};},[refreshCases]);
- useEffect(()=>{void loadCase(caseId);setExtraction(null);setSourceRef(null);setChosen([]);setSelectedObject(null);setFile(null);setExternalRef('');setCaseToLink('');setCutoff('');},[caseId,loadCase]);
+ useEffect(()=>{void loadCase(caseId);setExtraction(null);setSourceRef(null);setChosen([]);setSelectedObject(null);setFile(null);setExternalRef('');setCaseToLink('');setCutoff('');setCloseConfirm(false);setClosureGaps(null);},[caseId,loadCase]);
  const reviewRealityChain=async()=>{
   if(!caseData||caseData.caseRecord.id!==caseId||working)return;
   setWorking(true);setError('');
@@ -116,14 +130,14 @@ export function RealityChainWorkbench(){
    if(result.realityChain?.caseId!==caseId)throw new Error('REALITY_CHAIN_CASE_ID_MISMATCH');
    setChainReview({...result.realityChain,inactivity:result.inactivity} as RealityReadReview);
    setChainAudit({temporalProvenance:result.temporalProvenance,authorityEvidence:result.authorityEvidence,trajectoryContrast:result.trajectoryContrast,returnLearning:result.returnLearning} as RealityChainAuditRead);
-   setMessage('Bounded case reconstruction read. Documented gaps are not certified evidence or RETURN.');
+   setMessage('Case checked. See the findings below for what is documented and what is still missing.');
   } catch(e){
    setChainReview(null);setChainAudit(null);setError('Reality Chain verification unavailable: '+String((e as Error).message));
   } finally{setWorking(false);}
  };
  const closeAdministrative=async()=>{
-  if(!caseData||caseData.caseRecord.id!==caseId||working)return;
-  setWorking(true);setError('');
+  if(!caseData||caseData.caseRecord.id!==caseId||working||!closeConfirm)return;
+  setWorking(true);setError('');setCloseConfirm(false);
   try {
    const response=await requestJson('/api/cases/'+encodeURIComponent(caseId),{
     method:'PATCH',
@@ -133,9 +147,8 @@ export function RealityChainWorkbench(){
    await loadCase(caseId);
    await refreshCases();
    const gaps=response.closureWarning?.gapExplanations;
-   setMessage(Array.isArray(gaps)&&gaps.length
-    ? 'Expediente cerrado administrativamente. Brechas conservadas: '+gaps.join(' · ')
-    : 'Expediente cerrado administrativamente.');
+   setClosureGaps(Array.isArray(gaps)?gaps.filter((gap:unknown):gap is string=>typeof gap==='string'):[]);
+   setMessage('Administrative closure recorded. This does not certify the case or prove an outcome.');
   } catch(e){
    setError(String((e as Error).message));
   } finally{setWorking(false);}
@@ -150,6 +163,7 @@ export function RealityChainWorkbench(){
    (!o.observedAt||Date.parse(o.observedAt)<=Date.parse(cutoff+'T23:59:59Z'))
  )),[ordered,cutoff]);
  const stageObjects=asOfObjects.filter(o=>stageFor(o)===activeStep);
+ const assessmentObjects=asOfObjects.filter(o=>activeStep===3?(o.kind==='SOURCE'||o.kind==='RECORD'||stageFor(o)===3):stageFor(o)===activeStep);
  const focused=asOfObjects.find(o=>o.id===selectedObject)??null;
  const sourceObjects=asOfObjects.filter(o=>o.kind==='SOURCE');
  const stageCoverage=STEPS.map((_,index)=>asOfObjects.filter(o=>stageFor(o)===index).length);
@@ -158,7 +172,7 @@ export function RealityChainWorkbench(){
  const projectName=selectedProject?.name??projects.find(p=>p.id===selectedTask?.projectId)?.name??null;
  const taskName=selectedTask?projectCaseLabel(selectedTask).title:null;
  useEffect(()=>{focusProject(projectName?{project:projectName,task:taskName,cutoff:cutoff||null}:null);return()=>focusProject(null)},[focusProject,projectName,taskName,cutoff]);
- const showScreen=(part:number)=>{setScreen(Math.max(0,Math.min(2,part)));};
+ const showScreen=(part:number)=>{const next=Math.max(0,Math.min(2,part));setScreen(next);setActiveStep(previous=>previous>=next*3&&previous<next*3+3?previous:next*3);setCloseConfirm(false);};
  const changeCase=(id:string)=>{if(working||id===caseId)return;requestSequence.current++;setCaseData(null);setReports([]);setCaseId(id);const entry=cases.find(c=>c.id===id);if(entry?.projectId)setProjectId(entry.projectId);setSelectedObject(null);setError('');setMessage('');};
  const extract=async()=>{
   if(!file){setError('Choose a local document first.');return;}
@@ -302,33 +316,32 @@ export function RealityChainWorkbench(){
 
  return <main className="rcOperational rcThreeMode" aria-label="Authenticated Reality Chain">
   <header className="rcOperationalHead">
-    <span>APPLICATIONS · PROJECT FIELD</span>
-    <strong>Reality Chain</strong>
-    <button type="button" aria-current={screen===0?'step':undefined} onClick={()=>showScreen(0)}>Observe</button>
-    <button type="button" aria-current={screen===1?'step':undefined} onClick={()=>showScreen(1)}>Assess</button>
-    <button type="button" aria-current={screen===2?'step':undefined} onClick={()=>showScreen(2)}>Act & learn</button>
+    <strong>Projects and tasks</strong>
+    <button type="button" aria-current={screen===0?'step':undefined} onClick={()=>showScreen(0)}>1. Understand the task</button>
+    <button type="button" aria-current={screen===1?'step':undefined} onClick={()=>showScreen(1)}>2. Review documents</button>
+    <button type="button" aria-current={screen===2?'step':undefined} onClick={()=>showScreen(2)}>3. Results and closure</button>
   </header>
 
   <div className="rcGlobalCaseBar">
-    <label>PROJECT
+    <label>Choose a project
       <select disabled={working} value={projectId} onChange={e=>{setProjectId(e.target.value);changeCase('')}}>
-        <option value="ALL">ALL ACCESSIBLE PROJECTS</option>
+        <option value="ALL">All projects you can access</option>
         {projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
       </select>
     </label>
-    <label>TASK / CASE
+    <label>Choose a task or case
       <select disabled={working} value={caseId} onChange={e=>changeCase(e.target.value)}>
-        <option value="">SELECT A PERSISTED CASE</option>
+        <option value="">Choose a task to see its records</option>
         {visibleCases.map(c=><option key={c.id} value={c.id}>{projectCaseLabel(c).title} · {c.status}</option>)}
       </select>
     </label>
-    <label>RECONSTRUCT AS OF
+    <label>Show records known by this date
       <input type="date" value={cutoff} onChange={e=>setCutoff(e.target.value)}/>
     </label>
     <Link className="rcThreeLink" href={'/cases/new'+(selectedProject?'?project='+encodeURIComponent(selectedProject.id):'')}>{selectedProject?'+ Task / case':'+ Project or case'}</Link>
-    <span>{loading?'READING CASE':caseData?caseData.caseRecord.status:'NO CASE SELECTED'} · {objects.length} RECORDED OBJECTS</span>
+    <span>{loading?'Opening task…':caseData?(caseData.caseRecord.status==='CLOSED'?'Archived':caseData.caseRecord.status.toLowerCase().replaceAll('_',' ')):'Choose a task'} · {objects.length} saved records</span>
   </div>
-  {selectedProject&&<section className="rcProjectNode" aria-label="Recorded project hierarchy">
+  {screen===0&&selectedProject&&<section className="rcProjectNode" aria-label="Recorded project hierarchy">
     <div className="rcAttractor"><i aria-hidden="true"/><div><h2>{selectedProject.name}</h2>{selectedProject.description&&<p>{selectedProject.description}</p>}</div></div>
     <div className="rcTaskBranches">
       {visibleCases.map(c=><div className="rcTaskBranch" key={c.id}>
@@ -343,47 +356,47 @@ export function RealityChainWorkbench(){
     </div>
     <small className="rcHierarchyBoundary">Recorded project → task → evidence links. Not inferred causal relations.</small>
   </section>}
-  {caseData&&<section className="rcTaskObjects" aria-label="Task evidence and records">
+  {screen===0&&caseData&&<section className="rcTaskObjects" aria-label="Task evidence and records">
     <h3>{projectCaseLabel(caseData.caseRecord).title}</h3>
     <div>{asOfObjects.filter(o=>['SOURCE','RECORD','EVIDENCE','OBSERVATION','TRAJECTORY','RETURN'].includes(o.kind)).map(o=><button key={o.id} type="button" aria-pressed={selectedObject===o.id} onClick={()=>{setSelectedObject(o.id);showScreen(1)}}>{o.kind} · {payloadDescription(o).slice(0,80)}</button>)}</div>
     {!asOfObjects.length&&<span>No recorded objects at this cutoff.</span>}
   </section>}
-  <div className="rcWorldContext">
+  <details className="rcWorldContext"><summary>World context for this task (optional)</summary>
     <span>World context · {availability==='active'?'observed inputs':snapshot?'last observation; current read unavailable':'no observation available'}</span>
     {snapshot&&<time dateTime={snapshot.observed_at}>{date(snapshot.observed_at)}</time>}
     <Link href="/observatory?lens=world-vector">Inspect sources ↗</Link><small>Global context, not a measured project effect. Historical case cutoff does not backdate this live reading.</small>
-  </div>
+  </details>
   <div className="rcOperationalScroller" aria-label="Reality Chain case work">
     <div className="rcOperationalTrack">
       <section hidden={screen!==0} className="rcHorizon rcThreeHorizon" aria-label="Screen 1 · World, Signal, Observation">
         <div className="rcThreeHorizonTop">
 
-          <h1>WORLD · SIGNAL · OBSERVATION</h1>
+          <h1>What do we know about this task?</h1>
           <p>What existed, what attracted attention, and what was actually recorded.</p>
           <div className="rcThreeStageBand">
             {STEPS.slice(0,3).map((stage,index)=><button key={stage.name} type="button" onClick={()=>{setActiveStep(index);setSelectedObject(null)}} aria-pressed={activeStep===index}>
-              <strong>{stage.name}</strong><em>{stageCoverage[index]} REPRESENTED</em>
+              <strong>{STEP_LABELS[index]}</strong><em>{stageCoverage[index]} records</em>
             </button>)}
           </div>
         </div>
         <div className="rcThreeHorizonBottom">
           <section className="rcThreePane">
-            <h2>CASE / OBSERVATION CONTEXT</h2>
+            <h2>Task overview</h2>
             <strong>{caseData?projectCaseLabel(caseData.caseRecord).title:'SELECT A CASE ABOVE'}</strong>
             <p>{caseData?.caseRecord.scope??'Only cases authorized for this account will be readable here.'}</p>
-            <dl><div><dt>STATE</dt><dd>{caseData?.caseRecord.status??'NOT SELECTED'}</dd></div>
+            <dl><div><dt>Task status</dt><dd>{caseData?.caseRecord.status==='CLOSED'?'Archived':caseData?.caseRecord.status.toLowerCase().replaceAll('_',' ')??'Choose a task'}</dd></div>
             <div><dt>SYSTEM BOUNDARY</dt><dd>{caseData?.caseRecord.serviceProfileId??'NOT REPRESENTED'}</dd></div>
             <div><dt>KNOWLEDGE CUTOFF</dt><dd>{cutoff||'ALL REPRESENTED HISTORY'}</dd></div></dl>
           </section>
           <section className="rcThreePane">
-            <h2>INSPECT THE SELECTED BOUNDARY</h2>
-            <strong>{STEPS[activeStep].name}</strong><p>{STEPS[activeStep].role}</p>
+            <h2>Selected records</h2>
+            <strong>{STEP_LABELS[activeStep]}</strong><p>{STEPS[activeStep].role}</p>
             <p>{stageObjects.length} objects represented in this epistemic stage.</p>
             <div className="rcRecordList">{stageObjects.slice(0,12).map(o=><button key={o.id} type="button" onClick={()=>{setSelectedObject(o.id);showScreen(1)}}><time>{date(o.createdAt)}</time><strong>{safeText(o.payload.label??o.payload.statement??o.kind)}</strong></button>)}</div>
             {!stageObjects.length?<p>NOT OBSERVED IN THE CURRENT CASE RECORD.</p>:null}
           </section>
           <section className="rcThreePane rcObservatoryWallMonitor">
-            <h2>LONGITUDINAL TRACE</h2>
+            <h2>Activity history</h2>
             <p>Recorded time is not necessarily event time. A later receipt does not retroactively change prior knowledge.</p>
             <div className="rcTimelineEntries">{asOfObjects.slice(0,16).map(o=><button key={o.id} type="button" onClick={()=>{setSelectedObject(o.id);showScreen(1)}}><time>{date(o.createdAt)}</time><strong>{o.kind} · {o.epistemicRole}</strong></button>)}</div>
             {!asOfObjects.length?<p>NO PERSISTED OBJECTS FOR THIS HISTORICAL READING.</p>:null}
@@ -394,24 +407,24 @@ export function RealityChainWorkbench(){
       <section hidden={screen!==1} className="rcHorizon rcThreeHorizon" aria-label="Screen 2 · Evidence, Inference, Authority">
         <div className="rcThreeHorizonTop">
 
-          <h1>EVIDENCE · INFERENCE · AUTHORITY</h1>
+          <h1>What supports the task?</h1>
           <p>What the records support, what remains an interpretation, and who may decide.</p>
           <div className="rcThreeStageBand">
             {STEPS.slice(3,6).map((stage,index)=><button key={stage.name} type="button" onClick={()=>{setActiveStep(index+3);setSelectedObject(null)}} aria-pressed={activeStep===index+3}>
-              <strong>{stage.name}</strong><em>{stageCoverage[index+3]} REPRESENTED</em>
+              <strong>{STEP_LABELS[index+3]}</strong><em>{stageCoverage[index+3]} records</em>
             </button>)}
           </div>
         </div>
         <div className="rcThreeHorizonBottom">
           <section className="rcThreePane">
-            <h2>SOURCE INTAKE / FILE UPLOAD</h2>
+            <h2>Add a document</h2>
             <p>Choose whether to extract a document without storing its bytes, or preserve the original in authorized private Case Storage.</p>
             <label>DOCUMENT · PDF, DOCX, TXT, CSV, JSON
               <input type="file" accept=".pdf,.docx,.txt,.md,.csv,.tsv,.json,.xlsx,.zip,.png,.jpg" onChange={e=>setFile(e.target.files?.[0]??null)}/>
             </label>
             <div className="rcThreeActions">
-              <button type="button" disabled={!caseData||!file||working} onClick={extract}>EXTRACT TEXT TEMPORARILY · MAX 6 MB</button>
-              <button type="button" disabled={!caseData||!file||working} onClick={uploadOriginal}>STORE SOURCE PRIVATELY · MAX 25 MB</button>
+              <button type="button" disabled={!caseData||!file||working} onClick={extract}>Read text without storing the file (6 MB max)</button>
+              <button type="button" disabled={!caseData||!file||working} onClick={uploadOriginal}>Save original privately (25 MB max)</button>
             </div>
             {extraction?<><div className="rcSourceSummary">
               <strong>{extraction.source.filename}</strong>
@@ -420,29 +433,29 @@ export function RealityChainWorkbench(){
               <span>{extraction.extraction.complete?'EXTRACTION WITHIN PARSER LIMITS':'PARTIAL / REVIEW REQUIRED'}</span>
             </div>
               <label>OPTIONAL EXTERNAL SOURCE REFERENCE<input value={externalRef} onChange={e=>setExternalRef(e.target.value)} maxLength={1800}/></label>
-              <button type="button" disabled={!!sourceRef||!caseData||working} onClick={register}>{sourceRef?'SOURCE REGISTERED':'REGISTER SOURCE METADATA'}</button>
+              <button type="button" disabled={!!sourceRef||!caseData||working} onClick={register}>{sourceRef?'SOURCE REGISTERED':'Register this source'}</button>
               <div className="rcExtracted">{extraction.extraction.fragments.map((part,index)=><label key={index} className="rcExtractedItem"><input type="checkbox" checked={chosen.includes(index)} onChange={e=>setChosen(old=>e.target.checked?[...old,index]:old.filter(x=>x!==index))}/><span><b>{part.page===null?'PAGE UNKNOWN':'PAGE '+part.page} · PARAGRAPH {part.paragraph}</b><p>{part.text}</p><small>TEXT OFFSETS: {part.start??'UNKNOWN'}–{part.end??'UNKNOWN'}</small></span></label>)}</div>
-              <button type="button" disabled={!sourceRef||!chosen.length||working} onClick={savePassages}>PRESERVE SELECTED PASSAGES AS RECORDS</button>
+              <button type="button" disabled={!sourceRef||!chosen.length||working} onClick={savePassages}>Save selected passages as records</button>
             </>:null}
           </section>
           <section className="rcThreePane">
-            <h2>DOCUMENTARY LEDGER / PROVENANCE</h2>
+            <h2>Review the recorded material</h2>
             <p>Known then ≠ known now. An unverified quote remains a RECORD, not EVIDENCE.</p>
             {focused?<div className="rcFocused">
               <strong>{focused.kind} · {focused.epistemicRole}</strong>
               <p>{payloadDescription(focused)}</p>
-              <small>ID: {focused.canonicalRef.id}</small>
+              <details><summary>Technical source details</summary><small>ID: {focused.canonicalRef.id}</small>
               <small>HASH: {focused.canonicalRef.hash??'NOT REPRESENTED'}</small>
               <small>OBSERVED: {date(focused.observedAt)} · RECORDED: {date(focused.createdAt)}</small>
               <small>LOCATOR: {JSON.stringify(focused.payload.locator??'NOT REPRESENTED')}</small>
-              <small>SOURCE REFS: {focused.sourceRefs.map(r=>r.id).join(', ')||'NOT REPRESENTED'}</small>
+              <small>SOURCE REFS: {focused.sourceRefs.map(r=>r.id).join(', ')||'NOT REPRESENTED'}</small></details>
               <button type="button" onClick={()=>setSelectedObject(null)}>BACK TO ALL RECORDS</button>
-            </div>:<div className="rcRecordList">{asOfObjects.map(o=><button key={o.id} type="button" onClick={()=>setSelectedObject(o.id)}><time>{date(o.createdAt)}</time><strong>{o.kind} · {o.epistemicRole}</strong><span>{payloadDescription(o).slice(0,240)}</span></button>)}</div>}
+            </div>:<div className="rcRecordList">{!assessmentObjects.length&&<p>No records have been saved for this step yet.</p>}{assessmentObjects.map(o=><button key={o.id} type="button" onClick={()=>setSelectedObject(o.id)}><time>{date(o.createdAt)}</time><strong>{o.kind} · {o.epistemicRole}</strong><span>{payloadDescription(o).slice(0,240)}</span></button>)}</div>}
             <div className="rcThreeDataLine">{sourceObjects.length} SOURCES · {asOfObjects.filter(o=>o.kind==='EVIDENCE').length} ADMITTED EVIDENCE · {asOfObjects.filter(o=>o.kind==='CONTRADICTION').length} CONTRADICTIONS</div>
             {caseId && caseData ? <details style={{marginTop:12,border:'1px solid rgba(200,169,81,.4)',background:'#060605',color:'#E8DDC3'}}><summary style={{cursor:'pointer',padding:12,color:'#C8A951'}}>INSPECTOR DE EXPEDIENTE · {asOfObjects.length} OBJETOS</summary><RealityChainCaseInspector key={caseId} caseId={caseId} objects={asOfObjects}/></details> : null}
           </section>
           <section className="rcThreePane rcObservatoryWallMonitor">
-            <h2>HYPOTHESIS / AUTHORITY</h2>
+            <h2>Explanations and permission</h2>
             <p>Interpretation does not authorize intervention. Independent sources and calibration are not inferred from document counts.</p>
             <dl><div><dt>HYPOTHESES</dt><dd>{asOfObjects.filter(o=>o.kind==='HYPOTHESIS').length} REPRESENTED</dd></div>
               <div><dt>GOVERNANCE DECISIONS</dt><dd>{asOfObjects.filter(o=>o.kind==='GOVERNANCE_DECISION').length} RECORDED</dd></div>
@@ -458,18 +471,18 @@ export function RealityChainWorkbench(){
       <section hidden={screen!==2} className="rcHorizon rcThreeHorizon" aria-label="Screen 3 · Execution, Return, Learning">
         <div className="rcThreeHorizonTop">
 
-          <h1>EXECUTION · RETURN · LEARNING</h1>
+          <h1>Was anything done, and what happened?</h1>
           <p>What was done, what reality returned, and what was actually integrated.</p>
           <div className="rcThreeStageBand">
             {STEPS.slice(6,9).map((stage,index)=><button key={stage.name} type="button" onClick={()=>{setActiveStep(index+6);setSelectedObject(null)}} aria-pressed={activeStep===index+6}>
-              <strong>{stage.name}</strong>
-              <em>{stageCoverage[index+6]} REPRESENTED</em>
+              <strong>{STEP_LABELS[index+6]}</strong>
+              <em>{stageCoverage[index+6]} records</em>
             </button>)}
           </div>
         </div>
         <div className="rcThreeHorizonBottom">
           <section className="rcThreePane">
-            <h2>CHAIN-TO-CHAIN SOURCE REFERENCES</h2>
+            <h2>Related cases (optional)</h2>
             <p>One case may become an inspectable source for another. A reference does not automatically validate its claims as EVIDENCE.</p>
             <label>REFERENCE ANOTHER AUTHORIZED CASE
               <select value={caseToLink} onChange={e=>setCaseToLink(e.target.value)}>
@@ -482,41 +495,42 @@ export function RealityChainWorkbench(){
             {!linkedCaseObjects.length?<p>NO CROSS-CASE REFERENCES OBSERVED.</p>:null}
           </section>
           <section className="rcThreePane">
-            <h2>RECONSTRUCT / TRACE / DELIVER</h2>
+            <h2>Check and close the task</h2>
             <p>The same case can be reconstructed as known at a particular time. A report does not manufacture a decision or external RETURN.</p>
             <div className="rcThreeDataLine">{asOfObjects.length} HISTORICAL OBJECTS · {reports.length} RECORDED REPORTS</div>
-            <button type="button" disabled={!caseData||working} onClick={reviewRealityChain}>RECONSTRUCT &amp; CHECK EVIDENCE CHAIN · READ ONLY</button>
+            <button type="button" disabled={!caseData||working} onClick={reviewRealityChain}>Check what is missing (read only)</button>
             {chainReview&&chainReview.caseId===caseId?<div className="rcFocused" role="status" style={{marginTop:10,padding:12,border:'1px solid rgba(200,169,81,.4)'}}>
               <strong>RECONSTRUCTION · {chainReview.closure.certified?'DOCUMENTARY CONDITIONS MET':'NOT CERTIFIED'}</strong>
               <small>T0: {chainReview.temporal.t0.cutoff??'NOT ESTABLISHED'} · T1: {chainReview.temporal.t1.cutoff??'NOT ESTABLISHED'}</small>
-              <small>CONTENT SHA-256: {chainReview.inputHash}</small>
+              <details><summary>Technical trace</summary><small>CONTENT SHA-256: {chainReview.inputHash}</small></details>
               <small>UNRESOLVED GAPS: {chainReview.gaps.length} · CROSS-PROVIDER PARITY: NOT VERIFIED</small>
-              {chainReview.gapExplanations.slice(0,8).map((gap,index)=><p key={index}>{gap}</p>)}
-              {chainReview.gaps.length>8?<p>Additional gaps remain in the complete read model / Passport.</p>:null}
-              <p>NEXT OBSERVATION: {chainReview.nextObservation}</p>
-              {chainReview.inactivity?<p>Inactividad: {chainReview.inactivity.inactiveCycles}/{chainReview.inactivity.threshold} ciclos efectivos.
+              <ul className="rcGapList">{chainReview.gapExplanations.map((gap,index)=><li key={index}>{humanGap(gap)}</li>)}</ul><details><summary>Original diagnostic details</summary><ul>{chainReview.gapExplanations.map((gap,index)=><li key={index}>{gap}</li>)}</ul></details>
+              
+              <p><strong>Suggested next check:</strong> {chainReview.nextObservation}</p>
+              {chainReview.inactivity?<p>Reviews without progress: {chainReview.inactivity.inactiveCycles}/{chainReview.inactivity.threshold} ciclos efectivos.
                 {chainReview.inactivity.verifiedReviewCount===0?' No source reviews are recorded for this case yet.':''}
               </p>:null}
 
             </div>:null}
             {caseData&&['OPEN','OBSERVING','ANALYZING','AWAITING_GOVERNANCE','AWAITING_RETURN','AWAITING_USER_CLOSE'].includes(caseData.caseRecord.status)?<>
               <p>{chainReview?.caseId===caseId
-                ? 'El cierre administrativo conserva estas brechas y permite consultar el expediente.'
-                : 'Review gaps before closure. If the review is unavailable, closure will record that limitation.'}</p>
-              <button type="button" disabled={working} onClick={closeAdministrative}>Close administratively</button>
+                ? 'Stopping work leaves the missing items visible. It does not resolve them.'
+                : 'Check what is missing before you decide whether to stop working on this task.'}</p>
+              {!closeConfirm?<button type="button" disabled={working} onClick={()=>setCloseConfirm(true)}>Stop work and archive the task…</button>:<div className="rcClosureDecision"><strong>Stop working on this task?</strong><p>This marks the task as closed administratively. It does not prove your question was resolved or that an action succeeded. The case remains available for inspection.</p><button type="button" disabled={working} onClick={closeAdministrative}>Confirm administrative closure</button><button type="button" disabled={working} onClick={()=>setCloseConfirm(false)}>Keep working</button></div>}
             </>:null}
+            {caseData?.caseRecord.status==='CLOSED'&&<div className="rcClosureDecision" role="status"><strong>Closed administratively</strong><p>Work on this task has stopped. Closure alone does not certify its conclusions.</p>{closureGaps&&closureGaps.length>0&&<><h3>What remains unresolved</h3><ul className="rcGapList">{closureGaps.map((gap,index)=><li key={index}>{humanGap(gap)}</li>)}</ul><details><summary>Original diagnostic details</summary><ul>{closureGaps.map((gap,index)=><li key={index}>{gap}</li>)}</ul></details></>}</div>}
             {chainReview?.caseId===caseId?<><RealityChainAuditPanel audit={chainAudit} section="trajectory" cutoff={cutoff}/><RealityChainAuditPanel audit={chainAudit} section="clocks" cutoff={cutoff}/></>:null}
-            <button type="button" disabled={!caseData||working} onClick={makeReport}>EXPORT TRACE · JSON + PRINTABLE HTML</button>
-            <button type="button" disabled={!caseData||working} onClick={persistTraceManifest}>PERSIST TRACE MANIFEST AS RECORD</button>
-            <button type="button" disabled={!caseData||working} onClick={createInstitutionalReport}>REQUEST GOVERNED REPORT RECEIPT</button>
+            <button type="button" disabled={!caseData||working} onClick={makeReport}>Download case trace (JSON and HTML)</button>
+            <button type="button" disabled={!caseData||working} onClick={persistTraceManifest}>Save a trace record</button>
+            <button type="button" disabled={!caseData||working} onClick={createInstitutionalReport}>Request an institutional report</button>
             {generatedAt?<p>LAST LOCAL EXPORT: {date(generatedAt)}</p>:null}
             <dl><div><dt>EXECUTION RECORDS</dt><dd>{asOfObjects.filter(o=>o.kind==='INTERVENTION').length}</dd></div><div><dt>RETURN RECORDS</dt><dd>{asOfObjects.filter(o=>o.kind==='RETURN').length}</dd></div></dl>
           </section>
           <section className="rcThreePane rcObservatoryWallMonitor">
-            <h2>REALITY PASSPORT / LEARNING</h2>
+            <h2>What the records establish</h2>
             {chainReview?.caseId===caseId?<RealityChainAuditPanel audit={chainAudit} section="return" cutoff={cutoff}/>:null}
-            <p>Inspect the selected case in ROOT using its existing identifier. No duplicate passport or authority is created.</p>
-            {caseId?<><a className="rcThreeLink" href={'/root?reading=REALITY_CHAIN&node='+encodeURIComponent(caseId)}>OPEN SELECTED CASE IN ROOT ↗</a><a className="rcThreeLink" href={'/api/cases/'+encodeURIComponent(caseId)+'/reports?format=passport'} target="_blank" rel="noopener noreferrer">VIEW PRIVATE REALITY PASSPORT · AS-RECORDED</a></>:<p>SELECT A CASE TO OPEN ITS PASSPORT.</p>}
+            <p>Choose an outcome category above to see its records. A missing record is not proof that nothing happened.</p><div className="rcRecordList">{stageObjects.map(o=><button key={o.id} type="button" onClick={()=>{setSelectedObject(o.id);showScreen(1)}}><strong>{payloadDescription(o)}</strong><time>{date(o.createdAt)}</time></button>)}{!stageObjects.length&&<p>No records in this category.</p>}</div>
+            {caseId?<><a className="rcThreeLink" href={'/root?reading=REALITY_CHAIN&node='+encodeURIComponent(caseId)}>Open case in ROOT (authorized review) ↗</a><a className="rcThreeLink" href={'/api/cases/'+encodeURIComponent(caseId)+'/reports?format=passport'} target="_blank" rel="noopener noreferrer">View recorded Reality Passport</a></>:<p>SELECT A CASE TO OPEN ITS PASSPORT.</p>}
             <dl><div><dt>WHAT WAS KNOWN?</dt><dd>{asOfObjects.filter(o=>o.kind==='EVIDENCE').length} ADMITTED EVIDENCE OBJECTS</dd></div>
             <div><dt>WHAT WAS INFERRED?</dt><dd>{asOfObjects.filter(o=>o.kind==='HYPOTHESIS').length} RECORDED HYPOTHESES</dd></div>
             <div><dt>WHAT WAS AUTHORIZED?</dt><dd>{asOfObjects.filter(o=>o.kind==='GOVERNANCE_DECISION').length} RECORDED DECISIONS</dd></div>

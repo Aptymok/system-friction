@@ -63,3 +63,23 @@
 .rcToastError{border-color:#d98c8c}.rcToast button{margin-left:12px}
 @media(max-width:950px){.rcThreeHorizonBottom{grid-template-columns:1fr}.rcThreeStageBand strong{font-size:15px}}
 @media(max-width:550px){.rcOperational{padding-bottom:130px}.rcOperationalHead{gap:6px}.rcThreeStageBand{grid-template-columns:1fr}.rcGlobalCaseBar label{flex-basis:100%}.rcThreePane{padding:12px}}
+
+/* Tasks have distinct reading orders, rather than three copies of a card grid. */
+.rcOperationalHead{align-items:center}.rcOperationalHead>strong{flex-basis:100%;font-size:26px;margin-bottom:4px}
+.rcOperationalHead button{flex:1 1 155px;font:600 13px/1.4 system-ui,sans-serif}
+.rcGlobalCaseBar label{font:500 13px/1.4 system-ui,sans-serif;letter-spacing:0}
+.rcWorldContext summary{cursor:pointer;color:var(--rc-gold);font-size:13px}
+.rcOperational .rcThreeHorizonBottom{display:grid;gap:16px}
+.rcOperational .rcThreePane{border:0;border-top:1px solid var(--rc-rule);background:transparent;padding:14px 4px}
+.rcThreePane h2{border:0;font-size:23px;margin-bottom:8px}
+.rcThreePane dt,.rcThreePane dd{font-size:12px}
+.rcThreePane button,.rcThreePane a{font-size:13px}
+.rcThreeStageBand em{font:12px system-ui,sans-serif}
+.rcThreeHorizon[aria-label^="Screen 1"] .rcThreeHorizonBottom>section:last-child{grid-column:1/-1}
+.rcThreeHorizon[aria-label^="Screen 2"] .rcThreeHorizonBottom>section:last-child{grid-column:1/-1}
+.rcThreeHorizon[aria-label^="Screen 3"] .rcThreeHorizonBottom>section:nth-child(2){order:-2;grid-column:1/-1}
+.rcThreeHorizon[aria-label^="Screen 3"] .rcThreeHorizonBottom>section:last-child{order:-1}
+.rcClosureDecision{margin:12px 0;padding:16px;border-left:3px solid var(--rc-gold);background:#14212c;color:var(--rc-cream)}
+.rcGapList{padding-left:20px;line-height:1.55}.rcGapList li{margin:7px 0}
+.rcToast{max-width:min(500px,85vw);font-size:14px}
+@media(max-width:700px){.rcOperational .rcThreeHorizonBottom{grid-template-columns:1fr!important}}
