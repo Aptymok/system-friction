@@ -2,6 +2,7 @@ import 'server-only';
 
 import { createHash } from 'node:crypto';
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { collectWorldBankCountry,resolveWorldBankCountry,WORLD_COLLECTOR_VERSION } from './worldCycle';
 
 export const INEGI_NATIONAL_FIELD_VERSION = 'SFI-INEGI-NATIONAL-2026.12.1';
 
@@ -437,7 +438,7 @@ async function persistObservations(observations: NationalObservation[]) {
       payload: observation.payload,
       raw_hash: hash(observation.payload),
       source_url: observation.sourceUrl,
-      collector_version: INEGI_NATIONAL_FIELD_VERSION,
+      collector_version: observation.publisher==='World Bank'?WORLD_COLLECTOR_VERSION:INEGI_NATIONAL_FIELD_VERSION,
       confidence: observation.confidence,
     }));
   // Do not overwrite the acquisition time of an already-recorded vintage.
@@ -470,7 +471,7 @@ export function readInegiNationalFieldConfiguration() {
   };
 }
 
-export async function ingestInegiNationalField(input?: { includeStates?: boolean; includeDenue?: boolean; publicEnoeGeography?:string }) {
+export async function ingestInegiNationalField(input?: { includeStates?: boolean; includeDenue?: boolean; publicEnoeGeography?:string;publicWorldCountry?:string }) {
   const specs = configuredIndicatorSpecs();
   const indicatorKey = indicatorsToken();
   const denueKey = denueToken();
@@ -479,7 +480,12 @@ export async function ingestInegiNationalField(input?: { includeStates?: boolean
   let publicEnoeCoverage: {expectedQuarters:number;observedQuarters:string[];complete:boolean}|null=null;
 
   if(input?.publicEnoeGeography!==undefined&&!/^(0[0-9]|[12][0-9]|3[0-2])$/.test(input.publicEnoeGeography))throw new Error('INEGI_PUBLIC_ENOE_GEOGRAPHY_INVALID');
-  if (indicatorKey&&!input?.publicEnoeGeography) {
+  if(input?.publicWorldCountry!==undefined){
+    const country=await resolveWorldBankCountry(input.publicWorldCountry);
+    const world=await collectWorldBankCountry(country);
+    collected.push(...world.observations.flatMap(o=>o.sourceUrl?[{...o,sourceUrl:o.sourceUrl}]:[]));
+    warnings.push(...world.warnings);
+  } else if (indicatorKey&&!input?.publicEnoeGeography) {
     const expanded = input?.includeStates
       ? specs.flatMap((spec) => spec.geography === '00'
         ? [spec, ...STATE_CODES.map((geography) => ({ ...spec, geography }))]
@@ -499,7 +505,7 @@ export async function ingestInegiNationalField(input?: { includeStates?: boolean
     warnings.push(input?.publicEnoeGeography?'INEGI_PUBLIC_ENOE_GEOGRAPHIC_SCOPE':'INEGI_API_NOT_CONFIGURED_USING_PUBLIC_ENOE',...publicEnoe.warnings);
   }
 
-  if (input?.includeDenue) {
+  if (input?.includeDenue&&!input.publicWorldCountry) {
     if (denueKey) {
       try {
         collected.push(...await collectDenueStateCounts(denueKey));

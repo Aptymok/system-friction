@@ -312,39 +312,74 @@ async function collectHackerNews(): Promise<NormalizedObservation[]> {
   });
 }
 
-async function collectWorldBank(): Promise<NormalizedObservation[]> {
-  const indicators = [
-    ['NY.GDP.MKTP.KD.ZG','GDP growth','economy'],
-    ['FP.CPI.TOTL.ZG','Inflation','economy'],
-    ['SL.UEM.TOTL.ZS','Unemployment','labor'],
-  ];
-  const settled = await Promise.allSettled(indicators.map(async ([indicator, label, system]) => {
-    const payload = await fetchJson(`https://api.worldbank.org/v2/country/WLD/indicator/${indicator}?format=json&per_page=8`);
-    const blocks = Array.isArray(payload) ? payload : [];
-    const observations = Array.isArray(blocks[1]) ? blocks[1] as Row[] : [];
-    const latest = observations.find((item) => finite(item.value) !== null);
-    if (!latest) return null;
-    return {
-      sourceId: `worldbank-${indicator.toLowerCase().replace(/[^a-z0-9]+/g,'-')}`,
-      sourceFamily: 'macro_economy',
-      publisher: 'World Bank',
-      observationKind: 'measurement',
-      externalId: `${indicator}:${String(latest.date ?? 'latest')}`,
-      title: `${label} · World`,
-      summary: `World Bank indicator ${indicator}`,
-      observedAt: iso(`${String(latest.date ?? new Date().getUTCFullYear())}-12-31`),
-      releasedAt: null,
-      latitude: null,
-      longitude: null,
-      countryCodes: [],
-      actors: [],
-      affectedSystems: [system,'economy'],
-      payload: { indicator, value: finite(latest.value), date: latest.date, sourceRole: 'OFFICIAL_STATISTICAL_SOURCE', independentlyVerified: null },
-      sourceUrl: `https://api.worldbank.org/v2/country/WLD/indicator/${indicator}`,
-      confidence: 0.90,
-    } satisfies NormalizedObservation;
+// Country identity comes from the provider's own non-aggregate catalog.
+// No IP/geolocation inference and no assumptions about the user's nationality.
+export async function resolveWorldBankCountry(country:string):Promise<{code:string;iso2:string;name:string}>{
+  const key=country.trim().normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase();
+  if(!key||key.length>100)throw new Error('WORLD_BANK_COUNTRY_REQUIRED');
+  const response=await fetch('https://api.worldbank.org/v2/country?format=json&per_page=400',{
+    next:{revalidate:86400},headers:{accept:'application/json'},signal:AbortSignal.timeout(18000)});
+  if(!response.ok)throw new Error('WORLD_BANK_COUNTRY_CATALOG_UNAVAILABLE');
+  const payload=await response.json();
+  const items=Array.isArray(payload?.[1])?payload[1] as Row[]:[];
+  const normalize=(v:string)=>v.normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase();
+  const matches=items.filter(item=>{
+    const code=valueText(item.id),iso2=valueText(item.iso2Code),name=valueText(item.name);
+    if(!code||!iso2||!name||!/^([A-Z]{3})$/.test(code)||!/^([A-Z]{2})$/.test(iso2)||row(item.region).value==='Aggregates'||row(item.region).id==='NA')return false;
+    const localNames=['es','en','fr','pt','de'].map(locale=>new Intl.DisplayNames([locale],{type:'region'}).of(iso2)??'');
+    return [code,iso2,name,...localNames].some(v=>normalize(v)===key);
+  });
+  if(matches.length!==1)throw new Error('WORLD_BANK_COUNTRY_NOT_UNAMBIGUOUS');
+  return {code:String(matches[0].id),iso2:String(matches[0].iso2Code),name:String(matches[0].name)};
+}
+
+export const WORLD_BANK_ECONOMIC_INDICATORS=[
+  ['NY.GDP.MKTP.KD.ZG','GDP growth','economy'],
+  ['FP.CPI.TOTL.ZG','Inflation','economy'],
+  ['SL.UEM.TOTL.ZS','Unemployment','labor'],
+] as const;
+
+export function normalizeWorldBankSeries(payload:unknown,indicator:string,country:{code:string;iso2:string;name:string},history:boolean):NormalizedObservation[]{
+  const info=WORLD_BANK_ECONOMIC_INDICATORS.find(item=>item[0]===indicator);
+  if(!info)return [];
+  const [,label,system]=info;
+  const blocks=Array.isArray(payload)?payload:[];
+  const observations=Array.isArray(blocks[1])?blocks[1] as Row[]:[];
+  const sourceUrl=`https://api.worldbank.org/v2/country/${country.code}/indicator/${indicator}`;
+  const normalized=observations.flatMap(item=>{
+    const date=valueText(item.date), value=finite(item.value);
+    if(!date||!/^\d{4}$/.test(date)||value===null||(history&&(item.countryiso3code!==country.code||row(item.indicator).id!==indicator||Date.UTC(Number(date)+1,0,1)-1>Date.now())))return [];
+    return [{
+      sourceId:`worldbank-${indicator.toLowerCase().replace(/[^a-z0-9]+/g,'-')}`,
+      sourceFamily:'macro_economy',publisher:'World Bank',observationKind:'measurement',
+      externalId:history?`${indicator}:${country.code}:${date}`:`${indicator}:${date}`,
+      title:`${label} · ${country.name}`,summary:`World Bank indicator ${indicator}`,
+      observedAt:history?new Date(Date.UTC(Number(date)+1,0,1)-1).toISOString():iso(`${date}-12-31`),
+      releasedAt:null,latitude:null,longitude:null,countryCodes:history?[country.iso2]:[],
+      actors:[],affectedSystems:[system,'economy'],
+      payload:{indicator,value,date,sourceRole:'OFFICIAL_STATISTICAL_SOURCE',independentlyVerified:null,...(history?{countryCode:country.code,publicationTime:'UNKNOWN_CURRENT_VINTAGE_ONLY'}:{})},
+      sourceUrl,confidence:0.90,
+    } satisfies NormalizedObservation];
+  });
+  return history?normalized.slice(0,12):normalized.slice(0,1);
+}
+export async function collectWorldBankCountry(country:{code:string;iso2:string;name:string}){
+  if(!/^[A-Z]{3}$/.test(country.code))throw new Error('WORLD_BANK_COUNTRY_INVALID');
+  const settled=await Promise.allSettled(WORLD_BANK_ECONOMIC_INDICATORS.map(async ([indicator])=>{
+    const payload=await fetchJson(`https://api.worldbank.org/v2/country/${country.code}/indicator/${indicator}?format=json&per_page=12`);
+    const records=normalizeWorldBankSeries(payload,indicator,country,true);
+    if(!records.length)throw new Error('NO_MEASURED_OBSERVATIONS');
+    return records;
   }));
-  return settled.flatMap((result) => result.status === 'fulfilled' && result.value ? [result.value] : []);
+  return {observations:settled.flatMap(r=>r.status==='fulfilled'?r.value:[]),warnings:settled.flatMap((r,i)=>r.status==='rejected'?[`${WORLD_BANK_ECONOMIC_INDICATORS[i][0]}:${String(r.reason)}`]:[])};
+}
+
+async function collectWorldBank():Promise<NormalizedObservation[]>{
+  const settled=await Promise.allSettled(WORLD_BANK_ECONOMIC_INDICATORS.map(async ([indicator])=>{
+    const payload=await fetchJson(`https://api.worldbank.org/v2/country/WLD/indicator/${indicator}?format=json&per_page=8`);
+    return normalizeWorldBankSeries(payload,indicator,{code:'WLD',iso2:'',name:'World'},false);
+  }));
+  return settled.flatMap(r=>r.status==='fulfilled'?r.value:[]);
 }
 
 function firstArray(value: unknown): Row[] {

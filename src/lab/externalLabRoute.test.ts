@@ -440,3 +440,25 @@ test('ROOT public ENOE discovery requires comparable measured series, geography,
   sourceRows=fixture.map(x=>({...x,payload:{...x.payload,unit:'unknown'}}));
   await assert.rejects(exports.resolvePublicEnoeEvidence('MX-INEGI:01',cutoff),/EVIDENCE_INSUFFICIENT/);
 });
+
+
+test('automatic international evidence reads exact provider country, vintages and annual history',async()=>{
+  const indicators=['NY.GDP.MKTP.KD.ZG','FP.CPI.TOTL.ZG','SL.UEM.TOTL.ZS'];
+  const fixture=indicators.flatMap(indicator=>Array.from({length:12},(_,i)=>{
+    const date=String(2014+i);
+    return {id:indicator+date,source_id:'worldbank-'+indicator,publisher:'World Bank',observation_kind:'measurement',
+      source_url:'https://api.worldbank.org/v2/country/IRL/indicator/'+indicator,observed_at:date+'-12-31T23:59:59.999Z',released_at:null,
+      fetched_at:'2026-12-20T20:00:00Z',confidence:.9,payload:{indicator,date,countryCode:'IRL',value:i+1},raw_hash:'qa',availability:'available'};
+  }));
+  let sourceRows=[...fixture,{...fixture[0],id:'wrong-country',payload:{...fixture[0].payload,countryCode:'GBR'}},{...fixture[0],id:'wrong-url',source_url:'https://api.worldbank.org/v2/country/GBR/indicator/'+indicators[0]},{...fixture[0],id:'future-read',fetched_at:'2026-12-21T00:00:00Z'}];
+  const calls:unknown[][]=[],exports:Record<string,any>={};
+  const code=ts.transpileModule(readFileSync('src/lab/persistedEvidenceResolver.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+  const q={select:()=>q,eq:(...args:unknown[])=>{calls.push(args);return q;},lte:()=>q,order:()=>q,limit:async(n:number)=>{assert.equal(n,96);return {data:sourceRows,error:null}}};
+  vm.runInNewContext(code,{exports,require:(id:string)=>id==='server-only'?{}:{createServiceSupabaseClient:()=>({from:(table:string)=>{assert.equal(table,'world_source_observations');return q;}})}});
+  const result=await exports.resolvePublicWorldBankEvidence('IRL','2026-12-20T23:00:00Z');
+  assert.equal(result.length,36);assert.ok(result.every((x:any)=>x.payload.payload.countryCode==='IRL'&&x.payload.releasedAt===null));
+  assert.ok(calls.some(a=>a[0]==='payload->>countryCode'&&a[1]==='IRL'));
+  await assert.rejects(exports.resolvePublicWorldBankEvidence('IRL','2026-12-19T23:00:00Z'),/EVIDENCE_INSUFFICIENT/);
+  sourceRows=fixture.filter(x=>x.payload.indicator!==indicators[0]);
+  await assert.rejects(exports.resolvePublicWorldBankEvidence('IRL','2026-12-20T23:00:00Z'),/EVIDENCE_INSUFFICIENT/);
+});

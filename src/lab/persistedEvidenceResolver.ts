@@ -60,6 +60,37 @@ export async function resolvePublicEnoeEvidence(scope:string, cutoff:string):Pro
   return evidence;
 }
 
+export async function resolvePublicWorldBankEvidence(scope:string,cutoff:string):Promise<KernelEvidence[]>{
+  const cutoffTime=Date.parse(cutoff);
+  if(!/^[A-Z]{3}$/.test(scope)||!Number.isFinite(cutoffTime))throw new Error('METHOD_LAB_PUBLIC_WORLD_SCOPE_OR_CUTOFF_INVALID');
+  const db=createServiceSupabaseClient();
+  const result=await db.from('world_source_observations').select(PUBLIC_WORLD_FIELDS)
+    .eq('publisher','World Bank').eq('availability','available').eq('observation_kind','measurement')
+    .eq('payload->>countryCode',scope).lte('fetched_at',cutoff).lte('observed_at',cutoff)
+    .order('observed_at',{ascending:false}).order('fetched_at',{ascending:false}).order('id',{ascending:true}).limit(96);
+  if(result.error)throw new Error(`METHOD_LAB_PUBLIC_WORLD_EVIDENCE_READ_FAILED:${result.error.message}`);
+  const allowed=new Set(['NY.GDP.MKTP.KD.ZG','FP.CPI.TOTL.ZG','SL.UEM.TOTL.ZS']);
+  const periods=new Map<string,Set<number>>(), evidence:KernelEvidence[]=[];
+  for(const item of rows(result.data)){
+    const p=typeof item.payload==='object'&&item.payload!==null?item.payload as Row:{};
+    const indicator=String(p.indicator),date=String(p.date), observed=Date.parse(String(item.observed_at)),fetched=Date.parse(String(item.fetched_at));
+    if(!allowed.has(indicator)||!/^\d{4}$/.test(date)||p.countryCode!==scope||item.publisher!=='World Bank'||item.observation_kind!=='measurement'||
+       item.source_url!==`https://api.worldbank.org/v2/country/${scope}/indicator/${indicator}`||typeof p.value!=='number'||!Number.isFinite(p.value)||
+       observed!==Date.UTC(+date+1,0,1)-1||![observed,fetched].every(t=>Number.isFinite(t)&&t<=cutoffTime)||(item.released_at&&!(Date.parse(String(item.released_at))<=cutoffTime)))continue;
+    const projected=projectPublicWorldObservation(item);if(!projected)continue;
+    const set=periods.get(indicator)??new Set<number>();set.add(+date);periods.set(indicator,set);evidence.push(projected);
+  }
+  const lastComplete=new Date(cutoffTime).getUTCFullYear()-1;
+  // Comparable annual indicators only; no promise of subannual coverage or
+  // knowledge of original release dates for the provider's current vintage.
+  const ready=[...allowed].every(key=>{
+    const dates=[...(periods.get(key)??[])].sort((a,b)=>a-b);
+    return dates.length>=6&&dates.every((year,i)=>i===0||year===dates[i-1]+1)&&lastComplete-dates[dates.length-1]<=1;
+  });
+  if(!ready)throw new Error('METHOD_LAB_PUBLIC_WORLD_EVIDENCE_INSUFFICIENT');
+  return evidence;
+}
+
 export async function resolveMethodLabEvidence(evidenceIds:string[], options: { allowPublicWorldObservations?: boolean } = {}):Promise<KernelEvidence[]>{
   const requested=[...new Set(evidenceIds.filter(Boolean))];
   if(!requested.length)throw new Error('METHOD_LAB_EVIDENCE_IDS_REQUIRED');

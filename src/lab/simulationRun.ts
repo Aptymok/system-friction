@@ -8,7 +8,7 @@ import { METHOD_LAB_CONTRACT_VERSION, assertMethodLabRunEnvelope, type MethodLab
 import { methodLabProtocol } from './registry';
 import { specializedModel } from './specializedModels';
 import { materializeMethodLabCognitiveSpineContext } from './cognitiveSpineContext';
-import { resolveMethodLabEvidence, resolvePublicEnoeEvidence } from './persistedEvidenceResolver';
+import { resolveMethodLabEvidence, resolvePublicEnoeEvidence, resolvePublicWorldBankEvidence } from './persistedEvidenceResolver';
 import { recordCognitiveTwinExperience } from '@/core/cognitive-twin/experience';
 
 const SIMULATION_PROTOCOL_AGENTS: Partial<Record<MethodLabProtocolId, string[]>> = {
@@ -33,6 +33,7 @@ export async function runMethodLabSimulation(input: {
   cognitiveSpineContextRefs?: string[];
   /** Internal ROOT-only discovery option, not part of the external Lab contract. */
   publicEnoeScope?: string;
+  publicWorldScope?: string;
 }) {
   const definition = methodLabProtocol(input.protocolId);
   if (!definition) throw new Error('METHOD_LAB_PROTOCOL_NOT_REGISTERED');
@@ -45,12 +46,14 @@ export async function runMethodLabSimulation(input: {
 
   const startedAt = new Date().toISOString();
   const labRunId = crypto.randomUUID();
-  if(input.publicEnoeScope&&(input.protocolId!=='economic_simulation'||input.evidenceIds.length||input.parameters?.scope!==input.publicEnoeScope))throw new Error('METHOD_LAB_PUBLIC_ENOE_SCOPE_INVALID');
+  const publicScope=input.publicEnoeScope??input.publicWorldScope;
+  if((input.publicEnoeScope&&input.publicWorldScope)||(publicScope&&(input.protocolId!=='economic_simulation'||input.evidenceIds.length||input.parameters?.scope!==publicScope)))throw new Error('METHOD_LAB_PUBLIC_SCOPE_INVALID');
   const requestedCutoff=input.parameters?.knowledgeCutoff;
   const cutoff=requestedCutoff===undefined?startedAt:typeof requestedCutoff==='string'&&Number.isFinite(Date.parse(requestedCutoff))&&Date.parse(requestedCutoff)<=Date.parse(startedAt)?new Date(requestedCutoff).toISOString():null;
-  if(input.publicEnoeScope&&!cutoff)throw new Error('METHOD_LAB_PUBLIC_ENOE_CUTOFF_INVALID');
+  if(publicScope&&!cutoff)throw new Error('METHOD_LAB_PUBLIC_SCOPE_CUTOFF_INVALID');
   const evidence=input.publicEnoeScope
     ? await resolvePublicEnoeEvidence(input.publicEnoeScope,cutoff!)
+    : input.publicWorldScope ? await resolvePublicWorldBankEvidence(input.publicWorldScope,cutoff!)
     : await resolveMethodLabEvidence(input.evidenceIds, { allowPublicWorldObservations: input.protocolId === 'economic_simulation' });
   const initialEvidenceIds = evidence.map((item) => item.id);
   const evidenceSources = evidence.map((item) => item.source);

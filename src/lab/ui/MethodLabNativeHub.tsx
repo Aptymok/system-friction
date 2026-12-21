@@ -111,6 +111,8 @@ export function MethodLabNativeHub({ initialState, initialSessions, evidenceOpti
   const [result, setResult] = useState<JsonRecord | null>(null);
   const [evidenceSearch, setEvidenceSearch] = useState('');
   const [economicGeography,setEconomicGeography]=useState('');
+  const [economicCountry,setEconomicCountry]=useState('');
+  const [economicSource,setEconomicSource]=useState<'COUNTRY'|'MEXICO'>('COUNTRY');
   const [economicHorizon,setEconomicHorizon]=useState(3);
   const [automaticObjective,setAutomaticObjective] = useState('');
   const [selectedEvidence, setSelectedEvidence] = useState<string[]>([]);
@@ -134,17 +136,17 @@ export function MethodLabNativeHub({ initialState, initialSessions, evidenceOpti
   async function runAutomaticExperiment(){
     const request={protocolId:automaticProtocol,evidenceIds:preparedEvidence,parameters:{
       objective:automaticObjective.trim(),
-      preparationMode:automaticEconomic?'PUBLIC_ENOE_SCOPE':selectedEvidence.length?'MANUAL_EVIDENCE_OVERRIDE':'AUTO_EVIDENCE_SELECTION',
+      preparationMode:automaticEconomic?(economicSource==='MEXICO'?'PUBLIC_ENOE_SCOPE':'PUBLIC_WORLD_BANK_SCOPE'):selectedEvidence.length?'MANUAL_EVIDENCE_OVERRIDE':'AUTO_EVIDENCE_SELECTION',
       ...(automaticProtocol==='economic_simulation'?{horizonPeriods:economicHorizon}:{}),
-      ...(automaticEconomic?{scope:`MX-INEGI:${economicGeography}`}:{}),
+      ...(automaticEconomic?(economicSource==='MEXICO'?{scope:`MX-INEGI:${economicGeography}`}:{country:economicCountry.trim()}):{}),
     },cognitiveSpineContextRefs:[]};
     try{return await postJson('/api/root/method-lab/simulate',request);}
     catch(error){
       // Only a pre-execution missing-evidence outcome permits acquisition and
       // one retry. Never rerun after a timeout, persistence or audit failure.
-      if(!automaticEconomic||!(error instanceof Error)||error.message!=='METHOD_LAB_PUBLIC_ENOE_EVIDENCE_INSUFFICIENT')throw error;
-      setMessage('Actualizando evidencia oficial de INEGI…');
-      await postJson('/api/root/cognitive-twin/national-field',{publicEnoeGeography:economicGeography});
+      if(!automaticEconomic||!(error instanceof Error)||error.message!==(economicSource==='MEXICO'?'METHOD_LAB_PUBLIC_ENOE_EVIDENCE_INSUFFICIENT':'METHOD_LAB_PUBLIC_WORLD_EVIDENCE_INSUFFICIENT'))throw error;
+      setMessage('Actualizando evidencia estadística oficial…');
+      await postJson('/api/root/cognitive-twin/national-field',economicSource==='MEXICO'?{publicEnoeGeography:economicGeography}:{publicWorldCountry:economicCountry.trim()});
       setMessage('Contrastando las series recuperadas…');
       return await postJson('/api/root/method-lab/simulate',request);
     }
@@ -225,16 +227,18 @@ export function MethodLabNativeHub({ initialState, initialSessions, evidenceOpti
           <summary className="mlh-tile-trigger"><span><strong>Define what you want to test.</strong><small>Objective → protocol → evidence → run</small></span><span className="mlh-tile-chevron" aria-hidden="true">⌄</span></summary>
           <label>WHAT DO YOU WANT TO TEST?<textarea value={automaticObjective} onChange={event=>setAutomaticObjective(event.target.value)} placeholder="Describe the question, hypothesis or systemic friction…" /></label>
           {automaticProtocol==='economic_simulation' ? <>
-            {automaticEconomic ? <label>TERRITORIO DE OBSERVACIÓN
+            {automaticEconomic ? <>
+              <label>ESCALA DE OBSERVACIÓN<select value={economicSource} onChange={e=>setEconomicSource(e.target.value as 'COUNTRY'|'MEXICO')}><option value="COUNTRY">País · anual · Banco Mundial</option><option value="MEXICO">México por entidad · trimestral · ENOE</option></select></label>
+              {economicSource==='COUNTRY'?<label>PAÍS DEL PROYECTO<input value={economicCountry} onChange={e=>setEconomicCountry(e.target.value)} placeholder="Irlanda, Japón, México…"/></label>:<label>TERRITORIO DE OBSERVACIÓN
               <select value={economicGeography} onChange={e=>setEconomicGeography(e.target.value)}>
                 <option value="">Seleccionar territorio…</option>
                 {economicGeographies.map((name,i)=><option key={i} value={String(i).padStart(2,'0')}>{name}</option>)}
               </select>
-            </label> : null}
-            <label>HORIZONTE {automaticEconomic?'(TRIMESTRES)':'(PERIODOS DE LA SERIE)'}<input type="number" min="1" max="12" value={economicHorizon} onChange={e=>setEconomicHorizon(Number(e.target.value))}/></label>
+            </label>}</> : null}
+            <label>HORIZONTE {automaticEconomic?(economicSource==='MEXICO'?'(TRIMESTRES)':'(AÑOS)'):'(PERIODOS DE LA SERIE)'}<input type="number" min="1" max="12" value={economicHorizon} onChange={e=>setEconomicHorizon(Number(e.target.value))}/></label>
           </> : null}
-          <div className="mlh-auto-reading"><span>AUTO PROTOCOL · {automaticProtocol.replaceAll('_',' ')}</span><span>{automaticEconomic?'EVIDENCIA · ENOE oficial por territorio':`EVIDENCE · ${preparedEvidence.length} persisted references`}</span></div>
-          <button type="button" className="mlh-action" disabled={Boolean(busy)||!automaticObjective.trim()||(automaticEconomic?!economicGeography:preparedEvidence.length===0)||(automaticProtocol==='economic_simulation'&&(!Number.isInteger(economicHorizon)||economicHorizon<1||economicHorizon>12))} onClick={()=>void execute('AUTO METHOD LAB RUN',runAutomaticExperiment)}>{busy==='AUTO METHOD LAB RUN'?'RUNNING EXPERIMENT…':'RUN EXPERIMENT'}</button>
+          <div className="mlh-auto-reading"><span>AUTO PROTOCOL · {automaticProtocol.replaceAll('_',' ')}</span><span>{automaticEconomic?(economicSource==='MEXICO'?'EVIDENCIA · ENOE por territorio':'EVIDENCIA · Banco Mundial por país'):`EVIDENCE · ${preparedEvidence.length} persisted references`}</span></div>
+          <button type="button" className="mlh-action" disabled={Boolean(busy)||!automaticObjective.trim()||(automaticEconomic?(economicSource==='MEXICO'?!economicGeography:!economicCountry.trim()):preparedEvidence.length===0)||(automaticProtocol==='economic_simulation'&&(!Number.isInteger(economicHorizon)||economicHorizon<1||economicHorizon>12))} onClick={()=>void execute('AUTO METHOD LAB RUN',runAutomaticExperiment)}>{busy==='AUTO METHOD LAB RUN'?'RUNNING EXPERIMENT…':'RUN EXPERIMENT'}</button>
           <p className="mlh-boundary">SIMULATED ≠ OBSERVED · The automatically chosen protocol and persisted sources do not prove validation or a real-world RETURN.</p>
         </details>
         <div className="mlh-two-col">
