@@ -274,6 +274,16 @@ function prospectEnvelope(report: Awaited<ReturnType<typeof runNoKeyProspectRada
   const body = [
     `SFI · PROSPECT RADAR SEMANAL · ${weekKey}`,
     '',
+    'EXTERNAL NEEDS — CAPABILITY COMPARISON',
+    ...(report.externalNeeds?.length ? report.externalNeeds.map(n=>[
+      `- ${n.title} · ${n.organization??'Organization not verified'} · ${n.evidenceState} · ${n.sourceUrl}`,
+      `  Published due date: ${n.dueDate??'Not verified'}`,
+      `  Existing: ${n.comparison.existing.map(x=>x.id+' '+x.status).join(', ')||'No catalogue match'}`,
+      `  Registry references, not execution: ${n.comparison.registeredMethods.map(m=>m.method+' '+(m.declaredState??m.status)).join('; ')}`,
+      `  Missing: ${n.comparison.missing.join('; ')}`,
+      `  Next: ${n.comparison.next.join('; ')}`,
+    ].join('\n')) : ['No sourced demand identified in this bounded search; absence of results does not establish absence of demand.']),
+    '',
     'CANDIDATOS',
     candidates,
     '',

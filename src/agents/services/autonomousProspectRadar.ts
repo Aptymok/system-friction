@@ -1,7 +1,7 @@
 import 'server-only';
 
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
-import { getCanonicalOffers, getOfferById, matchSfiOffer, type SfiOffer } from './sfiServiceCatalog';
+import { getCanonicalOffers, getOfferById, matchSfiOffer, type SfiOffer, type compareExternalNeed } from './sfiServiceCatalog';
 import { runPublicResearch, type PublicResearchResult, type PublicResearchSource } from './publicResearch';
 
 export type ProspectRadarInput = {
@@ -95,6 +95,10 @@ export type ProspectRadarReport = {
     exclusions: string[];
     finalDocumentMarkdown: string;
   };
+  externalNeeds?: Array<{
+    organization: string | null; title:string; sourceUrl:string; demand:string; dueDate:string|null;
+    evidenceState:'OFFICIAL_NOTICE'|'REPORTED_SIGNAL'; comparison: ReturnType<typeof compareExternalNeed>;
+  }>;
   sources: PublicResearchSource[];
   confidence: number;
   epistemicStatus: 'projected_not_validated';

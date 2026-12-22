@@ -1,8 +1,8 @@
 import 'server-only';
 
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
-import { matchSfiOffer } from './sfiServiceCatalog';
-import { runNoKeyNewsFeeds, type NoKeyFeedResult } from './noKeyNewsFeeds';
+import { compareExternalNeed, matchSfiOffer } from './sfiServiceCatalog';
+import { readNycDemandNotices, runNoKeyNewsFeeds, type NoKeyFeedResult } from './noKeyNewsFeeds';
 import type { ProspectRadarInput, ProspectRadarReport } from './autonomousProspectRadar';
 import type { PublicResearchSource } from './publicResearch';
 
@@ -100,9 +100,9 @@ function queryPlan(input: ProspectRadarInput) {
   const pain = text(input.painFocus, 'problemas operativos clientes empleados regulación confianza');
   const year = new Date().getUTCFullYear();
   if (/new york|nyc|manhattan/i.test(region)) return [
-    `${company || 'New York City'} AI governance audit evidence public procurement ${year}`,
-    `${company || 'New York City'} research partnership systemic risk institutional accountability ${year}`,
-    `${company || 'New York City'} technology oversight public service operational problems ${year}`,
+    `${company || 'New York City'} research call for proposals funding AI governance evaluation ${year} ${year+1}`,
+    `${company || 'New York Manhattan'} request for proposals research consulting audit risk accountability ${year} ${year+1}`,
+    `${company || 'New York US international'} research grants collaboration open call dataset safety systemic risk ${year} ${year+1}`,
   ];
   if (company) {
     return unique([
@@ -448,24 +448,37 @@ async function persistReport(report: ProspectRadarReport, input: ProspectRadarIn
       proposal_document: report.proposal.finalDocumentMarkdown,
       confidence: report.confidence,
       epistemic_status: report.epistemicStatus,
-      payload: { candidates: report.candidates, limitations: report.limitations, actorId },
+      payload: { candidates: report.candidates, externalNeeds: report.externalNeeds ?? [], limitations: report.limitations, actorId },
     }, { onConflict: 'run_id' }).select('id').single();
     if(saved.error || !saved.data?.id) throw new Error('Prospect report persistence not confirmed');
 }
 
 export async function runNoKeyProspectRadar(input: ProspectRadarInput, actorId: string): Promise<ProspectRadarReport> {
   const queries = queryPlan(input);
-  const feed = await runNoKeyNewsFeeds(queries, /new york|nyc|manhattan/i.test(input.region ?? '') ? 'US' : 'MX');
-  const sources = normalizeSources(feed.results);
+  const nyc=/new york|nyc|manhattan/i.test(input.region ?? '');
+  const [feed,city] = await Promise.all([runNoKeyNewsFeeds(queries,nyc?'US':'MX'),nyc?readNycDemandNotices():Promise.resolve({notices:[],warnings:[]})]);
+  const named=text(input.company).toLowerCase();
+  const notices=city.notices.filter(notice=>!named||notice.organization.toLowerCase().includes(named)).slice(0,12);
+  const retrievedAt=new Date().toISOString();
+  const direct:PublicResearchSource[]=notices.map((n,i)=>({id:'CROL-'+String(i+1),url:n.url,title:n.title,publisher:'NYC City Record',snippet:[n.organization,n.description,'Response due: '+n.dueDate,n.pin?'PIN: '+n.pin:''].filter(Boolean).join('\n'),publishedAt:n.publishedAt,retrievedAt,sourceType:'official',reliability:0.94}));
+  const rss=normalizeSources(feed.results);
+  const sources=[...direct,...rss.filter(s=>!direct.some(d=>d.url===s.url))].slice(0,40);
   const ollama = await ollamaModel(input, sources);
   const model = ollama.model ?? deterministicModel(input, sources);
   const warnings = unique([
     ...feed.warnings,
+    ...city.warnings,
     ollama.warning ?? '',
     'NO_KEY_MODE: Bing News RSS and Google News RSS used; keyed search providers disabled',
     sources.length ? '' : 'NO_PUBLIC_SOURCES_RECOVERED: refine company, sector or pain focus',
   ]);
   const report = reportFromModel(input, model, sources, queries, warnings, crypto.randomUUID());
+  report.externalNeeds=[
+    ...notices.map(n=>({organization:n.organization,title:n.title,sourceUrl:n.url,demand:n.description||n.title,dueDate:n.dueDate,evidenceState:'OFFICIAL_NOTICE' as const,comparison:compareExternalNeed(n.title+' '+n.description)})),
+    ...sources.filter(s=>s.id.startsWith('RSS-')&&/call for proposals|request for proposals|research grant|open call|funding opportunity|request for information|seeking proposals|convocatoria|licitacion/i.test(s.title+' '+s.snippet)).slice(0,8).map(s=>({organization:null,title:s.title,sourceUrl:s.url,demand:s.snippet||s.title,dueDate:null,evidenceState:'REPORTED_SIGNAL' as const,comparison:compareExternalNeed(s.title+' '+s.snippet)})),
+  ];
+  report.researchProvider=direct.length?'public_rss_and_nyc_city_record_no_key':'public_rss_no_key';
+  report.limitations.push('Official notice records establish a stated demand, not a confirmed open bid: inspect current notice, all earlier participation deadlines, full eligibility and scope. RSS leads require direct publisher verification.');
   await persistReport(report, input, actorId);
   return report;
 }

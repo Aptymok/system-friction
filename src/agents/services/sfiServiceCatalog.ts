@@ -1,3 +1,5 @@
+import { resolveUniversalMethodReferences } from '@/core/institutional/resolvedDevelopmentRegistry';
+
 export type SfiOfferId =
   | 'SFI-DR01'
   | 'MOP-H-PILOT'
@@ -183,4 +185,44 @@ export function matchSfiOffer(input: string, allowProvisional = false) {
     .sort((a, b) => b.score - a.score);
 
   return candidates[0] ?? { offer: getCanonicalOffers()[0], score: 0, matches: [] };
+}
+
+/** Demand-side fit is a hypothesis about scope, not evidence of delivery or buyer intent.
+ * Match the prospect's own stated need against the existing catalogue, including provisional work.
+ */
+export function compareExternalNeed(statement: string) {
+  const source = normalize(statement);
+  const rules: Array<{ id: SfiOfferId; terms: RegExp; gap: string; next: string }> = [
+    {id:'SFI-AI01',terms:/\b(ai |artificial intelligence|agentic|algorithmic|machine learning|automated decision|evaluacion de ia|inteligencia artificial|alignment dataset)/i,gap:'A bounded evaluation protocol, independently labelled test data and observed validation for this exact use case.',next:'Reuse the existing evaluation and Reality Chain methods; build and independently verify a small domain-specific pilot before promising a service.'},
+    {id:'SFI-GOV01',terms:/governance|accountability|oversight|authority|gobernanza|rendicion de cuentas|trazabilidad de decisiones/i,gap:'A demonstrated authority/evidence/RETURN case for the requested institution and an approved external service scope.',next:'Reconstruct one public case and its missing evidence; propose a scoped collaboration, not a certification.'},
+    {id:'SFI-CX01',terms:/customer experience|consumer protection|member experience|journey measurement|customer service|experiencia del cliente|proteccion al consumidor/i,gap:'Permissioned customer evidence, validation metrics and a domain-specific pilot.',next:'Use evidence mapping and a reversible test; seek an authorized data or implementation partner if needed.'},
+    {id:'SFI-DR01',terms:/risk advisory|risk assessment|internal audit|operational risk|systemic risk|operational assessment|process improvement|program evaluation|research synthesis|external validation|benefit.cost|auditabilidad|friccion sistemica|riesgo operativo/i,gap:'Evidence of delivery against the exact requested scope, domain-specific validation and any required credentials.',next:'Prepare an evidence-backed diagnostic scope and identify excluded work before offering a pilot.'},
+    {id:'MOP-H-PILOT',terms:/controlled pilot|reversible intervention|minimal intervention|field experiment|pilot evaluation|perturbacion minima/i,gap:'A measurable baseline, authorized reversible intervention and defined observation window.',next:'Design a minimal test under the existing MOP-H protocol; do not execute without authority.'},
+    {id:'SFI-NA01',terms:/cultural research|narrative research|cultural impact|public narrative|investigacion cultural/i,gap:'A domain-specific cultural evidence corpus and externally reviewed outcome criteria.',next:'Use ScoreFriction/Studio to propose a bounded research pilot.'},
+  ];
+  const matches = rules.filter(rule => rule.terms.test(source));
+  const references: Record<SfiOfferId,string[]> = {
+    'SFI-AI01':['REALITY_CHAIN','REALITY_PASSPORT','SFI_INFERENCE','OBSERVATION_AND_RESULT_CONTRAST','root-acp'],
+    'SFI-GOV01':['REALITY_CHAIN','REALITY_PASSPORT','root-acp','OBSERVATION_AND_RESULT_CONTRAST'],
+    'SFI-DR01':['MIHM','SFI_INFERENCE','evidence-provenance','MOP_H','OBSERVATION_AND_RESULT_CONTRAST'],
+    'MOP-H-PILOT':['MOP_H','OBSERVATION_AND_RESULT_CONTRAST'],
+    'SFI-CX01':['MIHM','MOP_H','evidence-provenance'],
+    'SFI-NA01':['SCOREFRICTION','FAD','evidence-provenance'],
+  };
+  const registeredMethods=resolveUniversalMethodReferences(matches.flatMap(rule=>references[rule.id]));
+  const constraints: string[] = [];
+  if (/prequalif|pre-qualif|vendor registration|passport procurement|registered vendor/i.test(source)) constraints.push('Verify procurement registration, prequalification and all participation dates before bidding.');
+  if (/financial audit|accounting|legal advice|statutory audit|assurance certification|certified public accountant/i.test(source)) constraints.push('Excluded regulated audit/accounting/legal or certification work: require an appropriately qualified partner or decline.');
+  if (/benefit.cost|monetiz|econometric|cost.benefit/i.test(source)) constraints.push('Quantitative economic valuation and causal estimation require a specialist and validation; not an established SFI offer.');
+  if (/health data|public health|clinical|medical/i.test(source)) constraints.push('Verify domain expertise, data governance and access; collaborate with appropriate health-data experts.');
+  if (/principal investigator|u.s..based university|us.based university|university affiliation/i.test(source)) constraints.push('Verify institutional eligibility and obtain a qualified academic lead when required.');
+  if (/dataset|ground.truth|expert labels|benchmark/i.test(source)) constraints.push('Establish dataset provenance, independent ground truth and reproducible baseline comparisons.');
+  return {
+    disposition: matches.length===0?'CAPABILITY_GAP' as const:constraints.length?'PARTNER_OR_SCOPE_REVIEW' as const:matches.some(rule=>getOfferById(rule.id)?.status==='canonical_public')?'CATALOG_FIT_TO_VALIDATE' as const:'PROVISIONAL_FIT_TO_VALIDATE' as const,
+    existing: matches.map(rule=>{ const offer=getOfferById(rule.id)!; return {id:offer.id,name:offer.name,status:offer.status,method:offer.method,deliverables:offer.deliverables,exclusions:offer.exclusions}; }),
+    registeredMethods,
+    missing: [...matches.map(rule=>rule.gap),...constraints,...registeredMethods.filter(m=>m.status!=='CANDIDATE_NOT_EXECUTION'||m.declaredState!=='READY').map(m=>`Verify ${m.method} for this deliverable; registry state ${m.declaredState??m.status} is not execution evidence.`),...(!matches.length?['No demonstrated catalog match. Confirm the external requirement and identify a reusable capability or qualified partner before building anything.']:[])],
+    next: matches.length?matches.map(rule=>rule.next):['Decompose the requested deliverable into requirements; search the existing SFI capability registry and partner options; decline if neither can cover the need.'],
+    boundary: 'Catalog match is not verified delivery capacity, buyer interest, bid eligibility or authority. Provisional offers are not approved for external sale.',
+  };
 }

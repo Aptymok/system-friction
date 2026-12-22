@@ -22,6 +22,7 @@ export async function GET() {
     capability: 'autonomous_prospect_radar',
     mode: 'no_key_public_research',
     searchProviders: {
+      nycCityRecordPublicNotices: true,
       bingNewsRss: true,
       googleNewsRss: true,
       gdelt: false,
@@ -67,6 +68,7 @@ export async function POST(request: Request) {
         company: report.company.name,
         confidence: report.confidence,
         sourceCount: report.sources.length,
+        externalNeedCount: report.externalNeeds?.length ?? 0,
         windowStart: report.criticalWindow.startDate,
         windowEnd: report.criticalWindow.endDate,
         contactVerified: report.contact.verified,

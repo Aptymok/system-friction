@@ -174,3 +174,32 @@ export async function runNoKeyNewsFeeds(queries: string[], locale: 'US'|'MX' = '
     warnings,
   };
 }
+
+export type NycDemandNotice = { organization:string; title:string; url:string; publishedAt:string|null; dueDate:string; description:string; noticeType:string; pin:string|null };
+/** Read only a bounded set of official City Record solicitations. No credentials or purchase action. */
+export async function readNycDemandNotices(now = new Date()): Promise<{notices:NycDemandNotice[];warnings:string[]}> {
+  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
+  const start=new Date(now.getTime()-60*86400000).toISOString().slice(0,10);
+  const url=new URL('https://data.cityofnewyork.us/resource/dg92-zbpx.json');
+  url.searchParams.set('$select','request_id,agency_name,short_title,type_of_notice_description,due_date,start_date,pin,additional_description_1');
+  const terms=['research','evaluation','audit','risk','data','governance','technology','analysis','advisory','artificial intelligence','customer experience'];
+  url.searchParams.set('$where',`section_name = 'Procurement' AND type_of_notice_description = 'Solicitation' AND start_date >= '${start}T00:00:00' AND due_date >= '${today}T00:00:00' AND (${terms.map(term=>`lower(short_title) like '%${term}%'`).join(' OR ')})`);
+  url.searchParams.set('$order','due_date ASC,request_id ASC');
+  url.searchParams.set('$limit','35');
+  try {
+    const response=await fetch(url,{signal:AbortSignal.timeout(12_000),cache:'no-store',headers:{Accept:'application/json'}});
+    if(!response.ok)throw Error('http_'+response.status);
+    const body=await response.json() as unknown;
+    if(!Array.isArray(body))throw Error('unexpected_response');
+    const seen=new Set<string>();
+    const notices:NycDemandNotice[]=[];
+    for(const row of body.slice(0,35)){
+      const id=String(row.request_id??''); const organization=String(row.agency_name??'').trim();
+      const title=decodeXml(String(row.short_title??'')); const dueDate=String(row.due_date??'');
+      if(!/^\d{1,14}$/.test(id)||!organization||!title||!/^\d{4}-\d{2}-\d{2}T/.test(dueDate)||dueDate.slice(0,10)<today||row.type_of_notice_description!=='Solicitation'||seen.has(id))continue;
+      seen.add(id);
+      notices.push({organization,title,url:'https://a856-cityrecord.nyc.gov/RequestDetail/'+id,publishedAt:typeof row.start_date==='string'?row.start_date:null,dueDate,description:decodeXml(String(row.additional_description_1??'')).slice(0,3500),noticeType:'Solicitation',pin:typeof row.pin==='string'?row.pin:null});
+    }
+    return {notices,warnings:notices.length?[]:['City Record: no matching solicitation records in the bounded query; no inference of absent demand.']};
+  } catch(error) {return {notices:[],warnings:['City Record source unavailable: '+(error instanceof Error?error.message:'unknown')]};}
+}
