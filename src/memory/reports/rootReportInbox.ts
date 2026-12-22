@@ -164,8 +164,12 @@ function normalizeProspect(input: Row, sourceRows: Row[], runRows: Row[]): RootR
   const run = runRows.find((item) => text(item.id) === runId) ?? {};
   const evidence = unique(sources.map((item) => text(item.url)));
   const company = text(input.company_name, 'Prospecto no identificado');
+  const normalize = (value:string) => value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+  const headline = sources.some(source => normalize(text(source.title).split(/\s[-–—|:]\s/)[0]) === normalize(company) || normalize(text(source.title))===normalize(company));
+  const qualified = !headline && company !== 'NO_VERIFIED_COMPANY' && fit.eligible===true && contact.verified===true;
   const body = [
-    `EMPRESA / ENTIDAD\n${company}`,
+    qualified ? 'Source-supported candidate; contact has not been made.' : 'Research scan only. No qualified client or collaboration has been confirmed. Original record follows.',
+    `\nEMPRESA / ENTIDAD\n${company}`,
     `\nDOLOR OBSERVADO\n${text(input.pain_statement, 'MISSING')}`,
     `\nVENTANA CRÍTICA / PROYECTADA\n${text(window.startDate ?? window.start_date, '—')} → ${text(window.endDate ?? window.end_date, '—')}`,
     `\nENCAJE SFI\n${text(fit.offerId ?? fit.offer_id, '—')} · ${text(fit.offerName ?? fit.offer_name, '')}`,
@@ -180,7 +184,7 @@ function normalizeProspect(input: Row, sourceRows: Row[], runRows: Row[]): RootR
     cadence: text(payload.scheduleCadence).toLowerCase() === 'weekly' ? 'weekly' : 'event',
     scheduleKey: text(payload.scheduleKey) || null,
     reportType: 'prospect_radar',
-    title: `Prospect Radar · ${company}`,
+    title: qualified ? `Prospect candidate · ${company}` : `Unqualified research scan · ${headline || company === 'NO_VERIFIED_COMPANY' ? text(input.region,'Unknown region') : company}`,
     body,
     status: text(input.epistemic_status, 'projected_not_validated'),
     createdAt: iso(input.created_at),
@@ -190,7 +194,7 @@ function normalizeProspect(input: Row, sourceRows: Row[], runRows: Row[]): RootR
     warnings: unique([...strings(payload.limitations), ...strings(run.warnings)]),
     trace: { runId, sourceCount: sources.length, confidence: input.confidence ?? null },
     approvalQueue: { approval_required: true, action: 'review_before_contact', status: 'queued_for_approval' },
-    metadata: { sector: input.sector ?? null, region: input.region ?? null, confidence: input.confidence ?? null, researchRun: { id: runId, mode: run.mode ?? null, searchProvider: run.search_provider ?? null, queryPlan: run.query_plan ?? [], status: run.status ?? null }, payload },
+    metadata: { qualification: qualified ? 'candidate' : 'unqualified_scan', sector: input.sector ?? null, region: input.region ?? null, confidence: input.confidence ?? null, researchRun: { id: runId, mode: run.mode ?? null, searchProvider: run.search_provider ?? null, queryPlan: run.query_plan ?? [], status: run.status ?? null }, payload },
   };
 }
 

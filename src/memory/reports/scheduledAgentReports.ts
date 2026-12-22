@@ -450,7 +450,7 @@ export async function runScheduledAgentReportCycle() {
           approval_queue: {},
         } satisfies ReportEnvelope;
       }
-      const report = await runNoKeyProspectRadar({ mode: 'discover', region: 'Mexico', lookbackDays: 30, maxCandidates: 3, allowProvisionalOffers: false }, actorId);
+      const report = await runNoKeyProspectRadar({ mode: 'discover', region: 'New York City, United States', sector: 'institutional research and AI governance', painFocus: 'evidence, reconstruction, public accountability, research collaborations', lookbackDays: 30, maxCandidates: 3, allowProvisionalOffers: false }, actorId);
       return prospectEnvelope(report, weekKey);
     },
   }));

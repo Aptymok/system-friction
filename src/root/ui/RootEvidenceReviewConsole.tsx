@@ -30,7 +30,7 @@ export function RootEvidenceReviewConsole() {
   const [scheduled,setScheduled]=useState<boolean|null>(null);
   const [reconstructing,setReconstructing]=useState(false);
   const [message,setMessage]=useState<string|null>(null);
-  const [scope,setScope]=useState<'all'|'waiting'>('all');
+  const [scope,setScope]=useState<'all'|'waiting'>('waiting');
 
   const loadInventory = useCallback(async () => {
     setInventoryLoading(true);
@@ -95,12 +95,12 @@ export function RootEvidenceReviewConsole() {
       </div>
       <div className="rootEvidenceActions"><button type="button" disabled={loading || inventoryLoading} onClick={()=>{ void pull(true); void loadInventory(); }}>{loading || inventoryLoading?'READING…':'REFRESH'}</button></div>
     </header>
-    <section className="rootEvidenceBoundary"><div><b>HISTORICAL RECONSTRUCTION · {reconstruction?.status?.replaceAll('_',' ')??'READING'}</b><p>{reconstruction?.counts? `${reconstruction.counts.events} events · ${reconstruction.counts.root} ROOT captures · ${reconstruction.counts.ledger} institutional ledger entries traversed`:'No confirmed progress available.'}</p><small>{scheduled===true?'Automatic bounded continuation enabled by the existing cost gate.':scheduled===false?'Automatic primary writes restricted by the existing cost gate.':'Automatic work status unavailable.'} {reconstruction?.recordedAt?' Last checkpoint: '+reconstruction.recordedAt:''}</small>{message&&<p role="status">{message}</p>}</div><div className="rootEvidenceActions"><button type="button" disabled={reconstructing||inventoryLoading} onClick={()=>void advance()}>{reconstructing?'RECONSTRUCTING…':'RUN ONE BOUNDED BATCH'}</button></div></section>
+    <section className="rootEvidenceBoundary"><div><b>HISTORICAL RECORDS · {reconstruction?.status?.replaceAll('_',' ')??'READING'}</b><p>{reconstruction?.counts? `${reconstruction.counts.events} events · ${reconstruction.counts.root} ROOT captures · ${reconstruction.counts.ledger} institutional evidence records assessed`:'No confirmed progress available.'}</p><small>{scheduled===true?'SFI is reviewing archived records in small batches. This count is cumulative, not a count of validated findings.':scheduled===false?'Automatic primary writes restricted by the existing cost gate.':'Automatic work status unavailable.'} {reconstruction?.recordedAt?' Last saved progress: '+reconstruction.recordedAt:''}</small>{message&&<p role="status">{message}</p>}</div><div className="rootEvidenceActions"><button type="button" disabled={reconstructing||inventoryLoading} onClick={()=>void advance()}>{reconstructing?'RECONSTRUCTING…':'RUN ONE BOUNDED BATCH'}</button></div></section>
     <div className="rootEvidenceBody">
       {inventoryError && <p className="rootEvidenceDegraded" role="status">INVENTORY UNAVAILABLE · {inventoryError}</p>}
       {inventoryLoading&&!inventory&&<p role="status">READING INSTITUTIONAL RECORDS…</p>}
       {inventory ? <InstitutionalEvidenceInventory context="ROOT" inventory={inventory} cases={cases} caseWarnings={caseWarnings} /> : null}
-      <h2>Governed proposals and sources</h2><div className="rootEvidenceActions"><button aria-pressed={scope==='all'} onClick={()=>setScope('all')}>ALL RECENT ({reviewable.length})</button><button aria-pressed={scope==='waiting'} onClick={()=>setScope('waiting')}>WAITING FOR SOURCES ({waiting.length})</button></div>
+      <h2>Work that needs sources</h2><div className="rootEvidenceActions"><button aria-pressed={scope==='all'} onClick={()=>setScope('all')}>RECENT HISTORY ({reviewable.length})</button><button aria-pressed={scope==='waiting'} onClick={()=>setScope('waiting')}>WAITING FOR SOURCES ({waiting.length})</button></div>
       {error && <p className="rootEvidenceDegraded">DEGRADED · {error}</p>}
       {!loading&&!error&&!waiting.length&&scope==='waiting' && <div className="rootEvidenceEmpty"><small>QUEUE STATE</small><strong>NO WAITING EVIDENCE</strong><p>The absence of candidates is not interpreted as absence of evidence in the world.</p></div>}
       <RootEvidenceCandidateLane proposals={scope==='all'?reviewable:waiting} />

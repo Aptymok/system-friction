@@ -34,7 +34,7 @@ async function writableTenant(userId:string,tenantId:string){
   if(!membership.data||membership.data.status!=='ACTIVE'||!['OWNER','ADMIN','OPERATOR'].includes(String(membership.data.role)))throw new Error('SFI_TENANT_WRITE_FORBIDDEN');
 }
 
-export async function GET(){
+export async function GET(request:Request){
   try{
     const {user}=await requireAuthenticatedUser();
     // Deliberately serial: this endpoint is navigation metadata, not a latency benchmark.
@@ -50,6 +50,17 @@ export async function GET(){
     const projects=(projectRows.data??[]).map(row=>({
       id:String(row.id),tenantId:String(row.tenant_id),key:String(row.project_key),name:String(row.name),description:String(row.description??''),attractorRef:row.attractor_ref??null,trajectoryRef:row.trajectory_ref??null,status:String(row.status),createdAt:String(row.created_at),updatedAt:String(row.updated_at),caseCount:cases.filter(item=>item.projectId===String(row.id)).length,
     }));
+    if(new URL(request.url).searchParams.get('view')==='field'){
+      const personal=await db.from('sfi_user_attractors').select('id,case_id,label,objective,status').eq('owner_id',user.id).order('updated_at',{ascending:false}).limit(100);
+      const ids=cases.map(item=>item.id);
+      const objects=ids.length?await db.from('sfi_case_objects').select('case_id,canonical_ref,object_kind,evidence_refs,payload').in('case_id',ids).order('created_at',{ascending:false}).limit(200):{data:[],error:null};
+      const links=(objects.data??[]).flatMap(row=>{
+        const refs=[...(row.object_kind==='EVIDENCE'?[row.canonical_ref]:[]),...(Array.isArray(row.evidence_refs)?row.evidence_refs:[])];
+        return refs.filter(ref=>ref&&typeof ref.id==='string').map(ref=>({case_id:row.case_id,evidence_id:[ref.id,ref.version??'',ref.hash??''].join('|'),evidence_source:'canonical',relation_type:'references evidence',label:row.object_kind==='EVIDENCE'&&typeof row.payload?.title==='string'?row.payload.title:undefined}));
+      });
+      const uniqueLinks=[...new Map(links.map(link=>[link.case_id+'|'+link.evidence_id,link])).values()].slice(0,200);
+      return NextResponse.json({ok:true,contract:'SFI-CASE-1.0',projects,cases,personalAttractors:personal.data??[],evidenceLinks:uniqueLinks,fieldWarnings:[personal.error?'Personal attractors unavailable':null,objects.error?'Evidence relations unavailable':null,((objects.data?.length??0)===200||links.length>200)?'Evidence relation view is bounded to 200 recent objects and links':null].filter(Boolean)},{headers:{'Cache-Control':'private, no-store'}});
+    }
     return NextResponse.json({ok:true,contract:'SFI-CASE-1.0',projects,cases:cases});
   }catch(error){
     if(transientPoolPressure(error))return NextResponse.json({ok:false,error:'SFI_DATA_PLANE_TEMPORARILY_UNAVAILABLE',details:'Database pool pressure; request was not retried to avoid amplifying the incident.'},{status:503,headers:{'Retry-After':'3','Cache-Control':'no-store'}});

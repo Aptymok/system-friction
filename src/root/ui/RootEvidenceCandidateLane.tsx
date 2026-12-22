@@ -53,6 +53,7 @@ export function RootEvidenceCandidateLane({ proposals }: Props) {
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [readiness, setReadiness] = useState<EvidenceReadiness | null>(null);
   const [url, setUrl] = useState('');
+  const [acquisitionBlock,setAcquisitionBlock]=useState<string|null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -74,13 +75,14 @@ export function RootEvidenceCandidateLane({ proposals }: Props) {
       const response = await fetch(`/api/sfi/proposals/${targetId}/evidence-candidates`, { cache: 'no-store' });
       const json = await response.json().catch(() => null);
       if (!response.ok || !json?.ok) throw new Error(`${response.status}: ${json?.error ?? 'evidence_candidate_read_failed'}`);
+      setAcquisitionBlock(json.acquisitionAllowed===false ? String(json.acquisitionBlock??'Source acquisition paused by governance.') : null);
       setCandidates(Array.isArray(json.candidates) ? json.candidates : []);
       setReadiness(json.evidenceReadiness ?? null);
       setError(json.readinessWarning ? `READINESS DEGRADED · ${json.readinessWarning}` : null);
     } catch (cause) {
       setCandidates([]);
       setReadiness(null);
-      setError(cause instanceof Error ? cause.message : String(cause));
+      setError(cause instanceof Error && cause.message.includes('423') ? 'Source acquisition paused by governance. Read existing sources without starting new work.' : cause instanceof Error ? cause.message : String(cause));
     }
   };
 
@@ -93,7 +95,7 @@ export function RootEvidenceCandidateLane({ proposals }: Props) {
   }), [candidates]);
 
   const acquire = async (action: 'search' | 'add_url') => {
-    if (!proposalId || busy) return;
+    if (!proposalId || busy || acquisitionBlock) return;
     if (action === 'add_url' && !url.trim()) return;
     setBusy(action);
     setError(null);
@@ -111,7 +113,7 @@ export function RootEvidenceCandidateLane({ proposals }: Props) {
       await load(proposalId);
       if (json?.warnings?.length) setError(`SEARCH WARNINGS · ${json.warnings.join(' · ')}`);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      setError(cause instanceof Error && cause.message.includes('423') ? 'Source acquisition paused by governance. Read existing sources without starting new work.' : cause instanceof Error ? cause.message : String(cause));
     } finally {
       setBusy(null);
     }
@@ -122,18 +124,19 @@ export function RootEvidenceCandidateLane({ proposals }: Props) {
   return <section className="rootEvidenceCandidates" aria-label="Working evidence sources">
     <header>
       <div>
-        <small>SOURCES / OPERATIONAL WORK</small>
-        <strong>SFI SEARCHES, CLASSIFIES AND CONTINUES · ROOT DOES NOT APPROVE SOURCES</strong>
+        <small>SOURCE RESEARCH</small>
+        <strong>Evidence available for this work</strong>
       </div>
       <span>{counts.working} working · {counts.accepted} already persisted · {counts.rejected} discarded</span>
     </header>
 
     <div className="rootEvidenceProposalTabs">
       {proposals.map((proposal) => <button key={proposal.id} data-active={proposal.id === proposalId} onClick={() => setProposalId(proposal.id)}>
-        <b>{proposal.title}</b><small>{proposal.id}</small>
+        <b>{proposal.title}</b>
       </button>)}
     </div>
 
+    {acquisitionBlock&&<p className="rootEvidenceError" role="status">{acquisitionBlock}</p>}
     {readiness && <div className="rootEvidenceControls" aria-label="Evidence readiness">
       <div>
         <span>WORKING STATE</span>
@@ -166,12 +169,12 @@ export function RootEvidenceCandidateLane({ proposals }: Props) {
     </div> : null}
 
     {selectedProposal && <div className="rootEvidenceControls">
-      <button disabled={Boolean(busy)} onClick={() => void acquire('search')}>{busy === 'search' ? 'SEARCHING…' : 'SEARCH / RETRY'}</button>
+      <button disabled={Boolean(busy)||Boolean(acquisitionBlock)} onClick={() => void acquire('search')}>{busy === 'search' ? 'SEARCHING…' : 'SEARCH / RETRY'}</button>
       <label>
         <span>CONTRIBUTE URL AS SOURCE</span>
         <input value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://www.inegi.org.mx/..." />
       </label>
-      <button disabled={Boolean(busy) || !url.trim()} onClick={() => void acquire('add_url')}>{busy === 'add_url' ? 'REGISTERING…' : 'ADD URL'}</button>
+      <button disabled={Boolean(busy) || Boolean(acquisitionBlock) || !url.trim()} onClick={() => void acquire('add_url')}>{busy === 'add_url' ? 'REGISTERING…' : 'ADD URL'}</button>
     </div>}
 
     {error && <p className="rootEvidenceError">{error}</p>}

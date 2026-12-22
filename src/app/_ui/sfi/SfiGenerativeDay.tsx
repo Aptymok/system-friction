@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type CSSProperties } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type CSSProperties } from 'react';
 import { projectCaseLabel } from '@/root/caseDisplayName';
 import { usePathname } from 'next/navigation';
 import { useAuthState } from '@/app/_ui/auth/AuthProvider';
@@ -342,9 +342,33 @@ export function drawWorldField(canvas:HTMLCanvasElement,vectors:WorldSpectVector
   render(0);return ()=>{stopped=true;cancelAnimationFrame(frame);};
 }
 
-type FieldProject={id:string;name:string;status:string;tenantId:string};
+type FieldProject={id:string;name:string;status:string;tenantId:string;description?:string;attractorRef?:{id:string}|null};
 type FieldTask={id:string;subject:string;scope:string;status:string;projectId?:string|null};
-type FieldIndex={owner:string;projects:FieldProject[];tasks:FieldTask[]};
+type FieldAttractor={id:string;label:string;status:string;objective?:string;case_id?:string;attractor_key?:string};
+type FieldEvidenceLink={case_id:string;evidence_id:string;evidence_source:string;relation_type:string;label?:string};
+type FieldIndex={owner:string;projects:FieldProject[];tasks:FieldTask[];personal:FieldAttractor[];institutional:FieldAttractor[];evidence:FieldEvidenceLink[];warnings:string[]};
+type WorkNode={id:string;label:string;kind:'project'|'case'|'attractor'|'evidence';status:string;description?:string;href?:string;x:number;y:number};
+type WorkLink={source:string;target:string;label:string};
+/** This is a projection of the authorized case index; layout is not evidence or causal force. */
+function workTopology(index:FieldIndex|null){
+  const nodes:WorkNode[]=[],links:WorkLink[]=[];
+  if(!index)return {nodes,links};
+  const add=(node:Omit<WorkNode,'x'|'y'>,x:number,y:number)=>nodes.push({...node,x,y});
+  const addLink=(source:string,target:string,label:string)=>{if(nodes.some(n=>n.id===source)&&nodes.some(n=>n.id===target))links.push({source,target,label})};
+  const attractors=[...index.institutional,...index.personal];
+  attractors.forEach((a,i)=>add({id:'attractor:'+a.id,label:a.label,kind:'attractor',status:a.status,description:a.objective,href:a.case_id?'/reality-chain?case='+encodeURIComponent(a.case_id):'/root?view=reports'},.46+(i%4)*.10,.15+Math.floor(i/4)*.055));
+  index.projects.forEach((p,i)=>add({id:'project:'+p.id,label:p.name,kind:'project',status:p.status,description:p.description,href:'/reality-chain?project='+encodeURIComponent(p.id)},.40+(i%4)*.13,.25+Math.floor(i/4)*.055));
+  const columns=Math.max(3,Math.min(8,Math.ceil(Math.sqrt(index.tasks.length*2))));
+  index.tasks.forEach((t,i)=>add({id:'case:'+t.id,label:projectCaseLabel(t).title,kind:'case',status:t.status,description:t.scope,href:'/reality-chain?case='+encodeURIComponent(t.id)},.23+(i%columns)*(.43/Math.max(1,columns-1)),.34+Math.floor(i/columns)*(.30/Math.max(1,Math.ceil(index.tasks.length/columns)-1))));
+  index.tasks.forEach(t=>{if(t.projectId)addLink('project:'+t.projectId,'case:'+t.id,'Recorded project membership')});
+  index.personal.forEach(a=>{if(a.case_id)addLink('attractor:'+a.id,'case:'+a.case_id,'Declared case attractor')});
+  index.projects.forEach(p=>{const target=attractors.find(a=>p.attractorRef?.id===a.id||p.attractorRef?.id===a.attractor_key);if(target)addLink('attractor:'+target.id,'project:'+p.id,'Recorded attractor reference')});
+  const uniqueEvidence=Array.from(new Map(index.evidence.map(e=>[e.evidence_source+':'+e.evidence_id,e])).values());
+  uniqueEvidence.forEach((e,i)=>add({id:'evidence:'+e.evidence_source+':'+e.evidence_id,label:e.label??'Linked evidence',kind:'evidence',status:'Recorded link',href:'/reality-chain?case='+encodeURIComponent(e.case_id)},.30+(i%8)*.055,.70+Math.floor(i/8)*.018));
+  index.evidence.forEach(e=>addLink('case:'+e.case_id,'evidence:'+e.evidence_source+':'+e.evidence_id,e.relation_type.replaceAll('_',' ')));
+  return {nodes,links};
+}
+
 type ProjectFocus={project:string;task:string|null;cutoff:string|null};
 const WorldFieldContext=createContext<{snapshot:WorldSpectVectorSnapshot|null;availability:'loading'|'active'|'unavailable';focusProject:(focus:ProjectFocus|null)=>void}>({snapshot:null,availability:'loading',focusProject:()=>{}});
 export const useObservedWorldField=()=>useContext(WorldFieldContext);
@@ -381,21 +405,28 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
   const [index,setIndex]=useState<FieldIndex|null>(null);
   const [indexError,setIndexError]=useState(false);
   const [fieldProject,setFieldProject]=useState<string|null>(null);
+  const [workSelected,setWorkSelected]=useState<string|null>(null);
+  const [outside,setOutside]=useState<'world'|'work'|'records'|null>(null);
   const [projectsCollapsed,setProjectsCollapsed]=useState(false);
-  const [worldRail,setWorldRail]=useState(false);
+
   const owner=signedIn?auth.identity?.userId??null:null;
   const visibleIndex=owner&&index?.owner===owner?index:null;
   useEffect(()=>{
-    setIndex(null);setIndexError(false);setFieldProject(null);setProbePoint(null);setProbe(null);
+    setIndex(null);setIndexError(false);setFieldProject(null);setWorkSelected(null);setProbePoint(null);setProbe(null);
     if(!home||!owner)return;
     const controller=new AbortController();
-    void fetch('/api/cases',{cache:'no-store',signal:controller.signal}).then(async r=>{
+    void fetch('/api/cases?view=field',{cache:'no-store',signal:controller.signal}).then(async r=>{
       const v=await r.json();
       if(!r.ok||!v.ok||!Array.isArray(v.projects)||!Array.isArray(v.cases))throw new Error('Project index unavailable');
-      if(!controller.signal.aborted)setIndex({owner,projects:v.projects,tasks:v.cases});
+      const institutional:FieldAttractor[]=[];
+      const warnings:string[]=Array.isArray(v.fieldWarnings)?v.fieldWarnings:[];
+      if(sovereign){
+        try{const response=await fetch('/api/sfi/attractors',{cache:'no-store',signal:controller.signal});const a=await response.json();if(!response.ok||!a.ok||!Array.isArray(a.data))throw new Error('unavailable');institutional.push(...a.data.map((item:FieldAttractor & {vector?:{desiredFutureState?:string}})=>({id:item.id,label:item.label,status:item.status,attractor_key:item.attractor_key,objective:item.vector?.desiredFutureState})));}catch{warnings.push('Institutional attractors unavailable');}
+      }
+      if(!controller.signal.aborted)setIndex({owner,projects:v.projects,tasks:v.cases,personal:Array.isArray(v.personalAttractors)?v.personalAttractors:[],institutional,evidence:Array.isArray(v.evidenceLinks)?v.evidenceLinks:[],warnings});
     }).catch(()=>{if(!controller.signal.aborted)setIndexError(true)});
     return()=>controller.abort();
-  },[home,owner]);
+  },[home,owner,sovereign]);
   useEffect(()=>{
     const media=window.matchMedia('(prefers-reduced-motion: reduce)');
     const sync=()=>setMotionAllowed(!media.matches);sync();media.addEventListener('change',sync);
@@ -455,6 +486,10 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
   const inspectPoint=(point:FieldPoint)=>{
     setSignalOpen(false);select(null);setProbePoint(point);setProbe(probeReader.current?.(point)??null);
   };
+  const topology=useMemo(()=>workTopology(visibleIndex),[visibleIndex]);
+  const workNode=topology.nodes.find(n=>n.id===workSelected);
+  const related=topology.links.filter(l=>l.source===workSelected||l.target===workSelected);
+  const chooseWork=(id:string)=>{setWorkSelected(id);setProjectsCollapsed(false);setSignalOpen(false);select(null);setProbePoint(null);setProbe(null);};
   const projectSelection=visibleIndex?.projects.find(p=>p.id===fieldProject);
   const nav=groups.find(item=>item.label===menu);
   return <WorldFieldContext.Provider value={{snapshot,availability,focusProject}}>
@@ -469,13 +504,17 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
           aria-label={`Inspect ${domainLabel(v.domain)}`} aria-pressed={selected===v.domain}
           onClick={()=>{setSignalOpen(false);setProbePoint(null);setProbe(null);select(selected===v.domain?null:v.domain)}}><i/><span>{domainLabel(v.domain)}</span></button>;
       })}</div>
+      {home&&signedIn&&visibleIndex&&<div className="sfiWorkOverlay" aria-label="Your projects, cases and recorded connections">
+        <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">{topology.links.map((l,i)=>{const a=topology.nodes.find(n=>n.id===l.source),b=topology.nodes.find(n=>n.id===l.target);if(!a||!b)return null;return <path key={i} d={`M ${a.x*1000} ${a.y*1000} Q ${(a.x+b.x)*500+22} ${(a.y+b.y)*500-18} ${b.x*1000} ${b.y*1000}`} data-focused={workSelected===l.source||workSelected===l.target}><title>{l.label}</title></path>})}</svg>
+        {topology.nodes.map(n=><button className="sfiWorkNode" key={n.id} type="button" data-kind={n.kind} aria-pressed={workSelected===n.id} aria-label={n.label+' · '+n.kind+' · '+n.status} title={n.label} style={{'--node-x':n.x*100+'%','--node-y':n.y*100+'%'} as CSSProperties} onClick={()=>chooseWork(n.id)}><i/>{(n.kind==='project'||n.kind==='attractor'||workSelected===n.id)&&<span>{n.label}</span>}</button>)}
+      </div>}
       {signalOpen&&<div className="sfiFieldReading sfiSignalReading">
-        <h2>Temporal signal candidates</h2>
-        {matchedScreen?<><p>{matchedScreen.comparableDomains.length}/{WORLDSPECT_DOMAINS.length} domains comparable · {matchedScreen.inspectedSnapshots} archived observations.</p>
-        <small>Snapshot: {matchedScreen.observedAt ? new Date(matchedScreen.observedAt).toISOString() : 'Unavailable'}</small>{matchedScreen.insufficientDomains.length>0&&<p>Insufficient comparable history: {matchedScreen.insufficientDomains.map(domainLabel).join(' · ')}. No trajectory inferred for these domains.</p>}{active.some(v=>v.value===0||v.value===1)&&<p>Scale boundary: {active.filter(v=>v.value===0||v.value===1).map(v=>domainLabel(v.domain)).join(' · ')}. The scale may hide further movement.</p>}
-        {matchedScreen.signals.length===0?<p>{matchedScreen.comparableDomains.length?'No deviation detected by this screen.':'Insufficient comparable history. No conclusion.'}</p>:<div className="sfiSignalList">{matchedScreen.signals.map(signal=><button type="button" key={signal.domain} onClick={()=>{setSignalOpen(false);select(signal.domain)}}><span>{domainLabel(signal.domain)}</span><strong>{signal.delta>0?'+':''}{signal.delta.toFixed(3)}</strong><small>{signal.state==='REPEATED_DEVIATION'?'Repeated deviation':'Deviation'} · {signal.sampleCount} samples</small></button>)}</div>}
+        <h2>Changes worth investigating</h2>
+        {matchedScreen?<><p>{matchedScreen.comparableDomains.length}/{WORLDSPECT_DOMAINS.length} world domains can be compared · {matchedScreen.inspectedSnapshots} archived measurements.</p>
+        <small>Snapshot: {matchedScreen.observedAt ? new Date(matchedScreen.observedAt).toISOString() : 'Unavailable'}</small>{matchedScreen.insufficientDomains.length>0&&<p>Not enough comparable measurements for {matchedScreen.insufficientDomains.map(domainLabel).join(' · ')}. No trend can be established.</p>}{active.some(v=>v.value===0||v.value===1)&&<p>Measurement scale limit: {active.filter(v=>v.value===0||v.value===1).map(v=>domainLabel(v.domain)).join(' · ')}. These readings are at the end of the scale; changes beyond it cannot be distinguished.</p>}
+        {matchedScreen.signals.length===0?<p>{matchedScreen.comparableDomains.length?'No deviation detected by this screen.':'Insufficient comparable history. No conclusion.'}</p>:<div className="sfiSignalList">{matchedScreen.signals.map(signal=><button type="button" key={signal.domain} onClick={()=>{setSignalOpen(false);select(signal.domain)}}><span>{domainLabel(signal.domain)}</span><strong>{signal.delta>0?'+':''}{signal.delta.toFixed(3)}</strong><small>{signal.state==='REPEATED_DEVIATION'?'Repeated change':'Change from recent baseline'} · {signal.sampleCount} samples</small></button>)}</div>}
         {matchedScreen.configurations.map(configuration=><p key={configuration.direction}><b>Derived co-occurrence:</b> {configuration.domains.map(domainLabel).join(' · ')}. Not a causal relation.</p>)}
-        <details><summary>Screening criterion</summary><p>{matchedScreen.criterion}</p><p>Gold streamlines: modeled flow. Gold nodes: persistence; blue nodes: volatility. Dashed bright-gold rings and links: derived temporal candidates, not causal effects.</p></details></>:<p>{screenStatus==='loading'&&availability!=='unavailable'?'Reading archived observations…':'Matching archived history unavailable. No conclusion.'}</p>}
+        <details><summary>How this change was detected</summary><p>{matchedScreen.criterion}</p><p>Gold streamlines: modeled flow. Gold nodes: persistence; blue nodes: volatility. Dashed bright-gold rings and links: derived temporal candidates, not causal effects.</p></details></>:<p>{screenStatus==='loading'&&availability!=='unavailable'?'Reading archived observations…':'Matching archived history unavailable. No conclusion.'}</p>}
         <Link href="/observatory">Inspect world observations ↗</Link>{signedIn&&<Link href="/timeline#conditional-projection">Explore conditional trajectories ↗</Link>}<button type="button" onClick={()=>setSignalOpen(false)}>Close reading</button>
       </div>}
       {signedIn&&probePoint&&<div className="sfiFieldReading sfiPointReading">
@@ -493,18 +532,28 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
         <Link href="/observatory?lens=world-vector">Inspect sources and observation ↗</Link><button type="button" onClick={()=>select(null)}>Close reading</button>
       </div>}
     </aside>}
-    {!identityGate&&<div className="sfiWorldOutside"><button type="button" title="World conditions" aria-expanded={worldRail} onClick={()=>setWorldRail(v=>!v)}>◎</button>{worldRail&&<div className="sfiWorldOutsideMenu"><Link href="/observatory">World conditions</Link><details className="sfiEpistemicLegend"><summary>Reading the field</summary>{['OBSERVED','DECLARED','DERIVED','INFERRED','HYPOTHESIZED','SIMULATED','UNKNOWN','NOT_OBSERVED','RECONSTRUCTED','BLOCKED','CONTRADICTED'].map(status=><span key={status} data-status={status}><i/>{status.replaceAll('_',' ').toLowerCase()}</span>)}</details><Link href="/observatory/reports">Published observations</Link>{signedIn&&<Link href="/timeline">Historical reconstruction</Link>}{active.map(v=><button key={v.domain} onClick={()=>{setSignalOpen(false);setProbePoint(null);setProbe(null);select(v.domain);setWorldRail(false)}}>{domainLabel(v.domain)}</button>)}</div>}</div>}
+    {!identityGate&&<div className="sfiWorldOutside">
+      <div className="sfiOutsideIcons"><button type="button" title="World conditions" aria-label="World conditions" aria-expanded={outside==='world'} onClick={()=>setOutside(v=>v==='world'?null:'world')}>◎</button>{signedIn&&<button type="button" title="Projects and agents" aria-label="Projects and agents" aria-expanded={outside==='work'} onClick={()=>setOutside(v=>v==='work'?null:'work')}>⌘</button>}{sovereign&&<button type="button" title="Reports and activity" aria-label="Reports and activity" aria-expanded={outside==='records'} onClick={()=>setOutside(v=>v==='records'?null:'records')}>≡</button>}</div>
+      {outside&&<div className="sfiWorldOutsideMenu">
+        {outside==='world'?<><Link href="/observatory">World conditions</Link><Link href="/observatory/reports">Published observations</Link>{active.map(v=><button key={v.domain} onClick={()=>{setSignalOpen(false);setProbePoint(null);setProbe(null);select(v.domain);setOutside(null)}}>{domainLabel(v.domain)}</button>)}</>:outside==='work'?<><Link href="/reality-chain">Projects, tasks and evidence</Link><Link href="/method-lab">Investigations and hypotheses</Link><Link href="/governance">Agents and their work</Link>{sovereign&&<Link href="/root">Institutional connections</Link>}</>:<><Link href="/root?view=reports">Reports and client research</Link><Link href="/root?view=activity">SFI and agent activity</Link><Link href="/twin/learning">Learning and returns</Link><Link href="/root/evidence-review">Evidence and reconstruction</Link><Link href="/root/discovery">External discovery</Link></>}
+      </div>}
+    </div>}
     {signedIn&&home&&<section className="sfiFieldProjects" data-collapsed={projectsCollapsed} aria-label="Your recorded projects and tasks">
-      <header><strong>Your field</strong><button type="button" title={projectsCollapsed?"Expand your field":"Minimize your field"} aria-label={projectsCollapsed?"Expand your field":"Minimize your field"} aria-expanded={!projectsCollapsed} aria-controls="sfi-your-field-content" onClick={()=>setProjectsCollapsed(v=>!v)}>{projectsCollapsed?"▴":"−"}</button><Link href="/cases/new" aria-label="New project" title="New project">+</Link><Link href="/method-lab" title="Laboratory">L</Link><Link href={sovereign?'/root':'/governance'} title="Agent actions">A</Link><Link href={sovereign?'/history/mutations':'/reality-chain'} title="Activity and records">B</Link></header>
+      <header><strong>Your field</strong><button type="button" title={projectsCollapsed?"Expand your field":"Minimize your field"} aria-label={projectsCollapsed?"Expand your field":"Minimize your field"} aria-expanded={!projectsCollapsed} aria-controls="sfi-your-field-content" onClick={()=>setProjectsCollapsed(v=>!v)}>{projectsCollapsed?"▴":"−"}</button><Link href="/cases/new" aria-label="New project" title="New project">+</Link><Link href="/method-lab" title="Laboratory">L</Link><Link href={sovereign?'/root':'/governance'} title="Agent actions">A</Link><Link href={sovereign?'/root?view=activity':'/reality-chain'} title="Activity and records">B</Link></header>
       <div id="sfi-your-field-content" hidden={projectsCollapsed}>
       {indexError?<p>Projects could not be read. <Link href="/reality-chain">Open work area ↗</Link></p>:!visibleIndex?<p>Reading your projects…</p>:<>
       {!visibleIndex.projects.length&&!visibleIndex.tasks.length&&<p>No projects or tasks recorded. Create a project to begin.</p>}
-      <div className="sfiProjectTopology">{visibleIndex.projects.map(p=><section key={p.id} className="sfiProjectBranch" data-selected={fieldProject===p.id}>
-        <button type="button" onClick={()=>setFieldProject(v=>v===p.id?null:p.id)} aria-expanded={fieldProject===p.id}><i/>{p.name}</button>
+      <small>{topology.nodes.length} records · {topology.links.length} recorded links. Lines show recorded relationships, not measured causal effects.</small>
+      {visibleIndex.warnings.map(w=><p key={w} role="status">{w}</p>)}
+      {workNode&&<div className="sfiWorkSelection"><strong>{workNode.label}</strong><small>{workNode.kind} · {workNode.status.toLowerCase().replaceAll('_',' ')}</small>{workNode.description&&<p>{workNode.description}</p>}<p>{related.length?related.map(l=>l.label+' → '+(topology.nodes.find(n=>n.id===(l.source===workSelected?l.target:l.source))?.label??'Linked record')).join(' · '):'No recorded connection in this view.'}</p>{workNode.href&&<Link href={workNode.href}>Open record ↗</Link>}<button onClick={()=>setWorkSelected(null)}>Close</button></div>}
+      <div className="sfiProjectTopology">
+      {[...visibleIndex.institutional,...visibleIndex.personal].map(a=><button className="sfiStandaloneTask" key={a.id} type="button" onClick={()=>chooseWork('attractor:'+a.id)}><i/> {a.label} · declared attractor</button>)}
+{visibleIndex.projects.map(p=><section key={p.id} className="sfiProjectBranch" data-selected={fieldProject===p.id}>
+        <button type="button" onClick={()=>{setFieldProject(v=>v===p.id?null:p.id);chooseWork('project:'+p.id)}} aria-expanded={fieldProject===p.id}><i/>{p.name}</button>
         {fieldProject===p.id&&<div className="sfiProjectActions"><Link href={'/reality-chain?project='+encodeURIComponent(p.id)}>Open</Link>{p.status==='ACTIVE'&&<Link href={'/cases/new?project='+encodeURIComponent(p.id)}>+ Task</Link>}{sovereign&&<Link href={'/root?mission='+encodeURIComponent('PROJECT:'+p.id)} title="Inspect authorized agents and conditions">A</Link>}</div>}
-        <div className="sfiTaskBranches">{visibleIndex.tasks.filter(t=>t.projectId===p.id).map(t=><Link key={t.id} href={'/reality-chain?case='+encodeURIComponent(t.id)} title={t.scope}><i/>{projectCaseLabel(t).title}<small>{t.status.toLowerCase().replaceAll('_',' ')}</small></Link>)}</div>
+        <div className="sfiTaskBranches">{visibleIndex.tasks.filter(t=>t.projectId===p.id).map(t=><button className="sfiStandaloneTask" key={t.id} type="button" onClick={()=>chooseWork('case:'+t.id)} title={t.scope}><i/>{projectCaseLabel(t).title}<small>{t.status.toLowerCase().replaceAll('_',' ')}</small></button>)}</div>
       </section>)}
-      {visibleIndex.tasks.filter(t=>!visibleIndex.projects.some(p=>p.id===t.projectId)).map(t=><Link className="sfiStandaloneTask" key={t.id} href={'/reality-chain?case='+encodeURIComponent(t.id)}>{projectCaseLabel(t).title}</Link>)}</div>
+      {visibleIndex.tasks.filter(t=>!visibleIndex.projects.some(p=>p.id===t.projectId)).map(t=><button className="sfiStandaloneTask" key={t.id} type="button" onClick={()=>chooseWork('case:'+t.id)}>{projectCaseLabel(t).title}</button>)}</div>
       </>}
       {projectSelection&&<small>Recorded links only · project effect on the world is not inferred.</small>}
       </div>

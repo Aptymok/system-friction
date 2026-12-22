@@ -1,5 +1,6 @@
 import { notFound, redirect } from 'next/navigation';
 import { SfiGovernanceWorkspace } from '@/root/ui/SfiGovernanceWorkspace';
+import { RootRecordsReading } from '@/root/ui/SfiRootWorkspace';
 import { RootNeuralGraphView } from '@/root/ui/RootNeuralGraphView';
 import { AccessDeniedError, requireUserProfile } from '@/root/system/access/server';
 import { readCanonicalGraphState } from '@/core/graph/canonicalGraph';
@@ -34,6 +35,8 @@ export default async function ScenePage({ params, searchParams }:{ params:Promis
 
   if(scene === 'root'){
     await requireFounderPage('/root');
+    const query=await searchParams;
+    if(query.view==='reports'||query.view==='activity')return <RootRecordsReading view={query.view}/>;
     const canonicalGraph = await readCanonicalGraphState('sfi', { allowContinuity: true });
     const graph = projectCognitiveGraph(canonicalGraph);
     const fieldNodeRefs = graph.nodes.map((node) => node.nodeId);

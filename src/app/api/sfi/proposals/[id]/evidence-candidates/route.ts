@@ -8,6 +8,8 @@ import {
 } from '@/memory/evidence/evidenceCandidates';
 import { resolveProposalReviewerAuthority } from '@/root/governance/proposalReviewer';
 import { requireGovernedActor } from '@/core/operational/common';
+import { getServerUserContext } from '@/integrations/server/productionBackend';
+import { readGovernanceRuntime } from '@/root/governance/governanceRuntime';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -21,21 +23,26 @@ async function routeId(ctx: RouteContext) {
 }
 
 export async function GET(_request: Request, ctx: RouteContext) {
-  const gate = await requireGovernedActor('sfi.evidence_candidates.read');
-  if (!gate.ok) return NextResponse.json(gate.body, { status: gate.status });
-  const authority = resolveProposalReviewerAuthority(gate.ctx);
+  // Reviewing existing sources must not create a policy-block event or require an execution grant.
+  const viewer = await getServerUserContext();
+  if (viewer.authState === 'unavailable') return NextResponse.json({ok:false,error:'auth_service_unavailable'},{status:503});
+  if (!viewer.user) return NextResponse.json({ok:false,error:'authentication_required'},{status:401});
+  const authority = resolveProposalReviewerAuthority(viewer);
   if (!authority) return NextResponse.json({ ok: false, error: 'proposal_reviewer_required' }, { status: 403 });
   const proposalId = await routeId(ctx);
   if (!proposalId) return NextResponse.json({ ok: false, error: 'missing_proposal_id' }, { status: 400 });
-  const [result, readiness] = await Promise.all([
+  const [result, readiness, governance] = await Promise.all([
     listEvidenceCandidates(proposalId, 150),
     readEvidenceReadiness(proposalId),
+    readGovernanceRuntime(),
   ]);
   if (!result.ok) return NextResponse.json(result, { status: 500 });
   return NextResponse.json({
     ...result,
     evidenceReadiness: readiness.readiness,
     readinessWarning: readiness.ok ? null : readiness.error ?? null,
+    acquisitionAllowed: !governance.blindMode,
+    acquisitionBlock: governance.blindMode ? 'Source acquisition paused: governance connection has not been confirmed. Existing sources remain readable.' : null,
   });
 }
 

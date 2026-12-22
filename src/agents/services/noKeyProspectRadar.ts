@@ -99,6 +99,11 @@ function queryPlan(input: ProspectRadarInput) {
   const sector = text(input.sector, 'empresas');
   const pain = text(input.painFocus, 'problemas operativos clientes empleados regulación confianza');
   const year = new Date().getUTCFullYear();
+  if (/new york|nyc|manhattan/i.test(region)) return [
+    `${company || 'New York City'} AI governance audit evidence public procurement ${year}`,
+    `${company || 'New York City'} research partnership systemic risk institutional accountability ${year}`,
+    `${company || 'New York City'} technology oversight public service operational problems ${year}`,
+  ];
   if (company) {
     return unique([
       `${company} ${region} problemas actuales operaciones clientes ${year}`,
@@ -131,15 +136,22 @@ function inferCandidate(title: string) {
   return candidate.length >= 2 && candidate.length <= 80 ? candidate : '';
 }
 
+function mentionsEntity(source: PublicResearchSource, name: string) {
+  const norm = (value: string) => value.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+  const candidate = norm(name);
+  if(candidate.length < 3 || candidate === norm('NO_VERIFIED_COMPANY')) return false;
+  if(candidate === norm(source.title) || candidate === norm(inferCandidate(source.title))) return false;
+  return (' '+norm(source.title+' '+(source.snippet||''))+' ').includes(' '+candidate+' ');
+}
 function deterministicModel(input: ProspectRadarInput, sources: PublicResearchSource[]): JsonRecord {
   const suppliedCompany = text(input.company);
-  const inferred = unique(sources.map((source) => inferCandidate(source.title)).filter(Boolean)).slice(0, 3);
-  const company = suppliedCompany || inferred[0] || 'NO_VERIFIED_COMPANY';
+  const inferred = suppliedCompany && sources.some(source => mentionsEntity(source, suppliedCompany)) ? [suppliedCompany] : [];
+  const company = inferred[0] || 'NO_VERIFIED_COMPANY';
   const today = new Date();
   const confidence = Math.min(0.52, 0.14 + sources.length * 0.025);
-  const evidenceUrls = sources.slice(0, 10).map((source) => source.url);
+  const evidenceUrls = sources.filter(source => inferred.some(name => mentionsEntity(source,name))).slice(0,10).map(source => source.url);
   return {
-    candidates: (suppliedCompany ? [suppliedCompany] : inferred).map((name) => ({
+    candidates: inferred.map((name) => ({
       company: name,
       sector: text(input.sector, 'unknown'),
       reason: 'Aparece en fuentes públicas recientes que requieren revisión y clasificación humana.',
@@ -172,7 +184,7 @@ function deterministicModel(input: ProspectRadarInput, sources: PublicResearchSo
       collapse_assessment: 'not_assessable',
     },
     sfi_fit: {
-      eligible: sources.length >= 3,
+      eligible: false,
       offer_id: 'SFI-DR01',
       problem_sfi_addresses: 'Normalizar evidencia pública, separar afirmaciones de hechos y construir una hipótesis verificable.',
       why_sfi: 'SFI conecta evidencia, lectura longitudinal, intervención mínima y retorno observado.',
@@ -281,11 +293,14 @@ function reportFromModel(input: ProspectRadarInput, model: JsonRecord, sources: 
   const pain = text(painModel.statement, 'No se formuló una fricción verificable.');
   const offer = matchSfiOffer(`${pain} ${text(fitModel.problem_sfi_addresses)}`, Boolean(input.allowProvisionalOffers)).offer;
   const confidence = Math.min(number01(model.overall_confidence, 0.2), Math.min(0.82, 0.15 + sources.length * 0.035));
+  const name = text(companyModel.name, text(input.company));
+  const matched = sources.filter(source => mentionsEntity(source,name));
+  const identitySupported = matched.length > 0;
   const company = {
-    name: text(companyModel.name, text(input.company, 'NO_VERIFIED_COMPANY')),
+    name: identitySupported ? name : 'NO_VERIFIED_COMPANY',
     sector: text(companyModel.sector, text(input.sector, 'unknown')),
     region: text(companyModel.region, text(input.region, 'México')),
-    website: text(companyModel.website) || null,
+    website: null,
   };
   const candidates = (Array.isArray(model.candidates) ? model.candidates : []).slice(0, integer(input.maxCandidates, 3, 1, 5)).map((value) => {
     const item = asRecord(value);
@@ -296,7 +311,7 @@ function reportFromModel(input: ProspectRadarInput, model: JsonRecord, sources: 
       confidence: number01(item.confidence),
       sourceUrls: sourceUrls(item.source_urls, sources),
     };
-  }).filter((item) => item.company);
+  }).filter((item) => item.company && sources.some(source => item.sourceUrls.includes(source.url) && mentionsEntity(source,item.company)));
   const causalChain = (Array.isArray(model.causal_chain) ? model.causal_chain : []).map((value) => {
     const item = asRecord(value);
     const status = text(item.epistemic_status, 'source_claim');
@@ -308,7 +323,7 @@ function reportFromModel(input: ProspectRadarInput, model: JsonRecord, sources: 
   }).filter((item) => item.cause);
   const contactSource = sources.find((source) => source.url === text(contactModel.source_url));
   const contactChannel = text(contactModel.channel);
-  const contactVerified = Boolean(contactSource && contactChannel && (contactChannel === contactSource.url || contactSource.snippet.toLowerCase().includes(contactChannel.toLowerCase())));
+  const contactVerified = Boolean(identitySupported && contactSource && ['official','regulator'].includes(contactSource.sourceType) && mentionsEntity(contactSource,name) && contactChannel && (contactChannel === contactSource.url || contactSource.snippet.toLowerCase().includes(contactChannel.toLowerCase())));
   const proposalBase = {
     title: text(proposalModel.title, `Lectura pública preliminar SFI para ${company.name}`),
     executiveSummary: text(proposalModel.executive_summary, pain),
@@ -349,7 +364,7 @@ function reportFromModel(input: ProspectRadarInput, model: JsonRecord, sources: 
       caveat: 'Proyección no validada. No representa una fecha de colapso ni una predicción históricamente calibrada.',
     },
     sfiFit: {
-      eligible: sources.length >= offer.minimumEvidenceSources,
+      eligible: identitySupported && fitModel.eligible === true && matched.filter(source => sourceUrls(painModel.evidence_urls,sources).includes(source.url)).length >= offer.minimumEvidenceSources,
       offerId: offer.id,
       offerName: offer.name,
       offerStatus: offer.status,
@@ -360,7 +375,7 @@ function reportFromModel(input: ProspectRadarInput, model: JsonRecord, sources: 
       confidence: number01(fitModel.confidence, confidence),
     },
     contact: {
-      name: text(contactModel.name) || null,
+      name: contactVerified && contactSource?.snippet.toLowerCase().includes(text(contactModel.name).toLowerCase()) ? text(contactModel.name) || null : null,
       role: text(contactModel.role, 'Responsable de operaciones, experiencia, riesgo o transformación'),
       whyThisRole: text(contactModel.why_this_role, 'Debe validar la señal y autorizar un diagnóstico delimitado.'),
       channelType: contactVerified ? (text(contactModel.channel_type, 'company_page') as ProspectRadarReport['contact']['channelType']) : 'not_verified',
@@ -381,13 +396,12 @@ function reportFromModel(input: ProspectRadarInput, model: JsonRecord, sources: 
     confidence,
     epistemicStatus: 'projected_not_validated',
     limitations: unique([...stringArray(model.limitations), 'Fuentes recuperadas mediante RSS públicos sin llave.', 'Revisar cada publicación original antes de contacto externo.']),
-    warnings: unique(warnings),
+    warnings: unique([...warnings, ...(identitySupported ? [] : ['No source-supported organization identified; this is a research scan only.'])]),
   };
   return report;
 }
 
 async function persistReport(report: ProspectRadarReport, input: ProspectRadarInput, actorId: string) {
-  try {
     const service = createServiceSupabaseClient();
     const run = await service.from('prospect_research_runs').insert({
       mode: input.mode ?? (input.company ? 'investigate' : 'discover'),
@@ -403,10 +417,10 @@ async function persistReport(report: ProspectRadarReport, input: ProspectRadarIn
       created_by: actorId,
       completed_at: new Date().toISOString(),
     }).select('id').single();
-    if (run.error || !run.data?.id) return;
+    if (run.error || !run.data?.id) throw new Error('Prospect research run was not persisted');
     report.runId = String(run.data.id);
     if (report.sources.length) {
-      await service.from('prospect_research_sources').upsert(report.sources.map((source) => ({
+      const savedSources = await service.from('prospect_research_sources').upsert(report.sources.map((source) => ({
         run_id: report.runId,
         source_key: source.id,
         url: source.url,
@@ -418,8 +432,9 @@ async function persistReport(report: ProspectRadarReport, input: ProspectRadarIn
         source_type: source.sourceType,
         reliability: source.reliability,
       })), { onConflict: 'run_id,url' });
+      if(savedSources.error) throw new Error('Prospect research sources were not persisted');
     }
-    await service.from('prospect_opportunity_reports').upsert({
+    const saved = await service.from('prospect_opportunity_reports').upsert({
       run_id: report.runId,
       company_name: report.company.name,
       sector: report.company.sector,
@@ -434,15 +449,13 @@ async function persistReport(report: ProspectRadarReport, input: ProspectRadarIn
       confidence: report.confidence,
       epistemic_status: report.epistemicStatus,
       payload: { candidates: report.candidates, limitations: report.limitations, actorId },
-    }, { onConflict: 'run_id' });
-  } catch {
-    report.warnings = unique([...report.warnings, 'prospect_radar_persistence_unavailable']);
-  }
+    }, { onConflict: 'run_id' }).select('id').single();
+    if(saved.error || !saved.data?.id) throw new Error('Prospect report persistence not confirmed');
 }
 
 export async function runNoKeyProspectRadar(input: ProspectRadarInput, actorId: string): Promise<ProspectRadarReport> {
   const queries = queryPlan(input);
-  const feed = await runNoKeyNewsFeeds(queries);
+  const feed = await runNoKeyNewsFeeds(queries, /new york|nyc|manhattan/i.test(input.region ?? '') ? 'US' : 'MX');
   const sources = normalizeSources(feed.results);
   const ollama = await ollamaModel(input, sources);
   const model = ollama.model ?? deterministicModel(input, sources);

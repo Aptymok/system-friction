@@ -1008,7 +1008,9 @@ export function RootNeuralGraphView({
             <nav className="rootOperationalChambersLinks" aria-label="Institutional workspaces">
               <button type="button" onClick={()=>setReading('REALITY_CHAIN')}>Reconstruct a decision</button>
               <button type="button" onClick={()=>{setReading('CURRENT_STATE');openPassport();}}>Reality Passport</button>
-              <Link href="/root/discovery">Agent logbook &amp; discovery</Link>
+              <Link href="/root/discovery">Discovery</Link>
+              <Link href="/root?view=reports">Reports and prospects</Link>
+              <Link href="/root?view=activity">Institutional activity</Link>
               <Link href="/cases/new">Start a case</Link>
               <Link href="/root/evidence-review">Review evidence</Link>
               <Link href="/studio">Studio</Link>
@@ -1081,7 +1083,7 @@ export function RootNeuralGraphView({
 
         <section className="rootFieldStage rootHorizontalGraph" ref={graphRef} tabIndex={-1} aria-label="Canonical cognitive graph">
           <div className="rootEditorialHeading">
-            <div><h1>The field beneath the ice.</h1><p>Investigate relations, systemic conditions and possible reorganizations. Trace what was observed, decided and returned.</p></div>
+            <div><h1>Institutional relationships.</h1><p>Select a record to see its connections, evidence, decisions and results.</p></div>
             <div className="rootFieldQuickAccess" aria-label="Record reading and institutional work">
             <button type="button" className="rootOpenPassport" onClick={openPassport} aria-label="Open Reality Passport">Reality Passport <span aria-hidden="true">→</span></button>
             <button type="button" className="rootOpenMissions" onClick={openMissions}

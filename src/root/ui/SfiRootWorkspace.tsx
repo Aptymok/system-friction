@@ -636,3 +636,42 @@ export function SfiRootWorkspace({ enabled, decisionOnly = false, missionOnly = 
     <section className="rootSummaryTile" aria-label="Operational summary"><span>PROJECTS {base ? projects.length : 'MISSING'}</span><span>CASES {base ? cases.length : 'MISSING'}</span><span>DECISION / EVIDENCE / REPORTS / RETURN</span><span>RULE: ROOT DECIDES; SFI DOES THE WORK.</span></section>
   </div>;
 }
+
+/** A bounded reading of the existing report and event stores, not another writer. */
+export function RootRecordsReading({view}:{view:'reports'|'activity'}){
+  const [data,setData]=useState<Row|null>(null);
+  const [error,setError]=useState(false);
+  const [filter,setFilter]=useState('all');
+  const [query,setQuery]=useState('');
+  const [target,setTarget]=useState('');
+  const [scanBusy,setScanBusy]=useState(false);
+  const [scanMessage,setScanMessage]=useState('');
+  async function scan(){
+    setScanBusy(true);setScanMessage('Searching public sources; no external contact will be made.');
+    try{
+      await jsonFetch('/api/root/agentic/prospect-radar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:target.trim()?'investigate':'discover',company:target.trim()||undefined,region:'New York City, United States',sector:'institutional research and AI governance',lookbackDays:30,maxCandidates:3,allowProvisionalOffers:false})});
+      setData(await jsonFetch('/api/root/reports'));setScanMessage('Search and report completed. Review source support and qualification below.');
+    }catch{setScanMessage('The search or its persistence could not be confirmed. Inspect the recorded activity before retrying.');}finally{setScanBusy(false)}
+  }
+  useEffect(()=>{let active=true;setData(null);setError(false);setFilter('all');jsonFetch(view==='reports'?'/api/root/reports':'/api/logbook/visible?view=activity').then(data=>{if(active)setData(data)}).catch(()=>{if(active)setError(true)});return()=>{active=false}},[view]);
+  const reports=rows(data?.inbox?.items);
+  const entries=rows(data?.entries);
+  const prospects=reports.filter(r=>r.category==='prospects'&&r.metadata?.qualification==='candidate');
+  const scans=reports.filter(r=>r.category==='prospects'&&r.metadata?.qualification!=='candidate');
+  const categories=view==='reports'?['all','prospects','scans','world','internal','attractor','evidence','drafts','other']:['all',...Array.from(new Set(entries.map(e=>txt(e.agent,'SFI'))))];
+  const title=(v:string)=>({all:'All',prospects:'Qualified candidates',scans:'Unqualified scans',world:'World',internal:'Institutional',attractor:'Attractors',evidence:'Evidence',drafts:'Drafts',other:'Other'} as Record<string,string>)[v]??v.replaceAll('_',' ');
+  const matching=(view==='reports'?reports:entries).filter(item=>{
+    const eligible=filter==='all'||(view==='activity'?item.agent===filter:filter==='prospects'?item.category==='prospects'&&item.metadata?.qualification==='candidate':filter==='scans'?item.category==='prospects'&&item.metadata?.qualification!=='candidate':item.category===filter);
+    return eligible&&(!query||[item.title,item.body,item.summary,item.purpose,item.agent].some(v=>txt(v,'').toLowerCase().includes(query.toLowerCase())));
+  });
+  return <section className="rootRecordsReading">
+    <header><p>ROOT / INSTITUTIONAL RECORDS</p><h1>{view==='reports'?'Reports and opportunities':'SFI activity log'}</h1><p>{view==='reports'?'Read what SFI has investigated and what still needs verification. A search result is not a client, and a draft is not a collaboration.':'Read recorded objectives, decisions, interpretations and observations. This is not a transcript of private model reasoning.'}</p><nav><Link href="/root">Relationships</Link><Link href="/root?view=reports">Reports</Link><Link href="/root?view=activity">Activity log</Link><Link href="/root/discovery">Discoverability</Link><Link href="/reality-chain">Research cases</Link></nav></header>
+    {error?<p role="alert">The record store is unavailable. No conclusion about activity can be made.</p>:!data?<p>Reading institutional records…</p>:<>
+      {view==='reports'&&<><div className="rootRecordFilters"><label>Research a NYC organization <input value={target} onChange={e=>setTarget(e.target.value)} placeholder="Optional organization name"/></label><button type="button" disabled={scanBusy} onClick={()=>void scan()}>{scanBusy?'Searching…':'Search public sources'}</button></div>{scanMessage&&<p role="status">{scanMessage}</p>}<div className="rootRecordSummary"><div><strong>{prospects.length}</strong><span>Qualified candidates in this sample</span></div><div><strong>{scans.length}</strong><span>Unqualified scans and historical radar reports</span></div><div><strong>{reports.length}</strong><span>Reports retrieved</span></div></div></>}
+      <div className="rootRecordFilters"><label>Show <select value={filter} onChange={e=>setFilter(e.target.value)}>{categories.map(c=><option value={c} key={c}>{title(c)}</option>)}</select></label><label>Search <input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Find an entry"/></label></div>
+      <p><small>Bounded recent records, not the entire institutional history. Closure does not establish an observed outcome.</small></p>
+      {matching.length===0?<p>No matching records were observed in this sample.</p>:matching.map(item=><details className="rootReportItem" key={String(item.id)}><summary><small>{when(item.createdAt??item.at)} · {view==='reports'?title(txt(item.category)):title(txt(item.agent))}</small><strong>{txt(item.title,'Untitled record')}</strong></summary>{view==='reports'?<><HumanReportBody value={item.body}/>{Array.isArray(item.evidence)&&item.evidence.filter((v:unknown)=>typeof v==='string'&&/^https?:\/\//i.test(v)).map((url:string)=><p key={url}><a href={url} target="_blank" rel="noreferrer">Read source ↗</a></p>)}<details><summary>Record details and limitations</summary><Trace value={{status:item.status,warnings:item.warnings,metadata:item.metadata}}/></details></>:<><p><b>Purpose:</b> {txt(item.purpose,'No purpose was recorded in this entry.')}</p><p><b>Recorded interpretation:</b> {txt(item.summary,'No readable interpretation was recorded.')}</p>{(['observations','hypotheses','missing','recommendations','reason'] as const).map(key=>Array.isArray(item[key])&&item[key].length>0?<section key={key}><h4>{key==='missing'?'Missing evidence':key==='reason'?'Decision or limitation':key[0].toUpperCase()+key.slice(1)}</h4><ul>{item[key].map((value:string,i:number)=><li key={i}>{value}</li>)}</ul></section>:null)}<small>Epistemic record: {txt(item.epistemic,'Unknown')}</small></>}</details>)}
+      {view==='reports'&&rows(data?.health?.lanes).length>0&&<details><summary>Report schedule and availability</summary>{rows(data?.health?.lanes).map(lane=><p key={lane.key}>{lane.label}: {lane.currentPeriodPresent?'Current period recorded':'No current period report observed'} · {when(lane.lastGeneratedAt)}</p>)}</details>}
+    </>}
+  </section>;
+}

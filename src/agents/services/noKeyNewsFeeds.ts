@@ -113,25 +113,25 @@ async function fetchFeed(url: string) {
   }
 }
 
-function googleNewsUrl(query: string) {
+function googleNewsUrl(query: string, locale: 'US'|'MX') {
   const url = new URL('https://news.google.com/rss/search');
   url.searchParams.set('q', query.slice(0, 380));
-  url.searchParams.set('hl', 'es-419');
-  url.searchParams.set('gl', 'MX');
-  url.searchParams.set('ceid', 'MX:es-419');
+  url.searchParams.set('hl', locale === 'US' ? 'en-US' : 'es-419');
+  url.searchParams.set('gl', locale);
+  url.searchParams.set('ceid', locale === 'US' ? 'US:en' : 'MX:es-419');
   return url.toString();
 }
 
-function bingNewsUrl(query: string) {
+function bingNewsUrl(query: string, locale: 'US'|'MX') {
   const url = new URL('https://www.bing.com/news/search');
   url.searchParams.set('q', query.slice(0, 380));
   url.searchParams.set('format', 'rss');
-  url.searchParams.set('setlang', 'es-mx');
+  url.searchParams.set('setlang', locale === 'US' ? 'en-us' : 'es-mx');
   return url.toString();
 }
 
-async function queryProvider(provider: 'bing_news_rss' | 'google_news_rss', query: string) {
-  const url = provider === 'bing_news_rss' ? bingNewsUrl(query) : googleNewsUrl(query);
+async function queryProvider(provider: 'bing_news_rss' | 'google_news_rss', query: string, locale: 'US'|'MX') {
+  const url = provider === 'bing_news_rss' ? bingNewsUrl(query, locale) : googleNewsUrl(query, locale);
   const xml = await fetchFeed(url);
   return parseRss(xml, provider);
 }
@@ -149,7 +149,7 @@ function dedupe(results: NoKeyFeedResult[]) {
   return output;
 }
 
-export async function runNoKeyNewsFeeds(queries: string[]): Promise<NoKeyFeedResponse> {
+export async function runNoKeyNewsFeeds(queries: string[], locale: 'US'|'MX' = 'MX'): Promise<NoKeyFeedResponse> {
   const warnings: string[] = [];
   const results: NoKeyFeedResult[] = [];
   const queryBudget = queries.filter(Boolean).slice(0, 3);
@@ -159,7 +159,7 @@ export async function runNoKeyNewsFeeds(queries: string[]): Promise<NoKeyFeedRes
 
     for (const provider of ['bing_news_rss', 'google_news_rss'] as const) {
       try {
-        const items = await queryProvider(provider, query);
+        const items = await queryProvider(provider, query, locale);
         results.push(...items.slice(0, 12));
         if (!items.length) warnings.push(`${provider}_query_${index + 1}_no_results`);
       } catch (error) {

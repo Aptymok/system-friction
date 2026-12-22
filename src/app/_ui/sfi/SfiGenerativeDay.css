@@ -81,9 +81,12 @@
 .sfiWorkspaceReading .sfiServicesHero{padding:clamp(16px,3vw,36px)!important}
 .sfiWorkspaceReading .sfiServicesHero h1{font-size:clamp(30px,3.4vw,54px)}
 .sfiWorkspaceReading :is(.sfiEditorialOpening,.sfiEditorialCopy){min-height:0!important;background:transparent!important}
-.sfiWorkspaceReading .rootEditorialField[data-root-layout] .rootHorizontalRail{grid-template-columns:minmax(0,1fr)!important}
-.sfiWorkspaceReading .rootEditorialField[data-root-layout] :is(.rootReferenceSidebar,.rootHorizontalGraph){grid-column:1!important;grid-row:auto!important;max-width:100%!important}
-.sfiWorkspaceReading .rootEditorialField[data-root-layout] .rootReferenceSidebar{max-height:360px!important}
+/* Keep the actual graph beside its filters on desktop; no hidden continuation. */
+.sfiWorkspaceReading .rootEditorialField[data-root-layout] .rootHorizontalRail{grid-template-columns:minmax(180px,24%) minmax(0,1fr)!important;align-items:start}
+.sfiWorkspaceReading .rootEditorialField[data-root-layout] .rootReferenceSidebar{grid-column:1!important;grid-row:1!important;min-width:0;max-height:none!important;overflow:visible!important}
+.sfiWorkspaceReading .rootEditorialField[data-root-layout] .rootHorizontalGraph{grid-column:2!important;grid-row:1!important;min-width:0;max-width:100%!important}
+@media(max-width:1100px){.sfiWorkspaceReading .rootEditorialField[data-root-layout] .rootHorizontalRail{grid-template-columns:minmax(0,1fr)!important}.sfiWorkspaceReading .rootEditorialField[data-root-layout] .rootHorizontalGraph{grid-column:1!important;grid-row:1!important}.sfiWorkspaceReading .rootEditorialField[data-root-layout] .rootReferenceSidebar{grid-column:1!important;grid-row:2!important}}
+
 .sfiWorkspaceReading .rootEditorialField[data-root-layout] .rootFieldLiveDeck{grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr))!important}
 .sfiWorkspaceReading .mlh-horizontalTrack{display:flex!important;flex-direction:column!important;overflow:visible!important;max-height:none!important;height:auto!important}
 .sfiWorkspaceReading .mlh-horizontalTrack>*{width:100%!important;max-width:100%!important;height:auto!important;max-height:none!important;flex:0 0 auto!important;transform:none!important;overflow:visible!important;border-radius:0!important;box-shadow:none!important}
@@ -203,3 +206,24 @@
 @media(max-width:850px){.sfiFieldTop{gap:7px}.sfiFieldTop>a img{width:30px;height:30px}.sfiFieldTop>span:not(.sfiFieldState){display:none}.sfiFieldState{font-size:7px}.sfiSignalControl{font-size:8px;padding:5px}.sfiSignalReading{max-height:40svh}.sfiFieldTop>a{gap:4px}}
 
 .sfiFieldProjects[data-collapsed=true]{width:max-content;max-width:calc(100vw - var(--sfi-field-margin)*2);left:auto;padding:8px}.sfiFieldProjects[data-collapsed=true] header{border:0;padding:0}.sfiFieldProjects[data-collapsed=true] header strong{font-size:16px;margin-right:10px}.sfiFieldProjects header button{background:none;cursor:pointer;font:inherit}.sfiFieldProjects [hidden]{display:none!important}.sfiEpistemicLegend [data-status=RECONSTRUCTED] i{border:1px dashed #d8b96f;background:transparent}
+/* Recorded work overlays the observed field without modifying its mathematical inputs. */
+.sfiWorkOverlay{position:absolute;inset:0;pointer-events:none;z-index:2}
+.sfiWorkOverlay svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.sfiWorkOverlay path{fill:none;stroke:#d4ae59;stroke-opacity:.52;stroke-width:1.2;vector-effect:non-scaling-stroke}
+.sfiWorkOverlay path[data-focused=true]{stroke:#ffe2a0;stroke-width:2.4;stroke-opacity:.95}
+.sfiWorkNode{position:absolute;left:var(--node-x);top:var(--node-y);transform:translate(-50%,-50%);height:32px;width:32px;display:grid;place-items:center;background:transparent;border:none;color:#e8ddc3;cursor:pointer;pointer-events:auto;padding:0}
+.sfiWorkNode i{display:block;width:8px;height:8px;border-radius:50%;border:1px solid #efd29b;background:#14120b;box-shadow:0 0 9px #d7ad5d88}
+.sfiWorkNode[data-kind=project] i,.sfiWorkNode[data-kind=attractor] i{width:17px;height:17px;background:#e0b65c;border:2px solid #ffdf95;box-shadow:0 0 18px #d7ad5dbb}
+.sfiWorkNode[data-kind=evidence] i{width:5px;height:5px;background:#c5d6df;border-color:#c5d6df}
+.sfiWorkNode span{position:absolute;left:calc(50% + 11px);top:calc(50% + 4px);max-width:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:10px/1.2 system-ui,sans-serif;text-shadow:0 1px 5px #000,0 0 4px #000}
+.sfiWorkNode[aria-pressed=true]{outline:1px solid #ffda8b;border-radius:50%}
+.sfiWorkNode[aria-pressed=true] span{max-width:240px;color:#ffe1a1}
+.sfiWorkSelection{margin-top:10px;padding:10px;border:1px solid #bfa15a65;background:#19160e;display:grid;gap:5px;overflow-wrap:anywhere}
+.sfiWorkSelection p{margin:2px 0}.sfiWorkSelection :is(a,button){color:#e9c97b;background:transparent;border:0;text-align:left;cursor:pointer}
+.sfiStandaloneTask{background:transparent;border:0;text-align:left;width:100%;cursor:pointer;font:inherit;padding:4px}
+.sfiStandaloneTask:hover{color:#ffe1a1}
+.sfiOutsideIcons{display:grid;gap:4px}.sfiOutsideIcons>button{border:1px solid var(--sfi-field-rule);background:#0b0b0a;color:var(--sfi-field-gold);width:32px;height:40px;cursor:pointer;font-size:19px}
+.sfiOutsideIcons>button[aria-expanded=true]{border-color:#e7c875;background:#251d0d}
+@media(max-width:850px){.sfiWorkNode span{display:none}.sfiWorkNode[aria-pressed=true] span{display:block}.sfiWorkNode{width:24px;height:24px}.sfiOutsideIcons>button{width:26px;height:32px}}
+
+@media(max-width:850px){.sfiInstitutionField[data-mode=field] .sfiFieldInspector{bottom:17svh}.sfiInstitutionField[data-mode=field] .sfiWorkOverlay{top:70px;bottom:0}}
