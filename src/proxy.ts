@@ -42,15 +42,6 @@ function isMissingSessionError(error: unknown) {
   )
 }
 
-function clearSupabaseAuthCookies(response: NextResponse, request: NextRequest) {
-  const names = request.cookies.getAll()
-    .filter((cookie) => cookie.name.startsWith('sb-') || cookie.name.includes('supabase'))
-    .map((cookie) => cookie.name)
-  for (const name of new Set(names)) {
-    response.cookies.set(name, '', { ...supabaseCookieOptions(), maxAge: 0 })
-  }
-}
-
 function isRootRouteUser(userId?: string | null, role?: string | null, email?: string | null, emailVerified = false) {
   return emailVerified && (
     isConfiguredFounderIdentity({ userId, email }) ||
@@ -138,7 +129,7 @@ export async function proxy(request: NextRequest) {
     return NextResponse.rewrite(new URL('/observatory', request.url))
   }
 
-  let response = clearRetiredNeonSessionCookie(NextResponse.next())
+  let response = clearRetiredNeonSessionCookie(NextResponse.next({ request }))
   response.headers.set('X-Frame-Options', permitsRootInternalFrame(pathname) ? 'SAMEORIGIN' : 'DENY')
   response.headers.set('X-Content-Type-Options', 'nosniff')
   response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin')
@@ -166,14 +157,19 @@ export async function proxy(request: NextRequest) {
   let supabase: ReturnType<typeof createServerClient>
   try {
     supabase = createServerClient(normalizeSupabaseUrl(supabaseUrl), supabaseKey, {
-      cookieOptions: supabaseCookieOptions(),
+      cookieOptions: supabaseCookieOptions(request.nextUrl.hostname),
       cookies: {
         getAll() { return request.cookies.getAll() },
         setAll(cookiesToSet: Array<{ name: string; value: string; options: CookieOptions }>) {
-          cookiesToSet.forEach(({ name, value, options }) => {
-            request.cookies.set(name, value)
-            response.cookies.set(name, value, options)
+          const previousCookies = response.cookies.getAll()
+          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value))
+          const forwarded = NextResponse.next({ request })
+          response.headers.forEach((value, name) => {
+            if (name !== 'set-cookie' && !name.startsWith('x-middleware-')) forwarded.headers.set(name, value)
           })
+          previousCookies.forEach(cookie => forwarded.cookies.set(cookie))
+          cookiesToSet.forEach(({ name, value, options }) => forwarded.cookies.set(name, value, options))
+          response = forwarded
         },
       },
     })
@@ -189,13 +185,11 @@ export async function proxy(request: NextRequest) {
     const claims = claimsResult.data?.claims as Record<string, unknown> | undefined
     const subject = typeof claims?.sub === 'string' ? claims.sub : null
     if (claimsResult.error) {
-      if (isMissingSessionError(claimsResult.error)) clearSupabaseAuthCookies(response, request)
-      else authUnavailable = true
+      if (!isMissingSessionError(claimsResult.error)) authUnavailable = true
     } else if (subject) {
       const verified = await supabase.auth.getUser()
       if (verified.error) {
-        if (isMissingSessionError(verified.error)) clearSupabaseAuthCookies(response, request)
-        else authUnavailable = true
+        authUnavailable = true
       } else if (verified.data.user?.id === subject) {
         const user = verified.data.user
         identity = { id: user.id, email: user.email ?? null, emailVerified: hasVerifiedEmail(user) }
@@ -204,19 +198,23 @@ export async function proxy(request: NextRequest) {
       }
     }
   } catch (error) {
-    if (isMissingSessionError(error)) clearSupabaseAuthCookies(response, request)
-    else {
+    if (!isMissingSessionError(error)) {
       authUnavailable = true
       console.error('SFI_SUPABASE_PROXY_SESSION_CHECK_FAILED', { message: authErrorText(error) })
     }
   }
 
-  if (!identity && authUnavailable) return redirectToAuthUnavailable(request)
-  if (!identity) return redirectToLoginWithNext(request)
+  const withSessionCookies = (redirect: NextResponse) => {
+    response.cookies.getAll().forEach(cookie => redirect.cookies.set(cookie))
+    redirect.headers.set('Cache-Control', 'no-store, must-revalidate')
+    return redirect
+  }
+  if (!identity && authUnavailable) return withSessionCookies(redirectToAuthUnavailable(request))
+  if (!identity) return withSessionCookies(redirectToLoginWithNext(request))
 
   if (pathname.startsWith('/root')) {
     if (!identity.emailVerified) {
-      return NextResponse.redirect(new URL('/unauthorized?reason=email_verification_required', request.url))
+      return withSessionCookies(NextResponse.redirect(new URL('/unauthorized?reason=email_verification_required', request.url)))
     }
     const member = findInstitutionalMember(identity.email)
     const rootAllowed = isRootRouteUser(identity.id, null, identity.email, identity.emailVerified)
@@ -236,19 +234,19 @@ export async function proxy(request: NextRequest) {
         .select('role,module_access')
         .eq('user_id', identity.id)
         .maybeSingle()
-      if (profileError) return redirectToAuthUnavailable(request)
+      if (profileError) return withSessionCookies(redirectToAuthUnavailable(request))
       const invitedObserverAllowed =
         profile?.role === 'observer' &&
         hasEnabledModule(profile?.module_access as ModuleAccess, 'root_observe')
       if (invitedObserverAllowed) return response
     }
 
-    return NextResponse.redirect(new URL('/unauthorized', request.url))
+    return withSessionCookies(NextResponse.redirect(new URL('/unauthorized', request.url)))
   }
 
   if (pathname.startsWith('/studio')) {
     if (!identity.emailVerified) {
-      return NextResponse.redirect(new URL('/unauthorized?reason=email_verification_required', request.url))
+      return withSessionCookies(NextResponse.redirect(new URL('/unauthorized?reason=email_verification_required', request.url)))
     }
     const { data: profile, error: profileError } = await supabase
       .from('profiles')
@@ -256,9 +254,9 @@ export async function proxy(request: NextRequest) {
       .eq('user_id', identity.id)
       .maybeSingle()
     const allowedWithoutProfile = isStudioRouteUser(identity.id, null, identity.email, null, identity.emailVerified)
-    if (profileError && !allowedWithoutProfile) return redirectToAuthUnavailable(request)
+    if (profileError && !allowedWithoutProfile) return withSessionCookies(redirectToAuthUnavailable(request))
     if (!isStudioRouteUser(identity.id, profile?.role, identity.email, profile?.module_access as ModuleAccess, identity.emailVerified)) {
-      return NextResponse.redirect(new URL('/unauthorized', request.url))
+      return withSessionCookies(NextResponse.redirect(new URL('/unauthorized', request.url)))
     }
   }
 

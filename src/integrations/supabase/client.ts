@@ -10,7 +10,7 @@ export function createBrowserSupabaseClient() {
   const normalizedUrl = tryNormalizeSupabaseUrl(url)
   if (!normalizedUrl || !key) return null
   browserClient ??= createBrowserClient(normalizedUrl, key, {
-    cookieOptions: supabaseCookieOptions(),
+    cookieOptions: supabaseCookieOptions(typeof window === 'undefined' ? undefined : window.location.hostname),
     auth: { experimental: { passkey: true } },
   })
   return browserClient

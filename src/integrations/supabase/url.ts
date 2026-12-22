@@ -16,11 +16,11 @@ export function normalizeSupabaseUrl(value: string) {
   return normalized;
 }
 
-export function supabaseCookieOptions() {
+export function supabaseCookieOptions(requestHostname?: string) {
   const configuredOrigin = process.env.NEXT_PUBLIC_APP_URL || 'https://www.systemfriction.org';
   let sharedDomain = false;
   try {
-    const hostname = new URL(configuredOrigin).hostname.toLowerCase();
+    const hostname = (requestHostname || new URL(configuredOrigin).hostname).toLowerCase().split(':')[0];
     sharedDomain = hostname === 'systemfriction.org' || hostname.endsWith('.systemfriction.org');
   } catch {
     sharedDomain = false;

@@ -41,15 +41,22 @@ function accountIdentity(json: any): Identity | null {
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const supabase = useMemo(() => createBrowserSupabaseClient(), []);
   const identityCache = useRef<Identity | null>(null);
+  const inFlight = useRef<Promise<void> | null>(null);
+  const lastChecked = useRef(0);
+  const identityGeneration = useRef(0);
   const [state, setState] = useState<State>({ session: null, status: 'hydrating', identity: null });
 
-  const refreshIdentity = useCallback(async () => {
+  const refreshIdentity = useCallback(() => {
+    if (inFlight.current) return inFlight.current;
+    const generation = identityGeneration.current;
+    const task = (async () => {
     try {
       const response = await fetch('/api/account/me', {
         method: 'GET', credentials: 'same-origin', cache: 'no-store',
         headers: { Accept: 'application/json' },
       });
       const json = await response.json().catch(() => null);
+      if (generation !== identityGeneration.current) return;
       if (response.status === 401) {
         identityCache.current = null;
         setState({ session: null, status: 'anonymous', identity: null });
@@ -67,25 +74,49 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         ? { session: null, status: 'authenticated', identity }
         : { session: null, status: 'unavailable', identity: null });
     } catch {
+      if (generation !== identityGeneration.current) return;
       setState((current) => current.identity
         ? { ...current, status: 'authenticated' }
         : { session: null, status: 'unavailable', identity: null });
+    } finally {
+      lastChecked.current = Date.now();
     }
+    })();
+    inFlight.current = task;
+    void task.finally(() => { if (inFlight.current === task) inFlight.current = null; });
+    return task;
   }, []);
 
   useEffect(() => {
     let live = true;
     void refreshIdentity();
-    const handleFocus = () => { if (live) void refreshIdentity(); };
-    const handlePageShow = () => { if (live) void refreshIdentity(); };
+    const handleFocus = () => {
+      if (live && document.visibilityState === 'visible' && Date.now() - lastChecked.current > 15000) void refreshIdentity();
+    };
+    const handlePageShow = handleFocus;
     window.addEventListener('focus', handleFocus);
     window.addEventListener('pageshow', handlePageShow);
 
     const subscription = supabase?.auth.onAuthStateChange((event, session) => {
       if (!live) return;
-      if (event === 'TOKEN_REFRESHED' && session && identityCache.current) {
-        setState({ session, status: 'authenticated', identity: identityCache.current });
+      if (event === 'SIGNED_OUT') {
+        identityGeneration.current += 1;
+        identityCache.current = null;
+        inFlight.current = null;
+        setState({ session: null, status: 'anonymous', identity: null });
         return;
+      }
+      if (session && identityCache.current?.userId === session.user.id) {
+        if (event === 'TOKEN_REFRESHED' || (event === 'SIGNED_IN' && Date.now() - lastChecked.current < 15000)) {
+          setState({ session, status: 'authenticated', identity: identityCache.current });
+          return;
+        }
+      }
+      if (session && identityCache.current && identityCache.current.userId !== session.user.id) {
+        identityGeneration.current += 1;
+        identityCache.current = null;
+        inFlight.current = null;
+        setState({ session: null, status: 'hydrating', identity: null });
       }
       void refreshIdentity();
     });

@@ -46,7 +46,6 @@ export async function getVerifiedServerUser(supabase: SupabaseClient): Promise<U
     if (!claimsResult.error && typeof subject === 'string' && subject) {
       const sessionResult = await supabase.auth.getSession();
       if (sessionResult.error) {
-        if (isMissingSessionError(sessionResult.error)) return null;
         throw new SfiAuthUnavailableError(`supabase_session_unavailable:${authErrorText(sessionResult.error)}`);
       }
 
@@ -90,12 +89,13 @@ export async function createServerSupabaseClient() {
   }
 
   const cookieStore = await headersModule.cookies();
+  const requestHost = (await headersModule.headers()).get('host') || undefined;
 
   return createServerClient(
     normalizeSupabaseUrl(process.env.NEXT_PUBLIC_SUPABASE_URL!),
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
-      cookieOptions: supabaseCookieOptions(),
+      cookieOptions: supabaseCookieOptions(requestHost),
       cookies: {
         getAll() {
           return cookieStore.getAll();

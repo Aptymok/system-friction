@@ -1575,3 +1575,6 @@ body .rootEditorialField[data-root-layout] :is(.rootPassportQuestion p,.rootPass
 .rootPassportMaterial dd{white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0;font-size:15px;line-height:1.65}
 .rootPassportHistoricalItem{padding:10px 0;border-bottom:1px solid rgba(210,188,149,.18)}
 .rootPassportSourceExcerpt{font:12px/1.6 monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto;color:#e9e1d4}
+
+/* The Atlas is a finite, inspectable reading rather than a continuously animated universe. */
+.rootAtlasPaging{display:flex;align-items:center;flex-wrap:wrap;gap:.55rem;font-size:.75rem;line-height:1.5;color:#b8c6d6}.rootAtlasPaging button{border:1px solid #62748b;border-radius:0;background:transparent;color:inherit;padding:.35rem .6rem}.rootAtlasPaging button:disabled{opacity:.45;cursor:default}.rootFieldCanvas{background-color:#071523!important;}

@@ -852,6 +852,7 @@ export function RootNeuralGraphView({
   const allowedReadings=['CURRENT_STATE','HIERARCHY','TRAJECTORY','RETROLONGITUDINAL','PROJECTION','FRICTION_REGIME','REALITY_CHAIN','RETURN_CONTRAST'] as const;
   const initialReading=(allowedReadings as readonly string[]).includes(requestedReading||'') ? requestedReading as typeof allowedReadings[number] : 'CURRENT_STATE';
   const [query, setQuery] = useState('');
+  const [atlasPage, setAtlasPage] = useState(0);
   const [activeType, setActiveType] = useState('ALL');
   const [activeStage, setActiveStage] = useState<'ALL'|RealityPassportStage>('ALL');
   const [colorEncoding,setColorEncoding]=useState<ColorEncoding>('EPISTEMIC');
@@ -947,7 +948,41 @@ export function RootNeuralGraphView({
     [graph.edges, visibleNodeIds],
   );
 
-  const topology = useMemo(() => buildPositions(graph.nodes, reading), [graph.nodes, reading]);
+  // A finite window into matching records, not a claim of completeness.
+  const atlasPageSize = 32;
+  const atlasOrdered = useMemo(() => {
+    const buckets = new Map<string, GraphNode[]>();
+    for (const node of visibleNodes) {
+      const bucket = buckets.get(node.type) ?? [];
+      bucket.push(node);
+      buckets.set(node.type, bucket);
+    }
+    const groups = [...buckets.entries()].sort(([a], [b]) => a.localeCompare(b))
+      .map(([, group]) => group.sort((a, b) => a.label.localeCompare(b.label) || a.id.localeCompare(b.id)));
+    const result: GraphNode[] = [];
+    let index = 0;
+    while (result.length < visibleNodes.length) {
+      for (const group of groups) if (group[index]) result.push(group[index]);
+      index++;
+    }
+    return result;
+  }, [visibleNodes]);
+  useEffect(() => { setAtlasPage(0); }, [visibleNodes]);
+  const atlasPages = Math.max(1, Math.ceil(atlasOrdered.length / atlasPageSize));
+  const activeAtlasPage = Math.min(atlasPage, atlasPages - 1);
+  const atlasNodes = useMemo(() => atlasOrdered.slice(activeAtlasPage * atlasPageSize, (activeAtlasPage + 1) * atlasPageSize), [atlasOrdered, activeAtlasPage]);
+  const atlasIds = useMemo(() => new Set(atlasNodes.map(node => node.id)), [atlasNodes]);
+  const atlasEdges = useMemo(() => visibleEdges.filter(edge => atlasIds.has(edge.source) && atlasIds.has(edge.target)).slice(0, 128), [visibleEdges, atlasIds]);
+  const qualifyingCounts = useMemo(() => {
+    const result = new Map<string, number>();
+    for (const edge of graph.edges) {
+      if (!relationHasRepresentedSupport(edge)) continue;
+      result.set(edge.source, (result.get(edge.source) ?? 0) + 1);
+      if (edge.target !== edge.source) result.set(edge.target, (result.get(edge.target) ?? 0) + 1);
+    }
+    return result;
+  }, [graph.edges]);
+  const topology = useMemo(() => buildPositions(atlasNodes, reading), [atlasNodes, reading]);
   const nodeById = useMemo(() => new Map(graph.nodes.map((node) => [node.id, node])), [graph.nodes]);
 
   const selected = selectedId ? nodeById.get(selectedId) ?? null : null;
@@ -978,24 +1013,24 @@ export function RootNeuralGraphView({
   );
 
   const labelled = useMemo(() => {
-    const candidates = [...visibleNodes]
+    const candidates = [...atlasNodes]
       .sort((a, b) => (degree.get(b.id) ?? 0) - (degree.get(a.id) ?? 0))
       .slice(0, 18)
       .map((node) => node.id);
     if (selectedId && !candidates.includes(selectedId)) candidates.push(selectedId);
     return new Set(candidates);
-  }, [degree, selectedId, visibleNodes]);
+  }, [degree, selectedId, atlasNodes]);
 
   const continuity = graph.readPlane === 'NEON';
   const graphObserved = graph.sourceState === 'observed';
   const typeCount = allTypes.length;
 
-  const fieldNodes=useMemo(()=>visibleNodes.map((node)=>{const p=topology.positions.get(node.id)??{x:topology.width/2,y:topology.height/2};const qualified=qualifiedRelationCount(node,graph.edges);const evidence=Number(node.methodSignal?.evidenceBoundRelationCount??0);return {id:node.id,label:node.label,type:node.type,tone:nodeColorTone(node,colorEncoding),shape:nodeShape(node),x:p.x,y:p.y,radius:selectedId===node.id?10:5.2+Math.min(4.6,qualified*.32+evidence*.24),selected:selectedId===node.id,showLabel:visibleNodes.length<=45&&labelled.has(node.id)};}),[visibleNodes,topology,graph.edges,colorEncoding,selectedId,labelled]);
-  const fieldEdges=useMemo(()=>visibleEdges.map((edge)=>({id:edge.id,source:edge.source,target:edge.target,weight:edge.weight,selected:selectedId===edge.source||selectedId===edge.target,supportQualified:relationHasRepresentedSupport(edge)})),[visibleEdges,selectedId]);
+  const fieldNodes=useMemo(()=>atlasNodes.map((node)=>{const p=topology.positions.get(node.id)??{x:topology.width/2,y:topology.height/2};const qualified=qualifyingCounts.get(node.id)??0;const evidence=Number(node.methodSignal?.evidenceBoundRelationCount??0);return {id:node.id,label:node.label,type:node.type,tone:nodeColorTone(node,colorEncoding),shape:nodeShape(node),x:p.x,y:p.y,radius:selectedId===node.id?10:5.2+Math.min(4.6,qualified*.32+evidence*.24),selected:selectedId===node.id,showLabel:labelled.has(node.id)};}),[atlasNodes,topology,qualifyingCounts,colorEncoding,selectedId,labelled]);
+  const fieldEdges=useMemo(()=>atlasEdges.map((edge)=>({id:edge.id,source:edge.source,target:edge.target,weight:edge.weight,selected:selectedId===edge.source||selectedId===edge.target,supportQualified:relationHasRepresentedSupport(edge)})),[atlasEdges,selectedId]);
   const qualifiedVisibleRelationCount=fieldEdges.filter(edge=>edge.supportQualified).length;
   const topographyInputCount=topographyMode==='QUALIFIED_RELATION_DENSITY'?qualifiedVisibleRelationCount:fieldNodes.length;
-  const topographyStatus=graph.sourceState==='missing'?'SOURCE UNAVAILABLE':topographyMode==='OFF'?'HIDDEN':topographyInputCount===0?'NO REPRESENTED INPUT':'DERIVED · RELATIVE TO THIS VIEW';
-  const selectFieldRecord=useCallback((id:string)=>{setSelectedId(id);setPassportOpen(true);},[]);
+  const topographyStatus=graph.sourceState==='missing'?'Source unavailable':topographyMode==='OFF'?'Relief hidden':topographyInputCount===0?'No matching relationships to draw':'Relief shows concentrations in this view';
+  const selectFieldRecord=useCallback((id:string)=>{const index=atlasOrdered.findIndex(node=>node.id===id);if(index>=0)setAtlasPage(Math.floor(index/atlasPageSize));setSelectedId(id);setPassportOpen(true);},[atlasOrdered]);
 
 
   return (
@@ -1019,7 +1054,7 @@ export function RootNeuralGraphView({
             </nav>
           </details>
           <div className="rootReferenceSource" data-state={graph.sourceState}>
-            <i/><span>{graph.sourceState==='observed'?'Recorded field available':graph.sourceState==='degraded'?'Limited source data':'Source unavailable'}<small>{visibleNodes.length} of {graph.nodes.length} records in view</small></span>
+            <i/><span>{graph.sourceState==='observed'?'Recorded field available':graph.sourceState==='degraded'?'Limited source data':'Source unavailable'}<small>{atlasNodes.length} displayed · {visibleNodes.length} matching</small></span>
           </div>
           <label className="rootReferenceSearchLabel" htmlFor="root-reference-search">Search records</label>
           <input className="rootReferenceSearch" id="root-reference-search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="Cases, people, evidence…" />
@@ -1126,15 +1161,20 @@ export function RootNeuralGraphView({
           <div className="rootFieldCanvas" data-topography-mode={topographyMode}>
           <RootCognitiveFieldPixi nodes={fieldNodes} edges={fieldEdges} width={topology.width} height={topology.height} onSelect={selectFieldRecord} topographyMode={graph.sourceState==='missing'?'OFF':topographyMode} />
           <div className="rootAtlasScale" aria-live="polite">
-            <span>SYSTEMIC ATLAS / TOPOGRAPHY</span>
+            <span>Systemic Atlas</span>
             <span>{topographyStatus}</span>
-            {topographyMode!=='OFF'&&graph.sourceState!=='missing'&&topographyInputCount>0?<span>{topographyInputCount} {topographyMode==='QUALIFIED_RELATION_DENSITY'?'qualified relations':'objects'} · 12–94% local peak</span>:null}
+            <span>Contours describe the displayed records, not causal strength.</span>
           </div>
           {!visibleNodes.length ? <div className="rootFieldEmpty">{graph.sourceState==='missing'?'The source is unavailable. No records can be displayed.':'No records match these filters.'}</div> : null}
           </div>
           <div className="rootFieldHumanSummary" aria-live="polite">
-            <span><strong>{visibleNodes.length}</strong> records</span><span><strong>{visibleEdges.length}</strong> connections</span>
             <span className="rootFieldSelected">{selected?selected.label:'Choose a record to open its story.'}</span>
+            <div className="rootAtlasPaging">
+              <span>{atlasNodes.length} shown · {visibleNodes.length} matching records. Only a subset of connections is drawn.</span>
+              <button type="button" disabled={activeAtlasPage===0} onClick={()=>setAtlasPage(activeAtlasPage-1)}>Previous</button>
+              <span>Page {activeAtlasPage+1} / {atlasPages}</span>
+              <button type="button" disabled={activeAtlasPage+1>=atlasPages} onClick={()=>setAtlasPage(activeAtlasPage+1)}>Next</button>
+            </div>
           </div>
           <details className="rootFieldMetrics rootTechnicalDisclosure">
           <summary>Technical view details</summary>
@@ -1142,8 +1182,8 @@ export function RootNeuralGraphView({
             <section>
               <header><span>FIELD SUMMARY</span><b>CURRENT VIEW</b></header>
               <dl>
-                <div><dt>VISIBLE OBJECTS</dt><dd>{visibleNodes.length}</dd></div>
-                <div><dt>VISIBLE RELATIONS</dt><dd>{visibleEdges.length}</dd></div>
+                <div><dt>DISPLAYED OBJECTS</dt><dd>{atlasNodes.length}</dd></div>
+                <div><dt>DISPLAYED RELATIONS</dt><dd>{atlasEdges.length}</dd></div>
                 <div><dt>READING</dt><dd>{reading.replaceAll('_',' ')}</dd></div>
                 <div><dt>COLOR BY</dt><dd>{colorEncoding}</dd></div>
                 <div><dt>EVIDENCE-LINKED</dt><dd>{visibleNodes.filter(node=>node.lineage.length>0 || (node.realityPassport?.provenance.supportingRelationCount ?? 0)>0).length}</dd></div>

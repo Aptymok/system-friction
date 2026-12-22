@@ -394,7 +394,7 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
   const [selected,select]=useState<string|null>(null);
   const [menu,setMenu]=useState<string|null>(null);
   const [clock,setClock]=useState('');
-  const [paused,setPaused]=useState(false);
+  const [paused,setPaused]=useState(true);
   const [projectFocus,focusProject]=useState<ProjectFocus|null>(null);
   const [motionAllowed,setMotionAllowed]=useState(false);
   const probeReader=useRef<ProbeReader|null>(null);
@@ -436,6 +436,7 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
   useEffect(()=>{
     let alive=true;
     let pending=false;
+    let lastCompletedRead=0;
     let screenedId:string|null=null;
     const controller=new AbortController();
     async function read(){
@@ -458,7 +459,7 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
           }catch{if(alive)setScreenStatus('unavailable')}
         }
       }catch{if(alive)setAvailability('unavailable')}
-      finally{pending=false;}
+      finally{pending=false;lastCompletedRead=Date.now();}
     }
     const tick=()=>{
       const now=new Date();
@@ -467,13 +468,13 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
     };
     tick();void read();
     const updates=setInterval(read,300_000),times=setInterval(tick,30_000);
-    const visibility=()=>{if(!document.hidden)void read()};
+    const visibility=()=>{if(!document.hidden && Date.now()-lastCompletedRead>300000)void read()};
     document.addEventListener('visibilitychange',visibility);
     return()=>{alive=false;controller.abort();clearInterval(updates);clearInterval(times);document.removeEventListener('visibilitychange',visibility)};
   },[]);
   useEffect(()=>{
     let dispose:()=>void=()=>{},scheduled=0;
-    const redraw=()=>{dispose();probeReader.current=null;if(canvas.current)dispose=drawWorldField(canvas.current,snapshot?.vectors??[],motionAllowed&&!paused,availability==='active',reader=>{probeReader.current=reader;setProbe(pointRef.current?reader(pointRef.current):null)},matchedScreen)};
+    const redraw=()=>{dispose();probeReader.current=null;if(canvas.current)dispose=drawWorldField(canvas.current,snapshot?.vectors??[],home&&motionAllowed&&!paused,availability==='active',reader=>{probeReader.current=reader;setProbe(pointRef.current?reader(pointRef.current):null)},matchedScreen)};
     const resize=()=>{cancelAnimationFrame(scheduled);scheduled=requestAnimationFrame(redraw)};
     redraw();window.addEventListener('resize',resize);
     const observer=new ResizeObserver(resize);if(canvas.current)observer.observe(canvas.current);
@@ -512,7 +513,7 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
         <h2>Changes worth investigating</h2>
         {matchedScreen?<><p>{matchedScreen.comparableDomains.length}/{WORLDSPECT_DOMAINS.length} world domains can be compared · {matchedScreen.inspectedSnapshots} archived measurements.</p>
         <small>Snapshot: {matchedScreen.observedAt ? new Date(matchedScreen.observedAt).toISOString() : 'Unavailable'}</small>{matchedScreen.insufficientDomains.length>0&&<p>Not enough comparable measurements for {matchedScreen.insufficientDomains.map(domainLabel).join(' · ')}. No trend can be established.</p>}{active.some(v=>v.value===0||v.value===1)&&<p>Measurement scale limit: {active.filter(v=>v.value===0||v.value===1).map(v=>domainLabel(v.domain)).join(' · ')}. These readings are at the end of the scale; changes beyond it cannot be distinguished.</p>}
-        {matchedScreen.signals.length===0?<p>{matchedScreen.comparableDomains.length?'No deviation detected by this screen.':'Insufficient comparable history. No conclusion.'}</p>:<div className="sfiSignalList">{matchedScreen.signals.map(signal=><button type="button" key={signal.domain} onClick={()=>{setSignalOpen(false);select(signal.domain)}}><span>{domainLabel(signal.domain)}</span><strong>{signal.delta>0?'+':''}{signal.delta.toFixed(3)}</strong><small>{signal.state==='REPEATED_DEVIATION'?'Repeated change':'Change from recent baseline'} · {signal.sampleCount} samples</small></button>)}</div>}
+        {matchedScreen.signals.length===0?<p>{matchedScreen.comparableDomains.length?'No deviation detected by this screen.':'Insufficient comparable history. No conclusion.'}</p>:<div className="sfiSignalList">{matchedScreen.signals.map(signal=><button type="button" key={signal.domain} onClick={()=>{setSignalOpen(false);select(signal.domain)}}><span>{domainLabel(signal.domain)}</span><strong>{signal.delta>0?'Above recent baseline':'Below recent baseline'}</strong><small>{signal.state==='REPEATED_DEVIATION'?'Repeated change':'Change from recent baseline'} · {signal.sampleCount} samples</small></button>)}</div>}
         {matchedScreen.configurations.map(configuration=><p key={configuration.direction}><b>Derived co-occurrence:</b> {configuration.domains.map(domainLabel).join(' · ')}. Not a causal relation.</p>)}
         <details><summary>How this change was detected</summary><p>{matchedScreen.criterion}</p><p>Gold streamlines: modeled flow. Gold nodes: persistence; blue nodes: volatility. Dashed bright-gold rings and links: derived temporal candidates, not causal effects.</p></details></>:<p>{screenStatus==='loading'&&availability!=='unavailable'?'Reading archived observations…':'Matching archived history unavailable. No conclusion.'}</p>}
         <Link href="/observatory">Inspect world observations ↗</Link>{signedIn&&<Link href="/timeline#conditional-projection">Explore conditional trajectories ↗</Link>}<button type="button" onClick={()=>setSignalOpen(false)}>Close reading</button>
@@ -526,8 +527,8 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
       </div>}
       {selectedVector&&<div className="sfiFieldReading">
         <h2>{domainLabel(selectedVector.domain)}</h2>
-        <dl><div><dt>Value</dt><dd>{selectedVector.value.toFixed(3)}</dd></div><div><dt>Sources</dt><dd>{selectedVector.source_count}</dd></div><div><dt>Trust index</dt><dd>{selectedVector.trust.toFixed(3)}</dd></div><div><dt>Persistence</dt><dd>{selectedVector.persistence.toFixed(3)}</dd></div><div><dt>Volatility</dt><dd>{selectedVector.volatility.toFixed(3)}</dd></div><div><dt>Degradation</dt><dd>{selectedVector.degradation.toFixed(3)}</dd></div></dl>
-        {selectedSignal&&<div className="sfiSignalDetail"><small>DERIVED TEMPORAL CANDIDATE</small><p>{selectedSignal.delta>0?'+':''}{selectedSignal.delta.toFixed(3)} from baseline {selectedSignal.baseline.toFixed(3)} · {selectedSignal.state==='REPEATED_DEVIATION'?'repeated deviation':'deviation'}.</p><small>{selectedSignal.sampleCount} comparable snapshots · from {selectedSignal.windowStart.slice(0,10)}. Sources: {selectedSignal.sourceIds.join(', ')}</small></div>}
+        <p>{selectedSignal?'The recent observations differ from their comparable baseline. This is a reason to investigate, not a diagnosis or prediction.':'This is the latest recorded composite of available sources. Its value alone does not establish that conditions are improving or worsening.'}</p><details><summary>Measurements and their limits</summary><dl><div><dt>Value</dt><dd>{selectedVector.value.toFixed(3)}</dd></div><div><dt>Sources</dt><dd>{selectedVector.source_count}</dd></div><div><dt>Trust index</dt><dd>{selectedVector.trust.toFixed(3)}</dd></div><div><dt>Persistence</dt><dd>{selectedVector.persistence.toFixed(3)}</dd></div><div><dt>Volatility</dt><dd>{selectedVector.volatility.toFixed(3)}</dd></div><div><dt>Degradation</dt><dd>{selectedVector.degradation.toFixed(3)}</dd></div></dl></details>
+        {selectedSignal&&<div className="sfiSignalDetail"><small>DERIVED TEMPORAL CANDIDATE</small><p>{selectedSignal.delta>0?'Above':'Below'} the recent comparable baseline · {selectedSignal.state==='REPEATED_DEVIATION'?'repeated change':'change'}. This suggests a question for investigation, not an explanation.</p><small>{selectedSignal.sampleCount} comparable snapshots · from {selectedSignal.windowStart.slice(0,10)}. Sources: {selectedSignal.sourceIds.join(', ')}</small></div>}
         {selectedVector.domain==='AFFECTIVE'&&<small>World-level proxy, not measured individual affect.</small>}
         <Link href="/observatory?lens=world-vector">Inspect sources and observation ↗</Link><button type="button" onClick={()=>select(null)}>Close reading</button>
       </div>}
@@ -560,14 +561,14 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
     </section>}
     {path==='/reality-chain' &&projectFocus&&<div className="sfiFieldProjectFocus" aria-label="Project in focus"><small>PROJECT IN FOCUS</small><strong>{projectFocus.project}</strong>{projectFocus.task&&<span>{projectFocus.task}</span>}{projectFocus.cutoff&&<small>Case as of {projectFocus.cutoff}</small>}<small>Current world context · project effect not inferred</small></div>}
     {!identityGate&&<nav className="sfiFieldNav" aria-label="Institutional navigation">
-      {nav&&<div className="sfiFieldSubnav" id="sfi-field-subnav"><h2>{nav.label}</h2>{nav.links.map(({label,href})=><Link key={href} href={href} aria-current={currentFunction?.href===href?'page':undefined} onClick={()=>setMenu(null)}>{label}<span aria-hidden="true">↗</span></Link>)}{nav.label==='Access'&&signedIn&&<form action="/logout" method="post"><button type="submit">Sign out</button></form>}</div>}
+      {nav&&<div className="sfiFieldSubnav" id="sfi-field-subnav"><h2>{nav.label}</h2>{nav.links.map(({label,href})=><Link key={href} href={href} prefetch={false} aria-current={currentFunction?.href===href?'page':undefined} onClick={()=>setMenu(null)}>{label}<span aria-hidden="true">↗</span></Link>)}{nav.label==='Access'&&signedIn&&<form action="/logout" method="post"><button type="submit">Sign out</button></form>}</div>}
       <div className="sfiFieldRail"><Link href="/" aria-current={home?'page':undefined}><i/>Field</Link>{groups.map(item=><button type="button" key={item.label} onClick={()=>setMenu(menu===item.label?null:item.label)} onKeyDown={e=>{if(e.key==='Escape')setMenu(null)}} data-active={currentFunction?.group===item.label} aria-expanded={menu===item.label} aria-controls={menu===item.label?'sfi-field-subnav':undefined}><i/>{item.label}</button>)}</div>
     </nav>}
     <footer className="sfiDayHud">
       <span>{clock}</span>
       {snapshot&&<span>OBS {new Date(snapshot.observed_at).toISOString().slice(0,16).replace('T',' ')} UTC · {active.length}/{WORLDSPECT_DOMAINS.length} DOMAINS</span>}
       <span>SIMULATED FLOW · DERIVED POTENTIAL · OBSERVED INPUTS</span>
-      {motionAllowed&&<button type="button" onClick={()=>setPaused(p=>!p)} aria-pressed={paused}>{paused?'RESUME':'PAUSE'}</button>}
+      {home&&motionAllowed&&<button type="button" onClick={()=>setPaused(p=>!p)} aria-pressed={paused}>{paused?'RESUME':'PAUSE'}</button>}
     </footer>
     {home||identityGate?<div className="sfiPageContent">{children}</div>:<section className="sfiWorkspacePanel" aria-label={currentFunction?.label??'Institutional workspace'}>
       <header className="sfiWorkspaceBar"><div><small>{viewGroup} / {currentFunction?.label??'Record'}</small>{purpose&&<><h1>{purpose[0]}</h1><p>{purpose[1]}</p></>}</div><Link href="/" aria-label="Return to full world field">Full field ↗</Link></header>

@@ -227,3 +227,6 @@
 @media(max-width:850px){.sfiWorkNode span{display:none}.sfiWorkNode[aria-pressed=true] span{display:block}.sfiWorkNode{width:24px;height:24px}.sfiOutsideIcons>button{width:26px;height:32px}}
 
 @media(max-width:850px){.sfiInstitutionField[data-mode=field] .sfiFieldInspector{bottom:17svh}.sfiInstitutionField[data-mode=field] .sfiWorkOverlay{top:70px;bottom:0}}
+
+/* Square editorial surfaces; the circular institutional node symbols retain their meaning. */
+.sfiPageContent :where(input:not([type=radio]):not([type=checkbox]),select,textarea,button:not([class*=Node]):not([class*=node]),fieldset,article,section,dialog,details,[class*=Panel],[class*=Card],[class*=panel],[class*=card]){border-radius:0!important;}
