@@ -89,15 +89,21 @@ export const SFI_DISCOVERY_CRAWLER_POLICY = Object.freeze({
 });
 
 export function sfiRobotsRules() {
+  // robots.txt matches Allow rules by prefix unless anchored. Without '$',
+  // /api/public would allow crawling arbitrary descendants, including write
+  // endpoints. Only the explicitly listed public GET resources are exceptions.
+  const allow = SFI_PUBLIC_DISCOVERY_PATHS.map((path) =>
+    path.startsWith('/api/') ? `${path}$` : path,
+  );
   return [
     {
       userAgent: '*',
-      allow: [...SFI_PUBLIC_DISCOVERY_PATHS],
+      allow: [...allow],
       disallow: [...SFI_PRIVATE_DISCOVERY_PREFIXES],
     },
     {
       userAgent: [...SFI_SEARCH_DISCOVERY_BOTS],
-      allow: [...SFI_PUBLIC_DISCOVERY_PATHS],
+      allow: [...allow],
       disallow: [...SFI_PRIVATE_DISCOVERY_PREFIXES],
     },
     {

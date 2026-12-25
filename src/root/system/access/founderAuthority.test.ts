@@ -101,7 +101,10 @@ test('server and proxy authority gates require verified email metadata', () => {
   assert.match(backend, /const emailVerified = hasVerifiedEmail\(user\)/);
   assert.match(backend, /canObserveRoot:[\s\S]*?emailVerified/);
   assert.match(access, /if \(!hasVerifiedEmail\(context\.user\)\)/);
-  assert.match(runtime, /email_verified: emailVerified/);
+  assert.match(runtime, /supabase\.auth\.getClaims\(\)/);
+  assert.match(runtime, /sessionUser\?\.id === subject/);
+  assert.match(proxy, /verified\.data\.user\?\.id === subject/);
+  assert.match(proxy, /emailVerified: hasVerifiedEmail\(user\)/);
   assert.match(proxy, /identity\.emailVerified/);
 });
 
@@ -113,20 +116,25 @@ assert.match(oauthAuthorize, /hasVerifiedEmail\(context\.user\)/);
 assert.match(oauthClients, /requireVerifiedOAuthProfile/);
 assert.match(accessServer, /EMAIL_VERIFICATION_REQUIRED/);
 
-test('founder identity translation is reused by Neon server and proxy admission', () => {
+test('Supabase is the sole session identity provider; retired Neon cookies cannot authenticate', () => {
   const runtime = readFileSync('src/integrations/supabase/server.ts', 'utf8');
   const proxy = readFileSync('src/proxy.ts', 'utf8');
-  assert.match(runtime, /canonicalFounderUserId\(\{ email \}\)/);
-  assert.match(runtime, /founderUserId[\s\S]*?readContinuityProfileByEmail\(email\)\.catch/);
-  assert.match(proxy, /canonicalFounderUserId\(\{ email \}\)/);
-  assert.match(proxy, /founderUserId[\s\S]*?readContinuityProfileByEmail\(email\)\.catch/);
+  assert.match(runtime, /createServerClient\(/);
+  assert.match(runtime, /supabase\.auth\.getClaims\(\)/);
+  assert.match(proxy, /isConfiguredFounderIdentity\(\{ userId, email \}\)/);
+  assert.match(proxy, /cookies\.set\('sfi_neon_auth_session', '',/);
+  assert.doesNotMatch(proxy, /cookies\.get\('sfi_neon_auth_session'\)/);
+  assert.doesNotMatch(proxy, /readContinuityProfileByEmail/);
+  assert.doesNotMatch(runtime, /readContinuityProfileByEmail/);
 });
 
 const readModel = readFileSync('src/root/founder-console/readModel.ts', 'utf8');
 const productionBackend = readFileSync('src/integrations/server/productionBackend.ts', 'utf8');
 assert.match(productionBackend, /emailVerified = false/);
 assert.match(productionBackend, /return emailVerified &&/);
-assert.match(readModel, /isRootUser\(role, user\.email, Boolean\(user\.email_confirmed_at\)\)/);
+test('Founder console shares the verified-email gate with production admission', () => {
+  assert.match(readModel, /isRootUser\(role, user\.email, hasVerifiedEmail\(user\)\)/);
+});
 
 test('founder-state endpoint uses requireRootActor as the single sovereign admission gate', () => {
   const route = readFileSync('src/app/api/root/founder-state/route.ts', 'utf8');

@@ -15,6 +15,7 @@
     "lint": "next lint",
     "preflight:runtime": "node scripts/runtime-preflight.mjs",
     "check:boundaries": "node scripts/check-domain-boundaries.mjs",
+    "test:server": "node --import tsx --import ./scripts/verification/register-server-test-runtime.mjs --test --test-concurrency=4 \"src/**/*.test.ts\" \"src/**/*.test.tsx\" \"scripts/verification/reconstruction-horizon-*.test.mjs\"",
     "typecheck": "tsc --noEmit --pretty false --incremental false",
     "phase:verify": "npm run check:boundaries && npm run typecheck",
     "repair:mojibake": "node scripts/repair-mojibake.mjs",

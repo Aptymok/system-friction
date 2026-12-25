@@ -213,7 +213,15 @@ export async function readCanonicalGraphState(
 ): Promise<CanonicalGraphState> {
   const allowContinuity = options.allowContinuity === true;
   const libraryProjection = buildLibraryCorpusGraphProjection();
-  const operationalProjection = await buildOperationalCognitiveGraphProjection();
+  let operationalProjection: Awaited<ReturnType<typeof buildOperationalCognitiveGraphProjection>> = { nodes: [], edges: [] };
+  let operationalDiagnostic: string | null = null;
+  try {
+    operationalProjection = await buildOperationalCognitiveGraphProjection();
+  } catch {
+    // A missing operational projection is not an observed empty graph.
+    // Continue with the existing canonical read and its explicit fallback.
+    operationalDiagnostic = 'operational_projection_unavailable';
+  }
   let rawNodeRows: Row[] = [];
   let rawEdgeRows: Row[] = [];
   let continuityServed = false;
@@ -247,7 +255,7 @@ export async function readCanonicalGraphState(
   if (primaryDiagnostic && !continuityServed && rawNodeRows.length === 0 && rawEdgeRows.length === 0) {
     return stateFromProjection(
       profile,
-      `graph_store_read_failed;library_projection_available;${primaryDiagnostic}`,
+      [ 'graph_store_read_failed;library_projection_available', primaryDiagnostic, operationalDiagnostic ].filter(Boolean).join(';'),
       libraryProjection,
     );
   }
@@ -289,7 +297,7 @@ export async function readCanonicalGraphState(
     return {
       profile,
       sourceState: 'degraded',
-      degradedReason: 'graph_store_empty;declared_library_projection_available;persisted_graph_reconciliation_still_required',
+      degradedReason: ['graph_store_empty;declared_library_projection_available;persisted_graph_reconciliation_still_required', operationalDiagnostic].filter(Boolean).join(';'),
       readPlane: continuityServed ? 'NEON' : 'SUPABASE',
       primaryDiagnostic,
       nodes,
@@ -303,7 +311,7 @@ export async function readCanonicalGraphState(
     return {
       profile,
       sourceState: 'degraded',
-      degradedReason: 'graph_edges_empty;declared_library_projection_available;persisted_graph_reconciliation_still_required',
+      degradedReason: ['graph_edges_empty;declared_library_projection_available;persisted_graph_reconciliation_still_required', operationalDiagnostic].filter(Boolean).join(';'),
       readPlane: continuityServed ? 'NEON' : 'SUPABASE',
       primaryDiagnostic,
       nodes,
@@ -315,10 +323,11 @@ export async function readCanonicalGraphState(
 
   return {
     profile,
-    sourceState: 'observed',
-    degradedReason: continuityServed
-      ? `primary_graph_read_unavailable_continuity_served;${primaryDiagnostic ?? 'unknown'}`
-      : null,
+    sourceState: operationalDiagnostic ? 'degraded' : 'observed',
+    degradedReason: [
+      continuityServed ? `primary_graph_read_unavailable_continuity_served;${primaryDiagnostic ?? 'unknown'}` : null,
+      operationalDiagnostic,
+    ].filter(Boolean).join(';') || null,
     readPlane: continuityServed ? 'NEON' : 'SUPABASE',
     primaryDiagnostic,
     nodes,
