@@ -33,7 +33,7 @@ function fixture() {
  const intervention=obj('action','INTERVENTION',{proposalId:'proposal'},'2026-01-02T00:00:00Z');intervention.observedAt=intervention.createdAt;
  const outcome={...obj('return','RETURN',{proposalId:'proposal',interventionRef:intervention.canonicalRef,outcome:'Measured',measurements:{latency:8}},'2026-01-03T00:00:00Z'),recordRefs:[intervention.canonicalRef],evidenceRefs:[evidence.canonicalRef]};outcome.observedAt=outcome.createdAt;
  const assessment={...obj('assessment','EPISTEMIC_ASSESSMENT',{classification:'EVIDENCE',determinability:'DETERMINED',assessedBy:'operator',assessedAt:t0,rationale:'Original source supports this evidence'}),epistemicRole:'EPISTEMIC_ASSESSMENT',evidenceRefs:[evidence.canonicalRef]};
- const input={caseRecord:caseRecord(),objects:[source,evidence,assessment,intervention,outcome],actions:[{id:'proposal',caseId:'case',createdAt:t0,status:'RETURN_RECORDED',recommendationRef:ref('recommendation'),action:{details:{expectedReturn:{metric:'latency',expected:10,tolerance:1}}},interventionRef:intervention.canonicalRef,returnRef:outcome.canonicalRef}],decisions:[fixtureDecision()],t0,t1,readComplete:true};
+ const input={caseRecord:caseRecord(),objects:[source,evidence,assessment,intervention,outcome],actions:[{id:'proposal',caseId:'case',createdAt:t0,status:'RETURN_RECORDED',recommendationRef:ref('recommendation'),action:{details:{expectedReturn:{metric:'latency',expected:10,tolerance:1},minimumReturn:{metric:'latency',operator:'PRESENT',threshold:0},validFrom:t0,validUntil:t1}},interventionRef:intervention.canonicalRef,returnRef:outcome.canonicalRef}],decisions:[fixtureDecision()],t0,t1,readComplete:true};
  return input;
 }
 function withReport(input: ReturnType<typeof fixture>) {
@@ -180,4 +180,22 @@ test('historical action without signed evidence of authority remains readable bu
  assert.equal(c.closure.certified,false);
  assert(c.gaps.some(g=>g.startsWith('DECISION_SIGNATURE_UNVERIFIED')));
  assert.equal(c.authority.length,1);
+});
+
+test('minimum RETURN cannot be claimed by free text or unmet numeric criterion',()=>{
+ const i=fixture();i.actions[0].action.details.minimumReturn={metric:'latency',operator:'AT_LEAST',threshold:9} as typeof i.actions[0]['action']['details']['minimumReturn'];
+ const chain=buildSfiRealityChain(withReport(i));
+ assert.equal(chain.returns[0].minimumSatisfaction,'UNMET');
+ assert(chain.gaps.some(g=>g.startsWith('RETURN_MINIMUM_UNMET')));
+ assert.equal(chain.closure.certified,false);
+});
+test('mismatching actual source digest blocks documentary certification even with bound report',()=>{
+ const i={...fixture(),sourceVerifications:[{receiptId:'r',sourceRef:{id:'source',version:'1',hash:'a'.repeat(64)},auditorId:'auditor',checkedAt:t1,observedHash:'b'.repeat(64),byteCount:3,result:'MISMATCH' as const,receiptHash:'c'.repeat(64)}]};
+ const chain=buildSfiRealityChain(withReport(i));
+ assert(chain.gaps.includes('SOURCE_BYTES_MISMATCH:source'));
+ assert.equal(chain.closure.certified,false);
+});
+test('sub-millisecond decision after execution cannot authorize it',()=>{
+ const i=fixture();i.decisions[0].createdAt='2026-01-02T00:00:00.000002Z';i.objects.find(o=>o.kind==='INTERVENTION')!.observedAt='2026-01-02T00:00:00.000001Z';
+ const c=buildSfiRealityChain(i);assert.equal(c.executions[0].verified,false);assert.equal(c.closure.certified,false);
 });

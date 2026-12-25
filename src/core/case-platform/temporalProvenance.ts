@@ -45,6 +45,7 @@ function validTime(x:unknown):ValidTime|null{
   const utc=new Date(base).toISOString().replace(/\.000Z$/,'.'+displayedFraction+'Z');
   return {value:utc,precision:'TIMESTAMP',earliest:instant,latest:instant};
 }
+export function normalizeTemporalFact(value:unknown):string|null{return validTime(value)?.value??null;}
 export function compareTemporalFact(value:string,cutoff:string):TemporalFact['relationToCutoff']{
   const event=validTime(value), stop=validTime(cutoff);
   if(!event||!stop)return 'NOT_COMPARABLE';

@@ -185,7 +185,7 @@ function caseFromRow(row: Row): SfiCaseV1 {
   };
 }
 
-function objectFromRow(row: Row): OperationalCaseObject {
+export function objectFromRow(row: Row): OperationalCaseObject {
   return {
     id: text(row.id),
     caseId: text(row.case_id),

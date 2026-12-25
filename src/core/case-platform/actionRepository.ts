@@ -9,12 +9,14 @@ import {
 } from '@/core/case-platform';
 import type { SfiCanonicalRef } from '@/core/contracts/sfi';
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
-import { recordOperationalCaseObject } from './repository';
+import { objectFromRow } from './repository';
+import { compareTemporalFact, normalizeTemporalFact } from './temporalProvenance';
 import { approvalMaterial, configuredRemovalTrust, publicKeyFingerprint, verifyCaseActionApproval, projectCaseActionReceipt } from './evidenceRemoval';
 import { assertCaseReferenceIntegrity, readCaseAuthorityRole } from './integrity';
 
 type Row = Record<string, unknown>;
 
+function exactDatabaseTimestamp(value:string){return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.test(value)&&normalizeTemporalFact(value)!==null;}
 function text(value: unknown) { return typeof value === 'string' ? value.trim() : ''; }
 function object(value: unknown): Record<string, unknown> { return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}; }
 function canonicalRef(value: unknown): SfiCanonicalRef {
@@ -127,33 +129,14 @@ export async function recordApprovedCaseIntervention(input: {
   if(d.error||!d.data)throw new Error('SFI_CASE_ACTION_SIGNED_APPROVAL_REQUIRED');
   const a=await db.from('sfi_case_audit_events').select('*').eq('id',d.data.id).eq('case_id',input.caseId).eq('tenant_id',authority.tenantId).eq('action','CASE_ACTION_DECISION_SIGNED').maybeSingle();
   if(a.error||!a.data||!projectCaseActionReceipt(a.data as Row,d.data as Row))throw new Error('SFI_CASE_ACTION_SIGNED_APPROVAL_REQUIRED');
+  if(!exactDatabaseTimestamp(input.observedAt))throw new Error('SFI_CASE_ACTION_TIMEFRAME_INVALID');
   const details=object(proposal.action.details);
-  const from=Date.parse(text(details.validFrom)),until=Date.parse(text(details.validUntil)),observed=Date.parse(input.observedAt),now=Date.now();
-  if(!Number.isFinite(from)||!Number.isFinite(until)||!Number.isFinite(observed)||observed<from||observed>until||observed<Date.parse(text(d.data.created_at))||observed>now)throw new Error('SFI_CASE_ACTION_TIMEFRAME_INVALID');
-  if (Number.isNaN(Date.parse(input.observedAt))) throw new Error('SFI_CASE_INTERVENTION_TIME_INVALID');
-  const interventionRef: SfiCanonicalRef = { id: `case-intervention:${input.proposalId}`, version: '1.0', hash: null };
-  const intervention = await recordOperationalCaseObject({
-    caseId: input.caseId,
-    userId: input.userId,
-    kind: 'INTERVENTION',
-    epistemicRole: 'RECORD',
-    canonicalRef: interventionRef,
-    payload: {
-      contract: 'SFI-CASE-ACTION-1.0',
-      proposalId: input.proposalId,
-      recommendationRef: proposal.recommendationRef,
-      approved: true,
-      action: proposal.action,
-      executionDetails: input.executionDetails ?? {},
-      platformPerformedExternalAction: false,
-    },
-    observedAt: input.observedAt,
-  });
-  const service = createServiceSupabaseClient();
-  const updated = await service.from('sfi_case_action_proposals').update({ status: 'EXECUTED', intervention_ref: intervention.canonicalRef }).eq('id', input.proposalId).eq('status', 'APPROVED').select('*').maybeSingle();
-  if (updated.error || !updated.data) throw new Error(`SFI_CASE_INTERVENTION_STATE_WRITE_FAILED:${updated.error?.message ?? 'status_changed'}`);
-  await audit(input.caseId, authority.tenantId, input.userId, 'CASE_INTERVENTION_RECORDED', { proposalId: input.proposalId, recommendationRef: proposal.recommendationRef, interventionRef: intervention.canonicalRef, platformPerformedExternalAction: false });
-  return { proposal: proposalFromRow(updated.data as Row), intervention };
+  const before=(a:string,b:string)=>compareTemporalFact(a,b)==='BEFORE_OR_ON_CUTOFF';
+  if(!before(text(details.validFrom),input.observedAt)||!before(input.observedAt,text(details.validUntil))||!before(text(d.data.created_at),input.observedAt)||!before(input.observedAt,new Date().toISOString()))throw new Error('SFI_CASE_ACTION_TIMEFRAME_INVALID');
+  const result=await db.rpc('sfi_record_case_action_event_v1',{p_case:input.caseId,p_proposal:input.proposalId,p_actor:input.userId,p_kind:'INTERVENTION',p_observed:input.observedAt,p_details:input.executionDetails??{},p_evidence:[]});
+  if(result.error||!result.data)throw new Error(result.error?.message??'SFI_CASE_INTERVENTION_STATE_WRITE_FAILED');
+  const data=object(result.data);
+  return {proposal:proposalFromRow(object(data.proposal)),intervention:objectFromRow(object(data.event))};
 }
 
 export async function recordCaseActionReturn(input: {
@@ -170,32 +153,17 @@ export async function recordCaseActionReturn(input: {
   const proposal = proposalFromRow(await proposalRow(input.caseId, input.proposalId));
   assertSfiCaseActionTransition(proposal.status, 'RETURN_RECORDED');
   if (!proposal.interventionRef) throw new Error('SFI_CASE_RETURN_INTERVENTION_REQUIRED');
-  if (Number.isNaN(Date.parse(input.observedAt))) throw new Error('SFI_CASE_RETURN_TIME_INVALID');
+  if (!exactDatabaseTimestamp(input.observedAt)) throw new Error('SFI_CASE_RETURN_TIME_INVALID');
   if (!input.outcome.trim()) throw new Error('SFI_CASE_RETURN_OUTCOME_REQUIRED');
   if (!input.evidenceRefs.length || input.evidenceRefs.some(ref=>!ref.hash||!ref.version)) throw new Error('SFI_CASE_RETURN_EVIDENCE_REQUIRED');
   await assertCaseReferenceIntegrity({ caseId: input.caseId, userId: input.userId, interventionRefs: [proposal.interventionRef], evidenceRefs: input.evidenceRefs });
-  const returnRef: SfiCanonicalRef = { id: `case-return:${input.proposalId}`, version: '1.0', hash: null };
-  const returnRecord = await recordOperationalCaseObject({
-    caseId: input.caseId,
-    userId: input.userId,
-    kind: 'RETURN',
-    epistemicRole: 'RECORD',
-    canonicalRef: returnRef,
-    recordRefs: [proposal.interventionRef],
-    evidenceRefs: input.evidenceRefs,
-    payload: {
-      contract: 'SFI-CASE-ACTION-1.0',
-      proposalId: input.proposalId,
-      interventionRef: proposal.interventionRef,
-      outcome: input.outcome.trim(),
-      measurements: input.measurements ?? {},
-      causalEffectClaimed: false,
-    },
-    observedAt: input.observedAt,
-  });
-  const service = createServiceSupabaseClient();
-  const updated = await service.from('sfi_case_action_proposals').update({ status: 'RETURN_RECORDED', return_ref: returnRecord.canonicalRef }).eq('id', input.proposalId).eq('status', 'EXECUTED').select('*').maybeSingle();
-  if (updated.error || !updated.data) throw new Error(`SFI_CASE_RETURN_STATE_WRITE_FAILED:${updated.error?.message ?? 'status_changed'}`);
-  await audit(input.caseId, authority.tenantId, input.userId, 'CASE_RETURN_RECORDED', { proposalId: input.proposalId, returnRef: returnRecord.canonicalRef, causalEffectClaimed: false });
-  return { proposal: proposalFromRow(updated.data as Row), returnRecord };
+  const service=createServiceSupabaseClient();
+  const decision=await service.from('sfi_case_action_decisions').select('*').eq('case_id',input.caseId).eq('tenant_id',authority.tenantId).eq('proposal_id',input.proposalId).eq('decision','APPROVE').maybeSingle();
+  if(decision.error||!decision.data)throw new Error('SFI_CASE_ACTION_SIGNED_APPROVAL_REQUIRED');
+  const receipt=await service.from('sfi_case_audit_events').select('*').eq('id',decision.data.id).eq('case_id',input.caseId).eq('tenant_id',authority.tenantId).eq('action','CASE_ACTION_DECISION_SIGNED').maybeSingle();
+  if(receipt.error||!receipt.data||!projectCaseActionReceipt(receipt.data as Row,decision.data as Row))throw new Error('SFI_CASE_ACTION_SIGNED_APPROVAL_REQUIRED');
+  const result=await service.rpc('sfi_record_case_action_event_v1',{p_case:input.caseId,p_proposal:input.proposalId,p_actor:input.userId,p_kind:'RETURN',p_observed:input.observedAt,p_details:{outcome:input.outcome.trim(),measurements:input.measurements??{}},p_evidence:input.evidenceRefs});
+  if(result.error||!result.data)throw new Error(result.error?.message??'SFI_CASE_RETURN_STATE_WRITE_FAILED');
+  const data=object(result.data);
+  return {proposal:proposalFromRow(object(data.proposal)),returnRecord:objectFromRow(object(data.event))};
 }

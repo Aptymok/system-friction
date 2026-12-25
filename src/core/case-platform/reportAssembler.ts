@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto';
 import type { SfiCanonicalRef, SfiReportReconstructionV1 } from '../contracts/sfi';
 import { validateSfiCaseV1 } from './caseEngine';
 import type { RemovalProjection } from './evidenceRemoval';
-import { compareTemporalFact, type projectCaseReconstructionHorizon } from './temporalProvenance';
+import { normalizeTemporalFact, compareTemporalFact, type projectCaseReconstructionHorizon } from './temporalProvenance';
 
 export type AssembleSfiReportV1Input = {
   id: string;
@@ -121,7 +121,11 @@ export type SfiChainInput = {
 };
 const chainText = (v: unknown) => typeof v === 'string' ? v.trim() : '';
 const chainRow = (v: unknown): Record<string, unknown> => v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {};
-const chainDate = (v: unknown) => chainText(v) && Number.isFinite(Date.parse(chainText(v))) ? new Date(chainText(v)).toISOString() : null;
+const chainDate = normalizeTemporalFact;
+const chainBefore=(a:unknown,b:unknown)=>typeof a==='string'&&typeof b==='string'&&compareTemporalFact(a,b)==='BEFORE_OR_ON_CUTOFF';
+const chainAfter=(a:unknown,b:unknown)=>typeof a==='string'&&typeof b==='string'&&compareTemporalFact(a,b)==='AFTER_CUTOFF';
+const chainSort=(a:string,b:string)=>chainAfter(a,b)?1:chainAfter(b,a)?-1:a.localeCompare(b);
+
 const chainKey = (r: SfiCanonicalRef) => JSON.stringify([r.id, r.version ?? null, r.hash ?? null]);
 function chainStable(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(chainStable);
@@ -152,6 +156,9 @@ export function explainSfiRealityChainGap(gap: string) {
     EXECUTION_AUTHORITY_UNVERIFIED:'Una ejecución no tiene autorización y responsable comprobables en el registro de decisiones.',
     EXECUTION_MISSING:'No se encontró una ejecución vinculada al caso.',
     RETURN_UNVERIFIED:'Un resultado carece de evidencia, fecha o vínculo válido con su ejecución autorizada.',
+    SOURCE_BYTES_MISMATCH:'La huella de bytes observada no coincide con la fuente registrada; el expediente no se certifica mientras conste esta discrepancia.',
+    RETURN_MINIMUM_NOT_ESTABLISHED:'No se pudo comprobar el criterio mínimo de RETURN firmado mediante una medición y evidencia vinculada.',
+    RETURN_MINIMUM_UNMET:'El resultado observado no cumple el criterio mínimo de RETURN firmado.',
     RETURN_CONTRAST_MISSING:'Falta una expectativa medible registrada antes de actuar, o el resultado no puede compararse con ella.',
     RETURN_MISSING:'No se encontró un resultado observado vinculado al caso.',
     UNRESOLVED_QUESTIONS:'Quedan preguntas documentadas sin resolver.',
@@ -166,7 +173,7 @@ export function explainSfiRealityChainGap(gap: string) {
 
 export function isSfiEvidenceAssessmentAccepted(payload:Record<string,unknown>, refs:SfiCanonicalRef[], expected:SfiCanonicalRef[], cutoff:string) {
   return payload.classification==='EVIDENCE' && payload.determinability==='DETERMINED'
-    && Boolean(chainText(payload.assessedBy) && chainText(payload.rationale) && chainDate(payload.assessedAt) && chainDate(payload.assessedAt)!<=cutoff)
+    && Boolean(chainText(payload.assessedBy) && chainText(payload.rationale) && chainDate(payload.assessedAt) && chainBefore(payload.assessedAt,cutoff))
     && !['REJECTED','PENDING','INVALIDATED'].includes(chainText(payload.decision))
     && (!Array.isArray(payload.invalidationRefs) || payload.invalidationRefs.length===0)
     && (!Array.isArray(payload.contradictionRefs) || payload.contradictionRefs.length===0)
@@ -178,26 +185,27 @@ export function buildSfiRealityChain(input: SfiChainInput) {
   const t0 = chainDate(input.t0 ?? c.temporalWindow.start);
   // Event window and reconstruction time are different clocks. Recovering a
   // historical document today does not mean it was registered at the event cutoff.
-  const lastRegistration = input.objects.filter(o=>o.caseId===c.id && o.tenantId===c.tenantId && o.kind!=='REPORT').map(o=>chainDate(o.createdAt)).filter((v):v is string=>Boolean(v)).sort().at(-1);
-  const lastRemoval = input.evidenceRemovals?.map(x=>chainDate(x.removedAt)).filter((v):v is string=>Boolean(v)).sort().at(-1);
-  const lastDecision=input.decisions?.map(d=>chainDate(d.createdAt)).filter((v):v is string=>Boolean(v)).sort().at(-1);
-  const lastVerification=input.sourceVerifications?.map(v=>chainDate(v.checkedAt)).filter((v):v is string=>Boolean(v)).sort().at(-1);
-  const latest = [lastRegistration,lastRemoval,lastDecision,lastVerification].filter((v):v is string=>Boolean(v)).sort().at(-1);
+  const lastRegistration = input.objects.filter(o=>o.caseId===c.id && o.tenantId===c.tenantId && o.kind!=='REPORT').map(o=>chainDate(o.createdAt)).filter((v):v is string=>Boolean(v)).sort(chainSort).at(-1);
+  const lastRemoval = input.evidenceRemovals?.map(x=>chainDate(x.removedAt)).filter((v):v is string=>Boolean(v)).sort(chainSort).at(-1);
+  const lastDecision=input.decisions?.map(d=>chainDate(d.createdAt)).filter((v):v is string=>Boolean(v)).sort(chainSort).at(-1);
+  const lastVerification=input.sourceVerifications?.map(v=>chainDate(v.checkedAt)).filter((v):v is string=>Boolean(v)).sort(chainSort).at(-1);
+  const latest = [lastRegistration,lastRemoval,lastDecision,lastVerification].filter((v):v is string=>Boolean(v)).sort(chainSort).at(-1);
   const t1 = chainDate(input.t1 ?? latest ?? c.createdAt ?? c.temporalWindow.cutoff);
-  if ((input.t0 && !t0) || (input.t1 && !t1) || !t1 || (t0 && t0 > t1)) throw new Error('SFI_CASE_TEMPORAL_WINDOW_INVALID');
+  if ((input.t0 && !t0) || (input.t1 && !t1) || !t1 || (t0 && chainAfter(t0,t1))) throw new Error('SFI_CASE_TEMPORAL_WINDOW_INVALID');
   const gaps = new Set<string>();
   if (input.readComplete !== true) gaps.add('READ_INCOMPLETE');
   const evidenceRemovals = input.evidenceRemovals ?? [];
   if (input.removalReceiptIncomplete) gaps.add('EVIDENCE_REMOVAL_RECEIPT_UNVERIFIED');
   if (evidenceRemovals.length) gaps.add('EVIDENCE_REMOVED_FROM_CASE');
+  for (const verification of input.sourceVerifications??[]) if(verification.result==='MISMATCH')gaps.add('SOURCE_BYTES_MISMATCH:'+verification.sourceRef.id);
   if(input.atomicClosureReady===false)gaps.add('ATOMIC_CLOSURE_UNAVAILABLE');
   const owned = input.objects.filter(o=>o.caseId===c.id && o.tenantId===c.tenantId);
   if (owned.length !== input.objects.length) gaps.add('FOREIGN_OBJECT_EXCLUDED');
-  const objects = owned.filter(o=>o.kind!=='REPORT' && chainDate(o.createdAt) !== null && chainDate(o.createdAt)! <= t1)
+  const objects = owned.filter(o=>o.kind!=='REPORT' && chainDate(o.createdAt) !== null && chainBefore(o.createdAt,t1))
     .sort((a,b)=>chainKey(a.canonicalRef).localeCompare(chainKey(b.canonicalRef)));
   if (owned.some(o=>!chainDate(o.createdAt) || (o.observedAt!==null && !chainDate(o.observedAt)))) gaps.add('OBJECT_TIME_INVALID');
   const actions = (input.actions ?? []).filter(a=>a.caseId===c.id);
-  const decisions = (input.decisions ?? []).filter(d=>d.caseId===c.id && chainDate(d.createdAt)!==null && chainDate(d.createdAt)!<=t1);
+  const decisions = (input.decisions ?? []).filter(d=>d.caseId===c.id && chainDate(d.createdAt)!==null && chainBefore(d.createdAt,t1));
   const inputHash = sfiRealityChainHash({
     caseId:c.id,tenantId:c.tenantId,scope:c.scope,subject:c.subject,systemBoundaryRef:c.systemBoundaryRef,
     serviceProfileId:c.serviceProfileId,temporalWindow:c.temporalWindow,uncertainty:c.uncertainty,
@@ -251,7 +259,7 @@ export function buildSfiRealityChain(input: SfiChainInput) {
       for(const r of [...o.sourceRefs,...o.recordRefs,...o.evidenceRefs]){const target=resolve(r);if(target)pending.push(target);}
     }return [...sources];
   };
-  if(objects.some(o=>chainDate(o.observedAt) && chainDate(o.observedAt)!>t1))gaps.add('OBSERVATION_AFTER_T1');
+  if(objects.some(o=>chainDate(o.observedAt) && !chainBefore(o.observedAt,t1)))gaps.add('OBSERVATION_AFTER_T1');
   const evidence=objects.filter(o=>o.kind==='EVIDENCE' && o.epistemicRole==='EVIDENCE');
   for (const o of evidence) if(!sourcesFor(o).length)gaps.add(`EVIDENCE_SOURCE_MISSING:${o.canonicalRef.id}`);
   if(!evidence.length)gaps.add('EVIDENCE_MISSING');
@@ -264,11 +272,11 @@ export function buildSfiRealityChain(input: SfiChainInput) {
     return {evidenceRef:e.canonicalRef,sourceRoots:sourcesFor(e),assessmentRefs:assessments.map(o=>o.canonicalRef),state,
       assessments:assessments.map(o=>({ref:o.canonicalRef,assessedBy:chainText(o.payload.assessedBy)||null,assessedAt:chainDate(o.payload.assessedAt),rationale:chainText(o.payload.rationale)||null,determinability:chainText(o.payload.determinability)||'UNDETERMINED',decision:chainText(o.payload.decision)||null}))};
   });
-  const snapshot=(cutoff:string|null)=>({cutoff,objectRefs:cutoff ? objects.filter(o=>chainDate(o.createdAt)!<=cutoff && (!o.observedAt || chainDate(o.observedAt)!<=cutoff)).map(o=>o.canonicalRef) : []});
+  const snapshot=(cutoff:string|null)=>({cutoff,objectRefs:cutoff ? objects.filter(o=>chainBefore(o.createdAt,cutoff) && (!o.observedAt || chainBefore(o.observedAt,cutoff))).map(o=>o.canonicalRef) : []});
   const before=snapshot(t0), after=snapshot(t1);
   const initial=new Set(before.objectRefs.map(chainKey));
   const added=after.objectRefs.filter(r=>!initial.has(chainKey(r))), persisted=after.objectRefs.filter(r=>initial.has(chainKey(r)));
-  const comparable=Boolean(t0 && t0<t1 && before.objectRefs.length && after.objectRefs.length);
+  const comparable=Boolean(t0 && chainAfter(t1,t0) && before.objectRefs.length && after.objectRefs.length);
   if(!comparable)gaps.add('T0_T1_BASELINE_MISSING');
   const timeline=objects.map(o=>({ref:o.canonicalRef,kind:o.kind,epistemicRole:o.epistemicRole,
     eventAt:chainDate(o.payload.eventAt ?? o.payload.occurredAt ?? o.payload.effectiveAt ?? o.payload.committerDate ?? o.payload.authorDate),
@@ -276,12 +284,13 @@ export function buildSfiRealityChain(input: SfiChainInput) {
     observedAt:chainDate(o.observedAt),recordedAt:chainDate(o.createdAt),
     description:chainText(o.payload.statement ?? o.payload.description ?? o.payload.outcome ?? o.payload.subjectLine ?? o.payload.label ?? o.payload.title) || 'Registro sin descripción humana.',
     sourceRefs:o.sourceRefs,recordRefs:o.recordRefs,evidenceRefs:o.evidenceRefs,
-  })).sort((a,b)=>(a.eventAt ?? a.observedAt ?? a.recordedAt ?? '').localeCompare(b.eventAt ?? b.observedAt ?? b.recordedAt ?? '') || chainKey(a.ref).localeCompare(chainKey(b.ref)));
+  })).sort((a,b)=>chainSort(a.eventAt ?? a.observedAt ?? a.recordedAt ?? '',b.eventAt ?? b.observedAt ?? b.recordedAt ?? '') || chainKey(a.ref).localeCompare(chainKey(b.ref)));
   const executions=objects.filter(o=>o.kind==='INTERVENTION').map(o=>{
     const action=actions.find(a=>a.id===o.payload.proposalId && a.interventionRef && resolve(a.interventionRef,'INTERVENTION')===o);
-    const decision=action ? decisions.find(d=>d.proposalId===action.id && d.decision==='APPROVE' && ['OWNER','ADMIN'].includes(d.authorityRole) && d.decidedBy && chainDate(d.createdAt)!<=chainDate(o.observedAt)!) : null;
+    const decision=action ? decisions.find(d=>d.proposalId===action.id && d.decision==='APPROVE' && ['OWNER','ADMIN'].includes(d.authorityRole) && d.decidedBy && chainBefore(d.createdAt,o.observedAt)) : null;
     if(decision&&!decision.signedReceipt)gaps.add('DECISION_SIGNATURE_UNVERIFIED:'+decision.id);
-    const valid=Boolean(action && ['EXECUTED','RETURN_RECORDED'].includes(action.status) && decision?.signedReceipt && o.epistemicRole==='RECORD' && chainDate(o.observedAt));
+    const approvedDetails=chainRow(action?.action.details);
+    const valid=Boolean(action && ['EXECUTED','RETURN_RECORDED'].includes(action.status) && decision?.signedReceipt && o.epistemicRole==='RECORD' && chainDate(o.observedAt) && chainBefore(approvedDetails.validFrom,o.observedAt) && chainBefore(o.observedAt,approvedDetails.validUntil));
     if(!valid)gaps.add(`EXECUTION_AUTHORITY_UNVERIFIED:${o.canonicalRef.id}`);
     return {ref:o.canonicalRef,proposalId:action?.id ?? null,decisionId:decision?.id ?? null,decidedBy:decision?.decidedBy ?? null,authorityRole:decision?.authorityRole ?? null,observedAt:o.observedAt,verified:valid};
   });
@@ -290,18 +299,24 @@ export function buildSfiRealityChain(input: SfiChainInput) {
     const action=actions.find(a=>a.returnRef && resolve(a.returnRef,'RETURN')===o && a.id===o.payload.proposalId);
     const execution=action?.interventionRef ? executions.find(e=>chainKey(e.ref)===chainKey(resolve(action.interventionRef!,'INTERVENTION')?.canonicalRef ?? {id:''})) : null;
     const linked=Boolean(execution?.verified && o.recordRefs.some(r=>resolve(r,'INTERVENTION')?.canonicalRef.id===execution.ref.id));
-    const valid=Boolean(linked && o.epistemicRole==='RECORD' && chainDate(o.observedAt) && chainDate(execution?.observedAt)!<=chainDate(o.observedAt)! && o.evidenceRefs.some(r=>resolve(r,'EVIDENCE')?.epistemicRole==='EVIDENCE') && chainText(o.payload.outcome));
+    const valid=Boolean(linked && o.epistemicRole==='RECORD' && chainDate(o.observedAt) && chainBefore(execution?.observedAt,o.observedAt) && o.evidenceRefs.some(r=>resolve(r,'EVIDENCE')?.epistemicRole==='EVIDENCE') && chainText(o.payload.outcome));
     const expected=chainRow(chainRow(action?.action.details).expectedReturn);
     const metric=chainText(expected.metric), predicted=expected.expected, tolerance=expected.tolerance ?? 0;
     const observed=chainRow(o.payload.measurements)[metric];
     const numeric=typeof predicted==='number' && Number.isFinite(predicted) && typeof tolerance==='number' && Number.isFinite(tolerance) && tolerance>=0;
     // Expectations must have been registered before intervention, not invented
     // after observing the outcome. Legacy actions lacking time remain unverified.
-    const preregistered=Boolean(action && chainDate(action.createdAt) && chainDate(action.createdAt)!<=chainDate(execution?.observedAt)!);
+    const preregistered=Boolean(action && chainDate(action.createdAt) && chainBefore(action.createdAt,execution?.observedAt));
     const contrast=!Object.keys(expected).length ? 'PREDICTION_MISSING' : !valid || !numeric || !preregistered || typeof observed!=='number' || !Number.isFinite(observed) ? 'NOT_COMPARABLE' : Math.abs(observed-predicted)<=tolerance ? 'SUPPORTED' : 'CONTRADICTED';
+    const min=chainRow(chainRow(action?.action.details).minimumReturn);
+    const minObserved=chainRow(o.payload.measurements)[chainText(min.metric)];
+    const minimumPrereq=valid&&preregistered&&typeof minObserved==='number'&&Number.isFinite(minObserved)&&Boolean(chainText(min.metric));
+    const threshold=typeof min.threshold==='number'&&Number.isFinite(min.threshold)?min.threshold:null;
+    const minimumSatisfaction=!minimumPrereq?'NOT_ESTABLISHED':min.operator==='PRESENT'?'MET':threshold===null?'NOT_ESTABLISHED':min.operator==='AT_LEAST'?(minObserved>=threshold?'MET':'UNMET'):min.operator==='AT_MOST'?(minObserved<=threshold?'MET':'UNMET'):'NOT_ESTABLISHED';
+    if(minimumSatisfaction!=='MET')gaps.add('RETURN_MINIMUM_'+minimumSatisfaction+':'+o.canonicalRef.id);
     if(!valid)gaps.add(`RETURN_UNVERIFIED:${o.canonicalRef.id}`);
     if(contrast==='PREDICTION_MISSING' || contrast==='NOT_COMPARABLE')gaps.add(`RETURN_CONTRAST_MISSING:${o.canonicalRef.id}`);
-    return {ref:o.canonicalRef,executionRef:execution?.ref ?? null,evidenceRefs:o.evidenceRefs,outcome:chainText(o.payload.outcome),expected,observed:observed ?? null,contrast,verified:valid,causalEffectEstablished:false as const};
+    return {ref:o.canonicalRef,executionRef:execution?.ref ?? null,evidenceRefs:o.evidenceRefs,outcome:chainText(o.payload.outcome),expected,observed:observed ?? null,contrast,minimumSatisfaction,minimumReturn:min,verified:valid,causalEffectEstablished:false as const};
   });
   if(!returns.length)gaps.add('RETURN_MISSING');
   if(objects.some(o=>o.kind==='UNRESOLVED_QUESTION'))gaps.add('UNRESOLVED_QUESTIONS');
@@ -309,7 +324,7 @@ export function buildSfiRealityChain(input: SfiChainInput) {
   // A REPORT case-object is a pointer, not a report. Only the existing report table
   // plus exact payload hash and current input binding can establish delivery.
   const linkedReports=(input.reports ?? []).filter(r=>r.caseId===c.id && r.contract==='SFI-REPORT-1.0' && chainDate(r.generatedAt) && owned.some(o=>o.kind==='REPORT' && o.canonicalRef.id===r.id && o.canonicalRef.version===r.version && o.canonicalRef.hash===sfiRealityChainHash(r)));
-  const currentReport=linkedReports.filter(r=>r.reconstruction?.contract==='SFI-CASE-RECONSTRUCTION-1.0' && r.reconstruction.inputHash===inputHash).sort((a,b)=>b.generatedAt.localeCompare(a.generatedAt))[0] ?? null;
+  const currentReport=linkedReports.filter(r=>r.reconstruction?.contract==='SFI-CASE-RECONSTRUCTION-1.0' && r.reconstruction.inputHash===inputHash).sort((a,b)=>chainSort(b.generatedAt,a.generatedAt))[0] ?? null;
   if(!linkedReports.length && !input.knownReportCount)gaps.add('REPORT_MISSING');else if(!currentReport)gaps.add('REPORT_STALE_OR_UNBOUND');
   const claims=currentReport?.claims ?? [];
   const supportedClaims=claims.filter(claim=>claim.lineage?.support==='SUPPORTED' && claim.lineage.executionRef && claim.lineage.outputRelation!=='NOT_EXECUTED' && claim.evidenceRefs.length && claim.sourceRefs.length && resolve(claim.assessmentRef,'EPISTEMIC_ASSESSMENT') && isSfiEvidenceAssessmentAccepted(resolve(claim.assessmentRef,'EPISTEMIC_ASSESSMENT')!.payload,resolve(claim.assessmentRef,'EPISTEMIC_ASSESSMENT')!.evidenceRefs,claim.evidenceRefs,t1) && claim.evidenceRefs.every(r=>{
@@ -328,7 +343,7 @@ export function buildSfiRealityChain(input: SfiChainInput) {
     'La explicación es una traducción determinista de los registros. No acredita que Jr haya ejecutado un ciclo ni establece causalidad, reconocimiento externo o verdad institucional.',
   ];
   const nextObservation=!before.objectRefs.length ? 'Recuperar una fuente fechada que permita establecer el estado inicial, conservando su fecha original y la fecha de incorporación.' : !returns.length ? 'Vincular el resultado observado, su evidencia y la expectativa registrada antes de la ejecución.' : !currentReport ? 'Emitir o actualizar el informe del expediente con los registros actuales y sus limitaciones.' : 'Resolver las lagunas señaladas y contrastar nuevamente sin sustituir hechos ausentes por inferencias.';
-  const readiness=[true,comparable,timeline.length>0,edges.every(e=>e.resolved)&&!gaps.has('PROVENANCE_CYCLE'),adjudications.length>0&&adjudications.every(a=>a.state==='ACCEPTED'),executions.length>0&&executions.every(e=>e.verified),executions.length>0&&executions.every(e=>e.verified),comparable,returns.length>0&&returns.every(r=>['SUPPORTED','CONTRADICTED'].includes(r.contrast)),true,Boolean(currentReport),certified];
+  const readiness=[true,comparable,timeline.length>0,edges.every(e=>e.resolved)&&!gaps.has('PROVENANCE_CYCLE'),adjudications.length>0&&adjudications.every(a=>a.state==='ACCEPTED'),executions.length>0&&executions.every(e=>e.verified),executions.length>0&&executions.every(e=>e.verified),comparable,returns.length>0&&returns.every(r=>r.minimumSatisfaction==='MET'&&['SUPPORTED','CONTRADICTED'].includes(r.contrast)),true,Boolean(currentReport),certified];
   // Historical decision reconstruction is read-only. Absence of contemporaneous
   // reasons is a gap, never an invitation to infer motives after the event.
   const decisionAudit=decisions.map(d=>{
@@ -454,5 +469,5 @@ export function renderSfiRealityPassportHtml(chain:SfiRealityChain, readConsiste
   const paragraphs=chain.narrative.map(p=>`<p>${esc(p)}</p>`).join('');
   const horizonSection=horizon?`<section class="state"><h2>Reconstruction Horizon</h2><p>${esc(horizon.status)} · ${horizon.counts.evidence} evidencias registradas; ${horizon.counts.linked} vinculadas; ${horizon.counts.unlinked} sin vínculo; ${horizon.counts.invalidated} invalidadas; ${horizon.counts.removed} retiradas del caso; ${horizon.counts.missingReferences} referencias sin resolver.</p><p>${esc(horizon.availability)}. Instante de pérdida: ${esc(horizon.horizonCrossedAt ?? 'NO ESTABLECIDO')}.</p><p>${esc(horizon.boundary)}</p><p>Verificaciones de bytes: ${horizon.sourceVerificationCount}. La coincidencia no prueba custodia independiente.</p>${chain.sourceVerifications.map(v=>`<p>${esc(v.sourceRef.id)} · ${esc(v.result)} · ${esc(v.checkedAt)} · ${esc(v.auditorId)} · ${esc(v.receiptHash)}</p>`).join('')}${horizon.removed.map(x=>`<p>Retiro de copia del caso: ${esc(x.evidenceRef.id)} · ${esc(x.removedAt)} · recibo ${esc(x.receiptId)} · hash ${esc(x.receiptHash)}</p>`).join('')}<p><a href="/reality-chain?case=${encodeURIComponent(chain.caseId)}">Consultar inventario y decisiones en Reality Chain ↗</a></p></section>`:'';
   const rows=chain.timeline.map(e=>`<tr><td>${esc(e.eventAt ?? 'Desconocida')}</td><td>${esc(e.observedAt ?? 'Sin observación fechada')}</td><td>${esc(e.recordedAt)}</td><td>${esc(e.kind)}<br>${esc(e.description)}</td><td>${esc(e.ref.id)}<br>${esc([...e.sourceRefs,...e.recordRefs,...e.evidenceRefs].map(r=>r.id).join(', ') || 'Sin vínculos')}</td></tr>`).join('');
-  return `<!doctype html><html lang="es"><meta charset="utf-8"><meta name="robots" content="noindex"><title>Reality Chain · Expediente</title><style>@page{size:A4;margin:18mm}body{font:15px/1.6 Georgia,serif;color:#292720;background:#f7f4ea;max-width:1000px;margin:auto;padding:30px}h1,h2{font-weight:400}header{border-bottom:2px solid #aa8c43}table{border-collapse:collapse;width:100%;table-layout:fixed;overflow-wrap:anywhere}th,td{font:10px/1.5 sans-serif;text-align:left;vertical-align:top;padding:7px;border-bottom:1px solid #bbb}thead{display:table-header-group}tr{break-inside:avoid}li,code{overflow-wrap:anywhere}.state{border-left:3px solid #aa8c43;padding:12px}.passport-graph{overflow:auto;max-height:65vh;border:1px solid #aa8c43}.passport-graph path{stroke:#806538;fill:none;stroke-width:2}.passport-graph path.membership{stroke:#b4ac9e;stroke-width:1}.passport-graph path.missing,.passport-graph path.related{stroke-dasharray:5 4}.passport-graph path.missing{stroke:#993f31}.passport-graph rect{fill:#f7f4ea;stroke:#806538}.passport-graph rect.missing{stroke:#993f31;stroke-dasharray:4 3}.passport-graph a:hover rect,.passport-graph a:focus rect{fill:#eadbb8;stroke-width:2}.passport-graph text{fill:#292720;font:11px sans-serif;text-anchor:middle}.passport-graph-details li:target{background:#eadbb8;outline:2px solid #806538}@media print{body{padding:0;background:white}}</style><header><small>SYSTEM FRICTION INSTITUTE · EXPEDIENTE PRIVADO</small><h1>Reality Chain · Passport</h1><h2>${esc(chain.subject)}</h2><p>${esc(chain.scope)}</p></header><section class="state" data-c19-read-consistency="UNVERIFIED_CROSS_PROVIDER_PARITY"><strong>ESTADO DE FUENTE Y CONSISTENCIA</strong><p>${esc(consistencyMessage)}</p><small>${esc(consistencyCode)} · CROSS_PROVIDER_PARITY_NOT_VERIFIED</small></section><p class="state">${chain.closure.certified?'Integridad documental comprobada para este alcance':'Sin certificación'} · ${esc(chain.closure.disposition)}</p>${paragraphs}<h2>Comparación T0–T1</h2><p>T0: ${esc(chain.temporal.t0.cutoff ?? 'No establecido')} · T1: ${esc(chain.temporal.t1.cutoff)}</p><p>${chain.temporal.added.length} registros incorporados; ${chain.temporal.persisted.length} registros persistentes. Es una comparación documental del conocimiento registrado.</p>${horizonSection}<h2>Recibos externos observados</h2>${chain.receiptAnchors.map(a=>`<p>${esc(a.receiptId)} · <a href="https://doi.org/${esc(a.doi)}">${esc(a.doi)}</a> · SHA-256 ${esc(a.receiptHash)} · verificado ${esc(a.verifiedAt)}</p>`).join('')||'<p>Sin anclajes externos verificados.</p>'}<h2>Qué falta y qué sigue</h2><ul>${chain.gapExplanations.map(g=>`<li>${esc(g)}</li>`).join('') || '<li>No se detectaron lagunas en las comprobaciones implementadas.</li>'}</ul><p>${esc(chain.nextObservation)}</p>${renderSfiPassportGraph(chain,esc)}<h2>Reconstrucción temporal y procedencia</h2><table><thead><tr><th>Fecha del hecho</th><th>Fecha de observación</th><th>Incorporación</th><th>Registro</th><th>Referencia y vínculos</th></tr></thead><tbody>${rows}</tbody></table><h2>Reconstrucción de decisiones históricas</h2><p>${chain.historicalDecisionCompleteness?'Cobertura de decisiones representada':'NO VERIFICADA: la secuencia cronológica no demuestra los motivos históricos ni una investigación pública completa.'}</p>${chain.decisionAudit.map(d=>`<p>Decisión ${esc(d.decisionId)} · ${esc(d.disposition)} · Responsable: ${esc(d.decidedBy)} · Motivo contemporáneo: ${esc(d.documentedReason ?? 'No verificado')} · Alternativas: ${esc(d.alternatives.join('; ') || 'No documentadas')}. La evidencia registrada antes de decidir no prueba que el decisor la conociera.</p>${d.signedReceipt?`<details><summary>Recibo firmado · ${esc(d.signedReceipt.receiptHash)}</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(JSON.stringify(d.signedReceipt,null,2))}</pre></details>`:'<p>Sin recibo firmado verificable.</p>'}`).join('')}<h2>Declaraciones documentales y alcance probatorio</h2><p>Un documento aportado no prueba automáticamente sus afirmaciones.</p>${chain.documentQualification.map(d=>`<p>Registro ${esc(d.ref.id)} · Declaración: ${esc(d.allegation)} · Evaluaciones vinculadas: ${d.linkedAssessmentRefs.length}. La verdad del suceso alegado no se presume.</p>`).join('')}<h2>Búsqueda pública y vínculos entre casos</h2><p>Investigación pública: ${esc(chain.publicDiscovery.status)}. No se declara realizada una búsqueda en internet.</p>${chain.crossCaseReferences.map(x=>`<p>Referencia al caso ${esc(x.referencedCaseId)}: vínculo documental, NO evidencia automáticamente admitida.</p>`).join('')}<h2>Autoridad, ejecución y resultado</h2>${chain.executions.map(e=>`<p>${esc(e.ref.id)}: ${e.verified?'Autorización vinculada':'Autorización no comprobada'}; responsable: ${esc(e.decidedBy ?? 'Desconocido')}.</p>`).join('')}${chain.returns.map(r=>`<p>${esc(r.outcome)} · Contraste: ${esc(r.contrast)}. No establece causalidad.</p>`).join('')}<footer><p>La explicación no concede permisos, no publica el caso y no promueve evidencia o aprendizaje a verdad institucional. La ausencia documental no demuestra ausencia en el mundo.</p><small>Expediente: ${esc(chain.caseId)} · Contenido: ${esc(chain.inputHash)}</small></footer></html>`;
+  return `<!doctype html><html lang="es"><meta charset="utf-8"><meta name="robots" content="noindex"><title>Reality Chain · Expediente</title><style>@page{size:A4;margin:18mm}body{font:15px/1.6 Georgia,serif;color:#292720;background:#f7f4ea;max-width:1000px;margin:auto;padding:30px}h1,h2{font-weight:400}header{border-bottom:2px solid #aa8c43}table{border-collapse:collapse;width:100%;table-layout:fixed;overflow-wrap:anywhere}th,td{font:10px/1.5 sans-serif;text-align:left;vertical-align:top;padding:7px;border-bottom:1px solid #bbb}thead{display:table-header-group}tr{break-inside:avoid}li,code{overflow-wrap:anywhere}.state{border-left:3px solid #aa8c43;padding:12px}.passport-graph{overflow:auto;max-height:65vh;border:1px solid #aa8c43}.passport-graph path{stroke:#806538;fill:none;stroke-width:2}.passport-graph path.membership{stroke:#b4ac9e;stroke-width:1}.passport-graph path.missing,.passport-graph path.related{stroke-dasharray:5 4}.passport-graph path.missing{stroke:#993f31}.passport-graph rect{fill:#f7f4ea;stroke:#806538}.passport-graph rect.missing{stroke:#993f31;stroke-dasharray:4 3}.passport-graph a:hover rect,.passport-graph a:focus rect{fill:#eadbb8;stroke-width:2}.passport-graph text{fill:#292720;font:11px sans-serif;text-anchor:middle}.passport-graph-details li:target{background:#eadbb8;outline:2px solid #806538}@media print{body{padding:0;background:white}}</style><header><small>SYSTEM FRICTION INSTITUTE · EXPEDIENTE PRIVADO</small><h1>Reality Chain · Passport</h1><h2>${esc(chain.subject)}</h2><p>${esc(chain.scope)}</p></header><section class="state" data-c19-read-consistency="UNVERIFIED_CROSS_PROVIDER_PARITY"><strong>ESTADO DE FUENTE Y CONSISTENCIA</strong><p>${esc(consistencyMessage)}</p><small>${esc(consistencyCode)} · CROSS_PROVIDER_PARITY_NOT_VERIFIED</small></section><p class="state">${chain.closure.certified?'Integridad documental comprobada para este alcance':'Sin certificación'} · ${esc(chain.closure.disposition)}</p>${paragraphs}<h2>Comparación T0–T1</h2><p>T0: ${esc(chain.temporal.t0.cutoff ?? 'No establecido')} · T1: ${esc(chain.temporal.t1.cutoff)}</p><p>${chain.temporal.added.length} registros incorporados; ${chain.temporal.persisted.length} registros persistentes. Es una comparación documental del conocimiento registrado.</p>${horizonSection}<h2>Recibos externos observados</h2>${chain.receiptAnchors.map(a=>`<p>${esc(a.receiptId)} · <a href="https://doi.org/${esc(a.doi)}">${esc(a.doi)}</a> · SHA-256 ${esc(a.receiptHash)} · verificado ${esc(a.verifiedAt)}</p>`).join('')||'<p>Sin anclajes externos verificados.</p>'}<h2>Qué falta y qué sigue</h2><ul>${chain.gapExplanations.map(g=>`<li>${esc(g)}</li>`).join('') || '<li>No se detectaron lagunas en las comprobaciones implementadas.</li>'}</ul><p>${esc(chain.nextObservation)}</p>${renderSfiPassportGraph(chain,esc)}<h2>Reconstrucción temporal y procedencia</h2><table><thead><tr><th>Fecha del hecho</th><th>Fecha de observación</th><th>Incorporación</th><th>Registro</th><th>Referencia y vínculos</th></tr></thead><tbody>${rows}</tbody></table><h2>Reconstrucción de decisiones históricas</h2><p>${chain.historicalDecisionCompleteness?'Cobertura de decisiones representada':'NO VERIFICADA: la secuencia cronológica no demuestra los motivos históricos ni una investigación pública completa.'}</p>${chain.decisionAudit.map(d=>`<p>Decisión ${esc(d.decisionId)} · ${esc(d.disposition)} · Responsable: ${esc(d.decidedBy)} · Motivo contemporáneo: ${esc(d.documentedReason ?? 'No verificado')} · Alternativas: ${esc(d.alternatives.join('; ') || 'No documentadas')}. La evidencia registrada antes de decidir no prueba que el decisor la conociera.</p>${d.signedReceipt?`<details><summary>Recibo firmado · ${esc(d.signedReceipt.receiptHash)}</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(JSON.stringify(d.signedReceipt,null,2))}</pre></details>`:'<p>Sin recibo firmado verificable.</p>'}`).join('')}<h2>Declaraciones documentales y alcance probatorio</h2><p>Un documento aportado no prueba automáticamente sus afirmaciones.</p>${chain.documentQualification.map(d=>`<p>Registro ${esc(d.ref.id)} · Declaración: ${esc(d.allegation)} · Evaluaciones vinculadas: ${d.linkedAssessmentRefs.length}. La verdad del suceso alegado no se presume.</p>`).join('')}<h2>Búsqueda pública y vínculos entre casos</h2><p>Investigación pública: ${esc(chain.publicDiscovery.status)}. No se declara realizada una búsqueda en internet.</p>${chain.crossCaseReferences.map(x=>`<p>Referencia al caso ${esc(x.referencedCaseId)}: vínculo documental, NO evidencia automáticamente admitida.</p>`).join('')}<h2>Autoridad, ejecución y resultado</h2>${chain.executions.map(e=>`<p>${esc(e.ref.id)}: ${e.verified?'Autorización vinculada':'Autorización no comprobada'}; responsable: ${esc(e.decidedBy ?? 'Desconocido')}.</p>`).join('')}${chain.returns.map(r=>`<p>${esc(r.outcome)} · Contraste: ${esc(r.contrast)} · RETURN mínimo: ${esc(r.minimumSatisfaction)} (${esc(JSON.stringify(r.minimumReturn))}). No establece causalidad.</p>`).join('')}<footer><p>La explicación no concede permisos, no publica el caso y no promueve evidencia o aprendizaje a verdad institucional. La ausencia documental no demuestra ausencia en el mundo.</p><small>Expediente: ${esc(chain.caseId)} · Contenido: ${esc(chain.inputHash)}</small></footer></html>`;
 }

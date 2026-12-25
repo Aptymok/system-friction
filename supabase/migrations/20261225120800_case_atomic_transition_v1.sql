@@ -71,3 +71,71 @@ begin
  return new;
 end $$;
 create trigger z_sfi_case_metadata_revision before update on sfi_cases for each row execute function public.sfi_case_metadata_revision_v1();
+
+-- Serialize admission with the exact parent row used by closure, not merely
+-- an AFTER revision bump. A delayed writer sees terminal status under lock.
+create or replace function public.sfi_case_child_admission_v1() returns trigger language plpgsql security definer set search_path=public as $$
+declare c sfi_cases%rowtype; v jsonb; existing jsonb;
+begin
+ v:=case when tg_op='DELETE' then to_jsonb(old) else to_jsonb(new) end;
+ if tg_op='UPDATE' then
+  existing:=to_jsonb(old);
+  if v->>'case_id' is distinct from existing->>'case_id' or v->>'tenant_id' is distinct from existing->>'tenant_id' then raise exception 'SFI_CASE_CHILD_IDENTITY_IMMUTABLE'; end if;
+ end if;
+ select * into c from sfi_cases where id=(v->>'case_id')::uuid and deleted_at is null for update;
+ if not found or c.tenant_id::text is distinct from v->>'tenant_id' then raise exception 'SFI_CASE_CHILD_SCOPE_INVALID'; end if;
+ -- Governed removal is independently receipt-gated by the evidence
+ -- mutation trigger, including after closure. Appending a report after
+ -- CLOSED is allowed; no other terminal-case child writes are permitted.
+ if c.status in ('CLOSED','REJECTED') then
+  if not (tg_table_name='sfi_case_objects' and tg_op='DELETE' and v->>'object_kind'='EVIDENCE')
+    and not(c.status='CLOSED' and (tg_table_name='sfi_case_reports' or (tg_table_name='sfi_case_objects' and v->>'object_kind'='REPORT')) and tg_op='INSERT')
+  then raise exception 'SFI_CASE_CHILD_TERMINAL_FORBIDDEN:%',c.status; end if;
+ end if;
+ if tg_op='DELETE' then return old; end if; return new;
+end $$;
+create trigger sfi_case_child_admission_objects before insert or update or delete on sfi_case_objects for each row execute function public.sfi_case_child_admission_v1();
+create trigger sfi_case_child_admission_reports before insert or update or delete on sfi_case_reports for each row execute function public.sfi_case_child_admission_v1();
+create trigger sfi_case_child_admission_actions before insert or update or delete on sfi_case_action_proposals for each row execute function public.sfi_case_child_admission_v1();
+create trigger sfi_case_child_admission_decisions before insert or update or delete on sfi_case_action_decisions for each row execute function public.sfi_case_child_admission_v1();
+
+-- The actual governed event, proposal state, and audit events commit together.
+-- Server validates the stored approval signature against configured trust;
+-- database independently checks identity, state, linkage and exact time.
+create or replace function public.sfi_record_case_action_event_v1(p_case uuid,p_proposal uuid,p_actor uuid,p_kind text,p_observed timestamptz,p_details jsonb,p_evidence jsonb)
+returns jsonb language plpgsql security definer set search_path=public,extensions,auth as $$
+declare c sfi_cases%rowtype; p sfi_case_action_proposals%rowtype; d sfi_case_action_decisions%rowtype; intervention sfi_case_objects%rowtype; inserted sfi_case_objects%rowtype; updated sfi_case_action_proposals%rowtype; ref jsonb; rec_refs jsonb:='[]'; evidence_refs jsonb:='[]'; payload jsonb; v_ref_id text; v_status text; v_audit text; stamp timestamptz:=clock_timestamp(); h text;
+begin
+ select * into c from sfi_cases where id=p_case and deleted_at is null for update;
+ if not found or c.status in ('CLOSED','REJECTED') then raise exception 'SFI_CASE_ACTION_FORBIDDEN'; end if;
+ if not exists(select 1 from sfi_tenant_members where tenant_id=c.tenant_id and user_id=p_actor and status='ACTIVE' and role in ('OWNER','ADMIN','OPERATOR')) then raise exception 'SFI_TENANT_WRITE_FORBIDDEN'; end if;
+ select * into p from sfi_case_action_proposals where id=p_proposal and case_id=p_case and tenant_id=c.tenant_id for update;
+ if not found or p_observed is null or p_observed>clock_timestamp() or jsonb_typeof(p_details) is distinct from 'object' then raise exception 'SFI_CASE_ACTION_EVENT_INVALID'; end if;
+ select * into d from sfi_case_action_decisions where case_id=p_case and tenant_id=c.tenant_id and proposal_id=p_proposal and decision='APPROVE';
+ if not found or not exists(select 1 from sfi_case_audit_events a where a.id=d.id and a.case_id=p_case and a.tenant_id=c.tenant_id and a.action='CASE_ACTION_DECISION_SIGNED') then raise exception 'SFI_CASE_ACTION_SIGNED_APPROVAL_REQUIRED'; end if;
+ if p_kind='INTERVENTION' then
+  if p.status<>'APPROVED' or p_observed<d.created_at or p_observed not between (p.action_payload#>>'{details,validFrom}')::timestamptz and (p.action_payload#>>'{details,validUntil}')::timestamptz or p.action_payload#>>'{details,validFrom}' is null or p.action_payload#>>'{details,validUntil}' is null then raise exception 'SFI_CASE_ACTION_EVENT_CONFLICT'; end if;
+  v_ref_id:='case-intervention:'||p_proposal::text; v_status:='EXECUTED'; v_audit:='CASE_INTERVENTION_RECORDED';
+  payload:=jsonb_build_object('contract','SFI-CASE-ACTION-1.0','proposalId',p_proposal,'recommendationRef',p.recommendation_ref,'approved',true,'action',p.action_payload,'executionDetails',p_details,'platformPerformedExternalAction',false);
+ elsif p_kind='RETURN' then
+  if p.status<>'EXECUTED' or coalesce(length(trim(p_details->>'outcome')),0)=0 or jsonb_typeof(p_details->'measurements') is distinct from 'object' or jsonb_typeof(p_evidence) is distinct from 'array' then raise exception 'SFI_CASE_ACTION_EVENT_CONFLICT'; end if;
+  select o.* into intervention from sfi_case_objects o where o.case_id=p_case and o.tenant_id=c.tenant_id and o.object_kind='INTERVENTION' and o.canonical_ref=p.intervention_ref and o.payload->>'proposalId'=p_proposal::text;
+  if not found or intervention.observed_at is null or p_observed<intervention.observed_at then raise exception 'SFI_CASE_RETURN_TIME_INVALID'; end if;
+  if jsonb_array_length(p_evidence)<1 or jsonb_array_length(p_evidence)>100 or exists(select 1 from jsonb_array_elements(p_evidence) x where coalesce(x->>'version','')='' or coalesce(x->>'hash','')='' or not exists(select 1 from sfi_case_objects e where e.case_id=p_case and e.tenant_id=c.tenant_id and e.object_kind='EVIDENCE' and e.epistemic_role='EVIDENCE' and e.canonical_ref->>'id'=x->>'id' and e.canonical_ref->>'version'=x->>'version' and e.canonical_ref->>'hash'=x->>'hash')) then raise exception 'SFI_CASE_RETURN_EVIDENCE_REQUIRED'; end if;
+  v_ref_id:='case-return:'||p_proposal::text; v_status:='RETURN_RECORDED'; v_audit:='CASE_RETURN_RECORDED';
+  rec_refs:=jsonb_build_array(p.intervention_ref); evidence_refs:=p_evidence;
+  payload:=jsonb_build_object('contract','SFI-CASE-ACTION-1.0','proposalId',p_proposal,'interventionRef',p.intervention_ref,'outcome',trim(p_details->>'outcome'),'measurements',p_details->'measurements','causalEffectClaimed',false);
+ else raise exception 'SFI_CASE_ACTION_EVENT_INVALID'; end if;
+ -- This digest covers canonical database JSON, including exact observed time.
+ h:=encode(digest(convert_to(jsonb_build_object('caseId',p_case,'kind',p_kind,'epistemicRole','RECORD','refId',v_ref_id,'sourceRefs','[]'::jsonb,'recordRefs',rec_refs,'evidenceRefs',evidence_refs,'payload',payload,'observedAt',p_observed)::text,'UTF8'),'sha256'),'hex');
+ ref:=jsonb_build_object('id',v_ref_id,'version','1.0','hash',h);
+ insert into sfi_case_objects(case_id,owner_id,tenant_id,object_kind,epistemic_role,canonical_ref,source_refs,record_refs,evidence_refs,payload,observed_at) values(p_case,c.owner_id,c.tenant_id,p_kind,'RECORD',ref,'[]',rec_refs,evidence_refs,payload,p_observed) returning * into inserted;
+ update sfi_case_action_proposals set status=v_status,intervention_ref=case when p_kind='INTERVENTION' then ref else p.intervention_ref end,return_ref=case when p_kind='RETURN' then ref else p.return_ref end where id=p_proposal and status=p.status returning * into updated;
+ if not found then raise exception 'SFI_CASE_ACTION_EVENT_CONFLICT'; end if;
+ insert into sfi_case_audit_events(case_id,tenant_id,actor_id,action,after_state,context,created_at) values
+ (p_case,c.tenant_id,p_actor,'CASE_OBJECT_RECORDED',jsonb_build_object('kind',p_kind,'epistemicRole','RECORD','canonicalRef',ref),jsonb_build_object('contract','SFI-CASE-ACTION-EVENT-1.0'),stamp),
+ (p_case,c.tenant_id,p_actor,v_audit,jsonb_build_object('proposalId',p_proposal,'canonicalRef',ref,'interventionRef',updated.intervention_ref,'returnRef',updated.return_ref,'causalEffectClaimed',false,'platformPerformedExternalAction',false),jsonb_build_object('contract','SFI-CASE-ACTION-EVENT-1.0'),stamp);
+ return jsonb_build_object('proposal',to_jsonb(updated),'event',to_jsonb(inserted));
+end $$;
+revoke all on function public.sfi_record_case_action_event_v1(uuid,uuid,uuid,text,timestamptz,jsonb,jsonb) from public,anon,authenticated;
+grant execute on function public.sfi_record_case_action_event_v1(uuid,uuid,uuid,text,timestamptz,jsonb,jsonb) to service_role;

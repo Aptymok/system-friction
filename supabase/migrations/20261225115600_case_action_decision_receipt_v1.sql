@@ -29,10 +29,13 @@ begin
   if coalesce(length(trim(packet#>>'{action,details,purpose}')),0)=0
    or coalesce(length(trim(packet#>>'{action,details,hypothesis}')),0)=0
    or coalesce(length(trim(packet#>>'{action,details,contrast}')),0)=0
-   or coalesce(length(trim(packet#>>'{action,details,minimumReturn}')),0)=0
+   or jsonb_typeof(packet#>'{action,details,minimumReturn}') is distinct from 'object'
+   or coalesce(length(trim(packet#>>'{action,details,minimumReturn,metric}')),0)=0
+   or coalesce(packet#>>'{action,details,minimumReturn,operator}','') not in ('PRESENT','AT_LEAST','AT_MOST')
+   or (packet#>>'{action,details,minimumReturn,operator}' in ('AT_LEAST','AT_MOST') and jsonb_typeof(packet#>'{action,details,minimumReturn,threshold}') is distinct from 'number')
    or coalesce(length(trim(packet#>>'{action,details,expectedReturn,metric}')),0)=0
    or jsonb_typeof(packet#>'{action,details,expectedReturn,expected}') is distinct from 'number'
-   or packet#>>'{action,details,validFrom}' is null or packet#>>'{action,details,validUntil}' is null
+   or coalesce(packet#>>'{action,details,validFrom}','') !~ '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$' or coalesce(packet#>>'{action,details,validUntil}','') !~ '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$'
    or clock_timestamp() not between (packet#>>'{action,details,validFrom}')::timestamptz and (packet#>>'{action,details,validUntil}')::timestamptz
    or not exists(select 1 from jsonb_array_elements(packet->'contextRefs') r where r->>'kind'='EVIDENCE' and coalesce(r->'ref'->>'hash','')<>'')
   then raise exception 'SFI_CASE_ACTION_ACCEPTANCE_CONTRACT_INCOMPLETE'; end if;

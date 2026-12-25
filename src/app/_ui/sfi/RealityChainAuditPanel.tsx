@@ -27,7 +27,7 @@ export type RealityChainAuditRead = {
   returnLearning?: {
     counts:{recordedReturns:number;verifiedReturns:number;contradictedCandidates:number};
     learningStatus:string;readScope:string;truncated:boolean;boundary:string;nextDiscriminator:string;
-    records:{returnRef:string;executionRef:string|null;state:string;canonicalContrast:string;learningCandidate:string}[];
+    records:{returnRef:string;executionRef:string|null;state:string;canonicalContrast:string;minimumSatisfaction?:string;learningCandidate:string}[];
   };
 };
 
@@ -115,7 +115,7 @@ export function RealityChainAuditPanel({audit,section,cutoff,onHorizonPage,onHor
     {!x?<p>Comparison index unavailable. Learning is not inferred.</p>:<>
       <p>{x.counts.recordedReturns}  recorded outcomes · {x.counts.verifiedReturns} linked to execution · {x.counts.contradictedCandidates} contradicted predictions for review.</p>
       <p>State: {human(x.learningStatus)}. Alcance: {human(x.readScope)}.</p>
-      {x.records.slice(0,30).map((e,i)=><div key={e.returnRef+':'+i} style={rowStyle}><strong>{label(e.state)}</strong><small>RETURN {e.returnRef} · EXECUTION {human(e.executionRef)}</small><span>Comparison: {human(e.canonicalContrast)}. Candidate learning: {human(e.learningCandidate)}. Causality and institutional promotion NO demostradas.</span></div>)}
+      {x.records.slice(0,30).map((e,i)=><div key={e.returnRef+':'+i} style={rowStyle}><strong>{label(e.state)}</strong><small>RETURN {e.returnRef} · EXECUTION {human(e.executionRef)}</small><span>Comparison: {human(e.canonicalContrast)}. Minimum RETURN: {human(e.minimumSatisfaction)}. Candidate learning: {human(e.learningCandidate)}. Causality and institutional promotion NO demostradas.</span></div>)}
       {x.truncated||x.records.length>30?<p>Bounded list; not the full historical count.</p>:null}
       <p>Next test: {human(x.nextDiscriminator)}</p>
       <p>{x.boundary}</p>

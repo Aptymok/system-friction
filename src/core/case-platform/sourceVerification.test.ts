@@ -15,7 +15,7 @@ test('real PostgreSQL: source digest observation, distinct signed decision, stal
  const ref={id:'case-source:local-sha256:'+hash,version:'1.0',hash};
  try{
   await db.exec("create extension pgcrypto; create role anon; create role authenticated; create role service_role; create schema auth; create table auth.users(id uuid primary key); create function auth.uid() returns uuid language sql as $$ select null::uuid $$;");
-  for(const file of ['20260816124000_sfi_case_platform_operational_v1.sql','20260816132000_sfi_enterprise_assurance_graph_v1.sql','20260816140000_sfi_case_governed_action_v1.sql','20261225115300_case_source_verification_v1.sql','20261225115600_case_action_decision_receipt_v1.sql','20261225120300_case_receipt_anchor_v1.sql','20261225120800_case_atomic_transition_v1.sql'])await db.exec(readFileSync('supabase/migrations/'+file,'utf8'));
+  for(const file of ['20260816124000_sfi_case_platform_operational_v1.sql','20260816132000_sfi_enterprise_assurance_graph_v1.sql','20260816140000_sfi_case_governed_action_v1.sql','20261225100900_case_evidence_removal_v1.sql','20261225115300_case_source_verification_v1.sql','20261225115600_case_action_decision_receipt_v1.sql','20261225120300_case_receipt_anchor_v1.sql','20261225120800_case_atomic_transition_v1.sql'])await db.exec(readFileSync('supabase/migrations/'+file,'utf8'));
   await db.query('insert into auth.users values($1),($2),($3)',[owner,auditor,outsider]);
   await db.query("insert into sfi_tenants(id,tenant_key,name,created_by) values($1,'test','Test',$2)",[tenant,owner]);
   await db.query("insert into sfi_tenant_members(tenant_id,user_id,role) values($1,$2,'ADMIN')",[tenant,auditor]);
@@ -51,7 +51,7 @@ test('real PostgreSQL: source digest observation, distinct signed decision, stal
   await assert.rejects(db.query(decide,[caseId,proposal,auditor,verified.signedBytes,sig,JSON.stringify(pub),id]),/CONFLICT/);
 
   const p2=randomUUID(),evidenceId=randomUUID();
-  const complete={action:'local test',details:{purpose:'compare readings',hypothesis:'reading changes',contrast:'same instrument before and after',minimumReturn:'one measured reading',expectedReturn:{metric:'reading',expected:3},validFrom:new Date(Date.now()-3600000).toISOString(),validUntil:new Date(Date.now()+3600000).toISOString()}};
+  const complete={action:'local test',details:{purpose:'compare readings',hypothesis:'reading changes',contrast:'same instrument before and after',minimumReturn:{metric:'reading',operator:'PRESENT'},expectedReturn:{metric:'reading',expected:3},validFrom:new Date(Date.now()-3600000).toISOString(),validUntil:new Date(Date.now()+3600000).toISOString()}};
   await db.query("insert into sfi_case_action_proposals(id,case_id,tenant_id,owner_id,proposed_by,recommendation_ref,action_payload) values($1,$2,$3,$4,$4,'{\"id\":\"rec\"}',$5::jsonb)",[p2,caseId,tenant,owner,JSON.stringify(complete)]);
   const prepare=(await db.query<any>(get,[caseId,p2,auditor])).rows[0].receipt;
   const approval=approvalMaterial(prepare,auditor,'APPROVE','reviewed',id),approvalSig=sign(null,Buffer.from(approval),key.privateKey).toString('base64url');
@@ -78,6 +78,21 @@ test('real PostgreSQL: source digest observation, distinct signed decision, stal
   assert.equal(projectReceiptAnchor(anchorAudit)?.anchorHash,anchor.anchorHash);
   await assert.rejects(db.query('delete from sfi_case_audit_events where id=$1',[anchor.anchorId]),/IMMUTABLE/);
 
+  const recordEvent="select sfi_record_case_action_event_v1($1,$2,$3,$4,clock_timestamp(),$5::jsonb,$6::jsonb) as result";
+  await assert.rejects(db.query(recordEvent,[caseId,p2,outsider,'INTERVENTION','{}','[]']),/FORBIDDEN/);
+  const event=(await db.query<any>(recordEvent,[caseId,p2,auditor,'INTERVENTION','{}','[]'])).rows[0].result;
+  assert.equal(event.proposal.status,'EXECUTED');assert.equal(event.event.object_kind,'INTERVENTION');
+  await assert.rejects(db.query(recordEvent,[caseId,p2,auditor,'INTERVENTION','{}','[]']),/CONFLICT/);
+  const resultDetails=JSON.stringify({outcome:'Observed',measurements:{reading:3}}), evidenceRefs=JSON.stringify([{id:'evidence',version:'1',hash:'e'.repeat(64)}]);
+  await assert.rejects(db.query(recordEvent,[caseId,p2,auditor,'RETURN',resultDetails,'[]']),/EVIDENCE_REQUIRED/);
+  await db.exec("create function reject_return_fixture() returns trigger language plpgsql as $$ begin if new.status='RETURN_RECORDED' then raise exception 'fixture_transaction_failure'; end if; return new; end $$; create trigger zz_reject_return_fixture before update on sfi_case_action_proposals for each row execute function reject_return_fixture();");
+  await assert.rejects(db.query(recordEvent,[caseId,p2,auditor,'RETURN',resultDetails,evidenceRefs]),/fixture_transaction_failure/);
+  assert.equal(Number((await db.query<any>("select count(*) n from sfi_case_objects where case_id=$1 and object_kind='RETURN'",[caseId])).rows[0].n),0);
+  assert.equal((await db.query<any>("select status from sfi_case_action_proposals where id=$1",[p2])).rows[0].status,'EXECUTED');
+  await db.exec("drop trigger zz_reject_return_fixture on sfi_case_action_proposals;");
+  const returned=(await db.query<any>(recordEvent,[caseId,p2,auditor,'RETURN',resultDetails,evidenceRefs])).rows[0].result;
+  assert.equal(returned.proposal.status,'RETURN_RECORDED');assert.equal(returned.event.evidence_refs[0].id,'evidence');
+
   const revision=(await db.query<any>('select closure_revision,status from sfi_cases where id=$1',[caseId])).rows[0];
   const transition="select sfi_transition_case_atomic_v1($1,$2,$3,$4,$5,$6::jsonb) as result";
   // Default initial case is DRAFT, so establish OPEN through the actual lifecycle.
@@ -94,5 +109,18 @@ test('real PostgreSQL: source digest observation, distinct signed decision, stal
   assert.equal(closed.status,'CLOSED');
   const closureAudit=(await db.query<any>("select after_state from sfi_case_audit_events where case_id=$1 and action='CASE_STATUS_CHANGED' order by created_at desc limit 1",[caseId])).rows[0];
   assert.equal(closureAudit.after_state.closure.mode,'ADMINISTRATIVE');
+  // Deterministic stale admission ordering against actual PostgreSQL:
+  // the earlier read observed OPEN; closure commits; late writer must
+  // lock the same parent BEFORE its terminal-state check and reject.
+  assert.equal(open.status,'OPEN');
+  const guard=(await db.query<any>("select pg_get_functiondef('public.sfi_case_child_admission_v1()'::regprocedure) def")).rows[0].def;
+  assert(guard.indexOf('for update')>0);
+  assert(guard.indexOf('for update')<guard.indexOf("c.status in ('CLOSED','REJECTED')"));
+  const trigger=(await db.query<any>("select pg_get_triggerdef(oid) def from pg_trigger where tgname='sfi_case_child_admission_objects'")).rows[0].def;
+  assert.match(trigger,/BEFORE INSERT OR DELETE OR UPDATE|BEFORE INSERT OR UPDATE OR DELETE/i);
+  await assert.rejects(db.query("insert into sfi_case_objects(id,case_id,tenant_id,owner_id,object_kind,epistemic_role,canonical_ref) values($1,$2,$3,$4,'RECORD','RECORD','{\"id\":\"late\",\"hash\":\"h\"}')",[randomUUID(),caseId,tenant,owner]),/TERMINAL_FORBIDDEN/);
+  await assert.rejects(db.query("insert into sfi_case_action_proposals(id,case_id,tenant_id,owner_id,proposed_by,recommendation_ref,action_payload) values($1,$2,$3,$4,$4,'{\"id\":\"rec\"}','{\"action\":\"late\"}')",[randomUUID(),caseId,tenant,owner]),/TERMINAL_FORBIDDEN/);
+  assert.equal(Number((await db.query<any>("select count(*) n from sfi_case_objects where case_id=$1 and canonical_ref->>'id'='late'",[caseId])).rows[0].n),0);
+
  }finally{await db.close();}
 });
