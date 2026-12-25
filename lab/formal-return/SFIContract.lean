@@ -22,6 +22,7 @@ structure PTEInput where
   m1Target : String
   measurementIndependent : Bool
   controlsComplete : Bool
+  commonSupport : Bool
   holdoutFrozen : Bool
   sourceReferencesVerified : Bool
   externallyTimestamped : Bool
@@ -37,7 +38,7 @@ def pteAdmissible (p : PTEInput) : Bool :=
   (p.coldDigest != "") && (p.coldDigest == p.incrementalDigest) &&
   (p.m0Samples != "") && (p.m0Samples == p.m1Samples) &&
   (p.m0Target != "") && (p.m0Target == p.m1Target) &&
-  p.measurementIndependent && p.controlsComplete && p.holdoutFrozen &&
+  p.measurementIndependent && p.controlsComplete && p.commonSupport && p.holdoutFrozen &&
   p.sourceReferencesVerified && p.externallyTimestamped &&
   decide (0 < p.minimumBps ∧ p.lowerBps ≤ p.pointBps ∧ p.pointBps ≤ p.upperBps)
 

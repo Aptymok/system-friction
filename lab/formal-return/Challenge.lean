@@ -34,4 +34,16 @@ theorem pte_insufficient_lower_bound_cannot_support (p : PTEInput) (h : ¬ p.min
   · decide
   · split <;> decide
 
+theorem pte_no_common_support_rejected (p : PTEInput) (h : p.commonSupport = false) :
+    pteAdmissible p = false := by
+  simp [pteAdmissible, h]
+
+theorem pte_mismatched_samples_rejected (p : PTEInput) (h : p.m0Samples ≠ p.m1Samples) :
+    pteAdmissible p = false := by
+  simp [pteAdmissible, h]
+
+theorem pte_unsealed_prereg_rejected (p : PTEInput) (h : p.externallyTimestamped = false) :
+    pteAdmissible p = false := by
+  simp [pteAdmissible, h]
+
 end SFI

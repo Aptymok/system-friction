@@ -13,7 +13,8 @@
       "wall seconds",
       "read/write bytes OS-accounted",
       "max RSS KiB",
-      "energy J if instrumented"
+      "energy J if instrumented",
+      "total measured path build CPU seconds including intermediate builds; excludes setup; never equate final speedup with total savings"
     ],
     "primaryEffectMinRelative": 0.03,
     "seed": 943120,
@@ -49,7 +50,9 @@
       "order-destroyed history",
       "M0 augmented alternative",
       "negative outcome when identical final state/cache dominates",
-      "replicate in separately sampled host"
+      "replicate in separately sampled host",
+      "mandatory common support of treatment routes conditional on cache state/age and measured present-state covariates; if cache hits perfectly predict route no residual contrast is identifiable; abstain",
+      "future matched-cache intervention with separate randomized prior histories and identical controlled cache contents/age at final build; requires documented independent implementation and validation"
     ],
     "uncertainty": "paired moving-block bootstrap (5 adjacent pairs, 10000 resamples, fixed seed 943121) on frozen holdout; report 95% percentile interval for relative MAE gain and adjusted history residual percentage difference",
     "decisions": {
@@ -57,7 +60,7 @@
       "rejectH1": "upper 95% gain <= 0 or state-augmented comparator equal/better reproducibly",
       "supportH2": "lower 95% absolute adjusted residual CPU difference > 3%, independent measurement, matched state and controls",
       "rejectH2": "entire CI for signed percentage residual within [-3%,3%]",
-      "inconclusive": "other outcomes, insufficient power/overlap, missing covariate or incomplete audit; no post hoc threshold change"
+      "inconclusive": "other outcomes, insufficient power/overlap, missing covariate or incomplete audit; no post hoc threshold change; no overlap/common support ⇒ no causal residual estimate"
     },
     "exclusions": [
       "artifact mismatch invalidates pair, report not discard silently",

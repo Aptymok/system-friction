@@ -8,7 +8,10 @@
     "SFI.pte_self_measurement_rejected",
     "SFI.pte_unmatched_endpoint_rejected",
     "SFI.pte_incomplete_controls_rejected",
-    "SFI.pte_insufficient_lower_bound_cannot_support"
+    "SFI.pte_insufficient_lower_bound_cannot_support",
+    "SFI.pte_no_common_support_rejected",
+    "SFI.pte_mismatched_samples_rejected",
+    "SFI.pte_unsealed_prereg_rejected"
   ],
   "permitted_axioms": [
     "propext",
