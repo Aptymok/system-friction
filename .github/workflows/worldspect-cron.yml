@@ -44,8 +44,28 @@ jobs:
         with:
           node-version: '20'
 
+      - name: Check deployed source admission contract (read-only)
+        id: source_contract
+        env:
+          VERCEL_APP_URL: ${{ secrets.VERCEL_APP_URL }}
+        run: |
+          test -n "$VERCEL_APP_URL"
+          body_file="$(mktemp)"
+          trap 'rm -f "$body_file"' EXIT
+          if curl --silent --show-error --fail-with-body "$VERCEL_APP_URL/api/worldspect/vector" -H "Cache-Control: no-cache" -o "$body_file" && node - "$body_file" <<'NODE'
+          const body=JSON.parse(require('node:fs').readFileSync(process.argv[2],'utf8'));
+          if(body.measurementContract!=='SFI-WORLD-SOURCE-ADMISSION-1.0') process.exit(2);
+          NODE
+          then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Source qualification contract unavailable; no legacy measurement or inference dispatched."
+          fi
+
       - name: Execute Canonical WorldSpect Measurement
         id: worldspect
+        if: steps.source_contract.outputs.ready == 'true'
         env:
           VERCEL_APP_URL: ${{ secrets.VERCEL_APP_URL }}
           WORLDSPECT_INGEST_SECRET: ${{ secrets.WORLDSPECT_INGEST_SECRET }}
@@ -63,64 +83,27 @@ jobs:
           status="$(node - "$body_file" <<'NODE'
           const body = JSON.parse(require('node:fs').readFileSync(process.argv[2], 'utf8'));
           if (body.ok !== true) process.exit(2);
-          process.stdout.write(body.status === 'EGRESS_RESTRICTED' ? 'EGRESS_RESTRICTED' : 'EXECUTED');
+          if(body.status==='EGRESS_RESTRICTED') process.stdout.write('EGRESS_RESTRICTED');
+          else if(body.measurementQualification?.contract!=='SFI-WORLD-SOURCE-ADMISSION-1.0') process.exit(2);
+          else if(body.measurementQualification.pressureAdmission==='WITHHELD_NO_ADMITTED_INPUT' &&
+              body.snapshot?.wsi===null && body.snapshot?.nti===null) process.stdout.write('CONTEXT_ONLY');
+          else if(body.measurementQualification.pressureAdmission==='SCORED_INPUT_PRESENT') process.stdout.write('SCORED_INPUT_UNCALIBRATED');
+          else process.exit(2);
           NODE
           )"
           echo "status=$status" >> "$GITHUB_OUTPUT"
 
-      - name: Execute World Observatory Observation Hypothesis Calibration Cycle
+      # No automatic hypothesis, calibration or institutional inference until source admission is empirically qualified.
+      - name: Acquire World Observatory source records
         id: observatory
+        if: steps.worldspect.outputs.status == 'CONTEXT_ONLY' || steps.worldspect.outputs.status == 'SCORED_INPUT_UNCALIBRATED' || steps.worldspect.outputs.status == 'EGRESS_RESTRICTED'
         env:
           VERCEL_APP_URL: ${{ secrets.VERCEL_APP_URL }}
           WORLDSPECT_INGEST_SECRET: ${{ secrets.WORLDSPECT_INGEST_SECRET }}
         run: |
           body="$(curl --fail-with-body -X POST "$VERCEL_APP_URL/api/cron/world-observatory" \
-            -H "Authorization: Bearer $WORLDSPECT_INGEST_SECRET")"
-          printf '%s\n' "$body"
-          body_file="$(mktemp)"
-          trap 'rm -f "$body_file"' EXIT
-          printf '%s' "$body" > "$body_file"
-          status="$(node - "$body_file" <<'NODE'
-          const body = JSON.parse(require('node:fs').readFileSync(process.argv[2], 'utf8'));
-          if (body.ok === true) {
-            // An HTTP-successful cooldown or hypothesis-only resume is NOT a
-            // completed observation/hypothesis/calibration cycle.
-            if (body.status === 'EGRESS_RESTRICTED') process.stdout.write('EGRESS_RESTRICTED');
-            else if (body.status === 'COOLDOWN_SKIPPED') process.stdout.write('COOLDOWN_SKIPPED');
-            else if (body.retryOnly === true && body.status === 'HYPOTHESIS_STAGE_RESUMED')
-              process.stdout.write('HYPOTHESIS_RESUMED');
-            else if (body.retryOnly === true) process.exit(2);
-            else process.stdout.write('EXECUTED');
-          } else if (body.retryOnly === true
-              && body.status === 'HYPOTHESIS_STAGE_STILL_PARTIAL'
-              && body.hypothesis?.ok === false
-              && Number(body.hypothesis.created || 0) === 0
-              && typeof body.receipt?.id === 'string'
-              && body.writesPerformed === true) {
-            // Canonical retry persisted a DERIVED partial receipt; it did not
-            // create a hypothesis, recollect sources or complete a daily cycle.
-            console.error('::warning::WORLD_HYPOTHESIS_RETRY_PARTIAL: persisted derived retry receipt; no hypothesis or RETURN');
-            process.stdout.write('HYPOTHESIS_RECOVERY_PARTIAL');
-          } else if (body.observation?.ok === true
-              && Number(body.observation.persisted || 0) > 0
-              && body.hypothesis?.ok === false) {
-            console.error('::warning::WORLD_OBSERVATION_PERSISTED_HYPOTHESIS_BLOCKED: no synthetic inference produced');
-            process.stdout.write('OBSERVATION_PERSISTED_HYPOTHESIS_BLOCKED');
-          } else {
-            process.exit(2);
-          }
-          NODE
-          )"
-          echo "status=$status" >> "$GITHUB_OUTPUT"
-
-      - name: Execute SFI Institutional Cognitive Cycle
-        id: institutional
-        env:
-          VERCEL_APP_URL: ${{ secrets.VERCEL_APP_URL }}
-          WORLDSPECT_INGEST_SECRET: ${{ secrets.WORLDSPECT_INGEST_SECRET }}
-        run: |
-          body="$(curl --fail-with-body -X POST "$VERCEL_APP_URL/api/cron/sfi-institutional-cycle" \
-            -H "Authorization: Bearer $WORLDSPECT_INGEST_SECRET")"
+            -H "Authorization: Bearer $WORLDSPECT_INGEST_SECRET" \
+            -H "X-SFI-World-Observation-Only: true")"
           printf '%s\n' "$body"
           body_file="$(mktemp)"
           trap 'rm -f "$body_file"' EXIT
@@ -128,47 +111,32 @@ jobs:
           status="$(node - "$body_file" <<'NODE'
           const body = JSON.parse(require('node:fs').readFileSync(process.argv[2], 'utf8'));
           if (body.ok !== true) process.exit(2);
-          process.stdout.write(body.status === 'EGRESS_RESTRICTED' ? 'EGRESS_RESTRICTED' : 'EXECUTED');
+          if(body.status==='EGRESS_RESTRICTED') process.stdout.write('EGRESS_RESTRICTED');
+          else if(body.status==='SOURCE_RECORDS_ONLY' && body.observation?.sourceRecordsOnly===true && body.observation?.derivedPersisted===0 && body.hypothesis===null && body.calibration===null) process.stdout.write('SOURCE_RECORDS_ONLY');
+          else process.exit(2);
           NODE
           )"
           echo "status=$status" >> "$GITHUB_OUTPUT"
 
-      - name: Classify scheduled observation execution
+      - name: Classify scheduled source acquisition
         env:
+          SOURCE_CONTRACT_READY: ${{ steps.source_contract.outputs.ready }}
           WORLDSPECT_STAGE: ${{ steps.worldspect.outputs.status }}
           OBSERVATORY_STAGE: ${{ steps.observatory.outputs.status }}
-          INSTITUTIONAL_STAGE: ${{ steps.institutional.outputs.status }}
         run: |
           node - <<'NODE'
           const fs = require('node:fs');
-          const stages = [
-            process.env.WORLDSPECT_STAGE,
-            process.env.OBSERVATORY_STAGE,
-            process.env.INSTITUTIONAL_STAGE,
-          ];
-          const restricted = stages.filter((value) => value === 'EGRESS_RESTRICTED').length;
-          const executed = stages.filter((value) => value === 'EXECUTED').length;
-          let state = 'INVALID';
-          if (restricted === stages.length) state = 'BLOCKED_BY_EGRESS_POLICY';
-          else if (executed === stages.length) state = 'EXECUTED';
-          else if (stages[0] === 'EXECUTED'
-              && ['OBSERVATION_PERSISTED_HYPOTHESIS_BLOCKED', 'HYPOTHESIS_RECOVERY_PARTIAL'].includes(stages[1])
-              && (stages[2] === 'EXECUTED' || stages[2] === 'EGRESS_RESTRICTED')) {
-            state = 'PARTIAL_OBSERVED_HYPOTHESIS_BLOCKED';
-            console.warn('WORLD_HYPOTHESIS_DEFERRED: WorldSpect observation persists; World inference remains unverified.');
-          } else if (stages[0] === 'EXECUTED'
-              && ['COOLDOWN_SKIPPED', 'HYPOTHESIS_RESUMED'].includes(stages[1])
-              && (stages[2] === 'EXECUTED' || stages[2] === 'EGRESS_RESTRICTED')) {
-            state = stages[1] === 'COOLDOWN_SKIPPED'
-              ? 'WORLDSPECT_OBSERVED_WORLD_OBSERVATORY_COOLDOWN'
-              : 'WORLDSPECT_OBSERVED_HYPOTHESIS_RESUMED';
-            console.warn('WORLD_DAILY_CYCLE_NOT_COMPLETED: successful WorldSpect measurement does not imply a complete World cycle.');
-          } else if (stages[0] === 'EXECUTED' && stages[1] === 'EXECUTED'
-              && stages[2] === 'EGRESS_RESTRICTED') {
-            state = 'OBSERVED_INSTITUTIONAL_DEFERRED';
-            console.warn('INSTITUTIONAL_CYCLE_DEFERRED: world measurement persists independently.');
-          } else {
-            console.error(`SFI_WORLD_CYCLE_MIXED_EGRESS_STATE stages=${stages.join(',')}`);
+          const world=process.env.WORLDSPECT_STAGE;
+          const observatory=process.env.OBSERVATORY_STAGE;
+          let state;
+          if(process.env.SOURCE_CONTRACT_READY==='false'&&!world&&!observatory)
+            state='SOURCE_CONTRACT_UNAVAILABLE_INFERENCE_WITHHELD';
+          else if(['CONTEXT_ONLY','SCORED_INPUT_UNCALIBRATED'].includes(world)&&observatory==='SOURCE_RECORDS_ONLY')
+            state='SOURCE_RECORDS_OBSERVED_INFERENCE_WITHHELD';
+          else if(world==='EGRESS_RESTRICTED'&&observatory==='EGRESS_RESTRICTED')
+            state='BLOCKED_BY_EGRESS_POLICY';
+          else {
+            console.error('SFI_WORLD_SOURCE_ACQUISITION_INCOMPLETE',world,observatory);
             process.exit(1);
           }
           fs.appendFileSync(process.env.GITHUB_ENV, `SFI_WORLD_CYCLE_EXECUTION_STATE=${state}\n`);

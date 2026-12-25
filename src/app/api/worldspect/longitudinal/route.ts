@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { readWorldSpectTemporalScreen } from '@/world/spect/vector-store';
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 import { WORLDSPECT_DOMAINS, type WorldSpectVector } from '@/world/spect/vector-contract';
+import { isWorldPressureWithheld } from '@/world/spect/source-registry';
 import { derivePersistedWorldSpectSnapshot, screenWorldSpectTemporalSignals, comparableWorldVectors, type PersistedWorldSpectSource } from '@/world/spect/persisted-source-aggregator';
 
 export const dynamic = 'force-dynamic';
@@ -81,7 +82,10 @@ export async function GET(request: Request) {
     const sources = toSources(row.sources);
     const rawObservations = record(row.raw_payload).observations;
     const derivation = derivePersistedWorldSpectSnapshot({ sources, observedAt, rawObservations });
-    const { vectors, indexes } = derivation;
+    const withheld=isWorldPressureWithheld(sources,row.raw_payload);
+    // Preserve source history in storage; do not reuse unvalidated numeric fields as longitudinal evidence.
+    const { indexes } = derivation;
+    const vectors=withheld?[]:derivation.vectors;
     const active = vectors.filter((vector) => vector.source_count > 0);
     const wsi = clamp01(derivation.basis === 'CANONICAL_RAW_OBSERVATIONS' ? indexes.wsi : numeric(row.wsi) ?? indexes.wsi);
     const nti = clamp01(derivation.basis === 'CANONICAL_RAW_OBSERVATIONS' ? indexes.nti : numeric(row.nti) ?? indexes.nti);
@@ -105,9 +109,10 @@ export async function GET(request: Request) {
       id: String(row.id ?? ''),
       observed_at: observedAt,
       derivation_basis: derivation.basis,
-      regime: classifyRegime(wsi, nti),
-      wsi: Number(wsi.toFixed(4)),
-      nti: Number(nti.toFixed(4)),
+      pressure_admission:withheld?'WITHHELD_PENDING_VALIDATION':'SOURCE_PANEL_NOT_SUBJECT_TO_THIS_GATE',
+      regime: active.length ? classifyRegime(wsi, nti) : 'UNAVAILABLE',
+      wsi: active.length ? Number(wsi.toFixed(4)) : null,
+      nti: active.length ? Number(nti.toFixed(4)) : null,
       sourceCoverage: Number((active.length / Math.max(1, WORLDSPECT_DOMAINS.length)).toFixed(4)),
       activeCount: active.length,
       dominant_attractor: dominant ? {
@@ -126,7 +131,7 @@ export async function GET(request: Request) {
   const latest = timeline[timeline.length - 1] ?? null;
   const previous = timeline[timeline.length - 2] ?? null;
   const temporalScreen=screenWorldSpectTemporalSignals(timeline);
-  const regimeChanged = Boolean(latest && previous && latest.regime !== previous.regime);
+  const regimeChanged = Boolean(latest && previous && latest.activeCount && previous.activeCount && latest.regime !== previous.regime);
   const vectorDeltas = latest && previous
     ? latest.vectors.map((vector) => {
       const old = previous.vectors.find((item) => item.domain === vector.domain);

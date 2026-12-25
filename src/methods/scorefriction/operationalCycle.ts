@@ -109,6 +109,10 @@ export function normalizeScope(value: unknown): ScoreFrictionScope {
 }
 
 function buildWorldContext(snapshot: Row) {
+  if(snapshot.status!=='ACTIVE'||typeof snapshot.wsi!=='number'||typeof snapshot.nti!=='number') return {
+    summary:'World context unavailable for pressure inference; native source context is not a calibrated world score.',
+    regime:'UNAVAILABLE',wsi:null,nti:null,sourceCoverage:0,strongest_vectors:[],
+  };
   const vectors = rows(snapshot.vectors);
   const strongest = vectors
     .map((vector) => ({

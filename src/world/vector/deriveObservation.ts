@@ -1,3 +1,4 @@
+import { isWorldPressureWithheld } from '../spect/source-registry';
 import type { WorldSpectSnapshotRow } from '@/world/spect/snapshotStore';
 import type { SourceObservation } from '@/world/spect/source-adapter-contract';
 import { aggregateWorldSpect } from '@/world/spect/vector-aggregator';
@@ -221,16 +222,17 @@ export function deriveWorldVectorObservation(
   const sources = Array.isArray(snapshot?.sources)
     ? snapshot.sources.map((source) => asRecord(source))
     : [];
-  const sourceDomainValues = buildDomainValues(sources);
-  const reconstructedDomainValues = vectorDomainValues(snapshot);
+  const withheld=Boolean(snapshot && isWorldPressureWithheld(snapshot.sources,snapshot.raw_payload));
+  const sourceDomainValues = withheld?[]:buildDomainValues(sources);
+  const reconstructedDomainValues = withheld?[]:vectorDomainValues(snapshot);
   // Canonical raw observations are authoritative when present. Legacy source
   // reconstruction is used only for snapshots that predate that payload.
   const domainValues = reconstructedDomainValues ?? sourceDomainValues;
-  const dominantSources = buildDominantSources(sources);
+  const dominantSources = withheld?[]:buildDominantSources(sources);
   const recentSampleCount = Number.isFinite(context.recentSampleCount) ? Number(context.recentSampleCount) : 0;
-  const activeSourceCount = sources.filter(isUsableSource).length;
+  const activeSourceCount = withheld?0:sources.filter(isUsableSource).length;
   const activeDomainCount = domainValues.length;
-  const status = statusFor({ snapshot, activeSourceCount, recentSampleCount, activeDomainCount });
+  const status = withheld?'degraded':statusFor({ snapshot, activeSourceCount, recentSampleCount, activeDomainCount });
   const dominantSignal = dominantSources[0]
     ? `${dominantSources[0].domain}:${dominantSources[0].label}`
     : domainValues[0]
@@ -239,6 +241,7 @@ export function deriveWorldVectorObservation(
   const warnings: string[] = [];
 
   if (!snapshot) warnings.push('worldspect_snapshot_missing');
+  if(withheld) warnings.push('world_pressure_admission_withheld');
   if (snapshot && recentSampleCount < THIN_SAMPLE_COUNT) warnings.push('world_vector_history_thin');
   if (snapshot && activeSourceCount < THIN_ACTIVE_SOURCE_COUNT) warnings.push('world_vector_active_sources_thin');
   if (snapshot && activeDomainCount < 3) warnings.push('world_vector_domain_values_thin');
@@ -254,7 +257,7 @@ export function deriveWorldVectorObservation(
     dominant_sources: dominantSources,
     dominant_signal: dominantSignal,
     interpretation: interpretationFor({ cycleDay, status, dominantSignal }),
-    confidence: snapshot ? clamp01(snapshot.confidence) : 0,
+    confidence: snapshot && !withheld ? clamp01(snapshot.confidence) : 0,
     status,
     warnings,
   };

@@ -1,60 +1,136 @@
-import type { SourceAccessKind, WorldSpectDomain } from './source-adapter-contract'
+import {
+  legacyWorldSpectNormalization,
+  type SourceObservation,
+  type WorldSpectDomain,
+  type WorldSpectLayer,
+} from './source-adapter-contract'
+
+// This is the source contract for the actual scheduled adapter panel.
+// Atlas candidate families remain in atlas/indicator-registry.ts. A successful
+// fetch verifies availability, not construct validity or pressure calibration.
+export const WORLDSPECT_SOURCE_ADMISSION_CONTRACT='SFI-WORLD-SOURCE-ADMISSION-1.0' as const;
 
 export type WorldSpectSourceDefinition = {
-  sourceId: string
-  label: string
-  domain: WorldSpectDomain
-  accessKind: SourceAccessKind
-  adapter: string
-  requiredEnv: string[]
-  cadence: '15m' | '1h' | '6h' | 'daily' | 'manual'
-  requiredForProduction: boolean
-  signals: string[]
-  notes: string
+  sourceId: string;
+  domain: WorldSpectDomain;
+  layer: WorldSpectLayer;
+  metric: string;
+  unit: string;
+  scope: string;
+  timeBasis: string;
+  forbiddenInterpretation: string;
+  documentation: string;
+  admission: 'CONTEXT_ONLY';
+};
+
+const docs = {
+  pageviews:'https://doc.wikimedia.org/generated-data-platform/aqs/analytics-api/concepts/page-views.html',
+  gdp:'https://data.worldbank.org/indicator/NY.GDP.MKTP.KD.ZG?locations=1W',
+  noaa:'https://www.ncei.noaa.gov/products/land-based-station/noaa-global-temp',
+  nasa:'https://data.giss.nasa.gov/gistemp/data_v4.html',
+};
+
+function source(sourceId: string, domain: WorldSpectDomain, layer: WorldSpectLayer,
+  metric: string, unit: string, scope: string, timeBasis: string,
+  forbiddenInterpretation: string, documentation: string): WorldSpectSourceDefinition {
+  return {sourceId, domain, layer, metric, unit, scope, timeBasis, forbiddenInterpretation, documentation, admission:'CONTEXT_ONLY'};
 }
 
-const source = (
-  sourceId: string,
-  label: string,
-  domain: WorldSpectDomain,
-  adapter: string,
-  accessKind: SourceAccessKind,
-  requiredEnv: string[],
-  requiredForProduction: boolean,
-  signals: string[],
-  notes: string,
-  cadence: WorldSpectSourceDefinition['cadence'] = '1h',
-): WorldSpectSourceDefinition => ({ sourceId, label, domain, adapter, accessKind, requiredEnv, cadence, requiredForProduction, signals, notes })
+function views(id:string, domain:WorldSpectDomain, page:string) {
+  return source(id,domain,'ATTENTION','Page requests for '+page,'page views',
+    'One English Wikipedia article; all access, user category','Daily records in declared 31-day retrieval window',
+    'Not unique persons, representative public opinion, disease, behavior or pressure',docs.pageviews);
+}
+export const WORLDSPECT_SOURCE_REGISTRY: readonly WorldSpectSourceDefinition[] = [
+  views('cultural_wikimedia_pageviews_public','CULTURAL','Culture'),
+  source('economy_worldbank_public','ECONOMY','MACRO','Real GDP growth, annual','percent change',
+    'World Bank WLD aggregate','Annual reference year, not retrieval time',
+    'Positive or negative GDP growth alone is not economic pressure; not an intraday measurement',docs.gdp),
+  views('memetic_wikimedia_pageviews_public','MEMETIC','Internet meme'),
+  source('climate_nasa_gistemp_global_public','CLIMATE','PHYSICAL','Global land-ocean monthly surface temperature anomaly','°C',
+    'NASA GISTEMP v4 global estimate from station and ocean observations','Latest reported reference month; baseline 1951–1980; retains revisions',
+    'Not local weather, exposure, observed damages or a calibrated pressure score',docs.nasa),
+  source('climate_noaa_global_monthly_public','CLIMATE','PHYSICAL','Global land-ocean monthly surface temperature departure','°C',
+    'NOAA Climate at a Glance product; provider-reported baseline','Reported reference month and provider baseline, separate from retrieval time',
+    'Not local weather, damage or a calibrated pressure score; shares some underlying stations/ocean data with NASA',docs.noaa),
+];
 
-export const WORLDSPECT_SOURCE_REGISTRY: WorldSpectSourceDefinition[] = [
-  source('gdelt_doc_culture', 'GDELT DOC / Culture Themes', 'CULTURAL', 'gdelt', 'public-api', [], true, ['attention', 'recurrence', 'affect', 'novelty'], 'Global news themes, tone and article volume.'),
-  source('youtube_culture_search', 'YouTube Data API / Culture Search', 'CULTURAL', 'youtube', 'public-api', ['YOUTUBE_API_KEY'], true, ['attention', 'velocity', 'recurrence'], 'Public metadata only.'),
-  source('user_uploaded_audio_culture', 'User Uploaded Audio / Lyrics / JSON', 'CULTURAL', 'manual', 'internal-evidence', [], true, ['affect', 'novelty', 'semanticDensity'], 'Operator-provided evidence only.', 'manual'),
-  source('fred_macro', 'FRED / Macro Series', 'ECONOMY', 'fred', 'public-api', ['FRED_API_KEY'], true, ['economicStress', 'velocity'], 'Macro series metadata.', 'daily'),
-  source('bls_labor_prices', 'BLS / Labor and Prices', 'ECONOMY', 'bls', 'public-api', [], true, ['economicStress', 'pricePressure'], 'BLS public API.', 'daily'),
-  source('manual_economy', 'Manual Economy Evidence', 'ECONOMY', 'manual', 'manual-upload', [], false, ['economicStress'], 'Manual CSV/JSON evidence.', 'manual'),
-  source('gdelt_geo_digital', 'GDELT / Geo-digital Signals', 'GEO_DIGITAL', 'gdelt', 'public-api', [], true, ['attention', 'recurrence'], 'Online news metadata.'),
-  source('github_geo_digital', 'GitHub / Network Technical Signals', 'GEO_DIGITAL', 'github', 'public-api', ['GITHUB_TOKEN'], false, ['techStress'], 'Public repo metadata.'),
-  source('manual_geo_digital', 'Manual Geo-digital Evidence', 'GEO_DIGITAL', 'manual', 'manual-upload', [], false, ['geoStress'], 'Operator evidence.', 'manual'),
-  source('gdelt_events_geopolitical', 'GDELT Events / Geopolitical', 'GEOPOLITICAL', 'gdelt', 'public-api', [], true, ['geoStress', 'velocity'], 'GDELT event streams.', '15m'),
-  source('gdelt_geo_mentions', 'GDELT GEO / Location Mentions', 'GEOPOLITICAL', 'gdelt', 'public-api', [], true, ['geoStress', 'recurrence'], 'Location recurrence.'),
-  source('manual_geopolitical', 'Manual Geopolitical Evidence', 'GEOPOLITICAL', 'manual', 'manual-upload', [], false, ['geoStress'], 'Licensed/exported datasets.', 'manual'),
-  source('gdelt_health_themes', 'GDELT Health Themes', 'BIO', 'gdelt', 'public-api', [], true, ['bioStress', 'attention'], 'Health themes.'),
-  source('openaq_air_quality_bio', 'OpenAQ / Air Quality', 'BIO', 'openaq', 'public-api', ['OPENAQ_API_KEY'], false, ['bioStress'], 'Air quality pressure.'),
-  source('manual_bio_public_health', 'Manual Public Health Evidence', 'BIO', 'manual', 'manual-upload', [], false, ['bioStress'], 'WHO/OWID/CDC exports.', 'manual'),
-  source('noaa_cdo_climate', 'NOAA CDO / Climate Data', 'CLIMATE', 'noaa', 'public-api', ['NOAA_CDO_TOKEN'], true, ['climateStress'], 'NOAA observations.', 'daily'),
-  source('nasa_eonet_events', 'NASA EONET / Natural Events', 'CLIMATE', 'eonet', 'public-api', [], true, ['climateStress', 'velocity'], 'Natural event categories.'),
-  source('openaq_air_quality_climate', 'OpenAQ / Climate-Air Quality Proxy', 'CLIMATE', 'openaq', 'public-api', ['OPENAQ_API_KEY'], false, ['climateStress'], 'Air proxy.'),
-  source('gdelt_institutional_mentions', 'GDELT / Institutional Mentions', 'INSTITUTIONAL', 'gdelt', 'public-api', [], true, ['institutionalStress'], 'Institutional themes.'),
-  source('official_feeds_institutional', 'Official Feeds', 'INSTITUTIONAL', 'manual', 'official-feed', [], false, ['institutionalStress'], 'Configured official feeds.', 'daily'),
-  source('internal_evidence_institutional', 'Internal Evidence Docs', 'INSTITUTIONAL', 'manual', 'internal-evidence', [], true, ['institutionalStress'], 'Uploaded internal evidence.', 'manual'),
-  source('youtube_memetic', 'YouTube / Memetic Signals', 'MEMETIC', 'youtube', 'public-api', ['YOUTUBE_API_KEY'], true, ['memeticPressure'], 'Public metadata only.', '6h'),
-  source('reddit_memetic', 'Reddit / Memetic Threads', 'MEMETIC', 'reddit', 'oauth', ['REDDIT_CLIENT_ID', 'REDDIT_CLIENT_SECRET'], true, ['memeticPressure'], 'OAuth public metadata.'),
-  source('gdelt_ngrams_memetic', 'GDELT / Ngrams', 'MEMETIC', 'gdelt', 'public-api', [], true, ['recurrence'], 'Ngram recurrence.', 'daily'),
-  source('github_tech', 'GitHub / Technical Momentum', 'TECH', 'github', 'public-api', ['GITHUB_TOKEN'], true, ['techStress', 'novelty'], 'Public repo metadata.'),
-  source('hackernews_tech_trends', 'Hacker News / Technical Discourse', 'TECH', 'hackernews', 'public-api', [], true, ['techStress'], 'HN metadata.'),
-  source('gdelt_tech_themes', 'GDELT / Technology Themes', 'TECH', 'gdelt', 'public-api', [], true, ['techStress'], 'Global tech themes.'),
-  source('gdelt_tone_affective', 'GDELT / Tone and Emotion', 'AFFECTIVE', 'gdelt', 'public-api', [], true, ['affect'], 'Tone/emotional scoring.'),
-  source('reddit_affective', 'Reddit / Affective Discourse', 'AFFECTIVE', 'reddit', 'oauth', ['REDDIT_CLIENT_ID', 'REDDIT_CLIENT_SECRET'], true, ['affect'], 'Approved public metadata.'),
-  source('moph_affective_aggregate', 'MOP-H / Anonymous Aggregate', 'AFFECTIVE', 'manual', 'internal-evidence', [], false, ['affect', 'latency'], 'Aggregate anonymous metrics only.', 'manual'),
-]
+// Historical identities are needed to reject old composites at read time.
+// These sources are no longer fetched by the scheduled panel. No dormant
+// adapter, alternate registry, or synthetic replacement remains.
+const RETIRED_PUBLIC_SOURCE_IDS=new Set([
+  'cultural_wikipedia_public','economy_github_market_stress_public','geo_digital_hn_public',
+  'geo_digital_github_public','geopolitical_wikipedia_public','geopolitical_wikimedia_pageviews_public',
+  'bio_clinicaltrials_public','bio_wikimedia_pageviews_public','climate_open_meteo_public',
+  'climate_wikipedia_public','institutional_wikipedia_public','institutional_wikimedia_pageviews_public',
+  'memetic_wikipedia_public','tech_github_public','tech_hn_public',
+  'affective_github_sentiment_public','affective_github_mental_health_public',
+]);
+
+/** Keep the acquired context and its native units, but withhold all numerical
+ * pressure/dynamics until the measurement and transform are independently
+ * qualified. No historical observations are rewritten by this admission. */
+export function qualifyPublicSourceObservation(observation:SourceObservation):SourceObservation {
+  const definition=WORLDSPECT_SOURCE_REGISTRY.find(source=>source.sourceId===observation.sourceId);
+  const raw=observation.raw && typeof observation.raw==='object' && !Array.isArray(observation.raw)
+    ? observation.raw as Record<string,unknown> : {payload:observation.raw};
+  const native=raw.raw_value ?? raw.total_count ?? raw.total_hits ?? raw.total_views ?? raw.hits ?? raw.total_count_registry ?? null;
+  const fetched=observation.status==='ACTIVE' && !observation.error;
+  return {
+    ...observation,
+    domain:definition?.domain ?? observation.domain,
+    layer:definition?.layer ?? 'UNKNOWN',
+    meaning: {
+      indicator:definition?.metric ?? observation.sourceId,
+      description:definition ? definition.scope+'; '+definition.timeBasis : 'Unregistered public source. No pressure interpretation admitted.',
+      high_means:'More of the specified native quantity only; no calibrated pressure meaning.',
+      low_means:'Less of the specified native quantity only; no calibrated pressure meaning.',
+    },
+    status:fetched ? 'CONTEXT_ONLY' : observation.status,
+    value:null,
+    normalization:{
+      ...legacyWorldSpectNormalization(null),
+      nativeValue:typeof native==='number' && Number.isFinite(native) ? native : null,
+      nativeUnit:definition?.unit ?? null,
+      status:'DECLARED',
+    },
+    velocity:0,volatility:0,persistence:0,trust:0,degradation:1,sourceCount:0,signal:{},
+    raw:{...raw, measurementQualification:{
+      ...(definition ?? {sourceId:observation.sourceId,admission:'CONTEXT_ONLY',forbiddenInterpretation:'Unknown source semantics'}),
+      retrievedAt:observation.observedAt,
+      pressureAdmission:'WITHHELD_PENDING_VALIDATION',
+      dynamicsAdmission:'WITHHELD_PENDING_COMPARABLE_SERIES',
+    }},
+  };
+}
+
+/** Admission is scoped to the current uncalibrated public panel. Historic
+ * snapshots remain immutable; their scores are not usable as current evidence.
+ * A future validated instrument must change this admission with evidence, not
+ * merely change a label in a stored payload. */
+export function isWorldPressureWithheld(sources:readonly {key?:unknown;sourceId?:unknown}[], payload?:unknown):boolean {
+  const raw=payload && typeof payload==='object' && !Array.isArray(payload)?payload as Record<string,unknown>:{};
+  return raw.pressure_admission==='WITHHELD_NO_ADMITTED_INPUT'
+    || sources.some(source=>RETIRED_PUBLIC_SOURCE_IDS.has(String(source.key??source.sourceId))||WORLDSPECT_SOURCE_REGISTRY.some(definition=>definition.sourceId===(source.key??source.sourceId)));
+}
+
+/** Public, source-specific native quantities only; do not expose arbitrary raw
+ * payloads, user evidence or unverified historic heuristic values. */
+export function readPublicSourceContext(payload:unknown) {
+  const raw=payload && typeof payload==='object'?payload as Record<string,unknown>:{};
+  return (Array.isArray(raw.observations)?raw.observations:[]).flatMap(item=>{
+    if(!item||typeof item!=='object') return [];
+    const observation=item as SourceObservation;
+    const definition=WORLDSPECT_SOURCE_REGISTRY.find(source=>source.sourceId===observation.sourceId);
+    const data=observation.raw && typeof observation.raw==='object' && !Array.isArray(observation.raw)?observation.raw as Record<string,unknown>:{};
+    if(!definition||observation.status!=='CONTEXT_ONLY'||!data.measurementQualification) return [];
+    const referencePeriod=data.referencePeriod??data.referenceYear??(data.start&&data.end?{start:data.start,end:data.end}:null);
+    return [{
+      sourceId:definition.sourceId,domain:definition.domain,metric:definition.metric,scope:definition.scope,
+      timeBasis:definition.timeBasis,documentation:definition.documentation,
+      nativeValue:observation.normalization.nativeValue,nativeUnit:definition.unit,referencePeriod,referenceBaseline:data.referenceBaseline??null,
+      retrievedAt:observation.observedAt,pressureAdmission:'WITHHELD_PENDING_VALIDATION' as const,
+
+    }];
+  });
+}

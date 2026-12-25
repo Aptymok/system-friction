@@ -23,8 +23,8 @@ export const WORLD_SIGNAL_OBSERVER_AGENT = {
   },
 } as const;
 
-export async function executeWorldSignalObserverAgent() {
-  const observation = await runWorldObservationCycle();
+export async function executeWorldSignalObserverAgent(options:{sourceRecordsOnly?:boolean}={}) {
+  const observation = await runWorldObservationCycle(options);
   return {
     contract: WORLD_SIGNAL_OBSERVER_AGENT_CONTRACT,
     agentId: WORLD_SIGNAL_OBSERVER_AGENT_ID,
@@ -45,6 +45,7 @@ export async function executeWorldSignalObserverAgent() {
     epistemicBoundary: {
       sourceRecordsAreObservations: true,
       frictionReadingsAreDerivedDescriptors: true,
+      sourceRecordsOnly:options.sourceRecordsOnly===true,
       automaticHypothesisPromotion: false,
       automaticCaseQualification: false,
       automaticCanonPromotion: false,

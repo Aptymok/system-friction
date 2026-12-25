@@ -252,3 +252,47 @@ test('attention changes when source comparability fails instead of calling missi
   assert.notEqual(before.signature,after.signature);
   assert.ok(after.insufficientDomains.includes('ECONOMY'));
 });
+
+// Source semantics regression: query result counts are not pressure measurements.
+test('scheduled public adapter panel has one semantic definition per source and no unreviewed pressure admission', async () => {
+  const { getWorldSpectPublicAdapters } = await import('./adapters/publicAdapters');
+  const { WORLDSPECT_SOURCE_REGISTRY, qualifyPublicSourceObservation } = await import('./source-registry');
+  const adapterIds = getWorldSpectPublicAdapters().map(adapter => adapter.sourceId).sort();
+  assert.deepEqual(WORLDSPECT_SOURCE_REGISTRY.map(source => source.sourceId).sort(), adapterIds);
+  assert.equal(new Set(adapterIds).size, adapterIds.length);
+  for (const source of WORLDSPECT_SOURCE_REGISTRY) {
+    const result = qualifyPublicSourceObservation(observation({sourceId:source.sourceId,domain:source.domain,layer:'AFFECTIVE_PROXY',signal:{affect:1},value:1,raw:{count:10}}));
+    assert.equal(result.status, 'CONTEXT_ONLY');
+    assert.equal(result.value, null);
+    assert.equal(result.normalization.normalizedValue, null);
+    assert.deepEqual(result.signal, {});
+    assert.equal(result.raw && typeof result.raw === 'object' && 'count' in result.raw && result.raw.count, 10);
+    assert.equal(aggregateDomain(source.domain, [result]).value, null);
+  }
+});
+
+test('source qualification preserves actual failures instead of treating them as valid context', async () => {
+  const { qualifyPublicSourceObservation } = await import('./source-registry');
+  const result = qualifyPublicSourceObservation(observation({sourceId:'bio_clinicaltrials_public',domain:'BIO',status:'DEGRADED_BLOCKING',value:null,error:'http_429'}));
+  assert.equal(result.status,'DEGRADED_BLOCKING');
+  assert.equal(result.error,'http_429');
+});
+
+test('legacy scheduled panel scores cannot be promoted by rereading a stored value', async ()=>{
+  const {isWorldPressureWithheld}=await import('./source-registry');
+  assert.equal(isWorldPressureWithheld([{key:'bio_clinicaltrials_public',value:1} as {key:string}],{}),true);
+  assert.equal(isWorldPressureWithheld([{key:'unrelated_manual_measurement'}],{pressure_admission:'WITHHELD_NO_ADMITTED_INPUT'}),true);
+  assert.equal(isWorldPressureWithheld([{key:'unrelated_manual_measurement'}],{}),false);
+});
+
+test('public source context projects only corroborated native fields, not historical scores or private raw payloads', async ()=>{
+  const {readPublicSourceContext,qualifyPublicSourceObservation}=await import('./source-registry');
+  const candidate=qualifyPublicSourceObservation(observation({sourceId:'economy_worldbank_public',domain:'ECONOMY',
+    raw:{raw_value:2.95,referenceYear:'2025',privateField:'must not be projected'}}));
+  const result=readPublicSourceContext({observations:[candidate,observation({sourceId:'legacy_unqualified'})]});
+  assert.equal(result.length,1);
+  assert.equal(result[0].nativeValue,2.95);
+  assert.equal(result[0].referencePeriod,'2025');
+  assert.equal(result[0].pressureAdmission,'WITHHELD_PENDING_VALIDATION');
+  assert.equal(JSON.stringify(result).includes('privateField'),false);
+});

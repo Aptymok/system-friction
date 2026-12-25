@@ -31,6 +31,7 @@ export type SourceAccessKind =
 
 export type SourceAdapterStatus =
   | 'ACTIVE'
+  | 'CONTEXT_ONLY'
   | 'BOOTSTRAPPED'
   | 'EMPTY_RESULT'
   | 'MISSING_DATA'

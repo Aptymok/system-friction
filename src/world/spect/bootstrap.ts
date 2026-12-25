@@ -19,9 +19,9 @@ export function createBootstrappedWorldSpectSnapshot(): WorldSpectVectorSnapshot
       status: 'BOOTSTRAPPED',
       sources: [],
     })),
-    wsi: 0,
-    nti: 0,
-    regime: 'LOW',
+    wsi: null,
+    nti: null,
+    regime: 'UNAVAILABLE',
     sourceCoverage: 0,
     degradedSources: [],
   }

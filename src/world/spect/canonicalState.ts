@@ -1,4 +1,5 @@
-﻿import { aggregateWorldSpect } from '@/world/spect/vector-aggregator';
+﻿import { isWorldPressureWithheld, readPublicSourceContext } from './source-registry';
+import { aggregateWorldSpect } from '@/world/spect/vector-aggregator';
 import { getLatestWorldSpectSnapshot } from '@/world/spect/snapshotStore';
 import { runWorldSpectAdapters } from '@/world/spect/runAdapters';
 
@@ -408,7 +409,7 @@ export async function buildCanonicalWorldSpectState() {
       confidence: 0,
       wsi: null,
       nti: null,
-      regime: 'LOW',
+      regime: 'UNAVAILABLE',
       source_coverage: 0,
       degradation_ratio: 1,
       active_source_count: 0,
@@ -435,6 +436,23 @@ export async function buildCanonicalWorldSpectState() {
   }
 
   const rawPayload = record(latest.raw_payload);
+  if(isWorldPressureWithheld(latest.sources,rawPayload)||latest.wsi===null||latest.nti===null) {
+    const stale=staleState(hoursSince(latest.observed_at));
+    return cleanOutput({
+      ok:true,generated_at:generatedAt,source:'worldspect_canonical_state' as const,
+      observed_at:latest.observed_at,source_state:'degraded',snapshot_available:true,
+      observation_quality:'weak',decision_strength:'none',confidence:0,wsi:null,nti:null,
+      regime:'UNAVAILABLE',source_coverage:0,degradation_ratio:1,active_source_count:0,
+      total_source_count:latest.sources.length,degraded_sources:latest.degraded_sources,
+      sources:summarizeSources(latest.sources).map(source=>({...source,value:null,trust:0,status:'CONTEXT_ONLY'})),
+      source_health:latest.source_health,source_context:readPublicSourceContext(rawPayload),vectors:[],domain_quorum:buildDomainQuorum([]),
+      ingest_mode:latest.ingest_mode,snapshot_hash:latest.snapshot_hash,
+      adapter_status:'degraded',adapter_error:'world_pressure_admission_withheld',
+      is_stale:stale.is_stale,staleness_hours:hoursSince(latest.observed_at),stale_level:stale.stale_level,
+      interpretation:'Native source context exists; no independently validated pressure or dynamics score is admitted.',
+      raw_payload_summary:{adapter_count:rawPayload.adapter_count??null,pressure_admission:'WITHHELD_PENDING_VALIDATION'},
+    });
+  }
   const reconstructed = buildVectors(rawPayload);
   const reconstructedVectors = Array.isArray((reconstructed as AnyRecord).vectors) ? (reconstructed as AnyRecord).vectors : [];
   const domainQuorum = buildDomainQuorum(reconstructedVectors);

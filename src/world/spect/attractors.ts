@@ -1,3 +1,4 @@
+import { isWorldPressureWithheld } from './source-registry';
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 import { clamp01 } from './vector-aggregator';
 import {
@@ -60,6 +61,7 @@ export async function loadWorldSpectSnapshots(limit = 80): Promise<{ ok: true; s
     const rawPayload = row.raw_payload && typeof row.raw_payload === 'object' && !Array.isArray(row.raw_payload)
       ? row.raw_payload as Record<string, unknown>
       : {};
+    if(isWorldPressureWithheld(sources,rawPayload)) return {id:String(row.id??''),observed_at:observedAt,vectors:[]};
     const derivation = derivePersistedWorldSpectSnapshot({
       sources,
       observedAt,

@@ -77,7 +77,10 @@ export function deriveWorldSpectSourceHealth(
           ? 'missing'
           : 'healthy';
     const lastOk = status === 'healthy' ? source.ts ?? checkedAt : null;
-    const lastError = hasError ? source.error as string : status === 'missing' ? 'source_value_missing' : null;
+    const raw = isRecord(source.raw) ? source.raw : {};
+    const qualification=isRecord(raw.measurementQualification) ? raw.measurementQualification : {};
+    const contextAvailable=qualification.pressureAdmission==='WITHHELD_PENDING_VALIDATION' && !hasError;
+    const lastError = hasError ? source.error as string : status === 'missing' ? (contextAvailable?'context_available_pressure_not_admitted':'source_value_missing') : null;
 
     return {
       key: source.key,

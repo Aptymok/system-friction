@@ -5,6 +5,7 @@ import { projectCaseLabel } from '@/root/caseDisplayName';
 import { usePathname } from 'next/navigation';
 import { useAuthState } from '@/app/_ui/auth/AuthProvider';
 import { WORLDSPECT_DOMAINS, type WorldSpectVector, type WorldSpectVectorSnapshot, type WorldTemporalScreen } from '@/world/spect/vector-contract';
+import type { readPublicSourceContext } from '@/world/spect/source-registry';
 import './SfiGenerativeDay.css';
 
 type FunctionLink={label:string;href:string;access?:'signed-in'|'root'|'guest'};
@@ -386,6 +387,8 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
   const canvas=useRef<HTMLCanvasElement>(null);
   const panel=useRef<HTMLDivElement>(null);
   const [snapshot,setSnapshot]=useState<WorldSpectVectorSnapshot|null>(null);
+  const [pressureWithheld,setPressureWithheld]=useState(false);
+  const [sourceContext,setSourceContext]=useState<ReturnType<typeof readPublicSourceContext>>([]);
   const [availability,setAvailability]=useState<'loading'|'active'|'unavailable'>('loading');
   const [temporalScreen,setTemporalScreen]=useState<WorldTemporalScreen|null>(null);
   const [screenStatus,setScreenStatus]=useState<'loading'|'ready'|'unavailable'>('loading');
@@ -446,6 +449,13 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
         const r=await fetch('/api/worldspect/vector',{cache:'no-store',signal:controller.signal});
         const payload=await r.json();
         const snap=payload?.snapshot as WorldSpectVectorSnapshot|undefined;
+        const withheld=r.ok&&payload?.measurementAdmission==='WITHHELD_PENDING_VALIDATION';
+        if(alive){setPressureWithheld(withheld);setSourceContext(withheld&&Array.isArray(payload.sourceContext)?payload.sourceContext:[])}
+        if(withheld){
+          if(alive){setSnapshot(null);setTemporalScreen(null);setAvailability('unavailable');setScreenStatus('unavailable');setProbe(null);select(null);}
+          screenedId=null;
+          return;
+        }
         if(!r.ok||payload.status!=='ACTIVE'||!snap||!Array.isArray(snap.vectors)||!snap.vectors.some(usable)||!Number.isFinite(Date.parse(snap.observed_at)))throw new Error('No observed field');
         if(alive){setSnapshot(previous=>previous?.id===snap.id?previous:snap);setAvailability('active')}
         if(alive&&screenedId!==snap.id){
@@ -497,7 +507,7 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
     <div className="sfiInstitutionField" data-mode={home?'field':identityGate?'identity':'workspace'} data-function={viewGroup} data-authenticated={signedIn}>
     <div className="sfiDayScene"><canvas ref={canvas} aria-hidden="true"/>{signedIn&&!identityGate&&<button type="button" className="sfiFieldProbe" aria-label="Inspect tension at a point in the world field" onClick={e=>{const rect=e.currentTarget.getBoundingClientRect();inspectPoint(e.detail===0?{x:.5,y:.5}:{x:clamp((e.clientX-rect.left)/rect.width),y:clamp((e.clientY-rect.top)/rect.height)})}}/>}</div>
     <div className="sfiDayFrame" aria-hidden="true"/>
-    <div className="sfiFieldTop"><Link href="/" aria-label="System Friction Institute home"><img src="/icon.svg" alt="" width={42} height={42}/><span>SFI</span></Link><span>{home?'WORLD FIELD':currentFunction?.group??'Institute'}</span><span className="sfiFieldState">{availability==='active'?'OBSERVATION AVAILABLE':snapshot?'LAST OBSERVATION · READ UNAVAILABLE':availability==='loading'?'READING':'NO OBSERVATION'}</span>{!identityGate&&<button className="sfiSignalControl" type="button" aria-expanded={signalOpen} aria-label="Inspect temporal signal candidates" onClick={()=>{setSignalOpen(v=>!v);select(null);setProbePoint(null);setProbe(null)}}>{matchedScreen?`SIGNALS · ${matchedScreen.signals.length}`:screenStatus==='loading'&&availability!=='unavailable'?'SCREENING':'HISTORY UNAVAILABLE'}</button>}</div>
+    <div className="sfiFieldTop"><Link href="/" aria-label="System Friction Institute home"><img src="/icon.svg" alt="" width={42} height={42}/><span>SFI</span></Link><span>{home?'WORLD FIELD':currentFunction?.group??'Institute'}</span><span className="sfiFieldState">{pressureWithheld?'SOURCE CONTEXT · PRESSURE UNCALIBRATED':availability==='active'?'OBSERVATION AVAILABLE':snapshot?'LAST OBSERVATION · READ UNAVAILABLE':availability==='loading'?'READING':'NO OBSERVATION'}</span>{!identityGate&&<button className="sfiSignalControl" type="button" aria-expanded={signalOpen} aria-label={pressureWithheld?"Inspect native source context":"Inspect temporal signal candidates"} onClick={()=>{setSignalOpen(v=>!v);select(null);setProbePoint(null);setProbe(null)}}>{pressureWithheld?`SOURCES · ${sourceContext.length}`:matchedScreen?`SIGNALS · ${matchedScreen.signals.length}`:screenStatus==='loading'&&availability!=='unavailable'?'SCREENING':'HISTORY UNAVAILABLE'}</button>}</div>
     {!identityGate&&<aside className="sfiFieldInspector" aria-label="Explore the observed world domains">
       <div className="sfiFieldDomains">{active.map(v=>{
         const [x,y]=DOMAIN_POSITION[v.domain];
@@ -510,8 +520,9 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
         {topology.nodes.map(n=><button className="sfiWorkNode" key={n.id} type="button" data-kind={n.kind} aria-pressed={workSelected===n.id} aria-label={n.label+' · '+n.kind+' · '+n.status} title={n.label} style={{'--node-x':n.x*100+'%','--node-y':n.y*100+'%'} as CSSProperties} onClick={()=>chooseWork(n.id)}><i/>{(n.kind==='project'||n.kind==='attractor'||workSelected===n.id)&&<span>{n.label}</span>}</button>)}
       </div>}
       {signalOpen&&<div className="sfiFieldReading sfiSignalReading">
-        <h2>Changes worth investigating</h2>
-        {matchedScreen?<><p>{matchedScreen.comparableDomains.length}/{WORLDSPECT_DOMAINS.length} world domains can be compared · {matchedScreen.inspectedSnapshots} archived measurements.</p>
+        <h2>{pressureWithheld?'Source context and measurement limits':'Changes worth investigating'}</h2>
+        {pressureWithheld?<><p>Source quantities are retained in their native units. Global pressure, dynamics and regime are withheld until independently validated.</p>
+          {sourceContext.length===0?<p>Awaiting the next qualified source acquisition; earlier composite values are not current evidence.</p>:<details open><summary>{sourceContext.length} native source readings</summary>{sourceContext.map(source=><details key={source.sourceId}><summary>{domainLabel(source.domain)} · {source.metric}</summary><p>{source.nativeValue===null?'Multiple native fields':source.nativeValue.toLocaleString('en-US')} {source.nativeUnit}</p>{source.referenceBaseline&&<p>Reference baseline: {String(source.referenceBaseline)}</p>}<small>{source.scope} · {source.timeBasis}</small><p>Retrieved {source.retrievedAt}</p><a href={source.documentation} target="_blank" rel="noreferrer">Source definition ↗</a></details>)}</details>}</>:matchedScreen?<><p>{matchedScreen.comparableDomains.length}/{WORLDSPECT_DOMAINS.length} world domains can be compared · {matchedScreen.inspectedSnapshots} archived measurements.</p>
         <small>Snapshot: {matchedScreen.observedAt ? new Date(matchedScreen.observedAt).toISOString() : 'Unavailable'}</small>{matchedScreen.insufficientDomains.length>0&&<p>Not enough comparable measurements for {matchedScreen.insufficientDomains.map(domainLabel).join(' · ')}. No trend can be established.</p>}{active.some(v=>v.value===0||v.value===1)&&<p>Measurement scale limit: {active.filter(v=>v.value===0||v.value===1).map(v=>domainLabel(v.domain)).join(' · ')}. These readings are at the end of the scale; changes beyond it cannot be distinguished.</p>}
         {matchedScreen.signals.length===0?<p>{matchedScreen.comparableDomains.length?'No deviation detected by this screen.':'Insufficient comparable history. No conclusion.'}</p>:<div className="sfiSignalList">{matchedScreen.signals.map(signal=><button type="button" key={signal.domain} onClick={()=>{setSignalOpen(false);select(signal.domain)}}><span>{domainLabel(signal.domain)}</span><strong>{signal.delta>0?'Above recent baseline':'Below recent baseline'}</strong><small>{signal.state==='REPEATED_DEVIATION'?'Repeated change':'Change from recent baseline'} · {signal.sampleCount} samples</small></button>)}</div>}
         {matchedScreen.configurations.map(configuration=><p key={configuration.direction}><b>Derived co-occurrence:</b> {configuration.domains.map(domainLabel).join(' · ')}. Not a causal relation.</p>)}

@@ -505,7 +505,7 @@ function deriveReading(observation: NormalizedObservation): FrictionReading {
   };
 }
 
-export async function runWorldObservationCycle() {
+export async function runWorldObservationCycle(options:{sourceRecordsOnly?:boolean}={}) {
   const collectors = [collectUsgs, collectEonet, collectGdacs, collectFaa, collectPublicMedia, collectGdelt, collectHackerNews, collectWorldBank, collectWorldMonitor];
   const settled = await Promise.allSettled(collectors.map((collector) => collector()));
   const observations = settled.flatMap((result) => result.status === 'fulfilled' ? result.value : []);
@@ -513,15 +513,18 @@ export async function runWorldObservationCycle() {
   const db = createServiceSupabaseClient();
   let persisted = 0;
   let derivedPersisted = 0;
+  let sourceRowsInserted = 0;
+  let existingSourceRowsReadBack = 0;
   const derivedFailures: Array<{ sourceId: string; observationId: string; error: string }> = [];
   // Bounded, exact transaction lineage for the existing observer's readback.
   // IDs are returned by the real upsert, never generated for testing.
-  const sourceLineage: Array<{ sourceId: string; observationId: string; readingId: string; externalId: string; sourceUrl: string | null; rawHash: string }> = [];
+  const sourceLineage: Array<{ sourceId: string; observationId: string; readingId: string | null; externalId: string; sourceUrl: string | null; rawHash: string }> = [];
   const sourceCounts: Record<string, number> = {};
 
   for (const observation of observations) {
     const rawHash = hash(observation.payload);
-    const { data, error } = await db.from('world_source_observations').upsert({
+    const sourceOnly=options.sourceRecordsOnly===true;
+    const write = await db.from('world_source_observations').upsert({
       source_id: observation.sourceId,
       source_family: observation.sourceFamily,
       publisher: observation.publisher,
@@ -534,15 +537,34 @@ export async function runWorldObservationCycle() {
       latitude: observation.latitude,
       longitude: observation.longitude,
       country_codes: observation.countryCodes,
-      actors: observation.actors,
-      affected_systems: observation.affectedSystems,
+      actors: sourceOnly ? [] : observation.actors,
+      affected_systems: sourceOnly ? [] : observation.affectedSystems,
       payload: observation.payload,
       raw_hash: rawHash,
       source_url: observation.sourceUrl,
-      collector_version: WORLD_COLLECTOR_VERSION,
-      confidence: observation.confidence,
-    }, { onConflict: 'source_id,external_id,raw_hash' }).select('id').single();
-    if (error || !data) continue;
+      collector_version: sourceOnly?WORLD_COLLECTOR_VERSION+':source-record-only':WORLD_COLLECTOR_VERSION,
+      confidence: sourceOnly ? null : observation.confidence,
+    }, { onConflict: 'source_id,external_id,raw_hash', ignoreDuplicates:sourceOnly }).select('id').maybeSingle();
+    if(write.error) continue;
+    let data=write.data;
+    if(sourceOnly) {
+      if(data?.id) sourceRowsInserted+=1;
+      else {
+        const existing=await db.from('world_source_observations').select('id').eq('source_id',observation.sourceId)
+          .eq('external_id',observation.externalId).eq('raw_hash',rawHash).maybeSingle();
+        if(existing.error||!existing.data?.id) continue;
+        data=existing.data;
+        existingSourceRowsReadBack+=1;
+      }
+    }
+    if (!data?.id) continue;
+    sourceCounts[observation.sourceId] = (sourceCounts[observation.sourceId] ?? 0) + 1;
+    persisted += 1;
+    if(options.sourceRecordsOnly===true) {
+      if(sourceLineage.length<20) sourceLineage.push({sourceId:observation.sourceId,observationId:data.id,readingId:null,
+        externalId:observation.externalId,sourceUrl:observation.sourceUrl,rawHash});
+      continue;
+    }
     const reading = deriveReading(observation);
     const { data: persistedReading, error: persistedReadingError } = await db.from('world_friction_readings').upsert({
       observation_id: data.id,
@@ -577,8 +599,7 @@ export async function runWorldObservationCycle() {
         });
       }
     }
-    sourceCounts[observation.sourceId] = (sourceCounts[observation.sourceId] ?? 0) + 1;
-    persisted += 1;
+
   }
 
   return {
@@ -586,6 +607,9 @@ export async function runWorldObservationCycle() {
     observed: observations.length,
     persisted,
     derivedPersisted,
+    sourceRecordsOnly:options.sourceRecordsOnly===true,
+    sourceRowsInserted:options.sourceRecordsOnly===true?sourceRowsInserted:null,
+    existingSourceRowsReadBack:options.sourceRecordsOnly===true?existingSourceRowsReadBack:null,
     derivedFailures: derivedFailures.slice(0, 20),
     derivedFailureCount: derivedFailures.length,
     sourceLineage,
@@ -593,7 +617,7 @@ export async function runWorldObservationCycle() {
     activeSourceCount: Object.keys(sourceCounts).length,
     failures,
     generatedAt: new Date().toISOString(),
-    epistemicBoundary: 'Collectors persist source records. Numeric SFI metrics are derived descriptors. Tension, mechanism, trajectory and consequences remain undetermined until governed AI creates a traceable hypothesis.',
+    epistemicBoundary: options.sourceRecordsOnly===true?'Observed source records only. No friction reading, hypothesis, calibration or validated effects are asserted.':'Collectors persist source records. Numeric SFI metrics are derived descriptors. Tension, mechanism, trajectory and consequences remain undetermined until governed AI creates a traceable hypothesis.',
   };
 }
 

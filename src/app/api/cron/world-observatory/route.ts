@@ -37,6 +37,17 @@ export async function POST(request: NextRequest) {
 
   const startedAt = new Date().toISOString();
 
+  if (!manualReadjudication && request.headers.get('x-sfi-world-observation-only')==='true') {
+    const worldSignalObserver=await executeWorldSignalObserverAgent({sourceRecordsOnly:true});
+    const observation=worldSignalObserver.observation;
+    return NextResponse.json({ok:observation.ok && observation.persisted>0,status:observation.persisted>0?'SOURCE_RECORDS_ONLY':'NO_SOURCE_RECORD_PERSISTED',startedAt,
+      completedAt:new Date().toISOString(),worldSignalObserver,observation,
+      hypothesis:null,calibration:null,closureReport:null,instrumentSweep:null,jrFieldCycle:null,
+      writesPerformed:observation.persisted>0,
+      executionRule:'Source admission pending: observation records only; no derived friction readings, hypothesis, calibration or institutional inference.',
+    },{status:observation.ok&&observation.persisted>0?200:502});
+  }
+
   if (manualReadjudication) {
     const body = await request.json().catch(() => ({})) as { hypothesisIds?: unknown; batchId?: unknown };
     const batchId = typeof body.batchId === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.batchId) ? body.batchId : null;

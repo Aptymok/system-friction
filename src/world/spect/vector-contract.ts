@@ -31,9 +31,9 @@ export type WorldSpectVectorSnapshot = {
   id: string;
   observed_at: string;
   vectors: WorldSpectVector[];
-  wsi: number;
-  nti: number;
-  regime: 'LOW' | 'TENSION' | 'CRITICAL';
+  wsi: number | null;
+  nti: number | null;
+  regime: 'LOW' | 'TENSION' | 'CRITICAL' | 'UNAVAILABLE';
   status?: 'ACTIVE' | 'BOOTSTRAPPED' | 'DEGRADED_BLOCKING';
   sourceCoverage?: number;
   degradedSources?: string[];

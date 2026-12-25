@@ -81,9 +81,10 @@ export async function GET(request: NextRequest) {
     mode: 'adapter_measurement',
     ingestMode,
     message: result.ok
-      ? 'WorldSpect global snapshot medido y persistido.'
+      ? (result.measurementQualification.pressureAdmission==='WITHHELD_NO_ADMITTED_INPUT'?'WorldSpect context persisted; pressure and dynamics not admitted.':'WorldSpect snapshot persisted; scoped inputs present.')
       : 'WorldSpect global snapshot medido con persistencia degradada.',
     snapshot: result.snapshot,
+    measurementQualification: result.measurementQualification,
     sourceHealth: result.sourceHealth,
     degraded_sources: result.degraded_sources,
     writesPerformed: result.persistence.ok,
