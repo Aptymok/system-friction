@@ -17,3 +17,14 @@ lake check
 node --experimental-strip-types check-runtime.mjs
 ```
 The CI workflow retains actual checker output and source hashes. A failed or unavailable checker is not a PASS. Do not read a formal check as empirical authorization or independent evidence. Preserve the CI artifact and its originating commit when submitting findings to the existing Method Lab evidence review.
+
+## Toolchain provenance and reproducibility boundary
+
+Verified against the upstream action tags using Git ref resolution, and against the action SHAs in successful CI run 51788443858:
+- [actions/checkout v4.4.0](https://github.com/actions/checkout/tree/11d5960a326750d5838078e36cf38b85af677262)
+- [actions/setup-node v4.4.0](https://github.com/actions/setup-node/tree/49933ea5288caeca8642d1e84afbd3f7d6820020)
+- [actions/upload-artifact v4.6.2](https://github.com/actions/upload-artifact/tree/ea165f8d65b6e75b540449e92b4886f43607fa02)
+- Node v22.24.0: [official distribution index](https://nodejs.org/dist/index.json), release date 2026-12-07; exact version is checked at runtime.
+- Lean v4.35.0 Linux x64: [official GitHub release metadata](https://api.github.com/repos/leanprover/lean4/releases/tags/v4.35.0), asset ID 634574462, published digest `sha256:7289597a44543246c9227b8cae501767e095ce17f6d448b95fc4a8dc97268f6d`. The workflow checks the downloaded bytes before extraction; an absent or mismatching digest blocks proof execution.
+
+The OS family is pinned to Ubuntu 26.04 (the previous successful runner reported Ubuntu 26.04.1) but GitHub's hosted image, kernel, runner agent, and Ubuntu apt security updates are not immutable. We record the actual environment and package versions, not claim a bit-for-bit reproducible machine. These dependencies and GitHub's artifact-attestation boundary remain trusted infrastructure; the official asset digest is not independent proof of the publisher's correctness. No sandbox bypass is used.
