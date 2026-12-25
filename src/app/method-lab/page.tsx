@@ -154,7 +154,13 @@ export default async function MethodLabPage() {
             <strong>{item.name}</strong> · {item.classification} · Declared {item.state} · {item.nextGate}
           </li>)}</ul>
           <h3>MIHM instruments</h3>
-          <ul>{methodologyInventory.mihm.map(item => <li key={item.id}>{item.label} · {item.version} · {item.status} · {item.source}</li>)}</ul>
+          <ul>{methodologyInventory.mihm.map(item => <li key={item.id}><details><summary>{item.label} · {item.version} · {item.status} · {item.source}</summary>
+            <p>{item.measurementPlan.scientificStatus} · {item.measurementPlan.measurand}</p>
+            <p>Independent reference: {item.measurementPlan.reference}</p>
+            <p>Controls: {item.measurementPlan.control}</p>
+            <p>Error policy: {item.measurementPlan.errorPolicy}</p>
+            <p>Abstain when: {item.measurementPlan.abstention}</p>
+          </details></li>)}</ul>
           <p>Phi: {methodologyInventory.phiSymbols.join(', ')}</p>
           <h3>Method Lab contracts</h3>
           <ul>{methodologyInventory.lab.map(item => <li key={item.id}>{item.label} · {item.version} · {item.status} · Maximum validation level: {item.maximumValidationLevel}</li>)}</ul>

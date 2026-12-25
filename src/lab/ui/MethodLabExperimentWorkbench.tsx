@@ -142,6 +142,7 @@ export function MethodLabExperimentWorkbench() {
   const [variantText, setVariantText] = useState('Variant A');
   const [expectedSignal, setExpectedSignal] = useState('A measurable difference appears under the declared experimental variation.');
   const [measureText, setMeasureText] = useState(REENTRY_DIMENSIONS.map(([, label]) => label).join('\n'));
+  const [groundingPlanText,setGroundingPlanText]=useState('');
   const [falsification, setFalsification] = useState('The expected signal does not appear under the preregistered comparison.');
   const [stoppingRule, setStoppingRule] = useState('Stop after the preregistered executions are complete.');
   const [maxExecutions, setMaxExecutions] = useState('2');
@@ -203,6 +204,7 @@ export function MethodLabExperimentWorkbench() {
   async function preregister() {
     await execute(() => api({
       operation: 'preregister',
+      ...(groundingPlanText.trim()?{realityGroundingPlan:JSON.parse(groundingPlanText)}:{}),
       experimentId,
       experimentType,
       caseRef,
@@ -286,6 +288,11 @@ export function MethodLabExperimentWorkbench() {
           <div style={panel}>
             <strong>04 · STOPPING + RETURN TERMS</strong>
             <label>Falsification<textarea style={{ ...input, minHeight: 56 }} value={falsification} onChange={(event) => setFalsification(event.target.value)} /></label>
+            <details><summary>Reality Grounding · empirical claim plan</summary>
+              <p>Register an operational definition, independent reference lineage, units and ordered falsifiable criteria before measuring. Descriptive claims require levels 1–3; predictive 1–4; causal 1–5. No automatic validation.</p>
+              <label>Grounding plan JSON (optional for exploratory studies)<textarea style={{...input,minHeight:92}} value={groundingPlanText} onChange={e=>setGroundingPlanText(e.target.value)} /></label>
+              <p style={mono}>claim, measurand, unit, scope, claimType, independenceBoundary, reviewerSeparationRequired, criteria [{'{level, method, metric, unit, comparison, threshold}'}]. Blank means UNASSESSED, never validated.</p>
+            </details>
             <label>Stopping rule<textarea style={{ ...input, minHeight: 56 }} value={stoppingRule} onChange={(event) => setStoppingRule(event.target.value)} /></label>
             <label>Max executions<input style={input} inputMode="numeric" value={maxExecutions} onChange={(event) => setMaxExecutions(event.target.value)} /></label>
             <label>RETURN opens<input type="datetime-local" style={input} value={returnOpensAt} onChange={(event) => setReturnOpensAt(event.target.value)} /></label>
@@ -325,6 +332,9 @@ export function MethodLabExperimentWorkbench() {
           <div style={panel}>
             <strong>08 · LINEAGE + EXECUTION RECEIPT</strong>
             <div style={mono}>experiment: {inspectedRun ? runExperimentId(inspectedRun) : '—'}</div>
+            <details><summary>Reality Grounding · {text(record(inspectedRun?.realityGrounding).status)||'UNASSESSED'}</summary>
+              <pre style={{...mono,whiteSpace:'pre-wrap',maxHeight:260,overflow:'auto'}}>{inspectedRun?.realityGrounding?JSON.stringify(inspectedRun.realityGrounding,null,2):'No evaluated grounding dossier for this record. No measurement or causal validation inferred.'}</pre>
+            </details>
             <div style={mono}>lineage: {rows(execution.lineageRefs).length ? JSON.stringify(execution.lineageRefs) : Array.isArray(execution.lineageRefs) ? JSON.stringify(execution.lineageRefs) : '—'}</div>
             <pre style={{ ...mono, whiteSpace: 'pre-wrap', maxHeight: 260, overflow: 'auto', margin: 0 }}>{Object.keys(receipt).length ? JSON.stringify(receipt, null, 2) : 'No reproducibility receipt selected.'}</pre>
             <pre style={{ ...mono, whiteSpace: 'pre-wrap', maxHeight: 220, overflow: 'auto', margin: 0 }}>{Object.keys(record(execution.runtimeReceipt)).length ? JSON.stringify(record(execution.runtimeReceipt), null, 2) : 'No Reentry runtime receipt on this run.'}</pre>

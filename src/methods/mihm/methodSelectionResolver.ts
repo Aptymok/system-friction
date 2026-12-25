@@ -29,6 +29,7 @@ function selected(
     assumptions: definition.assumptions,
     failureModes: definition.failureModes,
     falsificationOrContrast: definition.falsificationOrContrast,
+    measurementPlan: definition.measurementPlan,
     computationalCost: definition.computationalCost,
     epistemicOutput: definition.epistemicOutput,
   };

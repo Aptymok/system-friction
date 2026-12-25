@@ -210,3 +210,15 @@ test('ROOT method selection persists one dossier and can resolve a real consente
     assert.equal(longitudinal.methodReferences.find((x:any)=>x.method==='FAD').status,'RESEARCH_OR_GENEALOGY_NOT_EXECUTION');
   }finally{await db.close();}
 });
+
+test('all five registered instruments expose explicit measurement and independent contrast requirements without certifying validity',()=>{
+  for(const method of Object.values(MIHM_METHOD_REGISTRY)){
+    const p=(method as any).measurementPlan;
+    assert.equal(p.scientificStatus,'REQUIRES_INDEPENDENT_VALIDATION');
+    for(const key of ['measurand','reference','control','errorPolicy','abstention'])assert.ok(p[key]?.trim(),method.id+':'+key);
+  }
+  const selected=resolveMihmMethod(asInput());
+  assert.deepEqual((selected.primary as any).measurementPlan,(MIHM_METHOD_REGISTRY.SCOREFRICTION as any).measurementPlan);
+  const inventory=readInstitutionalMethodInventory();
+  assert.equal((inventory.mihm.find(x=>x.id==='WORLD_VECTOR') as any).measurementPlan.scientificStatus,'REQUIRES_INDEPENDENT_VALIDATION');
+});

@@ -1,6 +1,6 @@
 import type { MihmInstrumentType } from './instrumentContract';
 import { getMihmPhiDefinition, type MihmPhiSymbol } from './phiContract';
-import type { MihmMethodId, MihmObservationSubject, MihmTemporalScope } from './methodSelectionContract';
+import type { MihmMethodId, MihmObservationSubject, MihmTemporalScope, MihmMeasurementPlan } from './methodSelectionContract';
 
 export type MihmMethodDefinition = {
   id: MihmMethodId;
@@ -19,6 +19,7 @@ export type MihmMethodDefinition = {
   assumptions: string[];
   failureModes: string[];
   falsificationOrContrast: string[];
+  measurementPlan: MihmMeasurementPlan;
   computationalCost: 'LOW' | 'MEDIUM' | 'HIGH' | 'EXTERNAL';
   epistemicOutput: 'OBSERVED' | 'DERIVED' | 'INFERRED' | 'SIMULATED';
   formulaAuthority: string;
@@ -50,6 +51,14 @@ export const MIHM_METHOD_REGISTRY: Record<MihmMethodId, MihmMethodDefinition> = 
     assumptions: ['A session identity is stable enough for within-session comparison.', 'Required MOP-H inputs are observed or explicitly declared rather than imputed.'],
     failureModes: ['Missing session identity.', 'Pre/post measurements are not comparable.', 'Inputs are inferred or imputed without provenance.'],
     falsificationOrContrast: ['Compare the bounded before/after session observations; preserve disagreement instead of averaging it away.'],
+    measurementPlan: {
+      scientificStatus: 'REQUIRES_INDEPENDENT_VALIDATION',
+      measurand: 'Within-session change in a specified self-report scale or observed task performance; retain units and consent.',
+      reference: 'Separate consented participant report or blinded observation of the same task at the same time; no proxy for subjective experience by default.',
+      control: 'Comparable session without intervention and a known bounded task change; counterbalance order and demand effects.',
+      errorPolicy: 'Predeclare scale anchors, missingness, test-retest uncertainty, and meaningful change; separate self-report from observed behavior.',
+      abstention: 'Missing consent, incomparable session or measures, or unverified relation between proxy and target.',
+    },
     computationalCost: 'LOW',
     epistemicOutput: 'DERIVED',
   },
@@ -72,6 +81,14 @@ export const MIHM_METHOD_REGISTRY: Record<MihmMethodId, MihmMethodDefinition> = 
     assumptions: ['The object boundary and feature provenance are explicit.', 'Compared feature vectors are commensurable at the declared resolution.'],
     failureModes: ['Object identity drift.', 'Feature vectors come from incompatible resolutions.', 'Missing provenance for compared measurements.'],
     falsificationOrContrast: ['Recompute from the same bounded evidence under the declared formula and compare against an independently observed object state.'],
+    measurementPlan: {
+      scientificStatus: 'REQUIRES_INDEPENDENT_VALIDATION',
+      measurand: 'Cost and quality of a specified bounded artifact function; feature scores are descriptive until linked to that function.',
+      reference: 'Independent task outcome, time/resource measurement and blinded quality assessment, not the artifact embedding itself.',
+      control: 'Equal-output artifacts with known resource differences; equal-cost variants with irrelevant visual/semantic changes.',
+      errorPolicy: 'Preserve per-unit cost, outcome quality and measurement uncertainty; do not pool incommensurate feature measures.',
+      abstention: 'No stable artifact/function boundary, same-quality criterion, or independent target measurement.',
+    },
     computationalCost: 'MEDIUM',
     epistemicOutput: 'DERIVED',
   },
@@ -94,6 +111,14 @@ export const MIHM_METHOD_REGISTRY: Record<MihmMethodId, MihmMethodDefinition> = 
     assumptions: ['Sources are time-bounded and their provenance/freshness is available.', 'Domain aggregation does not imply causal attribution.'],
     failureModes: ['Stale or missing source observations.', 'Cross-domain aggregation hides incompatible temporal windows.', 'Context is mistaken for case causality.'],
     falsificationOrContrast: ['Reobserve the same declared domains at a later comparable window and contrast the vector without backdating knowledge.'],
+    measurementPlan: {
+      scientificStatus: 'REQUIRES_INDEPENDENT_VALIDATION',
+      measurand: 'Native quantities in their declared scope, units, time and source; world pressure is a separate unvalidated construct.',
+      reference: 'Independent observation of the same quantity and boundary with stated common-source dependencies; separately measured impact for pressure.',
+      control: 'Missing source, source-definition change and irrelevant source-volume change must not masquerade as world pressure.',
+      errorPolicy: 'Evaluate source timing, revision, coverage, bias and uncertainty; calibrate one target at a time, never sum unlike quantities.',
+      abstention: 'Uncalibrated pressure, absent corroborating functional effect, incompatible scopes or unknown source availability; preserve native observations.',
+    },
     computationalCost: 'MEDIUM',
     epistemicOutput: 'DERIVED',
   },
@@ -116,6 +141,14 @@ export const MIHM_METHOD_REGISTRY: Record<MihmMethodId, MihmMethodDefinition> = 
     assumptions: ['Phenomenon/case identity is reconstructable across observations.', 'Observation times and evidence lineage are preserved.'],
     failureModes: ['Identity drift across the longitudinal record.', 'Later knowledge overwrites what was known earlier.', 'A repeated pattern is promoted to attractor or cause without contrast.'],
     falsificationOrContrast: ['Freeze primary/rival hypotheses and acquire an independent discriminating observation or RETURN before recalibration.'],
+    measurementPlan: {
+      scientificStatus: 'REQUIRES_INDEPENDENT_VALIDATION',
+      measurand: 'Time-bounded change in a specified phenomenon, its functional outcomes and observed recovery, not recurrence alone.',
+      reference: 'Independent dated outcome or actual RETURN, with preserved initial hypothesis, rival, and observation window.',
+      control: 'Matched reference, no-intervention or alternative explanation; contrast apparent recurrence with independent functional restoration.',
+      errorPolicy: 'Predeclare loss, uncertainty, time window and missing/censored outcomes; keep original and revised hypotheses distinct.',
+      abstention: 'No independently observed bounded outcome, unstable phenomenon identity, or unavailable original information cutoff.',
+    },
     computationalCost: 'MEDIUM',
     epistemicOutput: 'INFERRED',
   },
@@ -138,6 +171,14 @@ export const MIHM_METHOD_REGISTRY: Record<MihmMethodId, MihmMethodDefinition> = 
     assumptions: ['Institutional events, authority and RETURN lineage are persisted.', 'Snapshot boundaries are explicit.'],
     failureModes: ['Execution response is mistaken for persisted state.', 'Closure exists without verified RETURN.', 'Learning is promoted without ROOT governance.'],
     falsificationOrContrast: ['Replay the institutional cycle from persisted events and verify that the same closure/RETURN boundary is reconstructable.'],
+    measurementPlan: {
+      scientificStatus: 'REQUIRES_INDEPENDENT_VALIDATION',
+      measurand: 'Reconstructable institutional actions and measured resource/function outcomes over specified time windows.',
+      reference: 'Independent audit of complete records, authorized action and externally observable RETURN or validated cost/outcome receipt.',
+      control: 'Known missing/reordered evidence and open cases must not look closed; compare intervention to competent baseline.',
+      errorPolicy: 'Measure completeness against a fixed scope and cutoff; costs, duration and authority are separate; report unresolved cases and errors.',
+      abstention: 'No independent authority/effect evidence or complete reconstruction scope; an internal status flag cannot establish closure.',
+    },
     computationalCost: 'MEDIUM',
     epistemicOutput: 'DERIVED',
   },

@@ -28,6 +28,8 @@ type DecisionTransfer = {
   authorityRule: string;
 };
 
+type HistoricalSignalCalibration = ReturnType<typeof import('../mihmFoundationDiagnostic').evaluateMihmHistoricalSignalCalibration>;
+
 type LabState = {
   generatedAt: string;
   contractVersion: string;
@@ -37,6 +39,7 @@ type LabState = {
   promotionRule: string;
   protocols: Protocol[];
   decisionTransfer: DecisionTransfer;
+  historicalSignalCalibration?: HistoricalSignalCalibration;
   warnings: string[];
   modelAccess?: {status:string; endpoint:string; operationId:string; scope:string; authentication:string; boundary:string};
 };
@@ -223,6 +226,22 @@ export function MethodLabNativeHub({ initialState, initialSessions, evidenceOpti
       <section id="mlh-instruments" className="mlh-section">
         <div className="mlh-section-head"><div><span>01 / REGISTRY</span><p className="mlh-section-instruction">Select a protocol and expand its evidence.</p></div><p>{initialState.promotionRule}</p></div>
         <div className="mlh-protocol-grid">
+          {initialState.historicalSignalCalibration && <details className="mlh-card mlh-tile" data-tone="gold" data-weight="wide">
+            <summary className="mlh-tile-trigger"><span><small>MIHM / SFT · Measurement research</small><strong>Historical signal calibration</strong></span><span className="mlh-tile-chevron" aria-hidden="true">⌄</span></summary>
+            <p>{initialState.historicalSignalCalibration.status} · {initialState.historicalSignalCalibration.archivedDays} archived days · {initialState.historicalSignalCalibration.epistemicClass}</p>
+            <p>{initialState.historicalSignalCalibration.reason} No independent outcome labels; false alarm rate and scientific validation remain unknown.</p>
+            <p>Archive SHA-256: <code>{initialState.historicalSignalCalibration.archiveSHA256}</code></p>
+            {initialState.historicalSignalCalibration.series.map((r)=> <details key={r.dimension}>
+              <summary>{r.dimension} · {r.screen?.status??'ABSTAINED'}</summary>
+              <p>{r.meaning} · {r.unit} · {r.boundary}. <a href={r.sourceUrl} target="_blank" rel="noreferrer">Source documentation</a></p>
+              <p>Legacy weekly-change P90: {r.legacyP90??'unknown'}; validation exceedances: {r.legacyValidationExceedances??'unknown'}.</p>
+              {r.screen?.status==='EXPLORATORY_SCREENING' ? <>
+                <p>Signed median/MAD reference · block threshold {r.screen.threshold.toFixed(3)} · validation crossings {r.screen.validation.crossings}/{r.screen.validation.days} days · exposed audit crossings {r.screen.historicalAudit.crossings}/{r.screen.historicalAudit.days} days.</p>
+                <p>Crossings are research candidates, not verified loss, instability or causal signals.</p>
+                <ul>{r.screen.candidateDays.map(c=><li key={c.segment+':'+c.day}>{c.day} · {c.direction} · {c.score.toFixed(3)} · {c.segment}</li>)}</ul>
+              </> : <p>{r.screen?.reason??'No admissible source series.'}</p>}
+            </details>)}
+          </details>}
           {initialState.protocols.map((protocol,index) => (
             <details className="mlh-card mlh-tile" data-tone={protocol.status==='GATED'?'red':protocol.status==='OPERATIONAL'?'teal':'gold'} data-weight={index%3===0?'wide':index%3===1?'compact':'balanced'} data-state={protocol.status} key={protocol.id} open={index===0}>
               <summary className="mlh-tile-trigger"><span><strong>{protocol.name}</strong><small>{protocol.epistemicClass} · {protocol.status}</small></span><span className="mlh-tile-chevron" aria-hidden="true">⌄</span></summary>

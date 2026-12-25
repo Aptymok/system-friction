@@ -103,7 +103,7 @@ export function readInstitutionalMethodInventory() {
   const mihm = Object.values(MIHM_METHOD_REGISTRY).map(method => ({
     id: method.id, label: method.label, version: method.formulaVersion,
     source: method.formulaAuthority, inputs: method.primaryInputs, outputs: method.outputs,
-    exclusions: method.exclusions, status: 'DEFINED_IN_CODE' as const,
+    exclusions: method.exclusions, measurementPlan: method.measurementPlan, status: 'DEFINED_IN_CODE' as const,
   }));
   const lab = METHOD_LAB_PROTOCOLS.map(protocol => ({
     id: protocol.id, label: protocol.name, version: protocol.version,

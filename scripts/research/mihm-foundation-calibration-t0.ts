@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { calibrateMihmHistoricalVariationEnvelope } from '../../packages/mihm-core/src/index';
+import { evaluateMihmHistoricalSignalCalibration } from '../../src/lab/mihmFoundationDiagnostic';
 
 const archivePath='docs/research/evidence/MIHM-MANHATTAN-365D-2025-10-2026-09.json';
 const receiptPath='docs/research/evidence/MIHM-FOUNDATION-T0-CALIBRATION-2026-10-29.json';
@@ -58,4 +59,5 @@ console.log(JSON.stringify({
   ok:true,study:receipt.study,archiveSHA256:sha,classification:receipt.classification,
   originalAsOfSourceAvailability:'NOT_VERIFIED',calibratedOperationalViability:false,
   independentlyVerifiedFuturePrediction:false,readings,
+  historicalSignalCalibration:evaluateMihmHistoricalSignalCalibration(bytes,receipt.sourceArchiveSHA256),
 },null,2));

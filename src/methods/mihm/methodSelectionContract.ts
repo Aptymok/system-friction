@@ -81,6 +81,15 @@ export type MihmMethodSelectionBlocker = {
   field?: keyof MihmMethodSelectionInput;
 };
 
+/** Requirements for a future independent measurement study, not a certificate. */
+export type MihmMeasurementPlan = {
+  scientificStatus:'REQUIRES_INDEPENDENT_VALIDATION';
+  measurand:string;
+  reference:string;
+  control:string;
+  errorPolicy:string;
+  abstention:string;
+};
 export type MihmSelectedMethod = {
   methodId: MihmMethodId;
   instrumentType: MihmInstrumentType;
@@ -93,6 +102,7 @@ export type MihmSelectedMethod = {
   assumptions: string[];
   failureModes: string[];
   falsificationOrContrast: string[];
+  measurementPlan: MihmMeasurementPlan;
   computationalCost: 'LOW' | 'MEDIUM' | 'HIGH' | 'EXTERNAL';
   epistemicOutput: 'OBSERVED' | 'DERIVED' | 'INFERRED' | 'SIMULATED';
 };

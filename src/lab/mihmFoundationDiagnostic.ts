@@ -1,4 +1,6 @@
-import { computeReducedMihm, type ReducedMihmInput } from '../../packages/mihm-core/src';
+import { createHash } from 'node:crypto';
+import { assessMihmManhattanSourceMetrology, type MihmManhattanP1Archive } from '../methods/mihm/foundationSourceMetrology';
+import { computeReducedMihm, calibrateMihmHistoricalVariationEnvelope, type ReducedMihmInput } from '../../packages/mihm-core/src';
 import { evaluateReducedMihmResearchInput } from '../methods/mihm/foundationObservationCoverage';
 
 /**
@@ -88,5 +90,43 @@ export function evaluateMihmFoundationMissingness() {
       'The candidate abstention guard is research-only and all fixtures are simulated. Its presence does not change deployed kernel callers.',
       'A null/zero diagnostic alone does not establish predictive performance, cross-node gain or causal identification.',
     ],
+  };
+}
+
+/** P0/P1 retrospective calibration is a read-only derived research result.
+ * Resolve the frozen bytes against the committed P0 receipt, then reuse
+ * P1 metrology and the existing MIHM kernel. No lab write or empirical RETURN.
+ */
+export function evaluateMihmHistoricalSignalCalibration(bytes:Buffer,archiveDigest:string) {
+  const archiveSHA256=createHash('sha256').update(bytes).digest('hex');
+  const common={
+    archiveSHA256,epistemicClass:'DERIVED' as const,sourceVintage:'NOT_VERIFIED' as const,
+    empiricalSftValidated:false as const,productionPromotionAllowed:false as const,
+    independentOutcomeLabels:false as const,empiricalFalseAlarmRate:null,
+  };
+  const abstain=(reason:string)=>({...common,status:'ABSTAINED' as const,reason,archivedDays:0,series:[]});
+  if(!/^[a-f0-9]{64}$/.test(archiveDigest)||archiveDigest!==archiveSHA256)return abstain('FROZEN_ARCHIVE_HASH_MISMATCH');
+  let archive:MihmManhattanP1Archive;
+  try{archive=JSON.parse(bytes.toString('utf8'));}catch{return abstain('ARCHIVE_PARSE_FAILED');}
+  const metrology=assessMihmManhattanSourceMetrology(archive);
+  if(metrology.status!=='DOCUMENTARY_STRUCTURE_VALID_WITH_VINTAGE_BLOCKED')return abstain(metrology.reasons.join('; '));
+  const series=metrology.dimensions.map(d=>{
+    const source=metrology.sources.find(s=>s.id===d.sourceId)!;
+    const result=calibrateMihmHistoricalVariationEnvelope({
+      boundary:d.geography,nodeRef:d.sourceId,dimensionRef:d.dimension,unit:d.unit,
+      sourceResponseSha256:source.sourceResponseSha256,originalT0SourceAvailability:'NOT_VERIFIED',
+      trainThrough:'2026-04-30',validationThrough:'2026-06-30',
+      rows:archive.rows.map(row=>({day:row.day,value:row[d.dimension],state:'MEASURED',unit:d.unit})),
+    });
+    return {
+      dimension:d.dimension,source:d.sourceId,unit:d.unit,meaning:d.meaning,boundary:d.geography,
+      sourceUrl:source.datasetUrl,sourceResponseSHA256:source.sourceResponseSha256,
+      legacyP90:result.threshold,legacyValidationExceedances:result.validationExceedances,
+      screen:result.robustSequential,
+    };
+  });
+  return {...common,status:'RETROSPECTIVE_CANDIDATES_ONLY' as const,
+    reason:'Archived counts and estimates, not independently labeled system friction or loss; P0 training-only fit; previously exposed historical evaluation.',
+    archivedDays:archive.rows.length,series,
   };
 }

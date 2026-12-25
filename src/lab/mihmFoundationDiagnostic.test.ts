@@ -34,3 +34,70 @@ test('MIHM G1 is repeatable and does not invent canonical Phi or observed-world 
   assert.ok(first.limitations.some((x) => x.includes('not canonical Phi')));
   assert.ok(first.limitations.some((x) => x.includes('No real-world homeostasis')));
 });
+
+test('Method Lab exposes the real frozen Manhattan cohort without claiming source truth or validated alarms',async()=>{
+  const { readFileSync }=await import('node:fs');
+  const mod=await import('./mihmFoundationDiagnostic');
+  const raw=readFileSync('docs/research/evidence/MIHM-MANHATTAN-365D-2025-10-2026-09.json');
+  const original=JSON.parse(readFileSync('docs/research/evidence/MIHM-FOUNDATION-T0-CALIBRATION-2026-10-29.json','utf8'));
+  const fn=(mod as any).evaluateMihmHistoricalSignalCalibration;
+  assert.equal(typeof fn,'function');
+  const result=fn(raw,original.sourceArchiveSHA256);
+  assert.equal(result.status,'RETROSPECTIVE_CANDIDATES_ONLY');
+  assert.equal(result.archivedDays,365);
+  assert.equal(result.epistemicClass,'DERIVED');
+  assert.equal(result.series.length,4);
+  assert(result.series.every((r:any)=>r.screen.status==='EXPLORATORY_SCREENING'&&r.screen.falseAlarmRate===null));
+  assert.equal(result.sourceVintage,'NOT_VERIFIED');
+  assert.equal(result.empiricalSftValidated,false);
+  assert.equal(result.productionPromotionAllowed,false);
+  assert.equal(fn(Buffer.concat([raw,Buffer.from(' ')]),original.sourceArchiveSHA256).status,'ABSTAINED');
+  assert.equal(fn(Buffer.from('{}'),'not-a-hash').status,'ABSTAINED');
+});
+
+test('Reality Grounding is cumulative, rejects shared lineage, preserves refutation, and never self-certifies (contract QA only)',async()=>{
+  const {assessRealityGrounding}=await import('./experimentContract') as any;
+  assert.equal(typeof assessRealityGrounding,'function');
+  const plan={
+    claim:'Functional loss',measurand:'Service unavailable minutes',unit:'minutes',
+    scope:'specified service cohort',claimType:'PREDICTIVE',independenceBoundary:['training-source'],
+    reviewerSeparationRequired:true,
+    criteria:[1,2,3,4].map(level=>({level,method:'predeclared control '+level,metric:'error',unit:'minutes',comparison:'AT_MOST',threshold:5})),
+  };
+  const context={cutoff:'2026-10-01T00:00:00Z',asOf:'2026-12-01T00:00:00Z',
+    constructionRefs:['fit'],constructionHashes:['a'.repeat(64)],returnRefs:['r1','r2','r3','r4']};
+  const evidence=[1,2,3,4].map(level=>({
+    level,referenceRef:'r'+level,referenceHash:String(level).repeat(64),lineageRoots:['independent-'+level],
+    scope:plan.scope,measurand:plan.measurand,unit:plan.unit,metric:'error',metricUnit:'minutes',
+    testKind:['OPERATIONAL_DEFINITION','CONVERGENT_MEASUREMENT','DISCRIMINANT_CONTROL','PROSPECTIVE_OUTCOME'][level-1],
+    value:2,uncertainty:1,traceabilityRef:'calibration-receipt-'+level,sourceKind:'OBSERVED_REFERENCE',
+    observedAt:'2026-11-01T00:00:00Z',availableAt:'2026-11-02T00:00:00Z',capturedAt:'2026-11-03T00:00:00Z',
+  }));
+  const ready=assessRealityGrounding(plan,evidence,context);
+  assert.equal(ready.status,'READY_FOR_INDEPENDENT_REVIEW');
+  assert.equal(ready.validated,false);
+  assert.equal(ready.requiredLevels,4);
+  const reused=structuredClone(evidence);reused[1].lineageRoots=['training-source'];
+  const blocked=assessRealityGrounding(plan,reused,context);
+  assert.equal(blocked.status,'NOT_VALIDATED');assert.equal(blocked.consecutiveSatisfiedLevels,1);
+  assert(blocked.levels[1].reasons.includes('CIRCULAR_REFERENCE_LINEAGE'));
+  const bad=structuredClone(evidence);bad[2].value=9;
+  const refuted=assessRealityGrounding(plan,bad,context);
+  assert.equal(refuted.status,'REFUTATION_RECORDED_REVIEW_REQUIRED');assert.equal(refuted.levels[2].decision,'REFUTES');
+  const inconclusive=structuredClone(evidence);inconclusive[2].value=5;
+  assert.equal(assessRealityGrounding(plan,inconclusive,context).levels[2].decision,'INCONCLUSIVE');
+  const early=structuredClone(evidence);early[3].observedAt='2026-09-01T00:00:00Z';
+  assert.equal(assessRealityGrounding(plan,early,context).status,'NOT_VALIDATED');
+  assert.equal(assessRealityGrounding({...plan,claimType:'CAUSAL'},evidence,context).status,'NOT_VALIDATED');
+  const causalPlan={...plan,claimType:'CAUSAL',criteria:[...plan.criteria,{...plan.criteria[0],level:5,method:'Declared intervention and matched control'}]};
+  const causalEvidence=[...evidence,{...evidence[0],level:5,referenceRef:'r5',referenceHash:'5'.repeat(64),testKind:'INTERVENTION_RESULT'}];
+  const causalContext={...context,returnRefs:[...context.returnRefs,'r5','intervention','control']};
+  assert(assessRealityGrounding(causalPlan,causalEvidence,causalContext).levels[4].reasons.includes('INTERVENTION_AND_CONTROL_EVIDENCE_REQUIRED'));
+  Object.assign(causalEvidence[4],{interventionRef:'intervention',controlEvidenceRef:'control'});
+  assert.equal(assessRealityGrounding(causalPlan,causalEvidence,causalContext).status,'READY_FOR_INDEPENDENT_REVIEW');
+  assert.equal(assessRealityGrounding(causalPlan,causalEvidence,causalContext).causalMechanismValidated,false);
+  const reusedOutcome=structuredClone(evidence);reusedOutcome[3].referenceHash=reusedOutcome[1].referenceHash;
+  assert(assessRealityGrounding(plan,reusedOutcome,context).levels[3].reasons.includes('OUTCOME_REUSED_FROM_EARLIER_LEVEL'));
+
+  assert.equal(assessRealityGrounding(null,[],context).status,'UNASSESSED');
+});

@@ -531,6 +531,7 @@ export function calibrateMihmHistoricalVariationEnvelope(input: MihmHistoricalVa
     reason, threshold: null as number | null, nTrain: 0, nValidation: 0,
     nHistoricalAudit: 0, validationExceedances: null as number | null,
     validationExceedanceRate: null as number | null,
+    robustSequential: null,
     canonicalPhiCalculated: false as const,
     viabilityEstablished: false as const, homeostasisEstablished: false as const,
     prospectiveSkillEstablished: false as const,
@@ -583,6 +584,74 @@ export function calibrateMihmHistoricalVariationEnvelope(input: MihmHistoricalVa
   const ordered = [...train].sort((a, b) => a - b);
   const threshold = ordered[Math.ceil(0.9 * ordered.length) - 1];
   const exceed = (arr: number[]) => arr.filter(value => value > threshold).length;
+  // Research-only signed residual screen. Fit center, scale, and the
+  // descriptive block threshold exclusively on the training prefix.
+  // An unlabeled crossing is a measurement candidate, not a false alarm.
+  const residuals = input.rows.slice(7).map((row,i)=>({day:row.day,value:row.value!-input.rows[i].value!}));
+  const training = residuals.slice(0,train.length);
+  const median = (values:number[])=>{
+    const sorted=[...values].sort((a,b)=>a-b);
+    const m=Math.floor(sorted.length/2);
+    return sorted.length%2?sorted[m]:sorted[m-1]/2+sorted[m]/2;
+  };
+  const center=median(training.map(row=>row.value));
+  const mad=median(training.map(row=>Math.abs(row.value-center)));
+  const scale=1.4826*mad;
+  const blockDays=14, allowance=0.5, trainingQuantile=0.9;
+  type Residual=typeof residuals[number];
+  type Crossing={day:string;direction:'ABOVE_REFERENCE'|'BELOW_REFERENCE';score:number;segment:'VALIDATION'|'EXPOSED_HISTORICAL_AUDIT'};
+  const trainingCompleteBlocks=Math.floor(training.length/blockDays);
+  const blockedScreen=(reason:string)=>({
+    status:'ABSTAINED' as const,reason,threshold:null,
+    referenceMethod:'SIGNED_SAME_WEEKDAY_RESIDUAL_MEDIAN_MAD' as const,
+    center:Number.isFinite(center)?center:null,scale:Number.isFinite(scale)?scale:null,
+    blockDays,allowance,trainingQuantile,trainingCompleteBlocks,
+    validation:null,historicalAudit:null,candidateDays:[] as Crossing[],
+    falseAlarmRate:null,independentHoldout:false as const,empiricalFrictionValidated:false as const
+  });
+  const scan=(rows:Residual[],limit:number|null,segment:Crossing['segment'])=>{
+    let up=0,down=0,max=0,alarmBlocks=0,blockAlarm=false;
+    const crossings:Crossing[]=[];
+    for(let i=0;i<rows.length;i++){
+      if(i%blockDays===0){up=down=0;blockAlarm=false;}
+      const z=(rows[i].value-center)/scale;
+      up=Math.max(0,up+z-allowance);down=Math.max(0,down-z-allowance);
+      const current=Math.max(up,down);
+      if(!Number.isFinite(current))throw Error('NONFINITE_SEQUENTIAL_STATISTIC');
+      max=Math.max(max,current);
+      if(limit!==null&&current>limit){
+        crossings.push({day:rows[i].day,direction:up>=down?'ABOVE_REFERENCE':'BELOW_REFERENCE',score:current,segment});
+        if(!blockAlarm){alarmBlocks++;blockAlarm=true;}
+        up=down=0; // new candidate episode after a crossing
+      }
+    }
+    return {max,crossings,alarmBlocks};
+  };
+  const robustSequential=(()=>{
+    if(!Number.isFinite(scale)||scale<=0)return blockedScreen('ZERO_OR_UNDEFINED_MAD');
+    if(trainingCompleteBlocks<6)return blockedScreen('INSUFFICIENT_COMPLETE_TRAINING_BLOCKS');
+    try{
+      const maxima=Array.from({length:trainingCompleteBlocks},(_,i)=>scan(training.slice(i*blockDays,(i+1)*blockDays),null,'VALIDATION').max).sort((a,b)=>a-b);
+      const h=maxima[Math.ceil(trainingQuantile*maxima.length)-1];
+      if(!Number.isFinite(h)||h<=0)return blockedScreen('NONPOSITIVE_OR_UNDEFINED_TRAINING_THRESHOLD');
+      const validationRows=residuals.slice(train.length,train.length+validation.length);
+      const auditRows=residuals.slice(train.length+validation.length);
+      const v=scan(validationRows,h,'VALIDATION'),a=scan(auditRows,h,'EXPOSED_HISTORICAL_AUDIT');
+      const summary=(rows:Residual[],r:ReturnType<typeof scan>)=>({
+        days:rows.length,blocksIncludingPartial:Math.ceil(rows.length/blockDays),
+        alarmBlocks:r.alarmBlocks,crossings:r.crossings.length,
+        finalBlockDays:rows.length%blockDays||blockDays,
+      });
+      return {
+        status:'EXPLORATORY_SCREENING' as const,reason:'TRAIN_BLOCK_ENVELOPE_IS_NOT_A_CALIBRATED_FALSE_ALARM_RATE',
+        referenceMethod:'SIGNED_SAME_WEEKDAY_RESIDUAL_MEDIAN_MAD' as const,
+        center,scale,threshold:h,blockDays,allowance,trainingQuantile,trainingCompleteBlocks,
+        validation:summary(validationRows,v),historicalAudit:summary(auditRows,a),
+        candidateDays:[...v.crossings,...a.crossings],falseAlarmRate:null,
+        independentHoldout:false as const,empiricalFrictionValidated:false as const,
+      };
+    }catch{return blockedScreen('NONFINITE_SEQUENTIAL_STATISTIC');}
+  })();
   const validationExceedances = exceed(validation);
   const historicalAuditExceedances = exceed(historicalAudit);
   return {
@@ -603,6 +672,7 @@ export function calibrateMihmHistoricalVariationEnvelope(input: MihmHistoricalVa
     validationExceedances,
     validationExceedanceRate: validationExceedances / validation.length,
     historicalAuditExceedances,
+    robustSequential,
     historicalAuditIndependentHoldout: false as const,
     thresholdTunedOnValidationOrAudit: false as const,
     sourceAvailabilityIndependentlyVerifiedByThisCalculation: false as const,

@@ -8,6 +8,9 @@ import {
   assertMethodLabExperimentPreregistration,
   type MethodLabExperimentPreregistration,
   type MethodLabExperimentType,
+  parseRealityGroundingPlan,
+  projectMethodLabMethodResult,
+  type MethodLabExperimentRun,
 } from './experimentContract';
 import { persistMethodLabExperimentPreregistration } from './experimentPersistence';
 
@@ -18,6 +21,7 @@ export type MethodLabUiPreregistrationInput = {
   experimentId: string;
   experimentType: MethodLabExperimentType;
   hypothesisTestContract?: unknown;
+  realityGroundingPlan?:unknown;
   caseRef: string;
   evidenceRefs: string[];
   twinStateRef: string | null;
@@ -119,6 +123,7 @@ function projectExperimentAnalysis(item: Row) {
     phase: text(raw.phase) || null,
     contractVersion: text(raw.contractVersion) || null,
     definitionHash: text(raw.definitionHash) || text(raw.preregistrationHash) || null,
+    preregistrationRef: text(raw.preregistrationRef) || null,
     preregistration: Object.keys(preregistration).length ? preregistration : null,
     run: Object.keys(run).length ? run : null,
     canonicalMutation: raw.canonicalMutation === false ? false : null,
@@ -147,7 +152,7 @@ export async function readMethodLabUiProjection(ownerId: string) {
     db.from('sfi_lab_analyses')
       .select('id,case_id,mode,data_mode,limitations,raw_analysis,created_at')
       .eq('owner_id', ownerId)
-      .or('mode.eq.experiment_preregistration,mode.like.experiment_run:%')
+      .or('mode.eq.experiment_preregistration,mode.like.experiment_run:%,mode.eq.experiment_return_contrast')
       .order('created_at', { ascending: false })
       .limit(100),
   ]);
@@ -160,6 +165,13 @@ export async function readMethodLabUiProjection(ownerId: string) {
   ].filter((item): item is string => Boolean(item));
 
   const projected = rows(analyses.data).map(projectExperimentAnalysis);
+  const plans=new Map(projected.filter(x=>x.phase==='PREREGISTERED'&&x.preregistration).map(x=>[x.id,x.preregistration]));
+  const runs=projected.filter(x=>x.phase==='EXECUTED'||x.phase==='CONTRAST_AVAILABLE').map(x=>{
+    const plan=x.preregistrationRef?plans.get(x.preregistrationRef):null;
+    if(!plan||!x.run)return {...x,realityGrounding:null};
+    try{return {...x,realityGrounding:projectMethodLabMethodResult(plan as MethodLabExperimentPreregistration,x.run as MethodLabExperimentRun).realityGrounding};}
+    catch{return {...x,realityGrounding:null};}
+  });
   return {
     contractVersion: METHOD_LAB_UI_CONTRACT_VERSION,
     experimentContractVersion: METHOD_LAB_EXPERIMENT_CONTRACT_VERSION,
@@ -174,7 +186,7 @@ export async function readMethodLabUiProjection(ownerId: string) {
     evidence: evidence.data ?? [],
     twinStates: twinStates.data ?? [],
     preregistrations: projected.filter((item) => item.phase === 'PREREGISTERED'),
-    runs: projected.filter((item) => item.phase === 'EXECUTED'),
+    runs,
     warnings,
   };
 }
@@ -195,6 +207,8 @@ export async function persistMethodLabUiPreregistration(input: {
   const closesAt = iso(definition.returnWindow.closesAt, 'return_closes_at');
   if (Date.parse(closesAt) < Date.parse(opensAt)) throw new Error('METHOD_LAB_UI_RETURN_WINDOW_INVALID');
   const evidenceRefs = unique(definition.evidenceRefs);
+  const groundingPlan=definition.realityGroundingPlan===undefined?null:parseRealityGroundingPlan(definition.realityGroundingPlan);
+  if(definition.realityGroundingPlan!==undefined&&!groundingPlan)throw new Error('METHOD_LAB_UI_REALITY_GROUNDING_PLAN_INVALID');
   const hasGeneratedContract = definition.hypothesisTestContract !== undefined;
   const generatedContract = hasGeneratedContract
     ? parseHypothesisTestContract(definition.hypothesisTestContract) : null;
@@ -280,6 +294,7 @@ export async function persistMethodLabUiPreregistration(input: {
       closesAt,
       required: definition.returnWindow.required,
     },
+    ...(groundingPlan?{REALITY_GROUNDING:groundingPlan}:{}),
     preregisteredAt: new Date().toISOString(),
     preregisteredBy: input.ownerId,
     canonicalMutation: false,

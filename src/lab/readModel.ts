@@ -1,11 +1,13 @@
 import 'server-only';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 import { SFI_AGENT_EXECUTION_MAP } from '@/agents/runtime/agentExecutionMap';
 import { COGNITIVE_TWIN_REENTRY } from '@/core/cognitive-twin/reentry/runtime';
 import { METHOD_LAB_CONTRACT_VERSION, type MethodLabProtocolId, type MethodLabProtocolStatus } from './contracts';
 import { METHOD_LAB_PROTOCOLS } from './registry';
-import { evaluateMihmFoundationMissingness } from './mihmFoundationDiagnostic';
+import { evaluateMihmFoundationMissingness, evaluateMihmHistoricalSignalCalibration } from './mihmFoundationDiagnostic';
 import { assertMethodLabExperimentPreregistration, projectMethodLabMethodResult, type MethodLabExperimentPreregistration, type MethodLabExperimentRun } from './experimentContract';
 import { readUniversalLearningQuarantine } from '@/memory/amv/universalLearningQuarantine';
 import { methodLabPreregistrationId } from './experimentPersistence';
@@ -182,6 +184,16 @@ export async function readMethodLabFieldLearningStates(systemRefs: string[]) {
   return states;
 }
 
+function readArchivedSignalCalibration(){
+  try{
+    const bytes=readFileSync(join(process.cwd(),'docs/research/evidence/MIHM-MANHATTAN-365D-2025-10-2026-09.json'));
+    const receipt=JSON.parse(readFileSync(join(process.cwd(),'docs/research/evidence/MIHM-FOUNDATION-T0-CALIBRATION-2026-10-29.json'),'utf8'));
+    return evaluateMihmHistoricalSignalCalibration(bytes,receipt.sourceArchiveSHA256);
+  }catch{
+    return {...evaluateMihmHistoricalSignalCalibration(Buffer.alloc(0),''),reason:'ARCHIVE_OR_RECEIPT_UNAVAILABLE'};
+  }
+}
+
 export async function readMethodLabState() {
   const db = createServiceSupabaseClient();
   const [analyses, decisionTransferEvaluations, dependencyState] = await Promise.all([
@@ -279,6 +291,7 @@ export async function readMethodLabState() {
     },
     protocols,
     decisionTransfer,
+    historicalSignalCalibration: readArchivedSignalCalibration(),
     warnings: [
       ...(tableWarning ? [`sfi_lab_analyses:${tableWarning}`] : []),
       ...(decisionTransferWarning ? [`sfi_cognitive_twin_evaluations:${decisionTransferWarning}`] : []),

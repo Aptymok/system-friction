@@ -189,3 +189,39 @@ test('reduced kernel fallback continuity matches its documented 0.35 coefficient
   assert.ok(Math.abs(result.vector.continuity! - expected) < 1e-12);
   assert.equal(result.vector.phi, result.vector.continuity);
 });
+
+test('MIHM P0 robust sequential screening uses signed seasonal residuals and training-only parameters on actual archives',()=>{
+  for(const metric of ['service311','fdnyCount','cbdEntries','crzEntries'] as const){
+    const input=calibrationInput(metric);
+    const observed=core.calibrateMihmHistoricalVariationEnvelope(input);
+    assert.equal(observed.status,'RETROSPECTIVE_DERIVED_ONLY');
+    const s=(observed as any).robustSequential;
+    assert.equal(s.status,'EXPLORATORY_SCREENING');
+    assert.equal(s.referenceMethod,'SIGNED_SAME_WEEKDAY_RESIDUAL_MEDIAN_MAD');
+    assert(s.scale>0&&Number.isFinite(s.threshold));
+    assert.equal(s.trainingCompleteBlocks,14);
+    assert.equal(s.validation.days,61);
+    assert.equal(s.historicalAudit.days,92);
+    assert.equal(s.falseAlarmRate,null);
+    assert.equal(s.independentHoldout,false);
+    assert.equal(s.empiricalFrictionValidated,false);
+    assert.equal(s.candidateDays.length,s.validation.crossings+s.historicalAudit.crossings);
+    const changed=core.calibrateMihmHistoricalVariationEnvelope({...input,rows:input.rows.map(row=>row.day>input.trainThrough?{...row,value:row.value+1000000}:row)});
+    const after=(changed as any).robustSequential;
+    assert.equal(s.center,after.center);
+    assert.equal(s.scale,after.scale);
+    assert.equal(s.threshold,after.threshold);
+    assert.notDeepEqual(s.candidateDays,after.candidateDays);
+  }
+});
+
+test('MIHM P0 refuses standardized detector on zero MAD and never encodes absent input as an alarm',()=>{
+  const input=calibrationInput('service311');
+  const constant=core.calibrateMihmHistoricalVariationEnvelope({...input,rows:input.rows.map(row=>({...row,value:10}))});
+  assert.equal((constant as any).robustSequential.status,'ABSTAINED');
+  assert.equal((constant as any).robustSequential.reason,'ZERO_OR_UNDEFINED_MAD');
+  assert.equal((constant as any).robustSequential.threshold,null);
+  const missing=core.calibrateMihmHistoricalVariationEnvelope({...input,rows:input.rows.map((row,i)=>i===20?{...row,value:null}:row)});
+  assert.equal(missing.status,'ABSTAINED');
+  assert.equal((missing as any).robustSequential,null);
+});

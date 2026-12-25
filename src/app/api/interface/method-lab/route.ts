@@ -145,6 +145,7 @@ export async function POST(request: Request) {
     const definition: MethodLabUiPreregistrationInput = {
       experimentId: requiredText(body.experimentId),
       experimentType: type,
+      ...(body.realityGroundingPlan!==undefined?{realityGroundingPlan:body.realityGroundingPlan}:{}),
       caseRef: requiredText(body.caseRef),
       evidenceRefs: strings(body.evidenceRefs),
       twinStateRef: optionalText(body.twinStateRef),

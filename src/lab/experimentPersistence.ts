@@ -175,7 +175,11 @@ export async function persistMethodLabRealityReturn(input: {
     ...original,
     artifacts: {
       ...original.artifacts,
-      CONTRAST: { status: 'AVAILABLE', payload: input.contrastPayload, realityReturn: input.realityReturn },
+      CONTRAST: {status:'AVAILABLE',payload:input.contrastPayload,realityReturn:input.realityReturn,
+        ...(Array.isArray(input.contrastPayload.realityGroundingEvidence)?{
+          groundingEvidence:input.contrastPayload.realityGroundingEvidence,
+          groundingRecordedAt:new Date().toISOString(),
+        }:{})},
     },
   };
   const checked = assertMethodLabExperimentRun(prereg.preregistration, contrasted);
@@ -243,7 +247,11 @@ export async function persistInstitutionalMethodLabRealityReturn(input: {
     ...original,
     artifacts: {
       ...original.artifacts,
-      CONTRAST: { status:'AVAILABLE', payload:input.contrastPayload, realityReturn:input.realityReturn },
+      CONTRAST: {status:'AVAILABLE',payload:input.contrastPayload,realityReturn:input.realityReturn,
+        ...(Array.isArray(input.contrastPayload.realityGroundingEvidence)?{
+          groundingEvidence:input.contrastPayload.realityGroundingEvidence,
+          groundingRecordedAt:new Date().toISOString(),
+        }:{})},
     },
   };
   const checked = assertMethodLabExperimentRun(prereg.preregistration, contrasted);
