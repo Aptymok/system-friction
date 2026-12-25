@@ -62,7 +62,7 @@ test('PUBLICATION resolves only through /publications canonical landing with can
   assert.ok(landing);
   assert.equal(landing?.contract, SFI_PUBLIC_RESEARCH_LANDING_CONTRACT);
   assert.equal(landing?.canonicalNamespace, '/publications');
-  assert.equal(landing?.canonicalUrl, 'https://systemfriction.org/publications/fixture-publication');
+  assert.equal(landing?.canonicalUrl, 'https://www.systemfriction.org/publications/fixture-publication');
   assert.equal(landing?.node.objectType, 'PUBLICATION');
   assert.equal(landing?.jsonLd['@type'], 'CreativeWork');
   assert.equal(landing?.jsonLd['@id'], record.canonicalUrl);

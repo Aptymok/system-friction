@@ -27,7 +27,12 @@ import type {
   SfiTemporalWindowV1,
 } from '@/core/contracts/sfi';
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
-import { projectCaseTemporalProvenance } from './temporalProvenance';
+import { assertSfiCaseClosure, type SfiCaseClosureMode } from './reportAssembler';
+import { projectCommittedDecision, type RemovalProjection } from './evidenceRemoval';
+import { projectReceiptAnchor } from './receiptAnchor';
+import { projectCaseActionReceipt } from './evidenceRemoval';
+import { projectSourceVerification } from './sourceVerification';
+import { projectCaseTemporalProvenance, projectCaseReconstructionHorizon } from './temporalProvenance';
 import { projectCaseAuthorityEvidence } from './authorityEvidenceReadModel';
 import { projectCaseTrajectoryContrast } from './trajectoryContrastReadModel';
 import { projectCaseReturnLearning } from './returnLearningReadModel';
@@ -180,7 +185,7 @@ function caseFromRow(row: Row): SfiCaseV1 {
   };
 }
 
-function objectFromRow(row: Row): OperationalCaseObject {
+export function objectFromRow(row: Row): OperationalCaseObject {
   return {
     id: text(row.id),
     caseId: text(row.case_id),
@@ -487,7 +492,7 @@ export async function readOperationalCase(caseId: string, userId: string) {
 
 /** Optional, authorized Reality Chain projection; existing case readers retain their shape and behavior. */
 export async function readOperationalRealityChain(
-  caseId: string, userId: string, temporal?: { t0?: string | null; t1?: string | null },
+  caseId: string, userId: string, temporal?: { t0?: string | null; t1?: string | null; horizonOffset?: number; horizonAt?:string|null },
 ) {
   const base = await readOperationalCase(caseId, userId);
   const startingRow = await caseRow(caseId);
@@ -508,8 +513,19 @@ export async function readOperationalRealityChain(
   const closureRequest = (['ADMINISTRATIVE', 'INCONCLUSIVE', 'CERTIFIED'].includes(closureMode))
     ? { mode: closureMode as 'ADMINISTRATIVE' | 'INCONCLUSIVE' | 'CERTIFIED', reason: text(requested.reason) }
     : null;
+  const removalRows=audits.filter(row=>row.action==='CASE_EVIDENCE_REMOVAL_DECIDED');
+  const removalRequests=new Map(audits.filter(row=>row.action==='CASE_EVIDENCE_REMOVAL_REQUESTED').map(row=>[text(row.id),row]));
+  const removalDecisions=removalRows.map(row=>projectCommittedDecision(row,removalRequests.get(text(record(row.context).requestId))??{}));
+  const evidenceRemovals=removalDecisions.map(x=>x?.removal??null).filter((x):x is RemovalProjection=>x!==null);
+  const removalReceiptIncomplete=removalDecisions.some(x=>x===null);
+  const sourceAuditRows=audits.filter(a=>a.action==='CASE_SOURCE_BYTES_VERIFIED');
+  const sourceVerifications=sourceAuditRows.map(projectSourceVerification).filter((v):v is NonNullable<typeof v>=>v!==null);
+  const sourceReceiptIncomplete=sourceAuditRows.length!==sourceVerifications.length;
+  const anchorRows=audits.filter(a=>a.action==='CASE_RECEIPT_ANCHOR_OBSERVED');
+  const receiptAnchors=anchorRows.map(projectReceiptAnchor).filter((v):v is NonNullable<typeof v>=>v!==null);
+  const anchorIncomplete=anchorRows.length!==receiptAnchors.length;
   const input = {
-    caseRecord, objects, ...temporal, readComplete: true,
+    caseRecord, objects, ...temporal, readComplete: !sourceReceiptIncomplete&&!anchorIncomplete, evidenceRemovals, removalReceiptIncomplete,sourceVerifications,receiptAnchors,
     atomicClosureReady: startingRow.closure_revision !== undefined,
     knownReportCount: reports.length, closureRequest,
     actions: actions.map(row => ({
@@ -521,7 +537,7 @@ export async function readOperationalRealityChain(
     decisions: decisions.map(row => ({
       id: text(row.id), caseId: text(row.case_id), proposalId: text(row.proposal_id),
       decision: text(row.decision), authorityRole: text(row.authority_role),
-      decidedBy: text(row.decided_by), createdAt: text(row.created_at),
+      decidedBy: text(row.decided_by), createdAt: text(row.created_at), rationale: text(row.rationale)||null, signedReceipt:projectCaseActionReceipt(audits.find(a=>a.action==='CASE_ACTION_DECISION_SIGNED'&&a.id===row.id)??{},row),
     })),
   };
   const preliminary = buildSfiRealityChain(input);
@@ -552,6 +568,7 @@ export async function readOperationalRealityChain(
     objects,
     realityChain,
     temporalProvenance: projectCaseTemporalProvenance(objects, caseRecord.temporalWindow.cutoff),
+    reconstructionHorizon: projectCaseReconstructionHorizon(objects, realityChain.authority, realityChain.provenance.adjudications, !removalReceiptIncomplete&&!sourceReceiptIncomplete&&!anchorIncomplete, 100, temporal?.horizonOffset, evidenceRemovals, sourceVerifications, temporal?.horizonAt, receiptAnchors),
     authorityEvidence: projectCaseAuthorityEvidence(realityChain),
     trajectoryContrast: projectCaseTrajectoryContrast(caseRecord, objects, realityChain),
     returnLearning: projectCaseReturnLearning(realityChain),
@@ -573,6 +590,7 @@ export async function transitionOperationalCase(input: {
   userId: string;
   status: SfiCaseStatus;
   note?: string | null;
+  closureMode?:SfiCaseClosureMode;
 }) {
   const row = await caseRow(input.caseId);
   const tenantId = text(row.tenant_id);
@@ -580,30 +598,17 @@ export async function transitionOperationalCase(input: {
   const current = text(row.status) as SfiCaseStatus;
   assertSfiCaseTransition(current, input.status);
   if (current === input.status) return readOperationalCase(input.caseId, input.userId);
-  const projection = input.status === 'CLOSED'
-    ? await readOperationalRealityChain(input.caseId, input.userId).catch(() => null)
-    : null;
-  const closure = input.status === 'CLOSED' ? {
-    mode: 'ADMINISTRATIVE' as const,
-    reason: input.note?.trim() || 'Cierre solicitado por un operador autorizado.',
-    inputHash: projection?.realityChain.inputHash ?? null,
-    gaps: projection?.realityChain.gaps ?? ['RECONSTRUCTION_UNAVAILABLE'],
-    gapExplanations: projection?.realityChain.gapExplanations ?? ['No fue posible consultar las brechas documentales antes del cierre.'],
-  } : null;
-  const service = createServiceSupabaseClient();
-  const updated = await service.from('sfi_cases').update({
-    status: input.status,
-    closed_at: input.status === 'CLOSED' || input.status === 'REJECTED' ? new Date().toISOString() : null,
-  }).eq('id', input.caseId).eq('status', current).select('*').single();
-  if (updated.error || !updated.data) throw new Error(`SFI_CASE_TRANSITION_FAILED:${updated.error?.message ?? 'unknown'}`);
-  await audit({
-    caseId: input.caseId,
-    tenantId,
-    actorId: input.userId,
-    action: 'CASE_STATUS_CHANGED',
-    beforeState: { status: current },
-    afterState: { status: input.status, ...(closure ? { closure } : {}) },
-  });
+  const projection=input.status==='CLOSED'?await readOperationalRealityChain(input.caseId,input.userId):null;
+  const mode=input.closureMode??'ADMINISTRATIVE';
+  if(input.closureMode&&input.status!=='CLOSED')throw new Error('SFI_CASE_CLOSURE_MODE_INVALID');
+  const reason=input.note?.trim()|| (mode==='ADMINISTRATIVE'?'Cierre administrativo solicitado por un operador autorizado.':'');
+  const verified=projection?assertSfiCaseClosure(projection.realityChain,mode,reason):null;
+  const closure=verified&&projection?{...verified,reason:reason||'Documentary closure checks satisfied.',gaps:projection.realityChain.gaps,gapExplanations:projection.realityChain.gapExplanations}:null;
+  const revision=projection?.revision??row.closure_revision;
+  if(typeof revision!=='number'||!Number.isSafeInteger(revision))throw new Error('SFI_CASE_ATOMIC_TRANSITION_UNAVAILABLE');
+  const service=createServiceSupabaseClient();
+  const result=await service.rpc('sfi_transition_case_atomic_v1',{p_case:input.caseId,p_actor:input.userId,p_expected_revision:revision,p_from:current,p_to:input.status,p_closure:closure});
+  if(result.error||!result.data)throw new Error(result.error?.message??'SFI_CASE_TRANSITION_FAILED');
   return { ...(await readOperationalCase(input.caseId, input.userId)), closureWarning: closure };
 }
 
@@ -746,21 +751,19 @@ export async function generateOperationalReport(input: {
   deliveryFormats?: SfiReportDeliveryFormat[];
   limitations?: string[];
 }) {
-  const envelope = await readOperationalCase(input.caseId, input.userId);
-  await assertTenantAccess(envelope.caseRecord.tenantId, input.userId, 'WRITE');
-  const { assertReportClaimsIntegrity } = await import('./integrity');
-  await assertReportClaimsIntegrity({ caseId: input.caseId, userId: input.userId, claims: input.claims ?? [] });
-  // Retain authorized legacy report generation even when Reality Chain's
-  // optional reconstruction cannot be completed. Never fake certification.
-  let chain: Awaited<ReturnType<typeof readOperationalRealityChain>>['realityChain'] | null = null;
-  try {
-    chain = (await readOperationalRealityChain(input.caseId, input.userId)).realityChain;
-  } catch {
-    chain = null;
-  }
+  const envelope=await readOperationalCase(input.caseId,input.userId);
+  await assertTenantAccess(envelope.caseRecord.tenantId,input.userId,'WRITE');
+  const caseBase=await caseRow(input.caseId);
+  let projection:Awaited<ReturnType<typeof readOperationalRealityChain>>|null=null;
+  try{projection=await readOperationalRealityChain(input.caseId,input.userId);}catch{projection=null;}
+  const revision=projection?.revision??caseBase.closure_revision;
+  if(typeof revision!=='number'||!Number.isSafeInteger(revision))throw new Error('SFI_CASE_ATOMIC_REPORT_UNAVAILABLE');
+  const {assertReportClaimsIntegrity}=await import('./integrity');
+  await assertReportClaimsIntegrity({caseId:input.caseId,userId:input.userId,claims:input.claims??[]});
+  const chain=projection?.realityChain??null;
   const report = assembleSfiReportV1({
     id: randomUUID(),
-    caseRecord: envelope.caseRecord,
+    caseRecord: projection?.caseRecord??envelope.caseRecord,
     generatedAt: new Date().toISOString(),
     claims: input.claims ?? [],
     deliveryFormats: input.deliveryFormats ?? ['JSON'],
@@ -779,43 +782,7 @@ export async function generateOperationalReport(input: {
       document: JSON.parse(JSON.stringify(chain)) as Record<string, unknown>,
     } } : {}),
   });
-  const service = createServiceSupabaseClient();
-  const caseBase = await caseRow(input.caseId);
-  const inserted = await service.from('sfi_case_reports').insert({
-    id: report.id,
-    case_id: input.caseId,
-    owner_id: text(caseBase.owner_id),
-    tenant_id: envelope.caseRecord.tenantId,
-    report_contract: report.contract,
-    version: report.version,
-    report_payload: report,
-    execution_authority: false,
-    generated_at: report.generatedAt,
-  });
-  if (inserted.error) throw new Error(`SFI_CASE_REPORT_WRITE_FAILED:${inserted.error.message}`);
-  try {
-    await recordOperationalCaseObject({
-      caseId: input.caseId,
-      userId: input.userId,
-      kind: 'REPORT',
-      epistemicRole: 'RECORD',
-      canonicalRef: { id: report.id, version: report.version, hash: semanticHash(report) },
-      payload: {
-        reportContract: report.contract,
-        deliveryFormats: report.deliveryFormats,
-        executionAuthority: false,
-      },
-    });
-  } catch (error) {
-    await service.from('sfi_case_reports').delete().eq('id', report.id);
-    throw error;
-  }
-  await audit({
-    caseId: input.caseId,
-    tenantId: envelope.caseRecord.tenantId,
-    actorId: input.userId,
-    action: 'CASE_REPORT_GENERATED',
-    afterState: { reportId: report.id, executionAuthority: false },
-  });
+  const result=await createServiceSupabaseClient().rpc('sfi_record_case_report_v1',{p_case:input.caseId,p_actor:input.userId,p_expected_revision:revision,p_report:report,p_hash:semanticHash(report)});
+  if(result.error||!result.data)throw new Error(result.error?.message??'SFI_CASE_REPORT_WRITE_FAILED');
   return report;
 }

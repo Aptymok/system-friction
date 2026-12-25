@@ -12,6 +12,7 @@ const statusSchema = z.enum(['DRAFT','OPEN','OBSERVING','ANALYZING','AWAITING_GO
 const patchSchema = z.object({
   status: statusSchema,
   note: z.string().trim().max(2000).optional(),
+  closureMode:z.enum(['ADMINISTRATIVE','INCONCLUSIVE','CERTIFIED']).optional(),
 }).strict();
 
 type RouteContext = { params: Promise<{ caseId: string }> };
@@ -83,7 +84,9 @@ export async function GET(request: Request, context: RouteContext) {
     if (new URL(request.url).searchParams.get('includeRealityChain') !== '1') {
       return NextResponse.json({ ok: true, ...base });
     }
-    const projection = await readOperationalRealityChain(caseId, user.id);
+    const horizonOffset = Number(new URL(request.url).searchParams.get('horizonOffset') ?? 0);
+    const horizonAt=new URL(request.url).searchParams.get('horizonAt');
+    const projection = await readOperationalRealityChain(caseId, user.id, {horizonOffset,horizonAt});
     return NextResponse.json({
       ok: true, ...base,
       caseRecord: { ...projection.caseRecord, projectId: base.caseRecord.projectId },
@@ -92,6 +95,7 @@ export async function GET(request: Request, context: RouteContext) {
       realityChain: projection.realityChain,
       inactivity: projection.inactivity,
       temporalProvenance: projection.temporalProvenance,
+      reconstructionHorizon: projection.reconstructionHorizon,
       authorityEvidence: projection.authorityEvidence,
       trajectoryContrast: projection.trajectoryContrast,
       returnLearning: projection.returnLearning,
@@ -120,7 +124,7 @@ export async function PATCH(request: Request, context: RouteContext) {
       }, { status: 409 });
     }
 
-    const result = await transitionOperationalCase({ caseId, userId: user.id, status: body.status, note: body.note });
+    const result = await transitionOperationalCase({ caseId, userId: user.id, status: body.status, note: body.note,closureMode:body.closureMode });
     return NextResponse.json({
       ok: true,
       note: body.note ?? null,

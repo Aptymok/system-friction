@@ -1,6 +1,7 @@
 import 'server-only';
 
 import crypto from 'node:crypto';
+import { SFI_PUBLIC_PROFILE } from '@/app/_shared/public/institutionProfile';
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 
 export const RETURN_CERTIFICATE_STATES = ['prepared', 'published', 'verified', 'invalidated'] as const;
@@ -181,7 +182,8 @@ export async function createReturnCertificate(input: JsonRecord, actorId: string
   if (!RETURN_PLATFORMS.includes(platform)) return { ok: false, error: 'return_certificate_platform_invalid' };
   if (!assetSha) return { ok: false, error: 'return_certificate_asset_sha256_required' };
 
-  const canonicalUrl = `https://systemfriction.org/return/${encodeURIComponent(certificateId)}`;
+  // Only newly created receipts use the canonical site origin. Historical signed/digested URLs are not rewritten.
+  const canonicalUrl = `${SFI_PUBLIC_PROFILE.institution.canonicalUrl}/return/${encodeURIComponent(certificateId)}`;
   const payloadSha = optionalText(input.payloadSha256) ? sha256(input.payloadSha256) : null;
   if (optionalText(input.payloadSha256) && !payloadSha) return { ok: false, error: 'return_certificate_payload_sha256_invalid' };
 

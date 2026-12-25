@@ -12,6 +12,7 @@ import {
 } from '@/agents/runtime/executionContracts';
 import { materialEvidenceView } from '@/agents/runtime/materialEvidence';
 import { verifyCognitiveExecutionReceipt } from '@/agents/runtime/executionReceiptVerification';
+import { projectExecutionRecordFromEvent } from '@/agents/runtime/executionRecords';
 import { runCognitiveAgent } from '@/agents/runtime/runtimeAgentExecutor';
 import { readUniversalCycleHistory } from '@/core/cycle/universalSignalCycle';
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
@@ -417,7 +418,7 @@ export async function executeManualCognitiveAgent(
     // observations. A missing/mismatched row is never a completed mission.
     const receiptRead = await createServiceSupabaseClient()
       .from('epistemic_events')
-      .select('event_id,event_name,logbook_id,source,payload,hash_self')
+      .select('event_id,event_name,logbook_id,source,payload,hash_self,occurred_at')
       .eq('event_id', result.receipt.eventId)
       .eq('logbook_id', context.logbookId)
       .maybeSingle();
@@ -487,6 +488,7 @@ export async function executeManualCognitiveAgent(
           receipt: result.receipt,
           receiptReadback: { status: receiptVerification.status, source: 'PRIMARY_EPISTEMIC_LEDGER', eventId: receiptVerification.eventId, hash: receiptVerification.hash },
           workState: result.executed ? 'EXECUTED' : 'SKIPPED',
+          acceptance: projectExecutionRecordFromEvent(receiptRead.data)?.acceptance??{status:'NOT_ACCEPTED',gaps:['RECEIPT_PROJECTION_UNAVAILABLE']},
           returnObservation: 'NOT_OBSERVED',
           missionProviderPolicy: missionId ? 'DETERMINISTIC_ONLY_NO_EXTERNAL_MODEL_OR_RESEARCH' : 'LEGACY_MANUAL_POLICY',
           requestSource: principal.requestSource,

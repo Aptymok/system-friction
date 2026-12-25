@@ -82,7 +82,7 @@ export async function readAgentExecutionDossier(input: {
   const historyLimit = Math.max(1, Math.min(200, input.historyLimit ?? 80));
   const eventReadLimit = 500;
   const executionRead = await db.from('epistemic_events')
-    .select('event_id,event_name,epistemic_class,confidence,payload,occurred_at,source')
+    .select('event_id,event_name,epistemic_class,confidence,payload,occurred_at,source,hash_self')
     .in('event_name', [...EXECUTION_EVENT_NAMES])
     .order('sequence', { ascending: false })
     .limit(eventReadLimit);

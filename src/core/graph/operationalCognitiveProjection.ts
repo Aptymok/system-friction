@@ -13,7 +13,8 @@ const edge=(edgeId:string,sourceNodeId:string,targetNodeId:string,relation:strin
 });
 async function all(table:string,select:string,limit=1000){
  const db=createServiceSupabaseClient(); const r=await db.from(table).select(select).limit(limit);
- return r.error?[]:(r.data??[]) as Row[];
+ if (r.error) throw new Error(`operational_projection_read_failed:${table}`);
+ return (r.data??[]) as Row[];
 }
 export async function buildOperationalCognitiveGraphProjection(){
  const [hypotheses,outcomes,learning,runs,cases,objects,evidence]=await Promise.all([
