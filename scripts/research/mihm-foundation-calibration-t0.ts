@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { calibrateMihmHistoricalVariationEnvelope } from '../../packages/mihm-core/src/index';
-import { evaluateMihmHistoricalSignalCalibration } from '../../src/lab/mihmFoundationDiagnostic';
+import { evaluateMihmHistoricalSignalCalibration, evaluateMihmArchiveEquivalence } from '../../src/lab/mihmFoundationDiagnostic';
 
 const archivePath='docs/research/evidence/MIHM-MANHATTAN-365D-2025-10-2026-09.json';
 const receiptPath='docs/research/evidence/MIHM-FOUNDATION-T0-CALIBRATION-2026-10-29.json';
@@ -55,9 +55,12 @@ const readings=mapping.map(({metric,source,boundary,unit})=>{
 assert.deepEqual(readings,receipt.readings,'Receipt drift: replay is not identical to stored outcome');
 assert.equal(receipt.classification,'DERIVED_RETROSPECTIVE_DIAGNOSTIC_NO_EMPIRICAL_VALIDATION');
 assert.equal(receipt.productionPromotionAllowed,false);
+const logPos=process.argv.indexOf('--s21-log');
+if(logPos>=0&&!process.argv[logPos+1])throw Error('S21_SOURCE_LOG_EXCERPT_REQUIRED');
 console.log(JSON.stringify({
   ok:true,study:receipt.study,archiveSHA256:sha,classification:receipt.classification,
   originalAsOfSourceAvailability:'NOT_VERIFIED',calibratedOperationalViability:false,
   independentlyVerifiedFuturePrediction:false,readings,
   historicalSignalCalibration:evaluateMihmHistoricalSignalCalibration(bytes,receipt.sourceArchiveSHA256),
+  ...(logPos>=0?{s21ArchiveEquivalence:evaluateMihmArchiveEquivalence(bytes,receipt.sourceArchiveSHA256,readFileSync(process.argv[logPos+1]))}:{}),
 },null,2));

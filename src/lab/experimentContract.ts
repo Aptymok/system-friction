@@ -15,6 +15,12 @@ export const METHOD_LAB_EXPERIMENT_TYPES = [
 export type MethodLabExperimentType = (typeof METHOD_LAB_EXPERIMENT_TYPES)[number];
 export type MethodLabExperimentResultEpistemicClass = 'SIMULATED' | 'DERIVED' | 'OBSERVED';
 
+/** Finite equal-prior paired-corpus bound; not observed classifier accuracy. */
+export function balancedPairedContentCeiling(total:number,changed:number):number|null {
+  if(!Number.isSafeInteger(total)||!Number.isSafeInteger(changed)||total<=0||changed<0||changed>total)return null;
+  return (1+changed/total)/2;
+}
+
 export type RealityGroundingPlan = {
   claim:string; measurand:string; unit:string; scope:string;
   claimType:'DESCRIPTIVE'|'PREDICTIVE'|'CAUSAL';

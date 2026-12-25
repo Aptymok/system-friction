@@ -28,3 +28,23 @@ Verified against the upstream action tags using Git ref resolution, and against 
 - Lean v4.35.0 Linux x64: [official GitHub release metadata](https://api.github.com/repos/leanprover/lean4/releases/tags/v4.35.0), asset ID 634574462, published digest `sha256:7289597a44543246c9227b8cae501767e095ce17f6d448b95fc4a8dc97268f6d`. The workflow checks the downloaded bytes before extraction; an absent or mismatching digest blocks proof execution.
 
 The OS family is pinned to Ubuntu 26.04 (the previous successful runner reported Ubuntu 26.04.1) but GitHub's hosted image, kernel, runner agent, and Ubuntu apt security updates are not immutable. We record the actual environment and package versions, not claim a bit-for-bit reproducible machine. These dependencies and GitHub's artifact-attestation boundary remain trusted infrastructure; the official asset digest is not independent proof of the publisher's correctness. No sandbox bypass is used.
+
+## S21 / archive provenance — bounded candidate protocol
+
+Separate three targets: (1) document-content discrimination, (2) independently attested generation/custody, and (3) whether the document's claims correspond to the event. Neither byte equality nor a cryptographic timestamp verifies the described event.
+
+Use the existing Method Lab historical archive calibration runner for a real, read-only **content-equivalence control**. Obtain the source-hosted workflow excerpt independently, preserve exact bytes and the originating job reference, and pass only the timestamp-prefixed JSON capture lines:
+```sh
+node --import tsx scripts/research/mihm-foundation-calibration-t0.ts --s21-log path/to/independently-retrieved-source-excerpt.txt
+```
+The runner checks the frozen archive digest, documentary metrology, matching query identity and date support, then compares the actual values and source metadata. It never authenticates a supplied excerpt by its formatting, declares original sensor bytes present, runs judges, or promotes an archive to canon. A divergent result remains in the receipt.
+
+For the exposed paired corpus, with one record per class for each (date, dimension), the content-only classifier sees (date, dimension, value). Of N pairs, D have distinct values and N−D are identical. At most 2D+(N−D) of 2N records can be distinguished: the best possible empirical accuracy is (N+D)/(2N). When D=0, the ceiling is 1/2 under equal priors. This is a deterministic finite-corpus bound, tested in the runtime; it neither establishes population indistinguishability from an observed accuracy of 1/2 nor measures an actual judge. It has distinct scoped Lean obligations for the identical-pair count, zero-change numerator and bounded numerator. The formal checker also proves interval support bounds and cumulative-review exclusion for circular or incomplete claims, with runtime parity cases against the actual Method Lab arithmetic. This is not a proof of the full classifier, metrology, or scientific validity.
+
+A confirmatory S21/H9-H10 study is a separate preregistered, blinded protocol:
+- Condition A: content only, no provenance metadata. Condition B: normalized content/presentation with matched negative controls. Condition C: verify independent timestamp, authorized signature, role and custody chain, including missing/falsified records. Condition D: independent adversarial reconstruction.
+- Separate participants and models, document families and time periods used for training versus evaluation; preserve paired structure. Report balanced accuracy, sensitivity/specificity, false-original acceptance, abstention/coverage, and uncertainty; freeze K4's proposed threshold and all operational criteria before observing confirmation outcomes. Do not treat style, length, a confidence score or a valid hash as proof of origin. No source may be labeled independently authenticated solely by the classifier.
+- Do not substitute this control for H11 (integration without historical rewriting), H12 (non-adjacent relations) or H13 (narrative framing). Those are distinct experiments, requiring their own controls and ethics where humans participate.
+- Reuse the immutable Method Lab preregistration and RETURN dossiers with Reality Grounding; candidate or refuting evidence does not self-certify. No public preregistration, empirical mechanism claim, independent reviewer or human-subject execution is inferred by writing this protocol.
+
+The single formal-return CI also runs on relevant main changes, without deployment or production effects. A local sandbox failure is retained as such; a successful Lean compilation alone is not Comparator certification.

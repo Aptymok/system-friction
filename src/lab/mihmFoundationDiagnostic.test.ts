@@ -101,3 +101,29 @@ test('Reality Grounding is cumulative, rejects shared lineage, preserves refutat
 
   assert.equal(assessRealityGrounding(null,[],context).status,'UNASSESSED');
 });
+
+test('S21 archival equivalence does not infer authenticity from identical content (parser QA on documented rows)',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const mod=await import('./mihmFoundationDiagnostic') as any;
+  const bytes=readFileSync('docs/research/evidence/MIHM-MANHATTAN-365D-2025-10-2026-09.json');
+  const archive=JSON.parse(bytes.toString('utf8'));
+  const receipt=JSON.parse(readFileSync('docs/research/evidence/MIHM-FOUNDATION-T0-CALIBRATION-2026-10-29.json','utf8'));
+  // Deliberately constructed parser fixture, NOT a source-hosted original event.
+  const fixture={contract:'MIHM-MANHATTAN-365D-RETROSPECTIVE-SOURCE-0.1',status:'COMPLETE_OBSERVED_PANEL',sourceReads:archive.sourceReads,panel:archive.rows,failures:[]};
+  const wrap=(obj:unknown)=>Buffer.from(JSON.stringify(obj,null,2).split('\n').map(line=>'2026-12-01T00:00:00.000Z '+line).join('\n')+'\n');
+  const same=mod.evaluateMihmArchiveEquivalence(bytes,receipt.sourceArchiveSHA256,wrap(fixture));
+  assert.equal(same.status,'NORMALIZED_CONTENT_MATCH');
+  assert.equal(same.matchedCells,1460);
+  assert.equal(same.contentOnlyAccuracyCeiling,0.5);
+  assert.equal(same.sourceOriginAuthenticated,false);
+  assert.equal(same.judgesExecuted,false);
+  const changed=structuredClone(fixture);changed.panel[0].service311+=1;
+  const diff=mod.evaluateMihmArchiveEquivalence(bytes,receipt.sourceArchiveSHA256,wrap(changed));
+  assert.equal(diff.status,'NORMALIZED_CONTENT_DIVERGES');
+  assert.equal(diff.changedCells,1);
+  assert.equal(diff.contentOnlyAccuracyCeiling,(1460+1)/(2*1460));
+  assert.equal(diff.sourceOriginAuthenticated,false);
+  const missing=structuredClone(fixture);missing.panel.pop();
+  assert.equal(mod.evaluateMihmArchiveEquivalence(bytes,receipt.sourceArchiveSHA256,wrap(missing)).status,'ABSTAINED');
+  assert.equal(mod.evaluateMihmArchiveEquivalence(bytes,'invalid',wrap(fixture)).status,'ABSTAINED');
+});

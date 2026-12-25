@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { balancedPairedContentCeiling } from './experimentContract';
 import { assessMihmManhattanSourceMetrology, type MihmManhattanP1Archive } from '../methods/mihm/foundationSourceMetrology';
 import { computeReducedMihm, calibrateMihmHistoricalVariationEnvelope, type ReducedMihmInput } from '../../packages/mihm-core/src';
 import { evaluateReducedMihmResearchInput } from '../methods/mihm/foundationObservationCoverage';
@@ -128,5 +129,70 @@ export function evaluateMihmHistoricalSignalCalibration(bytes:Buffer,archiveDige
   return {...common,status:'RETROSPECTIVE_CANDIDATES_ONLY' as const,
     reason:'Archived counts and estimates, not independently labeled system friction or loss; P0 training-only fit; previously exposed historical evaluation.',
     archivedDays:archive.rows.length,series,
+  };
+}
+
+/** SFT S21/H9-H10 exploratory documentary control: compare a timestamped
+ * captured workflow excerpt against the immutable aggregate archive. The
+ * caller must obtain the excerpt independently; parser equality cannot
+ * authenticate that origin or certify an event described in it.
+ */
+export function evaluateMihmArchiveEquivalence(bytes:Buffer,archiveDigest:string,providerLogExcerpt:Buffer){
+  const digest=(b:Buffer)=>createHash('sha256').update(b).digest('hex');
+  const base={contract:'SFI-S21-ARCHIVE-CONTENT-EQUIVALENCE-0.1' as const,
+    archiveSHA256:digest(bytes),providerLogExcerptSHA256:digest(providerLogExcerpt),
+    sourceOriginAuthenticated:false as const,sourceRawResponsesPreserved:false as const,
+    judgesExecuted:false as const,adversarialTeamExecuted:false as const,
+    K4Evaluated:false as const,H9H10Confirmed:false as const,
+    promotionAllowed:false as const};
+  const blocked=(reason:string)=>({...base,status:'ABSTAINED' as const,reason,
+    matchedCells:0,changedCells:null,contentOnlyAccuracyCeiling:null,sourceMetadataMatches:[]});
+  if(!/^[a-f0-9]{64}$/.test(archiveDigest)||base.archiveSHA256!==archiveDigest)return blocked('FROZEN_ARCHIVE_HASH_MISMATCH');
+  if(providerLogExcerpt.length<1||providerLogExcerpt.length>1_000_000)return blocked('LOG_EXCERPT_SIZE_INVALID');
+  let archive:MihmManhattanP1Archive,source:Record<string,unknown>;
+  let firstTimestamp:string|null=null,lastTimestamp:string|null=null;
+  try{
+    archive=JSON.parse(bytes.toString('utf8'));
+    const lines=providerLogExcerpt.toString('utf8').replace(/\n$/,'').split('\n');
+    const payload=lines.map(line=>{
+      const match=line.match(/^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z) (.*)$/);
+      if(!match||!Number.isFinite(Date.parse(match[1]))||lastTimestamp&&Date.parse(match[1])<Date.parse(lastTimestamp))
+        throw Error('LOG_TIMESTAMP_INVALID');
+      firstTimestamp??=match[1];lastTimestamp=match[1];
+      return match[2];
+    }).join('\n');
+    source=JSON.parse(payload);
+  }catch{return blocked('SOURCE_EXCERPT_PARSE_OR_CHRONOLOGY_INVALID');}
+  const m=assessMihmManhattanSourceMetrology(archive);
+  if(m.status!=='DOCUMENTARY_STRUCTURE_VALID_WITH_VINTAGE_BLOCKED')return blocked('ARCHIVE_METROLOGY_NOT_ADMITTED');
+  if(!source||source.contract!=='MIHM-MANHATTAN-365D-RETROSPECTIVE-SOURCE-0.1'||
+    source.status!=='COMPLETE_OBSERVED_PANEL'||!Array.isArray(source.failures)||source.failures.length!==0||
+    !Array.isArray(source.panel)||source.panel.length!==archive.rows.length||!Array.isArray(source.sourceReads)||
+    source.sourceReads.length!==archive.sourceReads.length)return blocked('SOURCE_COHORT_NOT_COMPARABLE');
+  const sourceMetadataMatches=archive.sourceReads.map(a=>{
+    const candidates=(source.sourceReads as Array<Record<string,unknown>>).filter(s=>s?.source===a.source);
+    const s=candidates[0];
+    return {source:a.source,unique:candidates.length===1,hashMatches:s?.sourceResponseSha256===a.sourceResponseSha256,
+      queryMatches:s?.queryUrl===a.queryUrl,bytesMatch:s?.bytes===a.bytes};
+  });
+  if(sourceMetadataMatches.some(s=>!s.unique||!s.queryMatches))return blocked('SOURCE_QUERY_OR_IDENTITY_MISMATCH');
+  const keys=['service311','fdnyCount','cbdEntries','crzEntries'] as const;
+  const differences=keys.map(k=>({dimension:k,changedCells:0}));
+  for(let i=0;i<archive.rows.length;i++){
+    const row=(source.panel as Array<Record<string,unknown>>)[i],expected=archive.rows[i];
+    if(!row||row.day!==expected.day||keys.some(k=>!Number.isSafeInteger(row[k])||Number(row[k])<0))return blocked('SOURCE_ROWS_OR_DATE_SUPPORT_INVALID');
+    for(const dim of differences)if(row[dim.dimension]!==expected[dim.dimension])dim.changedCells++;
+  }
+  const total=archive.rows.length*keys.length,changedCells=differences.reduce((sum,d)=>sum+d.changedCells,0),matchedCells=total-changedCells;
+  // Equal class priors, paired observations consisting ONLY of
+  // (date, dimension, value). Matched tuples must tie. Unique tuples could
+  // be memorized on this exposed corpus. This is not observed accuracy.
+  const normalized=(rows:Array<Record<string,unknown>>)=>Buffer.from(JSON.stringify(rows.map(r=>[r.day,...keys.map(k=>r[k])])),'utf8');
+  return {...base,status:changedCells===0?'NORMALIZED_CONTENT_MATCH' as const:'NORMALIZED_CONTENT_DIVERGES' as const,
+    reason:'Mathematical equivalence control on exposed aggregate records; no authenticated historical origin or judge performance.',
+    firstLogTimestamp:firstTimestamp,lastLogTimestamp:lastTimestamp,days:archive.rows.length,matchedCells,changedCells,differences,
+    contentOnlyAccuracyCeiling:balancedPairedContentCeiling(total,changedCells),
+    hashOfNormalizedArchive:digest(normalized(archive.rows)),hashOfNormalizedSourceExcerpt:digest(normalized(source.panel)),
+    sourceMetadataMatches,
   };
 }

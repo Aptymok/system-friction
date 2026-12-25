@@ -4,6 +4,14 @@ on:
     paths:
       - 'lab/formal-return/**'
       - 'src/core/cycle/universalReturnContrastIdempotency.ts'
+      - 'src/lab/experimentContract.ts'
+      - '.github/workflows/sfi-formal-return.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'lab/formal-return/**'
+      - 'src/core/cycle/universalReturnContrastIdempotency.ts'
+      - 'src/lab/experimentContract.ts'
       - '.github/workflows/sfi-formal-return.yml'
   workflow_dispatch:
 permissions:
@@ -42,7 +50,7 @@ jobs:
           { cat /etc/os-release; uname -srmo; node --version; bwrap --version; dpkg-query -W bubblewrap zstd; } | tee environment.log
           lean --version | tee lean.log
           git rev-parse HEAD | tee source-commit.txt
-          sha256sum *.lean comparator.json lakefile.toml lean-toolchain check-runtime.mjs ../../src/core/cycle/universalReturnContrastIdempotency.ts ../../.github/workflows/sfi-formal-return.yml > source-hashes.txt
+          sha256sum *.lean comparator.json lakefile.toml lean-toolchain check-runtime.mjs ../../src/core/cycle/universalReturnContrastIdempotency.ts ../../src/lab/experimentContract.ts ../../.github/workflows/sfi-formal-return.yml > source-hashes.txt
           sha256sum pte-g1.json pte-pilot.py pte-intake.py PTE.md >> source-hashes.txt
           lake update
           lake comparator --config comparator.json 2>&1 | tee comparator.log

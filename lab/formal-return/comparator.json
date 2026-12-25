@@ -17,7 +17,16 @@
     "SFI.pte_self_review_rejected",
     "SFI.pte_review_measurement_same_actor_rejected",
     "SFI.pte_invalid_interval_rejected",
-    "SFI.pte_invalid_upper_interval_rejected"
+    "SFI.pte_invalid_upper_interval_rejected",
+    "SFI.s21_identical_pair_exactly_one",
+    "SFI.s21_equal_corpus_numerator",
+    "SFI.s21_ceiling_bounded",
+    "SFI.grounding_most_support_requires_upper",
+    "SFI.grounding_least_support_requires_lower",
+    "SFI.grounding_circularity_blocks",
+    "SFI.grounding_causal_requires_intervention",
+    "SFI.grounding_predictive_requires_outcome",
+    "SFI.grounding_all_claims_require_operational"
   ],
   "permitted_axioms": [
     "propext",

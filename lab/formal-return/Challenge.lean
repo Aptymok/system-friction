@@ -98,4 +98,42 @@ theorem pte_invalid_upper_interval_rejected (p : PTEInput) (h : ¬ p.pointBps �
   rw [hd]
   simp
 
+theorem s21_identical_pair_exactly_one (guess : Bool) :
+    contentPairCorrect guess = 1 := by
+  cases guess <;> decide
+
+theorem s21_equal_corpus_numerator (n : Nat) :
+    contentCeilingNumerator n 0 = n := Nat.add_zero n
+
+theorem s21_ceiling_bounded (n d : Nat) (h : d ≤ n) :
+    contentCeilingNumerator n d ≤ n+n := Nat.add_le_add_left h n
+
+theorem grounding_most_support_requires_upper (lo hi limit : Int)
+    (h : groundingAtMost lo hi limit = .supports) : hi ≤ limit := by
+  by_cases b : hi ≤ limit
+  · exact b
+  · by_cases c : limit < lo <;> simp [groundingAtMost, b, c] at h
+
+theorem grounding_least_support_requires_lower (lo hi limit : Int)
+    (h : groundingAtLeast lo hi limit = .supports) : limit ≤ lo := by
+  by_cases b : limit ≤ lo
+  · exact b
+  · by_cases c : hi < limit <;> simp [groundingAtLeast, b, c] at h
+
+theorem grounding_circularity_blocks (claim : Nat) (a b c d e : Bool) :
+    groundingReady claim a b c d e false = false := by
+  simp [groundingReady]
+
+theorem grounding_causal_requires_intervention (a b c d clean : Bool) :
+    groundingReady 5 a b c d false clean = false := by
+  simp [groundingReady]
+
+theorem grounding_predictive_requires_outcome (a b c e clean : Bool) :
+    groundingReady 4 a b c false e clean = false := by
+  simp [groundingReady]
+
+theorem grounding_all_claims_require_operational (claim : Nat) (b c d e clean : Bool) :
+    groundingReady claim false b c d e clean = false := by
+  simp [groundingReady]
+
 end SFI
