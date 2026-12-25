@@ -3,7 +3,12 @@
   "solution_module": "Solution",
   "theorem_names": [
     "SFI.eligibility_requires_all",
-    "SFI.no_post_return_preregistration"
+    "SFI.no_post_return_preregistration",
+    "SFI.pte_missing_admission_abstains",
+    "SFI.pte_self_measurement_rejected",
+    "SFI.pte_unmatched_endpoint_rejected",
+    "SFI.pte_incomplete_controls_rejected",
+    "SFI.pte_insufficient_lower_bound_cannot_support"
   ],
   "permitted_axioms": [
     "propext",
