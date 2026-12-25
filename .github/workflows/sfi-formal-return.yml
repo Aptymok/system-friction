@@ -1,0 +1,51 @@
+name: SFI Method Lab formal RETURN
+on:
+  pull_request:
+    paths:
+      - 'lab/formal-return/**'
+      - 'src/core/cycle/universalReturnContrastIdempotency.ts'
+      - '.github/workflows/sfi-formal-return.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  formal-return:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: lab/formal-return
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Runtime parity
+        run: |
+          set -o pipefail
+          node --experimental-strip-types check-runtime.mjs | tee runtime.log
+      - name: Install pinned Lean and actual sandbox
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bubblewrap zstd
+          curl --fail --location --retry 2 'https://github.com/leanprover/lean4/releases/download/v4.35.0/lean-4.35.0-linux.tar.zst' -o "$RUNNER_TEMP/lean.tar.zst"
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/lean-4.35.0-linux/bin" >> "$GITHUB_PATH"
+      - name: Verify isolated formal obligations
+        run: |
+          set -o pipefail
+          lean --version | tee lean.log
+          git rev-parse HEAD | tee source-commit.txt
+          sha256sum *.lean comparator.json lakefile.toml lean-toolchain check-runtime.mjs ../../src/core/cycle/universalReturnContrastIdempotency.ts > source-hashes.txt
+          lake update
+          lake comparator --config comparator.json 2>&1 | tee comparator.log
+          lake check 2>&1 | tee check.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sfi-formal-return-${{ github.sha }}
+          path: |
+            lab/formal-return/*.log
+            lab/formal-return/source-*.txt
