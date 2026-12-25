@@ -1,4 +1,5 @@
 import type { KernelContext } from './kernelContext';
+import { captureAcceptanceInput } from './executionAcceptanceInput';
 import { agentLlmAugmentationAllowed } from './llmAugmentationPolicy';
 import { executeRegisteredAgent } from './agentExecutionMap';
 import { emitGovernedProposalsFromAgentInsight } from './governedProposalEmitter';
@@ -149,6 +150,7 @@ export async function runCognitiveAgent(
   const augment = dependencies.augmentAgentWithLlm ?? augmentAgentWithLlm;
   const emitProposals = dependencies.emitGovernedProposals ?? emitGovernedProposalsFromAgentInsight;
   const recordExecution = dependencies.recordExecutionEvent ?? recordAgentExecutionEvent;
+  const acceptanceInput=captureAcceptanceInput(context,nowMs());
   const beforeEvidence = context.evidence.length;
   const beforeMetadataKeys = Object.keys(context.metadata ?? {}).length;
   let updatedContext: KernelContext = context;
@@ -287,8 +289,9 @@ export async function runCognitiveAgent(
       executionId: metadata.executionId ?? null,
       executionContractVersion: metadata.executionContractVersion ?? null,
       requestSource: metadata.executionRequestSource ?? (metadata.manualRootExecution === true ? 'ROOT_MANUAL' : updatedContext.currentEvent),
-      requestedBy: metadata.actorId ?? null,
-      purpose: executionRequest?.purpose ?? metadata.objective ?? metadata.question ?? null,
+      requestedBy: acceptanceInput.requestedBy,
+      purpose: acceptanceInput.purpose,
+      acceptanceInput,
       anchors: executionRequest?.anchors ?? metadata.anchors ?? [],
       targets: executionRequest?.targets ?? metadata.targets ?? [],
       requestedOutputs: Array.isArray(executionRequest?.requestedOutputs) ? executionRequest.requestedOutputs : null,

@@ -54,6 +54,7 @@ export type SfiExecutionRecord = {
   requestSource: string | null;
   requestedBy: string | null;
   purpose: string | null;
+  acceptance: {status:'NOT_ACCEPTED'|'REVIEW_REQUIRED'|'EXECUTION_NOT_OBSERVED';gaps:string[];boundary:string};
   anchors: SfiExecutionObjectRef[];
   targets: SfiExecutionObjectRef[];
   requestedOutputs: SfiEpistemicOutputRelation[];
@@ -213,10 +214,35 @@ export function deriveExecutionEpistemicState(record: SfiExecutionRecord): SfiEx
 
 export function deriveExecutionWorkState(record: SfiExecutionRecord | null): SfiExecutionWorkState {
   if (!record) return 'NOT_OBSERVED';
-  if (record.eventName === 'SFI_AGENT_EXECUTED' && record.executed) return 'COMPLETE';
   if (record.authority === 'BLOCKED') return 'NOT_OBSERVED';
   if (record.errors.deterministic || record.errors.llm) return 'FAILED';
+  // Execution receipt establishes an attempt, not institutional acceptance.
+  if (record.eventName === 'SFI_AGENT_EXECUTED' && record.executed)
+    return record.acceptance.status==='NOT_ACCEPTED'?'WAITING_EVIDENCE':'WAITING_RETURN';
   return 'NOT_OBSERVED';
+}
+
+/** Admission review is separate from the execution event. No self-attestation,
+ * reference count or output text can establish independent acceptance. */
+function executionAcceptance(event:Row,payload:Row,executed:boolean):SfiExecutionRecord['acceptance']{
+ const input=asRow(payload.acceptanceInput), time=asRow(input.timeRange);
+ const gaps:string[]=[];
+ const present=(x:unknown)=>Boolean(text(x)||(x&&typeof x==='object'&&Object.keys(x).length));
+ const purpose=text(payload.purpose), recordedPurpose=text(input.purpose);
+ if(!purpose||!recordedPurpose||purpose!==recordedPurpose)gaps.push('PURPOSE_MISSING');
+ if(!text(payload.requestedBy)||text(input.requestedBy)!==text(payload.requestedBy))gaps.push('REQUESTER_NOT_RECONSTRUCTABLE');
+ if(!text(event.hash_self)||!text(payload.executionId)||!iso(input.recordedAt))gaps.push('RECEIPT_IDENTITY_OR_PRE_EXECUTION_TIME_MISSING');
+ const from=iso(time.from),to=iso(time.to);
+ if(!from||!to||from>to||!text(time.timezone))gaps.push('TIMEFRAME_MISSING_OR_INVALID');
+ const refs=Array.isArray(input.inputEvidence)?input.inputEvidence:[];
+ if(!refs.length||refs.length!==input.inputEvidenceCount||refs.some(v=>{
+   const r=asRow(v);return !text(r.id)||!(/^[0-9a-f]{64}$/i.test(text(r.sha256)??''));
+ })||new Set(refs.map(v=>text(asRow(v).id))).size!==refs.length)gaps.push('INPUT_EVIDENCE_NOT_RECONSTRUCTABLE');
+ if(!present(input.hypothesis)||!present(input.contrast))gaps.push('HYPOTHESIS_OR_CONTRAST_MISSING');
+ if(!present(input.expectedReturn)||!present(input.minimumReturn))gaps.push('RETURN_CONTRACT_MISSING');
+ if(!text(inference(payload).summary))gaps.push('READABLE_RESULT_MISSING');
+ return {status:!executed?'EXECUTION_NOT_OBSERVED':gaps.length?'NOT_ACCEPTED':'REVIEW_REQUIRED',gaps,
+   boundary:'Recorded inputs and hashes are not independent evidence retrieval, approval, or a verified RETURN. Acceptance requires an independently reviewed linked record.'};
 }
 
 export function projectExecutionRecordFromEvent(event: unknown): SfiExecutionRecord | null {
@@ -246,6 +272,7 @@ export function projectExecutionRecordFromEvent(event: unknown): SfiExecutionRec
     requestSource: text(payload.requestSource, 300),
     requestedBy: text(payload.requestedBy, 500),
     purpose: text(payload.purpose, 5_000),
+    acceptance: executionAcceptance(source,payload,eventName==='SFI_AGENT_EXECUTED'),
     anchors: refs(payload.anchors),
     targets: refs(payload.targets),
     requestedOutputs: outputRelations(payload.requestedOutputs),
