@@ -147,3 +147,15 @@ test('historical decision audit never treats later sub-millisecond registration 
  const chain=buildSfiRealityChain(input);
  assert.equal(chain.decisionAudit[0].evidenceAvailableAtDecision.length,0);
 });
+
+test('verified case-copy removal binds a new Reality Chain input and blocks certification even if the old report exists',()=>{
+ const input=withReport(fixture());
+ const prior=buildSfiRealityChain(input);
+ const removal={evidenceRef:ref('evidence'),removedAt:'2026-01-03T12:00:00Z',receiptId:'receipt',receiptHash:'a'.repeat(64),scope:'CASE_OBJECT_ONLY' as const};
+ const chain=buildSfiRealityChain({...input,objects:input.objects.filter(o=>o.kind!=='EVIDENCE'),evidenceRemovals:[removal]});
+ assert.notEqual(chain.inputHash,prior.inputHash);
+ assert.equal(chain.closure.certified,false);
+ assert(chain.gaps.includes('EVIDENCE_REMOVED_FROM_CASE'));
+ assert.deepEqual(chain.evidenceRemovals,[removal]);
+ assert(buildSfiRealityChain({...input,removalReceiptIncomplete:true}).gaps.includes('EVIDENCE_REMOVAL_RECEIPT_UNVERIFIED'));
+});

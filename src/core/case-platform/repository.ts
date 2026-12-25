@@ -27,6 +27,7 @@ import type {
   SfiTemporalWindowV1,
 } from '@/core/contracts/sfi';
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { projectCommittedDecision, type RemovalProjection } from './evidenceRemoval';
 import { projectCaseTemporalProvenance, projectCaseReconstructionHorizon } from './temporalProvenance';
 import { projectCaseAuthorityEvidence } from './authorityEvidenceReadModel';
 import { projectCaseTrajectoryContrast } from './trajectoryContrastReadModel';
@@ -508,8 +509,13 @@ export async function readOperationalRealityChain(
   const closureRequest = (['ADMINISTRATIVE', 'INCONCLUSIVE', 'CERTIFIED'].includes(closureMode))
     ? { mode: closureMode as 'ADMINISTRATIVE' | 'INCONCLUSIVE' | 'CERTIFIED', reason: text(requested.reason) }
     : null;
+  const removalRows=audits.filter(row=>row.action==='CASE_EVIDENCE_REMOVAL_DECIDED');
+  const removalRequests=new Map(audits.filter(row=>row.action==='CASE_EVIDENCE_REMOVAL_REQUESTED').map(row=>[text(row.id),row]));
+  const removalDecisions=removalRows.map(row=>projectCommittedDecision(row,removalRequests.get(text(record(row.context).requestId))??{}));
+  const evidenceRemovals=removalDecisions.map(x=>x?.removal??null).filter((x):x is RemovalProjection=>x!==null);
+  const removalReceiptIncomplete=removalDecisions.some(x=>x===null);
   const input = {
-    caseRecord, objects, ...temporal, readComplete: true,
+    caseRecord, objects, ...temporal, readComplete: true, evidenceRemovals, removalReceiptIncomplete,
     atomicClosureReady: startingRow.closure_revision !== undefined,
     knownReportCount: reports.length, closureRequest,
     actions: actions.map(row => ({
@@ -552,7 +558,7 @@ export async function readOperationalRealityChain(
     objects,
     realityChain,
     temporalProvenance: projectCaseTemporalProvenance(objects, caseRecord.temporalWindow.cutoff),
-    reconstructionHorizon: projectCaseReconstructionHorizon(objects, realityChain.authority, realityChain.provenance.adjudications, true, 100, temporal?.horizonOffset),
+    reconstructionHorizon: projectCaseReconstructionHorizon(objects, realityChain.authority, realityChain.provenance.adjudications, !removalReceiptIncomplete, 100, temporal?.horizonOffset, evidenceRemovals),
     authorityEvidence: projectCaseAuthorityEvidence(realityChain),
     trajectoryContrast: projectCaseTrajectoryContrast(caseRecord, objects, realityChain),
     returnLearning: projectCaseReturnLearning(realityChain),

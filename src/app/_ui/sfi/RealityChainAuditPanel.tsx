@@ -43,10 +43,11 @@ export function RealityChainAuditPanel({audit,section,cutoff,onHorizonPage,worki
       <summary style={{cursor:'pointer',padding:12,color:'#C8A951'}}>RECONSTRUCTION HORIZON · EVIDENCE INVENTORY</summary>
       {!x?<p>Horizon reading unavailable. No loss or expiry is inferred.</p>:<>
         <p><strong>{label(x.status)}</strong> · Crossing instant: {x.horizonCrossedAt??'NOT ESTABLISHED'}</p>
-        <p>{x.counts.evidence} evidence records · {x.counts.linked} linked · {x.counts.unlinked} unlinked · {x.counts.invalidated} invalidated · {x.counts.missingReferences} unresolved references.</p>
+        <p>{x.counts.evidence} evidence records · {x.counts.linked} linked · {x.counts.unlinked} unlinked · {x.counts.invalidated} invalidated · {x.counts.removed} removed case copies · {x.counts.missingReferences} unresolved references.</p>
         <p>{label(x.availability)}. The date filter on the workbench is not proof of access at decision time.</p>
         {x.decisions.map(d=><div key={d.decisionId} style={rowStyle}><strong>DECISION · {d.decisionAt??'UNKNOWN'}</strong><small>{d.decisionId}</small><span>{d.recordedBeforeOrAt} registered before or at decision · {d.recordedAfter} after · {d.indeterminate} indeterminate</span></div>)}
         {x.inventory.map(e=><div key={JSON.stringify(e.ref)} style={rowStyle}><strong>{e.linkage} · {label(e.adjudication)}</strong><small>{e.ref.id} · {e.ref.version??'NO VERSION'} · {e.recordedAt??'UNKNOWN'}</small><span>{label(e.auditAvailability)}</span></div>)}
+        {x.removed.map(r=><div key={r.receiptId} style={rowStyle}><strong>CASE COPY REMOVED · {r.removedAt}</strong><small>{r.evidenceRef.id} · receipt {r.receiptId} · {r.receiptHash}</small><span>Other copies and independent retrieval not verified.</span></div>)}
         {x.missingRefs.map(r=><div key={JSON.stringify(r)} style={rowStyle}><strong>UNRESOLVED REFERENCE</strong><small>{r.id} · {r.version??'NO VERSION'}</small></div>)}
         <p>Inventory position {x.offset+1} · {x.inventory.length} evidence and {x.missingRefs.length} unresolved refs on this page.</p>
         {onHorizonPage?<div><button type="button" disabled={working||x.offset===0} onClick={()=>onHorizonPage(Math.max(0,x.offset-x.pageLimit))}>Previous</button><button type="button" disabled={working||x.nextOffset===null} onClick={()=>{if(x.nextOffset!==null)onHorizonPage(x.nextOffset)}}>Next</button></div>:null}
