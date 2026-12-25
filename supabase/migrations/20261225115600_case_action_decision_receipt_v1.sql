@@ -2,7 +2,7 @@
 -- are validated and committed in one transaction; never update then compensate.
 create or replace function public.sfi_case_action_decision_context_v1(p_case uuid,p_proposal uuid,p_actor uuid)
 returns jsonb language plpgsql security definer set search_path=public,extensions,auth as $$
-declare c sfi_cases%rowtype; p sfi_case_action_proposals%rowtype; authority text; refs jsonb; n integer;
+declare c sfi_cases%rowtype; p sfi_case_action_proposals%rowtype; authority text; refs jsonb; n integer; previous jsonb;
 begin
  select * into c from sfi_cases where id=p_case and deleted_at is null for update;
  if not found then raise exception 'SFI_CASE_NOT_FOUND'; end if;
@@ -15,7 +15,8 @@ begin
  select count(*) into n from sfi_case_objects where case_id=p_case and tenant_id=c.tenant_id;
  if n>2000 then raise exception 'SFI_CASE_ACTION_CONTEXT_TOO_LARGE'; end if;
  select coalesce(jsonb_agg(jsonb_build_object('ref',canonical_ref,'kind',object_kind,'recordedAt',created_at,'rowHash',encode(digest(convert_to(to_jsonb(o)::text,'UTF8'),'sha256'),'hex')) order by id),'[]'::jsonb) into refs from sfi_case_objects o where case_id=p_case and tenant_id=c.tenant_id;
- return jsonb_build_object('contract','SFI-CASE-ACTION-DECISION-1.0','caseId',p_case,'tenantId',c.tenant_id,'proposalId',p_proposal,'requestedBy',p.proposed_by,'approverId',p_actor,'authorityRole',authority,'proposalCreatedAt',p.created_at,'action',p.action_payload,'recommendationRef',p.recommendation_ref,'risk',p.risk_level,'reversibility',p.reversibility,'contextRefs',refs,'contextBoundary','RECORDED_CASE_CONTEXT_NOT_PROOF_OF_ACTOR_COMPREHENSION');
+ select jsonb_build_object('id',id,'hash',coalesce(context->>'anchorHash',context->>'receiptHash')) into previous from sfi_case_audit_events where case_id=p_case and tenant_id=c.tenant_id and action in ('CASE_SOURCE_BYTES_VERIFIED','CASE_ACTION_DECISION_SIGNED','CASE_EVIDENCE_REMOVAL_DECIDED','CASE_RECEIPT_ANCHOR_OBSERVED') and coalesce(context->>'anchorHash',context->>'receiptHash') is not null order by created_at desc,id desc limit 1;
+ return jsonb_build_object('previousReceipt',previous,'contract','SFI-CASE-ACTION-DECISION-1.0','caseId',p_case,'tenantId',c.tenant_id,'proposalId',p_proposal,'requestedBy',p.proposed_by,'approverId',p_actor,'authorityRole',authority,'proposalCreatedAt',p.created_at,'action',p.action_payload,'recommendationRef',p.recommendation_ref,'risk',p.risk_level,'reversibility',p.reversibility,'contextRefs',refs,'contextBoundary','RECORDED_CASE_CONTEXT_NOT_PROOF_OF_ACTOR_COMPREHENSION');
 end $$;
 create or replace function public.sfi_decide_case_action_v1(p_case uuid,p_proposal uuid,p_actor uuid,p_signed_utf8 text,p_signature text,p_public_key jsonb,p_key_id text)
 returns jsonb language plpgsql security definer set search_path=public,extensions,auth as $$
@@ -59,3 +60,10 @@ end $$;
 create trigger sfi_case_action_decision_immutable before update or delete on sfi_case_action_decisions for each row execute function public.sfi_action_decision_immutable_v1();
 create trigger sfi_case_action_receipt_immutable before update or delete on sfi_case_audit_events for each row execute function public.sfi_action_decision_immutable_v1();
 create policy sfi_case_action_receipt_server_only on sfi_case_audit_events as restrictive for insert to authenticated with check(action<>'CASE_ACTION_DECISION_SIGNED');
+
+create or replace function public.sfi_guard_action_proposal_identity_v1() returns trigger language plpgsql set search_path=public as $$
+begin
+ if (to_jsonb(new)-'status'-'intervention_ref'-'return_ref'-'updated_at') is distinct from (to_jsonb(old)-'status'-'intervention_ref'-'return_ref'-'updated_at') then raise exception 'SFI_CASE_ACTION_PROPOSAL_IDENTITY_IMMUTABLE'; end if;
+ return new;
+end $$;
+create trigger sfi_case_action_proposal_identity_immutable before update on sfi_case_action_proposals for each row execute function public.sfi_guard_action_proposal_identity_v1();

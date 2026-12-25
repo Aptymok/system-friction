@@ -12,6 +12,7 @@ const statusSchema = z.enum(['DRAFT','OPEN','OBSERVING','ANALYZING','AWAITING_GO
 const patchSchema = z.object({
   status: statusSchema,
   note: z.string().trim().max(2000).optional(),
+  closureMode:z.enum(['ADMINISTRATIVE','INCONCLUSIVE','CERTIFIED']).optional(),
 }).strict();
 
 type RouteContext = { params: Promise<{ caseId: string }> };
@@ -123,7 +124,7 @@ export async function PATCH(request: Request, context: RouteContext) {
       }, { status: 409 });
     }
 
-    const result = await transitionOperationalCase({ caseId, userId: user.id, status: body.status, note: body.note });
+    const result = await transitionOperationalCase({ caseId, userId: user.id, status: body.status, note: body.note,closureMode:body.closureMode });
     return NextResponse.json({
       ok: true,
       note: body.note ?? null,

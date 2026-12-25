@@ -113,7 +113,7 @@ type HorizonAdjudication={evidenceRef:HorizonRef;state:string;assessments?:{deci
 const refKey=(r:HorizonRef)=>JSON.stringify([r.id,r.version??null,r.hash??null]);
 export function projectCaseReconstructionHorizon(
   objects:readonly HorizonObject[],decisions:readonly HorizonDecision[],
-  adjudications:readonly HorizonAdjudication[],readComplete:boolean,maxRows=100,offset=0,removals:readonly RemovalProjection[]=[],sourceVerifications:readonly SourceVerification[]=[],asOf?:string|null,
+  adjudications:readonly HorizonAdjudication[],readComplete:boolean,maxRows=100,offset=0,removals:readonly RemovalProjection[]=[],sourceVerifications:readonly SourceVerification[]=[],asOf?:string|null, receiptAnchors:readonly import('./receiptAnchor').ReceiptAnchor[]=[],
 ){
   const cursor=asOf?validTime(asOf):null;
   if(asOf&&(!cursor||cursor.precision!=='TIMESTAMP'))throw new Error('SFI_HORIZON_CURSOR_INVALID');
@@ -172,7 +172,7 @@ export function projectCaseReconstructionHorizon(
     status:!readComplete?'READ_INCOMPLETE':removals.length?'GAPS_PRESENT':!evidence.length||!decisions.length?'NOT_ESTABLISHED'
       :counts.unlinked||counts.invalidated||counts.missingReferences||decisionRows.some(d=>d.indeterminate||!d.recordedBeforeOrAt)?'GAPS_PRESENT':'REGISTRATION_RECONSTRUCTED_ONLY',
     horizonCrossedAt:null,availability:sourceVerifications.length?'SOURCE_BYTE_CHECKS_RECORDED_CUSTODY_NOT_VERIFIED': 'ACTOR_ACCESS_AND_INDEPENDENT_RETRIEVAL_NOT_VERIFIED',
-    counts,atCursor,decisions:decisionRows,sources:sourceRows.slice(start,start+cap),sourceVerificationCount:sourceVerifications.length, removed:removed.slice(start,start+cap),inventory:inventory.slice(start,start+cap),totalInventory:inventory.length,offset:start,
+    counts,atCursor,receiptAnchors,decisions:decisionRows,sources:sourceRows.slice(start,start+cap),sourceVerificationCount:sourceVerifications.length, removed:removed.slice(start,start+cap),inventory:inventory.slice(start,start+cap),totalInventory:inventory.length,offset:start,
     pageLimit:cap,nextOffset:start+cap<pageExtent?start+cap:null,missingRefs:allMissing.slice(start,start+cap),missingRefsTruncated:missing.size>cap,
     boundary:'Case removal records the loss of the specific case copy, not irretrievability of every copy or an established reconstruction horizon. Invalidated means adjudication, not source disappearance.'};
 }

@@ -4,6 +4,7 @@ import {createHash,generateKeyPairSync,randomUUID,sign} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {PGlite} from '@electric-sql/pglite';
 import {pgcrypto} from '@electric-sql/pglite/contrib/pgcrypto';
+import {parsePublicCommitment,projectReceiptAnchor,ANCHOR_FILE} from './receiptAnchor';
 import {projectSourceVerification} from './sourceVerification';
 import {approvalMaterial,publicKeyFingerprint,verifyCaseActionApproval,projectCaseActionReceipt} from './evidenceRemoval';
 import {projectCaseReconstructionHorizon} from './temporalProvenance';
@@ -14,7 +15,7 @@ test('real PostgreSQL: source digest observation, distinct signed decision, stal
  const ref={id:'case-source:local-sha256:'+hash,version:'1.0',hash};
  try{
   await db.exec("create extension pgcrypto; create role anon; create role authenticated; create role service_role; create schema auth; create table auth.users(id uuid primary key); create function auth.uid() returns uuid language sql as $$ select null::uuid $$;");
-  for(const file of ['20260816124000_sfi_case_platform_operational_v1.sql','20260816132000_sfi_enterprise_assurance_graph_v1.sql','20260816140000_sfi_case_governed_action_v1.sql','20261225115300_case_source_verification_v1.sql','20261225115600_case_action_decision_receipt_v1.sql'])await db.exec(readFileSync('supabase/migrations/'+file,'utf8'));
+  for(const file of ['20260816124000_sfi_case_platform_operational_v1.sql','20260816132000_sfi_enterprise_assurance_graph_v1.sql','20260816140000_sfi_case_governed_action_v1.sql','20261225115300_case_source_verification_v1.sql','20261225115600_case_action_decision_receipt_v1.sql','20261225120300_case_receipt_anchor_v1.sql','20261225120800_case_atomic_transition_v1.sql'])await db.exec(readFileSync('supabase/migrations/'+file,'utf8'));
   await db.query('insert into auth.users values($1),($2),($3)',[owner,auditor,outsider]);
   await db.query("insert into sfi_tenants(id,tenant_key,name,created_by) values($1,'test','Test',$2)",[tenant,owner]);
   await db.query("insert into sfi_tenant_members(tenant_id,user_id,role) values($1,$2,'ADMIN')",[tenant,auditor]);
@@ -62,5 +63,33 @@ test('real PostgreSQL: source digest observation, distinct signed decision, stal
   const check=verifyCaseActionApproval({request:fresh,approverId:auditor,decision:'APPROVE',justification:'reviewed',signature:freshSig,trust:{[auditor]:pub}});
   const approved=(await db.query<any>(decide,[caseId,p2,auditor,check.signedBytes,freshSig,JSON.stringify(pub),id])).rows[0].receipt;
   assert.equal(approved.proposal.status,'APPROVED');
+
+  const anchorFile=Buffer.from(approved.receipt.receiptHash+'\n');
+  const recordCreated=new Date(Date.now()+1000).toISOString();
+  const sampleRecord={id:42,status:'published',metadata:{access_right:'open'},doi:'10.5281/zenodo.42',created:recordCreated,files:[{key:ANCHOR_FILE,size:anchorFile.length,checksum:'md5:'+createHash('md5').update(anchorFile).digest('hex')}]};
+  const observed=parsePublicCommitment(sampleRecord,'42',anchorFile,approved.receipt.receiptHash);
+  assert.throws(()=>parsePublicCommitment({...sampleRecord,status:'draft'},'42',anchorFile,approved.receipt.receiptHash),/INVALID/);
+  assert.throws(()=>parsePublicCommitment(sampleRecord,'42',Buffer.from('tampered'),approved.receipt.receiptHash),/MISMATCH/);
+  const anchorCall="select sfi_record_case_receipt_anchor_v1($1,$2,$3,$4,$5,$6,$7,$8) as receipt";
+  await assert.rejects(db.query(anchorCall,[caseId,outsider,approved.receipt.decisionId,approved.receipt.receiptHash,observed.recordId,observed.doi,observed.recordCreatedAt,observed.fileSha256]),/FORBIDDEN/);
+  await assert.rejects(db.query(anchorCall,[caseId,auditor,approved.receipt.decisionId,'b'.repeat(64),observed.recordId,observed.doi,observed.recordCreatedAt,observed.fileSha256]),/MISMATCH/);
+  const anchor=(await db.query<any>(anchorCall,[caseId,auditor,approved.receipt.decisionId,approved.receipt.receiptHash,observed.recordId,observed.doi,observed.recordCreatedAt,observed.fileSha256])).rows[0].receipt;
+  const anchorAudit=(await db.query<any>('select * from sfi_case_audit_events where id=$1',[anchor.anchorId])).rows[0];
+  assert.equal(projectReceiptAnchor(anchorAudit)?.anchorHash,anchor.anchorHash);
+  await assert.rejects(db.query('delete from sfi_case_audit_events where id=$1',[anchor.anchorId]),/IMMUTABLE/);
+
+  const revision=(await db.query<any>('select closure_revision,status from sfi_cases where id=$1',[caseId])).rows[0];
+  const transition="select sfi_transition_case_atomic_v1($1,$2,$3,$4,$5,$6::jsonb) as result";
+  // Default initial case is DRAFT, so establish OPEN through the actual lifecycle.
+  if(revision.status==='DRAFT')await db.query(transition,[caseId,auditor,revision.closure_revision,'DRAFT','OPEN',null]);
+  const open=(await db.query<any>('select closure_revision,status from sfi_cases where id=$1',[caseId])).rows[0];
+  const administrative={mode:'ADMINISTRATIVE',reason:'test withdrawal',gaps:['NO_RETURN'],inputHash:null,reportRef:null};
+  await assert.rejects(db.query(transition,[caseId,outsider,open.closure_revision,'OPEN','CLOSED',JSON.stringify(administrative)]),/FORBIDDEN/);
+  await assert.rejects(db.query(transition,[caseId,auditor,Number(open.closure_revision)-1,'OPEN','CLOSED',JSON.stringify(administrative)]),/CONFLICT/);
+  await assert.rejects(db.query(transition,[caseId,auditor,open.closure_revision,'OPEN','CLOSED',JSON.stringify({...administrative,mode:'CERTIFIED'})]),/REPORT_REQUIRED/);
+  const closed=(await db.query<any>(transition,[caseId,auditor,open.closure_revision,'OPEN','CLOSED',JSON.stringify(administrative)])).rows[0].result;
+  assert.equal(closed.status,'CLOSED');
+  const closureAudit=(await db.query<any>("select after_state from sfi_case_audit_events where case_id=$1 and action='CASE_STATUS_CHANGED' order by created_at desc limit 1",[caseId])).rows[0];
+  assert.equal(closureAudit.after_state.closure.mode,'ADMINISTRATIVE');
  }finally{await db.close();}
 });

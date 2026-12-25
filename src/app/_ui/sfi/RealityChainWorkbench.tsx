@@ -15,7 +15,7 @@ type CaseRecord={id:string;subject:string;scope:string;status:string;projectId?:
 type Project={id:string;name:string;caseCount:number;tenantId:string;description:string;attractorRef?:Ref|null;trajectoryRef?:Ref|null};
 type CaseEnvelope={caseRecord:CaseRecord;objects:CaseObject[];readiness?:{missingSources:string[];readyForAnalysis:boolean}};
 type CaseInactivity={inactiveCycles:number;threshold:number;verifiedReviewCount:number;action:string};
-type RealityReadReview={caseId:string;inactivity?:CaseInactivity;inputHash:string;closure:{certified:boolean;disposition:string};temporal:{t0:{cutoff:string|null};t1:{cutoff:string|null}};gaps:string[];gapExplanations:string[];nextObservation:string};
+type RealityReadReview={caseId:string;inactivity?:CaseInactivity;inputHash:string;closure:{certified:boolean;disposition:string;documentedInconclusive?:boolean};temporal:{t0:{cutoff:string|null};t1:{cutoff:string|null}};gaps:string[];gapExplanations:string[];nextObservation:string};
 type Fragment={paragraph:number;page:number|null;pageBasis:string;text:string;start:number|null;end:number|null};
 type Extraction={source:{filename:string;mime:string;size:number;sha256:string;modifiedAt:string|null};extraction:{parser:string;pageCount:number|null;fragmentCount:number;returnedFragments:number;complete:boolean;warnings:string[];fragments:Fragment[]}};
 const STEPS=[
@@ -88,6 +88,8 @@ export function RealityChainWorkbench(){
  const [working,setWorking]=useState(false);
  const [message,setMessage]=useState('');
  const [closeConfirm,setCloseConfirm]=useState(false);
+ const [closureMode,setClosureMode]=useState<'ADMINISTRATIVE'|'INCONCLUSIVE'|'CERTIFIED'>('ADMINISTRATIVE');
+ const [closureReason,setClosureReason]=useState('');const [closedDisposition,setClosedDisposition]=useState<string|null>(null);
  const [closureGaps,setClosureGaps]=useState<string[]|null>(null);
  const [error,setError]=useState('');
  const [file,setFile]=useState<File|null>(null);
@@ -127,7 +129,7 @@ export function RealityChainWorkbench(){
   else if(requested)setError('The requested case is not available to this account.');
   else if(requestedProject&&index.projects.some(p=>p.id===requestedProject))setProjectId(requestedProject);
  }).catch(e=>{if(alive)setError(String(e.message??e));});return()=>{alive=false;requestSequence.current++};},[refreshCases]);
- useEffect(()=>{void loadCase(caseId);setExtraction(null);setSourceRef(null);setChosen([]);setSelectedObject(null);setFile(null);setExternalRef('');setCaseToLink('');setCutoff('');setCloseConfirm(false);setClosureGaps(null);},[caseId,loadCase]);
+ useEffect(()=>{void loadCase(caseId);setExtraction(null);setSourceRef(null);setChosen([]);setSelectedObject(null);setFile(null);setExternalRef('');setCaseToLink('');setCutoff('');setCloseConfirm(false);setClosureGaps(null);setClosureMode('ADMINISTRATIVE');setClosureReason('');setClosedDisposition(null);},[caseId,loadCase]);
  const reviewRealityChain=async(horizonOffset=0,horizonAt?:string|null)=>{
   if(!caseData||caseData.caseRecord.id!==caseId||working)return;
   const sequence=requestSequence.current;
@@ -162,20 +164,36 @@ export function RealityChainWorkbench(){
   }catch(e){if(sequence===requestSequence.current)setError(String((e as Error).message));}
   finally{setWorking(false);}
  };
- const closeAdministrative=async()=>{
+ const verifyReceiptAnchor=async(receiptId:string,recordId:string)=>{
+  if(working||!caseId||!caseData||caseData.caseRecord.id!==caseId)return;
+  const sequence=requestSequence.current;
+  setWorking(true);setError('');
+  try{
+   await requestJson('/api/cases/'+encodeURIComponent(caseId)+'/receipt-anchor',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({receiptId,recordId})});
+   if(sequence!==requestSequence.current)return;
+   const result=await requestJson('/api/cases/'+encodeURIComponent(caseId)+'?includeRealityChain=1');
+   if(sequence!==requestSequence.current||result.realityChain?.caseId!==caseId)return;
+   setChainReview({...result.realityChain,inactivity:result.inactivity} as RealityReadReview);
+   setChainAudit({reconstructionHorizon:result.reconstructionHorizon,temporalProvenance:result.temporalProvenance,authorityEvidence:result.authorityEvidence,trajectoryContrast:result.trajectoryContrast,returnLearning:result.returnLearning} as RealityChainAuditRead);
+   setMessage('Third-party commitment retrieved, checked and recorded.');
+  }catch(e){if(sequence===requestSequence.current)setError(String((e as Error).message));}
+  finally{setWorking(false);}
+ };
+ const closeCaseGoverned=async()=>{
   if(!caseData||caseData.caseRecord.id!==caseId||working||!closeConfirm)return;
   setWorking(true);setError('');setCloseConfirm(false);
   try {
    const response=await requestJson('/api/cases/'+encodeURIComponent(caseId),{
     method:'PATCH',
     headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({status:'CLOSED',note:'Cierre administrativo desde Reality Chain.'}),
+    body:JSON.stringify({status:'CLOSED',closureMode,note:closureReason.trim()}),
    });
    await loadCase(caseId);
    await refreshCases();
    const gaps=response.closureWarning?.gapExplanations;
    setClosureGaps(Array.isArray(gaps)?gaps.filter((gap:unknown):gap is string=>typeof gap==='string'):[]);
-   setMessage('Administrative closure recorded. This does not certify the case or prove an outcome.');
+   setClosedDisposition(response.closureWarning?.mode??null);
+   setMessage('Closure recorded: '+(response.closureWarning?.mode??'mode unavailable')+'. Certification is limited to the verified documentary scope.');
   } catch(e){
    setError(String((e as Error).message));
   } finally{setWorking(false);}
@@ -563,10 +581,10 @@ export function RealityChainWorkbench(){
               <p>{chainReview?.caseId===caseId
                 ? 'Stopping work leaves the missing items visible. It does not resolve them.'
                 : 'Check what is missing before you decide whether to stop working on this task.'}</p>
-              {!closeConfirm?<button type="button" disabled={working} onClick={()=>setCloseConfirm(true)}>Stop work and archive the task…</button>:<div className="rcClosureDecision"><strong>Stop working on this task?</strong><p>This marks the task as closed administratively. It does not prove your question was resolved or that an action succeeded. The case remains available for inspection.</p><button type="button" disabled={working} onClick={closeAdministrative}>Confirm administrative closure</button><button type="button" disabled={working} onClick={()=>setCloseConfirm(false)}>Keep working</button></div>}
+              {!closeConfirm?<button type="button" disabled={working} onClick={()=>setCloseConfirm(true)}>Stop work and archive the task…</button>:<div className="rcClosureDecision"><strong>Choose a documented closure</strong><p>Administrative closure stops work without certifying conclusions. Inconclusive closure requires the saved limited report; certified closure requires a current report and a verified chain.</p><label>Disposition<select value={closureMode} onChange={e=>setClosureMode(e.target.value as typeof closureMode)}><option value="ADMINISTRATIVE">Administrative</option><option value="INCONCLUSIVE" disabled={!chainReview?.closure.documentedInconclusive}>Inconclusive (documented)</option><option value="CERTIFIED" disabled={!chainReview?.closure.certified}>Certified (documentary checks)</option></select></label><label>Justification<textarea value={closureReason} onChange={e=>setClosureReason(e.target.value)} maxLength={2000}/></label><button type="button" disabled={working||!closureReason.trim()} onClick={()=>void closeCaseGoverned()}>Confirm {closureMode.toLowerCase()} closure</button><button type="button" disabled={working} onClick={()=>setCloseConfirm(false)}>Keep working</button></div>}
             </>:null}
-            {caseData?.caseRecord.status==='CLOSED'&&<div className="rcClosureDecision" role="status"><strong>Closed administratively</strong><p>Work on this task has stopped. Closure alone does not certify its conclusions.</p>{closureGaps&&closureGaps.length>0&&<><h3>What remains unresolved</h3><ul className="rcGapList">{closureGaps.map((gap,index)=><li key={index}>{humanGap(gap)}</li>)}</ul><details><summary>Original diagnostic details</summary><ul>{closureGaps.map((gap,index)=><li key={index}>{gap}</li>)}</ul></details></>}</div>}
-            {chainReview?.caseId===caseId?<><RealityChainAuditPanel audit={chainAudit} section="trajectory" cutoff={cutoff}/><RealityChainAuditPanel audit={chainAudit} section="clocks" cutoff={cutoff}/><RealityChainAuditPanel audit={chainAudit} section="horizon" onHorizonPage={offset=>void reviewRealityChain(offset,chainAudit?.reconstructionHorizon?.atCursor?.at)} onHorizonCursor={at=>void reviewRealityChain(0,at)} onVerifySource={(id,file)=>void verifyHorizonSource(id,file)} working={working}/></>:null}
+            {caseData?.caseRecord.status==='CLOSED'&&<div className="rcClosureDecision" role="status"><strong>Closed · {chainReview?.caseId===caseId?chainReview.closure.disposition:closedDisposition??'mode not yet verified'}</strong><p>Work on this task has stopped. Closure alone does not certify its conclusions.</p>{closureGaps&&closureGaps.length>0&&<><h3>What remains unresolved</h3><ul className="rcGapList">{closureGaps.map((gap,index)=><li key={index}>{humanGap(gap)}</li>)}</ul><details><summary>Original diagnostic details</summary><ul>{closureGaps.map((gap,index)=><li key={index}>{gap}</li>)}</ul></details></>}</div>}
+            {chainReview?.caseId===caseId?<><RealityChainAuditPanel audit={chainAudit} section="trajectory" cutoff={cutoff}/><RealityChainAuditPanel audit={chainAudit} section="clocks" cutoff={cutoff}/><RealityChainAuditPanel audit={chainAudit} section="horizon" onHorizonPage={offset=>void reviewRealityChain(offset,chainAudit?.reconstructionHorizon?.atCursor?.at)} onHorizonCursor={at=>void reviewRealityChain(0,at)} onVerifySource={(id,file)=>void verifyHorizonSource(id,file)} onAnchorReceipt={(id,record)=>void verifyReceiptAnchor(id,record)} working={working}/></>:null}
             <button type="button" disabled={!caseData||working} onClick={makeReport}>Download case trace (JSON and HTML)</button>
             <button type="button" disabled={!caseData||working} onClick={persistTraceManifest}>Save a trace record</button>
             <button type="button" disabled={!caseData||working} onClick={createInstitutionalReport}>Request an institutional report</button>
