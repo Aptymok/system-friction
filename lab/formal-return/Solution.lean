@@ -48,8 +48,13 @@ theorem pte_unsealed_prereg_rejected (p : PTEInput) (h : p.externallyTimestamped
 
 theorem pte_chronology_rejected (p : PTEInput) (h : p.observationSequence ≤ p.preregSequence) :
     pteAdmissible p = false := by
-  have bad : ¬ p.preregSequence < p.observationSequence := Nat.not_lt_of_ge h
-  simp [pteAdmissible, bad]
+  have impossible : ¬ (0 < p.preregSequence ∧ p.preregSequence < p.observationSequence) :=
+    fun hp => Nat.not_lt_of_ge h hp.2
+  have hd : decide (0 < p.preregSequence ∧ p.preregSequence < p.observationSequence) = false := by
+    simp [impossible]
+  unfold pteAdmissible
+  rw [hd]
+  simp
 
 theorem pte_mismatched_targets_rejected (p : PTEInput) (h : p.m0Target ≠ p.m1Target) :
     pteAdmissible p = false := by
@@ -65,10 +70,22 @@ theorem pte_review_measurement_same_actor_rejected (p : PTEInput) (h : p.measure
 
 theorem pte_invalid_interval_rejected (p : PTEInput) (h : ¬ p.lowerBps ≤ p.pointBps) :
     pteAdmissible p = false := by
-  simp [pteAdmissible, h]
+  have impossible : ¬ (0 < p.minimumBps ∧ p.lowerBps ≤ p.pointBps ∧ p.pointBps ≤ p.upperBps) :=
+    fun hp => h hp.2.1
+  have hd : decide (0 < p.minimumBps ∧ p.lowerBps ≤ p.pointBps ∧ p.pointBps ≤ p.upperBps) = false := by
+    simp [impossible]
+  unfold pteAdmissible
+  rw [hd]
+  simp
 
 theorem pte_invalid_upper_interval_rejected (p : PTEInput) (h : ¬ p.pointBps ≤ p.upperBps) :
     pteAdmissible p = false := by
-  simp [pteAdmissible, h]
+  have impossible : ¬ (0 < p.minimumBps ∧ p.lowerBps ≤ p.pointBps ∧ p.pointBps ≤ p.upperBps) :=
+    fun hp => h hp.2.2
+  have hd : decide (0 < p.minimumBps ∧ p.lowerBps ≤ p.pointBps ∧ p.pointBps ≤ p.upperBps) = false := by
+    simp [impossible]
+  unfold pteAdmissible
+  rw [hd]
+  simp
 
 end SFI
