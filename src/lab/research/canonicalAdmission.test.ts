@@ -42,7 +42,7 @@ test('SFI-DT-001 admission is derived from its existing Library owner', () => {
   assert.equal(record.rights.state, 'UNKNOWN');
   assert.equal(record.license, null);
   assert.deepEqual(record.authors, []);
-  assert.equal(record.canonicalUrl, 'https://systemfriction.org/publications/sfi-dt-001-longitudinal-observation-framework');
+  assert.equal(record.canonicalUrl, 'https://www.systemfriction.org/publications/sfi-dt-001-longitudinal-observation-framework');
 });
 
 test('review snapshot is deeply frozen and cannot be promoted by direct mutation', () => {

@@ -16,6 +16,7 @@ type ReturnRecord=CanonicalChain['returns'][number];
 
 function statusOf(record:ReturnRecord, executionVerified:boolean){
   if(!record.verified || !executionVerified) return 'UNVERIFIED_RETURN';
+  if(record.minimumSatisfaction!=='MET')return 'MINIMUM_RETURN_UNMET_OR_UNVERIFIED';
   if(record.contrast==='PREDICTION_MISSING') return 'PREDICTION_MISSING';
   if(record.contrast==='NOT_COMPARABLE') return 'NOT_COMPARABLE';
   if(record.contrast==='CONTRADICTED') return 'CONTRADICTED_CANDIDATE_FOR_REVIEW';
@@ -43,6 +44,7 @@ export function projectCaseReturnLearning(chain:CanonicalChain,maxRows=60){
         && Number.isFinite(r.expected.tolerance)?r.expected.tolerance:null,
       observedValue:typeof r.observed==='number'&&Number.isFinite(r.observed)?r.observed:null,
       canonicalContrast:r.contrast,
+      minimumSatisfaction:r.minimumSatisfaction,
       returnVerified:r.verified,
       executionVerified,
       state:status,

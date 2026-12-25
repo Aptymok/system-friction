@@ -1,3 +1,4 @@
+import { SFI_PUBLIC_PROFILE } from '../_shared/public/institutionProfile';
 import type { Metadata } from 'next';
 
 export const metadata:Metadata={
@@ -17,5 +18,5 @@ const sections=[
 ] as const;
 
 export default function TermsPage(){
- return <main className="sfiPolicyPage"><article><span>SYSTEM FRICTION INSTITUTE · PUBLIC POLICY</span><h1>Terms of Use</h1><p className="sfiPolicyLead">Terms for public human and machine-readable SFI surfaces.</p>{sections.map(([title,body],i)=><section key={title}><h2>{String(i+1).padStart(2,'0')} · {title}</h2><p>{body}</p></section>)}<footer>Last updated: September 29, 2026 · Canonical: https://systemfriction.org/terms</footer></article></main>;
+ return <main className="sfiPolicyPage"><article><span>SYSTEM FRICTION INSTITUTE · PUBLIC POLICY</span><h1>Terms of Use</h1><p className="sfiPolicyLead">Terms for public human and machine-readable SFI surfaces.</p>{sections.map(([title,body],i)=><section key={title}><h2>{String(i+1).padStart(2,'0')} · {title}</h2><p>{body}</p></section>)}<footer>Last updated: September 29, 2026 · Canonical: {SFI_PUBLIC_PROFILE.institution.canonicalUrl}/terms</footer></article></main>;
 }

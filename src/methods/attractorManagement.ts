@@ -19,6 +19,7 @@ function record(value: unknown): Record<string, unknown> {
 }
 
 function numberOrNull(value: unknown) {
+  if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) return null;
   const parsed = typeof value === 'number' ? value : Number(value);
   return Number.isFinite(parsed) ? parsed : null;
 }
@@ -28,8 +29,14 @@ function strings(value: unknown) {
 }
 
 export async function buildAttractorScorecard(): Promise<AttractorScorecard> {
-  const state = await readInstitutionalAttractor();
-  const latest = record(state.latestTrajectory);
+  let state: Awaited<ReturnType<typeof readInstitutionalAttractor>> | null = null;
+  try {
+    state = await readInstitutionalAttractor();
+  } catch {
+    // This read-only scorecard may degrade; the canonical reader and writers
+    // still fail if the source cannot be read.
+  }
+  const latest = record(state?.latestTrajectory);
   const evidenceCoverage = numberOrNull(latest.evidence_coverage);
   const supportedDimensions = strings(latest.supported_dimensions);
   const contradictedDimensions = strings(latest.contradicted_dimensions);
@@ -47,7 +54,9 @@ export async function buildAttractorScorecard(): Promise<AttractorScorecard> {
     contradictedDimensions,
     missingDimensions,
     observedAt,
-    summary: latest.observed_at
+    summary: !state || (state.warnings.length > 0 && !observedAt)
+      ? 'Fuente del atractor no disponible o incompleta. No hay métricas observadas para este corte.'
+      : latest.observed_at
       ? 'Estado del atractor derivado de evidencia persistida. Cobertura de evidencia no equivale a cumplimiento, distancia, autoridad, velocidad de conocimiento ni precisión predictiva.'
       : 'No existe todavía un snapshot canónico del atractor. No se fabrican métricas sustitutas.',
   };

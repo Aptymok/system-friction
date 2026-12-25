@@ -46,7 +46,7 @@ export async function GET(request: Request, context: RouteContext) {
       const projection = await readOperationalRealityChain(caseId, user.id);
       const plane = await readDataPlaneState().then(value => value.mode).catch(() => null);
       const boundary = describePassportReadBoundary(plane);
-      return new Response(renderSfiRealityPassportHtml(projection.realityChain, boundary), {
+      return new Response(renderSfiRealityPassportHtml(projection.realityChain, boundary, projection.reconstructionHorizon), {
         status: 200,
         headers: {
           'Content-Type': 'text/html; charset=utf-8',

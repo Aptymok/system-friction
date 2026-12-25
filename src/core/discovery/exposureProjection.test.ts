@@ -95,6 +95,8 @@ test('search discovery permission is distinct from model training/data reuse and
   assert.ok(SFI_DISCOVERY_CRAWLER_POLICY.searchDiscovery.disallow.includes('/api/'));
   assert.deepEqual(SFI_DISCOVERY_CRAWLER_POLICY.searchDiscovery.publicApiAllowlist, [
     '/api/external/v1/manifest',
+    '/api/public',
+    '/api/public/institution',
     '/api/public/history',
   ]);
   assert.ok(SFI_DISCOVERY_CRAWLER_POLICY.modelTrainingDataReuse.bots.includes('GPTBot'));
@@ -106,4 +108,22 @@ test('search discovery permission is distinct from model training/data reuse and
     && (rule.userAgent as readonly string[]).includes('OAI-SearchBot'));
   assert.ok(searchBotRule);
   assert.ok(searchBotRule.disallow?.includes('/api/'));
+});
+
+test('crawler API exceptions match only the four public GET resources, not descendants', () => {
+  for (const rule of sfiRobotsRules().slice(0, 2)) {
+    const apiAllows = rule.allow?.filter((path) => path.startsWith('/api/'));
+    assert.deepEqual(apiAllows, [
+      '/api/external/v1/manifest$',
+      '/api/public$',
+      '/api/public/institution$',
+      '/api/public/history$',
+    ]);
+    assert.ok(rule.disallow?.includes('/api/'));
+    for (const path of ['/api/public/contact', '/api/public/newsletter', '/api/public/mutations',
+      '/api/public/institution/private', '/api/external/v1/manifest/other', '/api/root', '/api/oauth/token']) {
+      assert.ok(!apiAllows?.some((pattern) => pattern.endsWith('$')
+        ? path === pattern.slice(0, -1) : path.startsWith(pattern)), path);
+    }
+  }
 });

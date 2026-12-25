@@ -1,10 +1,25 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test, before, after } from 'node:test';
+import { readCanonicalGraphState } from './graph/canonicalGraph';
 import { buildInstitutionalEntityGraph } from './entity-graph/entityGraph';
 import { buildEntityContext, collectEntityTimeline, resolveEntityTrajectory } from './entity-graph/entityContext';
 import { buildFrictionField } from '../methods/frictionFieldEngine';
 import { buildAttractorScorecard } from '../methods/attractorManagement';
 import { buildInstitutionalTomography } from '../methods/tomography';
+
+// These tests exercise genuine unavailable-source handling, never production.
+const dbKeys = ['NEXT_PUBLIC_SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY'] as const;
+const saved = dbKeys.map((key) => process.env[key]);
+before(() => { for (const key of dbKeys) delete process.env[key]; });
+after(() => { dbKeys.forEach((key, i) => { if (saved[i] === undefined) delete process.env[key]; else process.env[key] = saved[i]; }); });
+
+test('canonical graph reports unavailable operational and primary reads explicitly', async () => {
+  const graph = await readCanonicalGraphState('shared');
+  assert.equal(graph.sourceState, 'degraded');
+  assert.equal(graph.readPlane, 'PROJECTION');
+  assert.match(graph.degradedReason ?? '', /operational_projection_unavailable/);
+  assert.match(graph.degradedReason ?? '', /graph_store_read_failed/);
+});
 
 test('canonical convergence services produce a shared institutional graph and context', async () => {
   const graph = await buildInstitutionalEntityGraph({ entityId: 'case-001', entityType: 'PHENOMENON', label: 'Tensión de coordinación' });
@@ -33,7 +48,8 @@ test('friction, attractor and tomography layers expose evidence-bound institutio
   assert.equal(scorecard.memoryGrowth, null);
   assert.equal(scorecard.predictionAccuracy, null);
   assert.equal(scorecard.attractorDistance, null);
-  assert.ok(scorecard.evidenceCoverage === null || Number.isFinite(scorecard.evidenceCoverage));
+  assert.equal(scorecard.evidenceCoverage, null);
+  assert.match(scorecard.summary, /no disponible/i);
 
   const tomography = await buildInstitutionalTomography();
   assert.equal(typeof tomography.system, 'string');

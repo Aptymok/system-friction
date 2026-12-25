@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+import { createHash,generateKeyPairSync,sign } from 'node:crypto';
+import { approvalMaterial, publicKeyFingerprint, projectCaseActionReceipt } from './evidenceRemoval';
 import { createSfiCaseV1 } from './caseEngine';
 import { assembleSfiReportV1, buildSfiRealityChain, assertSfiCaseClosure, renderSfiRealityPassportHtml } from './reportAssembler';
 import type { SfiReportV1 } from '../contracts/sfi';
@@ -13,13 +14,26 @@ const hash = (value: unknown):string => {
  const stable=(v:unknown):unknown=>Array.isArray(v)?v.map(stable):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).sort(([a],[b])=>a.localeCompare(b)).map(([k,x])=>[k,stable(x)])):v;
  return createHash('sha256').update(JSON.stringify(stable(value))).digest('hex');
 };
+const fixtureKey=generateKeyPairSync('ed25519');
+const fixturePublic=fixtureKey.publicKey.export({format:'jwk'});
+const fixtureKeyId=publicKeyFingerprint(fixturePublic);
+function fixtureDecision(){
+ const decision={id:'decision',case_id:'case',tenant_id:'tenant',proposal_id:'proposal',decision:'APPROVE',authority_role:'OWNER',decided_by:'operator',rationale:'local test review'};
+ const packet={contract:'SFI-CASE-ACTION-DECISION-1.0',caseId:'case',tenantId:'tenant',proposalId:'proposal',requestedBy:'requester',approverId:'operator',authorityRole:'OWNER',contextRefs:[ref('evidence')]};
+ const signedBytes=approvalMaterial(packet,'operator','APPROVE',decision.rationale,fixtureKeyId);
+ const signature=sign(null,Buffer.from(signedBytes),fixtureKey.privateKey).toString('base64url');
+ const receiptHash=createHash('sha256').update([signedBytes,signature,decision.id,t0,decision.decision].join('\n')).digest('hex');
+ const receipt=projectCaseActionReceipt({id:decision.id,case_id:'case',tenant_id:'tenant',actor_id:'operator',action:'CASE_ACTION_DECISION_SIGNED',context:{contract:'SFI-CASE-ACTION-DECISION-1.0',decisionId:decision.id,recordedAt:t0,receiptHash,signedBytes,signature,publicKey:fixturePublic,keyId:fixtureKeyId}},decision);
+ assert(receipt);
+ return {id:'decision',caseId:'case',proposalId:'proposal',decision:'APPROVE',authorityRole:'OWNER',decidedBy:'operator',createdAt:t0,rationale:decision.rationale,signedReceipt:receipt as ReturnType<typeof projectCaseActionReceipt>};
+}
 function fixture() {
  const source=obj('source','SOURCE',{label:'Original',externalRef:'https://example.org/source'});
  const evidence={...obj('evidence','EVIDENCE'),sourceRefs:[source.canonicalRef]};
  const intervention=obj('action','INTERVENTION',{proposalId:'proposal'},'2026-01-02T00:00:00Z');intervention.observedAt=intervention.createdAt;
  const outcome={...obj('return','RETURN',{proposalId:'proposal',interventionRef:intervention.canonicalRef,outcome:'Measured',measurements:{latency:8}},'2026-01-03T00:00:00Z'),recordRefs:[intervention.canonicalRef],evidenceRefs:[evidence.canonicalRef]};outcome.observedAt=outcome.createdAt;
  const assessment={...obj('assessment','EPISTEMIC_ASSESSMENT',{classification:'EVIDENCE',determinability:'DETERMINED',assessedBy:'operator',assessedAt:t0,rationale:'Original source supports this evidence'}),epistemicRole:'EPISTEMIC_ASSESSMENT',evidenceRefs:[evidence.canonicalRef]};
- const input={caseRecord:caseRecord(),objects:[source,evidence,assessment,intervention,outcome],actions:[{id:'proposal',caseId:'case',createdAt:t0,status:'RETURN_RECORDED',recommendationRef:ref('recommendation'),action:{details:{expectedReturn:{metric:'latency',expected:10,tolerance:1}}},interventionRef:intervention.canonicalRef,returnRef:outcome.canonicalRef}],decisions:[{id:'decision',caseId:'case',proposalId:'proposal',decision:'APPROVE',authorityRole:'OWNER',decidedBy:'operator',createdAt:t0}],t0,t1,readComplete:true};
+ const input={caseRecord:caseRecord(),objects:[source,evidence,assessment,intervention,outcome],actions:[{id:'proposal',caseId:'case',createdAt:t0,status:'RETURN_RECORDED',recommendationRef:ref('recommendation'),action:{details:{expectedReturn:{metric:'latency',expected:10,tolerance:1},minimumReturn:{metric:'latency',operator:'PRESENT',threshold:0},validFrom:t0,validUntil:t1}},interventionRef:intervention.canonicalRef,returnRef:outcome.canonicalRef}],decisions:[fixtureDecision()],t0,t1,readComplete:true};
  return input;
 }
 function withReport(input: ReturnType<typeof fixture>) {
@@ -137,4 +151,59 @@ test('evidence adjudication displays accepted, rejected and pending verdicts sep
  assert.equal(buildSfiRealityChain(input).provenance.adjudications[0].state,'REJECTED');
  input.objects.find(o=>o.kind==='EPISTEMIC_ASSESSMENT')!.payload={};
  assert.equal(buildSfiRealityChain(input).provenance.adjudications[0].state,'PENDING');
+});
+
+test('historical decision audit never treats later sub-millisecond registration as prior knowledge',()=>{
+ const input=fixture();
+ input.decisions[0].createdAt='2026-01-01T00:00:00.000001Z';
+ const evidence=input.objects.find(o=>o.kind==='EVIDENCE')!;
+ evidence.createdAt='2026-01-01T00:00:00.000002Z';
+ const chain=buildSfiRealityChain(input);
+ assert.equal(chain.decisionAudit[0].evidenceAvailableAtDecision.length,0);
+});
+
+test('verified case-copy removal binds a new Reality Chain input and blocks certification even if the old report exists',()=>{
+ const input=withReport(fixture());
+ const prior=buildSfiRealityChain(input);
+ const removal={evidenceRef:ref('evidence'),removedAt:'2026-01-03T12:00:00Z',receiptId:'receipt',receiptHash:'a'.repeat(64),scope:'CASE_OBJECT_ONLY' as const};
+ const chain=buildSfiRealityChain({...input,objects:input.objects.filter(o=>o.kind!=='EVIDENCE'),evidenceRemovals:[removal]});
+ assert.notEqual(chain.inputHash,prior.inputHash);
+ assert.equal(chain.closure.certified,false);
+ assert(chain.gaps.includes('EVIDENCE_REMOVED_FROM_CASE'));
+ assert.deepEqual(chain.evidenceRemovals,[removal]);
+ assert(buildSfiRealityChain({...input,removalReceiptIncomplete:true}).gaps.includes('EVIDENCE_REMOVAL_RECEIPT_UNVERIFIED'));
+});
+
+test('historical action without signed evidence of authority remains readable but cannot certify',()=>{
+ const i=fixture();i.decisions[0].signedReceipt=null;
+ const c=buildSfiRealityChain(withReport(i));
+ assert.equal(c.closure.certified,false);
+ assert(c.gaps.some(g=>g.startsWith('DECISION_SIGNATURE_UNVERIFIED')));
+ assert.equal(c.authority.length,1);
+});
+
+test('minimum RETURN cannot be claimed by free text or unmet numeric criterion',()=>{
+ const i=fixture();i.actions[0].action.details.minimumReturn={metric:'latency',operator:'AT_LEAST',threshold:9} as typeof i.actions[0]['action']['details']['minimumReturn'];
+ const chain=buildSfiRealityChain(withReport(i));
+ assert.equal(chain.returns[0].minimumSatisfaction,'UNMET');
+ assert(chain.gaps.some(g=>g.startsWith('RETURN_MINIMUM_UNMET')));
+ assert.equal(chain.closure.certified,false);
+});
+test('mismatching actual source digest blocks documentary certification even with bound report',()=>{
+ const i={...fixture(),sourceVerifications:[{receiptId:'r',sourceRef:{id:'source',version:'1',hash:'a'.repeat(64)},auditorId:'auditor',checkedAt:t1,observedHash:'b'.repeat(64),byteCount:3,result:'MISMATCH' as const,receiptHash:'c'.repeat(64)}]};
+ const chain=buildSfiRealityChain(withReport(i));
+ assert(chain.gaps.includes('SOURCE_BYTES_MISMATCH:source'));
+ assert.equal(chain.closure.certified,false);
+});
+test('sub-millisecond decision after execution cannot authorize it',()=>{
+ const i=fixture();i.decisions[0].createdAt='2026-01-02T00:00:00.000002Z';i.objects.find(o=>o.kind==='INTERVENTION')!.observedAt='2026-01-02T00:00:00.000001Z';
+ const c=buildSfiRealityChain(i);assert.equal(c.executions[0].verified,false);assert.equal(c.closure.certified,false);
+});
+
+test('a completed action cannot hide a second unresolved proposal',()=>{
+ for(const [status,gap] of [['PENDING','ACTION_PENDING'],['APPROVED','ACTION_APPROVED_WITHOUT_EXECUTION'],['EXECUTED','ACTION_EXECUTED_WITHOUT_RETURN'],['RETURN_RECORDED','ACTION_RETURN_LINK_UNVERIFIED'],['REJECTED','ACTION_REJECTION_UNVERIFIED'],['CANCELLED','ACTION_CANCELLATION_UNVERIFIED']] as const){
+  const i=fixture();i.actions.push({...i.actions[0],id:'second',status});
+  const c=buildSfiRealityChain(withReport(i));
+  assert(c.gaps.includes(gap+':second'));assert.equal(c.closure.certified,false);
+ }
 });

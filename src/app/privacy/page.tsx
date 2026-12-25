@@ -1,3 +1,4 @@
+import { SFI_PUBLIC_PROFILE } from '../_shared/public/institutionProfile';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
@@ -71,7 +72,7 @@ const sections = [
     title: '9. Rights, requests and contact',
     body: [
       'Requests related to access, correction, deletion, consent or data processing may be directed through the SFI institutional contact surface. The applicable response depends on the nature of the data, the relationship with SFI and the relevant law.',
-      'Institutional contact: https://systemfriction.org/contact',
+      `Institutional contact: ${SFI_PUBLIC_PROFILE.institution.canonicalUrl}/contact`,
     ],
   },
   {
@@ -103,7 +104,7 @@ export default function PrivacyPage() {
 
         <footer style={{ paddingTop: 28, color: '#7f725d', fontFamily: 'system-ui, sans-serif', fontSize: 12, lineHeight: 1.7 }}>
           <div>Last updated: September 29, 2026.</div>
-          <div>Canonical: https://systemfriction.org/privacy</div>
+          <div>Canonical: {SFI_PUBLIC_PROFILE.institution.canonicalUrl}/privacy</div>
           <div style={{ marginTop: 12 }}>This page describes SFI public operating policy and does not by itself constitute legal advice or a certification of compliance for every jurisdiction.</div>
         </footer>
       </article>
