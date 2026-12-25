@@ -1,0 +1,73 @@
+{
+  "id": "SFT-0.3/S19/PTE-G1-v1-draft",
+  "status": "DRAFT_NOT_EXTERNALLY_PREREGISTERED",
+  "canon": "SFT(2).pdf, expanded SFT-0.3, S13–S19 and S23 K1/K2",
+  "hypotheses": {
+    "H1": "M1 history improves held-out prediction versus strong M0",
+    "H2": "history adds residual independently measured CPU load conditional on present state"
+  },
+  "design": {
+    "unit": "paired randomized cold-tree vs intermediate incremental software builds; final executable SHA256 identical",
+    "primary": "final build child CPU user+system seconds",
+    "secondary": [
+      "wall seconds",
+      "read/write bytes OS-accounted",
+      "max RSS KiB",
+      "energy J if instrumented",
+      "total measured path build CPU seconds including intermediate builds; excludes setup; never equate final speedup with total savings"
+    ],
+    "primaryEffectMinRelative": 0.03,
+    "seed": 943120,
+    "exploratoryPairs": 6,
+    "confirmatoryPairs": 120,
+    "temporalSplit": {
+      "trainPairs": 60,
+      "validationPairs": 20,
+      "holdoutPairs": 40
+    },
+    "randomization": "within each pair randomized route; separate working dirs; no forced OS cache purge; fixed compiler/dependencies/target; thermal cooldown and workload isolation on dedicated host; block pair by host/session; record exact temporal order",
+    "M0": [
+      "final source and dependency hashes",
+      "compiler/version/flags",
+      "build cache object hash/presence/size/age vector",
+      "OS page-cache residency and process state",
+      "system load",
+      "frequency/temperature",
+      "host/CPU configuration",
+      "prior operational state and exogenous drift"
+    ],
+    "M1": [
+      "M0",
+      "prior source/artifact hash sequence (categorical/text exact hashes retained; fixed hash-bucket encoding 64 dimensions)",
+      "invalidation count",
+      "prior build interval seconds",
+      "ordered preceding build pattern"
+    ],
+    "model": "ridge regression on log CPU seconds with train-only standardized numeric variables and fixed 64-bin hashed categorical encoding; alpha selected from [0.01,0.1,1,10,100] by chronological validation MAE, both models same selection budget; holdout never consulted; include M0 augmented nonlinear quadratic terms and recorded cache-state interaction before M1; same rows and target",
+    "controls": [
+      "history ablation",
+      "permutation within cache state/time blocks preserving marginal features",
+      "order-destroyed history",
+      "M0 augmented alternative",
+      "negative outcome when identical final state/cache dominates",
+      "replicate in separately sampled host",
+      "mandatory common support of treatment routes conditional on cache state/age and measured present-state covariates; if cache hits perfectly predict route no residual contrast is identifiable; abstain",
+      "future matched-cache intervention with separate randomized prior histories and identical controlled cache contents/age at final build; requires documented independent implementation and validation"
+    ],
+    "uncertainty": "paired moving-block bootstrap (5 adjacent pairs, 10000 resamples, fixed seed 943121) on frozen holdout; report 95% percentile interval for relative MAE gain and adjusted history residual percentage difference",
+    "decisions": {
+      "supportH1": "lower 95% gain > 0 AND point >= 3%, strongest M0 beaten, controls concordant",
+      "rejectH1": "upper 95% gain <= 0 or state-augmented comparator equal/better reproducibly",
+      "supportH2": "lower 95% absolute adjusted residual CPU difference > 3%, independent measurement, matched state and controls",
+      "rejectH2": "entire CI for signed percentage residual within [-3%,3%]",
+      "inconclusive": "other outcomes, insufficient power/overlap, missing covariate or incomplete audit; no post hoc threshold change; no overlap/common support ⇒ no causal residual estimate"
+    },
+    "exclusions": [
+      "artifact mismatch invalidates pair, report not discard silently",
+      "failed build is recorded, no replacement after holdout opens",
+      "missing temp/frequency/page residency or unmeasured confounders blocks confirmatory conclusion",
+      "report aborted/missing observations, no imputation zero"
+    ],
+    "preregistration": "Independent timestamp of this exact digest and fixed code/toolchain/host method before first confirmatory build; ROOT authority and separate reviewer; not yet obtained. Pilot never promotes."
+  }
+}
