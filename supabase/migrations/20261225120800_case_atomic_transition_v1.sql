@@ -60,3 +60,14 @@ begin
 end $$;
 revoke all on function public.sfi_transition_case_atomic_v1(uuid,uuid,bigint,text,text,jsonb) from public,anon,authenticated;
 grant execute on function public.sfi_transition_case_atomic_v1(uuid,uuid,bigint,text,text,jsonb) to service_role;
+-- A direct authorized metadata update also invalidates a previously prepared
+-- reconstruction. Run after the status-authority trigger so the client cannot
+-- supply its own revision while ordinary metadata updates remain possible.
+create or replace function public.sfi_case_metadata_revision_v1() returns trigger language plpgsql set search_path=public as $$
+begin
+ if (to_jsonb(new)-'updated_at'-'closure_revision') is distinct from (to_jsonb(old)-'updated_at'-'closure_revision') then
+  new.closure_revision:=greatest(new.closure_revision,old.closure_revision+1);
+ end if;
+ return new;
+end $$;
+create trigger z_sfi_case_metadata_revision before update on sfi_cases for each row execute function public.sfi_case_metadata_revision_v1();

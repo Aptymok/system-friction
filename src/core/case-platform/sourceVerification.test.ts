@@ -83,11 +83,14 @@ test('real PostgreSQL: source digest observation, distinct signed decision, stal
   // Default initial case is DRAFT, so establish OPEN through the actual lifecycle.
   if(revision.status==='DRAFT')await db.query(transition,[caseId,auditor,revision.closure_revision,'DRAFT','OPEN',null]);
   const open=(await db.query<any>('select closure_revision,status from sfi_cases where id=$1',[caseId])).rows[0];
+  await db.query("update sfi_cases set scope='updated scope' where id=$1",[caseId]);
+  const revised=(await db.query<any>('select closure_revision from sfi_cases where id=$1',[caseId])).rows[0].closure_revision;
+  assert(Number(revised)>Number(open.closure_revision));
   const administrative={mode:'ADMINISTRATIVE',reason:'test withdrawal',gaps:['NO_RETURN'],inputHash:null,reportRef:null};
   await assert.rejects(db.query(transition,[caseId,outsider,open.closure_revision,'OPEN','CLOSED',JSON.stringify(administrative)]),/FORBIDDEN/);
-  await assert.rejects(db.query(transition,[caseId,auditor,Number(open.closure_revision)-1,'OPEN','CLOSED',JSON.stringify(administrative)]),/CONFLICT/);
-  await assert.rejects(db.query(transition,[caseId,auditor,open.closure_revision,'OPEN','CLOSED',JSON.stringify({...administrative,mode:'CERTIFIED'})]),/REPORT_REQUIRED/);
-  const closed=(await db.query<any>(transition,[caseId,auditor,open.closure_revision,'OPEN','CLOSED',JSON.stringify(administrative)])).rows[0].result;
+  await assert.rejects(db.query(transition,[caseId,auditor,Number(revised)-1,'OPEN','CLOSED',JSON.stringify(administrative)]),/CONFLICT/);
+  await assert.rejects(db.query(transition,[caseId,auditor,revised,'OPEN','CLOSED',JSON.stringify({...administrative,mode:'CERTIFIED'})]),/REPORT_REQUIRED/);
+  const closed=(await db.query<any>(transition,[caseId,auditor,revised,'OPEN','CLOSED',JSON.stringify(administrative)])).rows[0].result;
   assert.equal(closed.status,'CLOSED');
   const closureAudit=(await db.query<any>("select after_state from sfi_case_audit_events where case_id=$1 and action='CASE_STATUS_CHANGED' order by created_at desc limit 1",[caseId])).rows[0];
   assert.equal(closureAudit.after_state.closure.mode,'ADMINISTRATIVE');
