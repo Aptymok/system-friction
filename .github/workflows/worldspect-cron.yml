@@ -57,8 +57,11 @@ jobs:
             -H "X-SFI-Ingest-Mode: $WORLDSPECT_INGEST_MODE" \
             -H "X-SFI-Measurement-Slot: $WORLDSPECT_MEASUREMENT_SLOT")"
           printf '%s\n' "$body"
-          status="$(BODY="$body" node - <<'NODE'
-          const body = JSON.parse(process.env.BODY || '{}');
+          body_file="$(mktemp)"
+          trap 'rm -f "$body_file"' EXIT
+          printf '%s' "$body" > "$body_file"
+          status="$(node - "$body_file" <<'NODE'
+          const body = JSON.parse(require('node:fs').readFileSync(process.argv[2], 'utf8'));
           if (body.ok !== true) process.exit(2);
           process.stdout.write(body.status === 'EGRESS_RESTRICTED' ? 'EGRESS_RESTRICTED' : 'EXECUTED');
           NODE
@@ -74,8 +77,11 @@ jobs:
           body="$(curl --fail-with-body -X POST "$VERCEL_APP_URL/api/cron/world-observatory" \
             -H "Authorization: Bearer $WORLDSPECT_INGEST_SECRET")"
           printf '%s\n' "$body"
-          status="$(BODY="$body" node - <<'NODE'
-          const body = JSON.parse(process.env.BODY || '{}');
+          body_file="$(mktemp)"
+          trap 'rm -f "$body_file"' EXIT
+          printf '%s' "$body" > "$body_file"
+          status="$(node - "$body_file" <<'NODE'
+          const body = JSON.parse(require('node:fs').readFileSync(process.argv[2], 'utf8'));
           if (body.ok === true) {
             // An HTTP-successful cooldown or hypothesis-only resume is NOT a
             // completed observation/hypothesis/calibration cycle.
@@ -116,8 +122,11 @@ jobs:
           body="$(curl --fail-with-body -X POST "$VERCEL_APP_URL/api/cron/sfi-institutional-cycle" \
             -H "Authorization: Bearer $WORLDSPECT_INGEST_SECRET")"
           printf '%s\n' "$body"
-          status="$(BODY="$body" node - <<'NODE'
-          const body = JSON.parse(process.env.BODY || '{}');
+          body_file="$(mktemp)"
+          trap 'rm -f "$body_file"' EXIT
+          printf '%s' "$body" > "$body_file"
+          status="$(node - "$body_file" <<'NODE'
+          const body = JSON.parse(require('node:fs').readFileSync(process.argv[2], 'utf8'));
           if (body.ok !== true) process.exit(2);
           process.stdout.write(body.status === 'EGRESS_RESTRICTED' ? 'EGRESS_RESTRICTED' : 'EXECUTED');
           NODE
@@ -198,8 +207,11 @@ jobs:
             -H "Content-Type: application/json" \
             --data "$payload")"
           printf '%s\n' "$body"
-          BODY="$body" TARGETS_JSON="$payload" node - <<'NODE'
-          const body = JSON.parse(process.env.BODY || '{}');
+          body_file="$(mktemp)"
+          trap 'rm -f "$body_file"' EXIT
+          printf '%s' "$body" > "$body_file"
+          TARGETS_JSON="$payload" node - "$body_file" <<'NODE'
+          const body = JSON.parse(require('node:fs').readFileSync(process.argv[2], 'utf8'));
           const targets = JSON.parse(process.env.TARGETS_JSON || '{}');
           const ids = Array.isArray(targets.hypothesisIds) ? targets.hypothesisIds : [];
           if (body.contract !== 'SFI-WORLD-HISTORICAL-READJUDICATION-1.1') process.exit(4);
