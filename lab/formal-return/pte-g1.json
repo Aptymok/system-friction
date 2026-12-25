@@ -1,7 +1,7 @@
 {
   "id": "SFT-0.3/S19/PTE-G1-v1-draft",
   "status": "DRAFT_NOT_EXTERNALLY_PREREGISTERED",
-  "canon": "SFT(2).pdf, expanded SFT-0.3, S13–S19 and S22 K1/K2",
+  "canon": "SFT(2).pdf, expanded SFT-0.3, S13–S19 and S23 K1/K2",
   "hypotheses": {
     "H1": "M1 history improves held-out prediction versus strong M0",
     "H2": "history adds residual independently measured CPU load conditional on present state"
