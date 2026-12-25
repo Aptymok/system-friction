@@ -335,6 +335,10 @@ export function MethodLabExperimentWorkbench() {
             <details><summary>Reality Grounding · {text(record(inspectedRun?.realityGrounding).status)||'UNASSESSED'}</summary>
               <pre style={{...mono,whiteSpace:'pre-wrap',maxHeight:260,overflow:'auto'}}>{inspectedRun?.realityGrounding?JSON.stringify(inspectedRun.realityGrounding,null,2):'No evaluated grounding dossier for this record. No measurement or causal validation inferred.'}</pre>
             </details>
+            <details><summary>Reality Chain · Passport · Reconstruction Horizon · {text(inspectedRun?.reconstructionStatus)||'UNASSESSED'}</summary>
+              <p>Bounded owner-scoped documentary reconstruction. Missing references remain unresolved; source custody, independent approval and loss instant are not presumed.</p>
+              <pre style={{...mono,whiteSpace:'pre-wrap',maxHeight:420,overflow:'auto'}}>{inspectedRun?.reconstruction?JSON.stringify(inspectedRun.reconstruction,null,2):'No linked reconstruction available.'}</pre>
+            </details>
             <div style={mono}>lineage: {rows(execution.lineageRefs).length ? JSON.stringify(execution.lineageRefs) : Array.isArray(execution.lineageRefs) ? JSON.stringify(execution.lineageRefs) : '—'}</div>
             <pre style={{ ...mono, whiteSpace: 'pre-wrap', maxHeight: 260, overflow: 'auto', margin: 0 }}>{Object.keys(receipt).length ? JSON.stringify(receipt, null, 2) : 'No reproducibility receipt selected.'}</pre>
             <pre style={{ ...mono, whiteSpace: 'pre-wrap', maxHeight: 220, overflow: 'auto', margin: 0 }}>{Object.keys(record(execution.runtimeReceipt)).length ? JSON.stringify(record(execution.runtimeReceipt), null, 2) : 'No Reentry runtime receipt on this run.'}</pre>

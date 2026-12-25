@@ -12,6 +12,7 @@ import {
   projectMethodLabMethodResult,
   type MethodLabExperimentRun,
 } from './experimentContract';
+import { previewMethodLabExperimentReconstruction } from './researchPassportPreview';
 import { persistMethodLabExperimentPreregistration } from './experimentPersistence';
 
 export const METHOD_LAB_UI_CONTRACT_VERSION = 'SFI-METHOD-LAB-UI-1.0' as const;
@@ -165,12 +166,18 @@ export async function readMethodLabUiProjection(ownerId: string) {
   ].filter((item): item is string => Boolean(item));
 
   const projected = rows(analyses.data).map(projectExperimentAnalysis);
-  const plans=new Map(projected.filter(x=>x.phase==='PREREGISTERED'&&x.preregistration).map(x=>[x.id,x.preregistration]));
+  const plans=new Map(projected.filter(x=>x.phase==='PREREGISTERED'&&x.preregistration).map(x=>[x.id,x]));
   const runs=projected.filter(x=>x.phase==='EXECUTED'||x.phase==='CONTRAST_AVAILABLE').map(x=>{
     const plan=x.preregistrationRef?plans.get(x.preregistrationRef):null;
-    if(!plan||!x.run)return {...x,realityGrounding:null};
-    try{return {...x,realityGrounding:projectMethodLabMethodResult(plan as MethodLabExperimentPreregistration,x.run as MethodLabExperimentRun).realityGrounding};}
-    catch{return {...x,realityGrounding:null};}
+    if(!plan?.preregistration||!x.run)return {...x,realityGrounding:null,reconstruction:null,reconstructionStatus:'PREREGISTRATION_OR_RUN_NOT_IN_BOUNDED_READ'};
+    try{
+      const definition=plan.preregistration as MethodLabExperimentPreregistration,run=x.run as MethodLabExperimentRun;
+      const realityGrounding=projectMethodLabMethodResult(definition,run).realityGrounding;
+      if(!plan.createdAt||!x.createdAt||!x.caseId||x.caseId!==plan.caseId)return {...x,realityGrounding,reconstruction:null,reconstructionStatus:'CASE_OR_RECORD_CLOCK_UNRESOLVED'};
+      const reconstruction=previewMethodLabExperimentReconstruction({plan:definition,run,planRecordId:plan.id,planRecordedAt:plan.createdAt,
+        runRecordId:x.id,runRecordedAt:x.createdAt,caseId:x.caseId,ownedEvidence:rows(evidence.data).map(e=>({id:text(e.id),caseId:text(e.case_id),createdAt:text(e.created_at),observedAt:text(e.observed_at)||null}))});
+      return {...x,realityGrounding,reconstruction,reconstructionStatus:'BOUNDED_READ_ONLY_PROJECTION'};
+    }catch{return {...x,realityGrounding:null,reconstruction:null,reconstructionStatus:'INVALID_OR_UNRECONSTRUCTABLE_RUN'};}
   });
   return {
     contractVersion: METHOD_LAB_UI_CONTRACT_VERSION,

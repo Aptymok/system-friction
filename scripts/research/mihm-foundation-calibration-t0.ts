@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { calibrateMihmHistoricalVariationEnvelope } from '../../packages/mihm-core/src/index';
-import { evaluateMihmHistoricalSignalCalibration, evaluateMihmArchiveEquivalence } from '../../src/lab/mihmFoundationDiagnostic';
+import { evaluateMihmHistoricalSignalCalibration, evaluateMihmArchiveEquivalence, reconstructMihmObservedEpisode } from '../../src/lab/mihmFoundationDiagnostic';
 
 const archivePath='docs/research/evidence/MIHM-MANHATTAN-365D-2025-10-2026-09.json';
 const receiptPath='docs/research/evidence/MIHM-FOUNDATION-T0-CALIBRATION-2026-10-29.json';
@@ -57,10 +57,20 @@ assert.equal(receipt.classification,'DERIVED_RETROSPECTIVE_DIAGNOSTIC_NO_EMPIRIC
 assert.equal(receipt.productionPromotionAllowed,false);
 const logPos=process.argv.indexOf('--s21-log');
 if(logPos>=0&&!process.argv[logPos+1])throw Error('S21_SOURCE_LOG_EXCERPT_REQUIRED');
+const episodePos=process.argv.indexOf('--episode');
+const arg=(name:string)=>{const i=process.argv.indexOf(name);if(i<0||!process.argv[i+1])throw Error('Missing episode argument '+name);return process.argv[i+1];};
+const episode=episodePos<0?null:reconstructMihmObservedEpisode({
+  archive:bytes,archiveDigest:sha,providerLog:readFileSync(arg('--s21-log')),
+  laterCapture:readFileSync(arg('--later-capture')),laterCapturedAt:arg('--later-captured-at'),
+  eventDay:arg('--episode'),externalDocument:readFileSync(arg('--context-document')),
+  externalSource:arg('--context-source'),externalCapturedAt:arg('--context-captured-at'),
+  externalEvidenceText:arg('--context-text'),
+});
 console.log(JSON.stringify({
   ok:true,study:receipt.study,archiveSHA256:sha,classification:receipt.classification,
   originalAsOfSourceAvailability:'NOT_VERIFIED',calibratedOperationalViability:false,
   independentlyVerifiedFuturePrediction:false,readings,
   historicalSignalCalibration:evaluateMihmHistoricalSignalCalibration(bytes,receipt.sourceArchiveSHA256),
+  ...(episode?{episodeReconstruction:episode}:{}),
   ...(logPos>=0?{s21ArchiveEquivalence:evaluateMihmArchiveEquivalence(bytes,receipt.sourceArchiveSHA256,readFileSync(process.argv[logPos+1]))}:{}),
 },null,2));

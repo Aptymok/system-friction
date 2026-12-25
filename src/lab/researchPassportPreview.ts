@@ -122,3 +122,68 @@ export function renderResearchEditorialPassportHtml(input: EditorialInput): stri
     '<h2>Limitations and adverse evidence</h2>'+(limits?'<ul>'+limits+'</ul>':'<p>MISSING — no public limitations supplied; review required.</p>')+
     '<footer><small>PROVENANCE / METHOD LAB EVENT LEDGER / '+e(SFI_RESEARCH_EDITORIAL_CONTRACT)+' / <a href="'+SFI_RESEARCH_EDITORIAL_REFERENCE+'">Research Series 001</a>. Companion package retains version and hashes; typography does not encode scientific validity.</small></footer></body></html>';
 }
+
+import type { CanonicalGraphEdge } from '../../packages/graph/src';
+import { projectCaseReconstructionHorizon, compareTemporalFact } from '../core/case-platform/temporalProvenance';
+import { assertMethodLabExperimentRun, type MethodLabExperimentPreregistration, type MethodLabExperimentRun } from './experimentContract';
+
+/** Existing owner-scoped experiment read model, never a second case/graph writer.
+ * Evidence refs outside the bounded read are unresolved, NOT declared deleted. */
+export function previewMethodLabExperimentReconstruction(input:{
+  plan:MethodLabExperimentPreregistration;run:MethodLabExperimentRun;
+  planRecordId:string;planRecordedAt:string;runRecordId:string;runRecordedAt:string;
+  caseId:string;ownedEvidence:Array<{id:string;caseId:string;createdAt:string;observedAt:string|null}>;
+}){
+  const {plan,run}=input;const a=assertMethodLabExperimentRun(plan,run).artifacts;
+  const {PREREGISTERED,EXECUTED,RESULT,CONTRAST,REPRODUCIBILITY_RECEIPT}=a;
+  if(PREREGISTERED.preregistrationRef!==input.planRecordId)throw Error('LAB_RECONSTRUCTION_PLAN_RECORD_MISMATCH');
+  const frozenEvidenceRefs=plan.T0.frozenInputRefs.filter(ref=>!plan.INPUTS.some(i=>i.ref===ref&&i.role!=='EVIDENCE'));
+  const ids=[...new Set([...frozenEvidenceRefs,...plan.INPUTS.filter(x=>x.role==='EVIDENCE').map(x=>x.ref),...RESULT.evidenceRefs,...(CONTRAST.realityReturn?.evidenceRefs??[])])];
+  const unique=(arr:string[])=>[...new Set(arr)];
+  const found=input.ownedEvidence.filter(e=>e.caseId===input.caseId&&ids.includes(e.id)&&Number.isFinite(Date.parse(e.createdAt)));
+  const foundIds=new Set(found.map(e=>e.id));
+  const missing=ids.filter(id=>!foundIds.has(id));
+  const ts=input.runRecordedAt;
+  const nodes:CanonicalGraphNode[]=[],edges:CanonicalGraphEdge[]=[];
+  const add=(id:string,stage:string,state:string,captureTime:string|null,recordTime:string,lineage:string[],attr:Record<string,unknown>)=>{
+    nodes.push({nodeId:id,label:id,ontologyType:stage,profile:'sfi',origin:'METHOD_LAB_OWNER_SCOPED_PROJECTION',provenance:'PERSISTED_EXPERIMENT_RECEIPTS',lineage,
+      createdAt:recordTime,updatedAt:recordTime,attributes:{realityChainStage:stage,epistemicClass:state,captureTime,verificationState:'NOT VERIFIED',persisted:false,
+      authorityExpanded:false,mayMintReturn:false,mayPromoteCanon:false,...attr}});
+  };
+  const link=(from:string,to:string,rel:string)=>{
+    edges.push({edgeId:from+'->'+to+':'+rel,sourceNodeId:from,targetNodeId:to,relation:rel,weight:1,profile:'sfi',origin:'METHOD_LAB_OWNER_SCOPED_PROJECTION',
+      provenance:'RECORDED_REFERENCE_NOT_INDEPENDENT_SOURCE',lineage:[],attributes:{state:'DERIVED'},createdAt:ts,updatedAt:ts});
+  };
+  const pid='prereg:'+input.planRecordId,rid='run:'+input.runRecordId,cid='contrast:'+input.runRecordId,ret='return:'+input.runRecordId;
+  add(pid,'HYPOTHESIS','DECLARED',plan.preregisteredAt,input.planRecordedAt,unique(plan.T0.frozenInputRefs),{expectedReturn:plan.EXPECTED_SIGNAL.description,sourceVersion:plan.METHOD.version});
+  add(rid,'INFERENCE',RESULT.epistemicClass,EXECUTED.finishedAt,ts,unique([pid,...RESULT.evidenceRefs]),{sourceVersion:RESULT.resultHash,expectedReturn:plan.RETURN_WINDOW.required?plan.EXPECTED_SIGNAL.description:null});
+  link(pid,rid,'DERIVES_FROM');
+  for(const ref of ids){
+    const e=found.find(x=>x.id===ref);
+    add('evidence:'+ref,'EVIDENCE',e?'DECLARED':'MISSING',e?.observedAt??null,e?.createdAt??ts,[ref],{uncertainty:null,nextBestObservation:e?'Authenticate source, bytes and uncertainty':'Resolve reference inside authorized scope'});
+    if(frozenEvidenceRefs.includes(ref)||plan.INPUTS.some(i=>i.role==='EVIDENCE'&&i.ref===ref))link('evidence:'+ref,pid,'EVIDENCE_SUPPORT');
+    if(RESULT.evidenceRefs.includes(ref))link('evidence:'+ref,rid,'EVIDENCE_SUPPORT');
+  }
+  if(CONTRAST.realityReturn){
+    add(ret,'RETURN','DECLARED',CONTRAST.realityReturn.observedAt,ts,CONTRAST.realityReturn.evidenceRefs,{expectedReturn:plan.EXPECTED_SIGNAL.description,nextBestObservation:'Verify recorded RETURN material and independent functional outcome'});
+    for(const ref of CONTRAST.realityReturn.evidenceRefs)link('evidence:'+ref,ret,'EVIDENCE_SUPPORT');
+    link(rid,ret,'EXPECTED_RETURN');
+  }
+  add(cid,'CONTRAST',CONTRAST.status==='AVAILABLE'?'DERIVED':'UNKNOWN',null,ts,[rid,...(CONTRAST.realityReturn?[ret]:[])],{expectedReturn:plan.RETURN_WINDOW.required?plan.EXPECTED_SIGNAL.description:null});
+  link(rid,cid,'CONTRAST');if(CONTRAST.realityReturn)link(ret,cid,'CONTRAST');
+  const records=[...found.map(e=>({kind:'EVIDENCE',createdAt:e.createdAt,observedAt:e.observedAt,canonicalRef:{id:e.id},payload:{scope:'OWNER_SCOPED_EVIDENCE_ROW'}})),
+    {kind:'HYPOTHESIS',createdAt:input.planRecordedAt,canonicalRef:{id:pid},sourceRefs:unique([...frozenEvidenceRefs,...plan.INPUTS.filter(i=>i.role==='EVIDENCE').map(i=>i.ref)]).map(id=>({id})),payload:{}},
+    {kind:'INFERENCE',createdAt:ts,canonicalRef:{id:rid},recordRefs:[{id:pid}],evidenceRefs:RESULT.evidenceRefs.map(id=>({id})),payload:{}},
+    ...(CONTRAST.realityReturn?[{kind:'RETURN',createdAt:ts,observedAt:CONTRAST.realityReturn.observedAt,canonicalRef:{id:ret},recordRefs:[{id:rid}],evidenceRefs:CONTRAST.realityReturn.evidenceRefs.map(id=>({id})),payload:{}}]:[])];
+  const horizon=projectCaseReconstructionHorizon(records,[],[],false,100,0,[],[],ts);
+  return {representation:'READ_ONLY_OWNER_SCOPED_METHOD_LAB_RECONSTRUCTION',canonicalGraphPersisted:false,independentReviewVerified:false,
+    realityChain:{nodes,edges},passports:nodes.map(n=>buildRealityPassport(n,edges)),horizon,
+    unresolvedEvidenceRefs:missing,scopeBoundary:'BOUNDED_OWNER_READ_NOT_CASE_COMPLETENESS_OR_SOURCE_CUSTODY',
+    registeredQuestions:{what:plan.HYPOTHESIS.statement,why:plan.METHOD.description,how:plan.METHOD.methodId,who:{preregisteredBy:plan.preregisteredBy,executors:REPRODUCIBILITY_RECEIPT.executorRefs,independentApprover:null},
+      when:{cutoff:plan.T0.cutoff,planRegisteredAt:input.planRecordedAt,runStartedAt:EXECUTED.startedAt,runFinishedAt:EXECUTED.finishedAt,runRecordedAt:ts,
+        returnObservedAt:CONTRAST.realityReturn?.observedAt??null,returnWindow:plan.RETURN_WINDOW},
+      contrast:{expected:plan.EXPECTED_SIGNAL,falsification:plan.FALSIFICATION,stopping:plan.STOPPING_RULE,reportedStatus:CONTRAST.status},
+      binding:{registeredPreregistrationHash:PREREGISTERED.preregistrationHash,registeredInputHash:REPRODUCIBILITY_RECEIPT.inputHash,registeredResultHash:RESULT.resultHash,sourceBytesVerified:false}},
+    evidenceRegisteredAfterCutoff:found.filter(e=>compareTemporalFact(e.createdAt,plan.T0.cutoff)==='AFTER_CUTOFF').map(e=>e.id),
+    groundTruthValidated:false,canonicalMutation:false};
+}

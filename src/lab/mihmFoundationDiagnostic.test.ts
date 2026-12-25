@@ -127,3 +127,30 @@ test('S21 archival equivalence does not infer authenticity from identical conten
   assert.equal(mod.evaluateMihmArchiveEquivalence(bytes,receipt.sourceArchiveSHA256,wrap(missing)).status,'ABSTAINED');
   assert.equal(mod.evaluateMihmArchiveEquivalence(bytes,'invalid',wrap(fixture)).status,'ABSTAINED');
 });
+
+test('episode reconstruction is source-linked and fails closed on missing vintage material (QA fixtures, not empirical results)',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const {reconstructMihmObservedEpisode}=await import('./mihmFoundationDiagnostic');
+  const bytes=readFileSync('docs/research/evidence/MIHM-MANHATTAN-365D-2025-10-2026-09.json');
+  const archive=JSON.parse(bytes.toString());
+  const digest=JSON.parse(readFileSync('docs/research/evidence/MIHM-FOUNDATION-T0-CALIBRATION-2026-10-29.json','utf8')).sourceArchiveSHA256;
+  const fixture={contract:'MIHM-MANHATTAN-365D-RETROSPECTIVE-SOURCE-0.1',status:'COMPLETE_OBSERVED_PANEL',sourceReads:archive.sourceReads,panel:archive.rows,failures:[]};
+  const log=Buffer.from(JSON.stringify(fixture).split('\n').map(line=>'2026-10-25T13:11:07Z '+line).join('\n'));
+  const input={archive:bytes,archiveDigest:digest,providerLog:log,laterCapture:Buffer.from(JSON.stringify(fixture)),
+    laterCapturedAt:'2026-12-25T22:00:00Z',eventDay:'2026-01-25',externalDocument:Buffer.from('Test-only context'),
+    externalSource:'https://example.invalid/context',externalCapturedAt:'2026-12-25T22:01:00Z',externalEvidenceText:'Test-only context'};
+  const result=reconstructMihmObservedEpisode(input);
+  assert.equal(result.status,'DOCUMENTARY_EPISODE_RECONSTRUCTED');
+  if(result.status!=='DOCUMENTARY_EPISODE_RECONSTRUCTED')throw Error('Unexpected abstention');
+  assert.equal(result.metrics.length,4);
+  assert.equal(result.metrics.find(m=>m.dimension==='cbdEntries')?.archivedValue,129658);
+  assert.equal(result.rootCount,4);
+  assert.equal(result.horizon.horizonCrossedAt,null);
+  assert.equal(result.horizon.status,'READ_INCOMPLETE');
+  assert.equal(result.independentFunctionalOutcomeVerified,false);
+  assert(result.passports.every(p=>p.persistence.represented===false));
+  assert(result.ablation.some(a=>a.removedRoot==='MTA_CBD_CRZ'&&a.unavailableMetrics.length===2));
+  assert.equal(reconstructMihmObservedEpisode({...input,externalEvidenceText:'nonexistent'}).status,'ABSTAINED');
+  assert.equal(reconstructMihmObservedEpisode({...input,laterCapture:Buffer.from('{}')}).status,'ABSTAINED');
+  assert.equal(reconstructMihmObservedEpisode({...input,archiveDigest:'0'.repeat(64)}).status,'ABSTAINED');
+});
