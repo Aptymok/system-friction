@@ -83,7 +83,8 @@ export async function GET(request: Request, context: RouteContext) {
     if (new URL(request.url).searchParams.get('includeRealityChain') !== '1') {
       return NextResponse.json({ ok: true, ...base });
     }
-    const projection = await readOperationalRealityChain(caseId, user.id);
+    const horizonOffset = Number(new URL(request.url).searchParams.get('horizonOffset') ?? 0);
+    const projection = await readOperationalRealityChain(caseId, user.id, {horizonOffset});
     return NextResponse.json({
       ok: true, ...base,
       caseRecord: { ...projection.caseRecord, projectId: base.caseRecord.projectId },
@@ -92,6 +93,7 @@ export async function GET(request: Request, context: RouteContext) {
       realityChain: projection.realityChain,
       inactivity: projection.inactivity,
       temporalProvenance: projection.temporalProvenance,
+      reconstructionHorizon: projection.reconstructionHorizon,
       authorityEvidence: projection.authorityEvidence,
       trajectoryContrast: projection.trajectoryContrast,
       returnLearning: projection.returnLearning,

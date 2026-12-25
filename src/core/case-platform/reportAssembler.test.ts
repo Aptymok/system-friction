@@ -138,3 +138,12 @@ test('evidence adjudication displays accepted, rejected and pending verdicts sep
  input.objects.find(o=>o.kind==='EPISTEMIC_ASSESSMENT')!.payload={};
  assert.equal(buildSfiRealityChain(input).provenance.adjudications[0].state,'PENDING');
 });
+
+test('historical decision audit never treats later sub-millisecond registration as prior knowledge',()=>{
+ const input=fixture();
+ input.decisions[0].createdAt='2026-01-01T00:00:00.000001Z';
+ const evidence=input.objects.find(o=>o.kind==='EVIDENCE')!;
+ evidence.createdAt='2026-01-01T00:00:00.000002Z';
+ const chain=buildSfiRealityChain(input);
+ assert.equal(chain.decisionAudit[0].evidenceAvailableAtDecision.length,0);
+});

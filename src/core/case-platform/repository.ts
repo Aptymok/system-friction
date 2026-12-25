@@ -27,7 +27,7 @@ import type {
   SfiTemporalWindowV1,
 } from '@/core/contracts/sfi';
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
-import { projectCaseTemporalProvenance } from './temporalProvenance';
+import { projectCaseTemporalProvenance, projectCaseReconstructionHorizon } from './temporalProvenance';
 import { projectCaseAuthorityEvidence } from './authorityEvidenceReadModel';
 import { projectCaseTrajectoryContrast } from './trajectoryContrastReadModel';
 import { projectCaseReturnLearning } from './returnLearningReadModel';
@@ -487,7 +487,7 @@ export async function readOperationalCase(caseId: string, userId: string) {
 
 /** Optional, authorized Reality Chain projection; existing case readers retain their shape and behavior. */
 export async function readOperationalRealityChain(
-  caseId: string, userId: string, temporal?: { t0?: string | null; t1?: string | null },
+  caseId: string, userId: string, temporal?: { t0?: string | null; t1?: string | null; horizonOffset?: number },
 ) {
   const base = await readOperationalCase(caseId, userId);
   const startingRow = await caseRow(caseId);
@@ -552,6 +552,7 @@ export async function readOperationalRealityChain(
     objects,
     realityChain,
     temporalProvenance: projectCaseTemporalProvenance(objects, caseRecord.temporalWindow.cutoff),
+    reconstructionHorizon: projectCaseReconstructionHorizon(objects, realityChain.authority, realityChain.provenance.adjudications, true, 100, temporal?.horizonOffset),
     authorityEvidence: projectCaseAuthorityEvidence(realityChain),
     trajectoryContrast: projectCaseTrajectoryContrast(caseRecord, objects, realityChain),
     returnLearning: projectCaseReturnLearning(realityChain),

@@ -1,7 +1,9 @@
 'use client';
+import type { projectCaseReconstructionHorizon } from '@/core/case-platform/temporalProvenance';
 
 /** Tenant-authorized Reality Chain read projections. Never grants evidence, action, or RETURN authority. */
 export type RealityChainAuditRead = {
+  reconstructionHorizon?:ReturnType<typeof projectCaseReconstructionHorizon>;
   temporalProvenance?: {
     contract:string; cutoff:string; totalFacts:number; truncated:boolean;
     snapshotObjectCount:number; warning:string;
@@ -28,13 +30,30 @@ export type RealityChainAuditRead = {
   };
 };
 
-type Section='authority'|'trajectory'|'clocks'|'return';
+type Section='authority'|'trajectory'|'clocks'|'return'|'horizon';
 const human=(value:unknown)=>typeof value==='string'&&value.trim()?value:'NO REPRESENTADO';
 const label=(s:string)=>s.replaceAll('_',' ');
 const rowStyle={display:'grid',gap:'4px',padding:'10px',borderBottom:'1px solid rgba(200,169,81,.2)'} as const;
 
-export function RealityChainAuditPanel({audit,section,cutoff}:{audit:RealityChainAuditRead|null;section:Section;cutoff?:string}) {
+export function RealityChainAuditPanel({audit,section,cutoff,onHorizonPage,working}:{audit:RealityChainAuditRead|null;section:Section;cutoff?:string;onHorizonPage?:(offset:number)=>void;working?:boolean}) {
   if(!audit)return null;
+  if(section==='horizon'){
+    const x=audit.reconstructionHorizon;
+    return <details id="rc-horizon" className="rcRecordList" data-sfi-reconstruction-horizon="SFI-CASE-RECONSTRUCTION-HORIZON-READ-1.0">
+      <summary style={{cursor:'pointer',padding:12,color:'#C8A951'}}>RECONSTRUCTION HORIZON · EVIDENCE INVENTORY</summary>
+      {!x?<p>Horizon reading unavailable. No loss or expiry is inferred.</p>:<>
+        <p><strong>{label(x.status)}</strong> · Crossing instant: {x.horizonCrossedAt??'NOT ESTABLISHED'}</p>
+        <p>{x.counts.evidence} evidence records · {x.counts.linked} linked · {x.counts.unlinked} unlinked · {x.counts.invalidated} invalidated · {x.counts.missingReferences} unresolved references.</p>
+        <p>{label(x.availability)}. The date filter on the workbench is not proof of access at decision time.</p>
+        {x.decisions.map(d=><div key={d.decisionId} style={rowStyle}><strong>DECISION · {d.decisionAt??'UNKNOWN'}</strong><small>{d.decisionId}</small><span>{d.recordedBeforeOrAt} registered before or at decision · {d.recordedAfter} after · {d.indeterminate} indeterminate</span></div>)}
+        {x.inventory.map(e=><div key={JSON.stringify(e.ref)} style={rowStyle}><strong>{e.linkage} · {label(e.adjudication)}</strong><small>{e.ref.id} · {e.ref.version??'NO VERSION'} · {e.recordedAt??'UNKNOWN'}</small><span>{label(e.auditAvailability)}</span></div>)}
+        {x.missingRefs.map(r=><div key={JSON.stringify(r)} style={rowStyle}><strong>UNRESOLVED REFERENCE</strong><small>{r.id} · {r.version??'NO VERSION'}</small></div>)}
+        <p>Inventory position {x.offset+1} · {x.inventory.length} evidence and {x.missingRefs.length} unresolved refs on this page.</p>
+        {onHorizonPage?<div><button type="button" disabled={working||x.offset===0} onClick={()=>onHorizonPage(Math.max(0,x.offset-x.pageLimit))}>Previous</button><button type="button" disabled={working||x.nextOffset===null} onClick={()=>{if(x.nextOffset!==null)onHorizonPage(x.nextOffset)}}>Next</button></div>:null}
+        <p>{x.boundary}</p>
+      </>}
+    </details>;
+  }
   if(section==='authority'){
     const x=audit.authorityEvidence;
     return <details className="rcRecordList" data-c15-c16-authority-evidence-ledger="SFI-CASE-AUTHORITY-EVIDENCE-READ-1.0">
