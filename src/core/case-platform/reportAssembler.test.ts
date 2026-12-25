@@ -199,3 +199,11 @@ test('sub-millisecond decision after execution cannot authorize it',()=>{
  const i=fixture();i.decisions[0].createdAt='2026-01-02T00:00:00.000002Z';i.objects.find(o=>o.kind==='INTERVENTION')!.observedAt='2026-01-02T00:00:00.000001Z';
  const c=buildSfiRealityChain(i);assert.equal(c.executions[0].verified,false);assert.equal(c.closure.certified,false);
 });
+
+test('a completed action cannot hide a second unresolved proposal',()=>{
+ for(const [status,gap] of [['PENDING','ACTION_PENDING'],['APPROVED','ACTION_APPROVED_WITHOUT_EXECUTION'],['EXECUTED','ACTION_EXECUTED_WITHOUT_RETURN'],['RETURN_RECORDED','ACTION_RETURN_LINK_UNVERIFIED'],['REJECTED','ACTION_REJECTION_UNVERIFIED'],['CANCELLED','ACTION_CANCELLATION_UNVERIFIED']] as const){
+  const i=fixture();i.actions.push({...i.actions[0],id:'second',status});
+  const c=buildSfiRealityChain(withReport(i));
+  assert(c.gaps.includes(gap+':second'));assert.equal(c.closure.certified,false);
+ }
+});

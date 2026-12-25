@@ -107,6 +107,18 @@ test('real PostgreSQL: source digest observation, distinct signed decision, stal
   await assert.rejects(db.query(transition,[caseId,auditor,revised,'OPEN','CLOSED',JSON.stringify({...administrative,mode:'CERTIFIED'})]),/REPORT_REQUIRED/);
   const closed=(await db.query<any>(transition,[caseId,auditor,revised,'OPEN','CLOSED',JSON.stringify(administrative)])).rows[0].result;
   assert.equal(closed.status,'CLOSED');
+
+  const reportId=randomUUID(),report={id:reportId,caseId,contract:'SFI-REPORT-1.0',version:'1.0',executionAuthority:false,generatedAt:new Date().toISOString(),deliveryFormats:['JSON']};
+  const reportRevision=(await db.query<any>("select closure_revision from sfi_cases where id=$1",[caseId])).rows[0].closure_revision;
+  const reportCall="select sfi_record_case_report_v1($1,$2,$3,$4::jsonb,$5) as receipt";
+  await assert.rejects(db.query(reportCall,[caseId,outsider,reportRevision,JSON.stringify(report),'a'.repeat(64)]),/FORBIDDEN/);
+  await db.exec("create function reject_report_fixture() returns trigger language plpgsql as $$ begin if new.object_kind='REPORT' then raise exception 'fixture_report_failure'; end if; return new; end $$; create trigger zz_reject_report_fixture before insert on sfi_case_objects for each row execute function reject_report_fixture();");
+  await assert.rejects(db.query(reportCall,[caseId,auditor,reportRevision,JSON.stringify(report),'a'.repeat(64)]),/fixture_report_failure/);
+  assert.equal(Number((await db.query<any>("select count(*) n from sfi_case_reports where id=$1",[reportId])).rows[0].n),0);
+  await db.exec("drop trigger zz_reject_report_fixture on sfi_case_objects;");
+  const reportReceipt=(await db.query<any>(reportCall,[caseId,auditor,reportRevision,JSON.stringify(report),'a'.repeat(64)])).rows[0].receipt;
+  assert.equal(reportReceipt.reportId,reportId);
+  assert.equal(Number((await db.query<any>("select count(*) n from sfi_case_objects where case_id=$1 and object_kind='REPORT' and canonical_ref->>'id'=$2",[caseId,reportId])).rows[0].n),1);
   const closureAudit=(await db.query<any>("select after_state from sfi_case_audit_events where case_id=$1 and action='CASE_STATUS_CHANGED' order by created_at desc limit 1",[caseId])).rows[0];
   assert.equal(closureAudit.after_state.closure.mode,'ADMINISTRATIVE');
   // Deterministic stale admission ordering against actual PostgreSQL:

@@ -751,21 +751,19 @@ export async function generateOperationalReport(input: {
   deliveryFormats?: SfiReportDeliveryFormat[];
   limitations?: string[];
 }) {
-  const envelope = await readOperationalCase(input.caseId, input.userId);
-  await assertTenantAccess(envelope.caseRecord.tenantId, input.userId, 'WRITE');
-  const { assertReportClaimsIntegrity } = await import('./integrity');
-  await assertReportClaimsIntegrity({ caseId: input.caseId, userId: input.userId, claims: input.claims ?? [] });
-  // Retain authorized legacy report generation even when Reality Chain's
-  // optional reconstruction cannot be completed. Never fake certification.
-  let chain: Awaited<ReturnType<typeof readOperationalRealityChain>>['realityChain'] | null = null;
-  try {
-    chain = (await readOperationalRealityChain(input.caseId, input.userId)).realityChain;
-  } catch {
-    chain = null;
-  }
+  const envelope=await readOperationalCase(input.caseId,input.userId);
+  await assertTenantAccess(envelope.caseRecord.tenantId,input.userId,'WRITE');
+  const caseBase=await caseRow(input.caseId);
+  let projection:Awaited<ReturnType<typeof readOperationalRealityChain>>|null=null;
+  try{projection=await readOperationalRealityChain(input.caseId,input.userId);}catch{projection=null;}
+  const revision=projection?.revision??caseBase.closure_revision;
+  if(typeof revision!=='number'||!Number.isSafeInteger(revision))throw new Error('SFI_CASE_ATOMIC_REPORT_UNAVAILABLE');
+  const {assertReportClaimsIntegrity}=await import('./integrity');
+  await assertReportClaimsIntegrity({caseId:input.caseId,userId:input.userId,claims:input.claims??[]});
+  const chain=projection?.realityChain??null;
   const report = assembleSfiReportV1({
     id: randomUUID(),
-    caseRecord: envelope.caseRecord,
+    caseRecord: projection?.caseRecord??envelope.caseRecord,
     generatedAt: new Date().toISOString(),
     claims: input.claims ?? [],
     deliveryFormats: input.deliveryFormats ?? ['JSON'],
@@ -784,43 +782,7 @@ export async function generateOperationalReport(input: {
       document: JSON.parse(JSON.stringify(chain)) as Record<string, unknown>,
     } } : {}),
   });
-  const service = createServiceSupabaseClient();
-  const caseBase = await caseRow(input.caseId);
-  const inserted = await service.from('sfi_case_reports').insert({
-    id: report.id,
-    case_id: input.caseId,
-    owner_id: text(caseBase.owner_id),
-    tenant_id: envelope.caseRecord.tenantId,
-    report_contract: report.contract,
-    version: report.version,
-    report_payload: report,
-    execution_authority: false,
-    generated_at: report.generatedAt,
-  });
-  if (inserted.error) throw new Error(`SFI_CASE_REPORT_WRITE_FAILED:${inserted.error.message}`);
-  try {
-    await recordOperationalCaseObject({
-      caseId: input.caseId,
-      userId: input.userId,
-      kind: 'REPORT',
-      epistemicRole: 'RECORD',
-      canonicalRef: { id: report.id, version: report.version, hash: semanticHash(report) },
-      payload: {
-        reportContract: report.contract,
-        deliveryFormats: report.deliveryFormats,
-        executionAuthority: false,
-      },
-    });
-  } catch (error) {
-    await service.from('sfi_case_reports').delete().eq('id', report.id);
-    throw error;
-  }
-  await audit({
-    caseId: input.caseId,
-    tenantId: envelope.caseRecord.tenantId,
-    actorId: input.userId,
-    action: 'CASE_REPORT_GENERATED',
-    afterState: { reportId: report.id, executionAuthority: false },
-  });
+  const result=await createServiceSupabaseClient().rpc('sfi_record_case_report_v1',{p_case:input.caseId,p_actor:input.userId,p_expected_revision:revision,p_report:report,p_hash:semanticHash(report)});
+  if(result.error||!result.data)throw new Error(result.error?.message??'SFI_CASE_REPORT_WRITE_FAILED');
   return report;
 }

@@ -160,6 +160,12 @@ export function explainSfiRealityChainGap(gap: string) {
     RETURN_MINIMUM_NOT_ESTABLISHED:'No se pudo comprobar el criterio mínimo de RETURN firmado mediante una medición y evidencia vinculada.',
     RETURN_MINIMUM_UNMET:'El resultado observado no cumple el criterio mínimo de RETURN firmado.',
     RETURN_CONTRAST_MISSING:'Falta una expectativa medible registrada antes de actuar, o el resultado no puede compararse con ella.',
+    ACTION_PENDING:'Una propuesta del expediente sigue pendiente de decisión.',
+    ACTION_APPROVED_WITHOUT_EXECUTION:'Una acción aprobada no tiene ejecución observada verificable.',
+    ACTION_EXECUTED_WITHOUT_RETURN:'Una acción ejecutada carece de RETURN mínimo y verificable.',
+    ACTION_REJECTION_UNVERIFIED:'La propuesta rechazada no tiene decisión firmada y motivada verificable.',
+    ACTION_CANCELLATION_UNVERIFIED:'Existe una cancelación sin disposición firmada verificable; no se presupone su resolución.',
+    ACTION_RETURN_LINK_UNVERIFIED:'Una acción marcada con RETURN no tiene la cadena completa, vinculada y verificable.',
     RETURN_MISSING:'No se encontró un resultado observado vinculado al caso.',
     UNRESOLVED_QUESTIONS:'Quedan preguntas documentadas sin resolver.',
     UNRESOLVED_CONTRADICTIONS:'Quedan contradicciones documentadas sin resolver.',
@@ -319,6 +325,20 @@ export function buildSfiRealityChain(input: SfiChainInput) {
     return {ref:o.canonicalRef,executionRef:execution?.ref ?? null,evidenceRefs:o.evidenceRefs,outcome:chainText(o.payload.outcome),expected,observed:observed ?? null,contrast,minimumSatisfaction,minimumReturn:min,verified:valid,causalEffectEstablished:false as const};
   });
   if(!returns.length)gaps.add('RETURN_MISSING');
+  // A certified case accounts for every action, not merely one completed path.
+  for(const action of actions){
+    const execution=executions.find(x=>x.proposalId===action.id&&x.verified);
+    const outcome=action.returnRef?returns.find(r=>chainKey(r.ref)===chainKey(action.returnRef!)&&r.verified&&r.minimumSatisfaction==='MET'&&['SUPPORTED','CONTRADICTED'].includes(r.contrast)&&execution&&r.executionRef&&chainKey(r.executionRef)===chainKey(execution.ref)):null;
+    switch(action.status){
+      case 'PENDING':gaps.add('ACTION_PENDING:'+action.id);break;
+      case 'APPROVED':gaps.add('ACTION_APPROVED_WITHOUT_EXECUTION:'+action.id);break;
+      case 'EXECUTED':gaps.add('ACTION_EXECUTED_WITHOUT_RETURN:'+action.id);break;
+      case 'RETURN_RECORDED':if(!execution||!outcome)gaps.add('ACTION_RETURN_LINK_UNVERIFIED:'+action.id);break;
+      case 'REJECTED':if(!decisions.some(d=>d.proposalId===action.id&&d.decision==='REJECT'&&d.signedReceipt&&chainText(d.rationale)))gaps.add('ACTION_REJECTION_UNVERIFIED:'+action.id);break;
+      case 'CANCELLED':gaps.add('ACTION_CANCELLATION_UNVERIFIED:'+action.id);break;
+      default:gaps.add('ACTION_RETURN_LINK_UNVERIFIED:'+action.id);
+    }
+  }
   if(objects.some(o=>o.kind==='UNRESOLVED_QUESTION'))gaps.add('UNRESOLVED_QUESTIONS');
   if(objects.some(o=>o.kind==='CONTRADICTION'))gaps.add('UNRESOLVED_CONTRADICTIONS');
   // A REPORT case-object is a pointer, not a report. Only the existing report table

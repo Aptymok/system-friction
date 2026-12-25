@@ -139,3 +139,26 @@ begin
 end $$;
 revoke all on function public.sfi_record_case_action_event_v1(uuid,uuid,uuid,text,timestamptz,jsonb,jsonb) from public,anon,authenticated;
 grant execute on function public.sfi_record_case_action_event_v1(uuid,uuid,uuid,text,timestamptz,jsonb,jsonb) to service_role;
+
+-- REPORT payload, exact canonical hash pointer and audit commit together.
+-- A closed case may append reports; a rejected one may not create records.
+create or replace function public.sfi_record_case_report_v1(p_case uuid,p_actor uuid,p_expected_revision bigint,p_report jsonb,p_hash text)
+returns jsonb language plpgsql security definer set search_path=public,extensions,auth as $$
+declare c sfi_cases%rowtype; rid uuid; ref jsonb; stamp timestamptz:=clock_timestamp();
+begin
+ select * into c from sfi_cases where id=p_case and deleted_at is null for update;
+ if not found or c.status='REJECTED' then raise exception 'SFI_CASE_REPORT_FORBIDDEN'; end if;
+ if not exists(select 1 from sfi_tenant_members where tenant_id=c.tenant_id and user_id=p_actor and status='ACTIVE' and role in ('OWNER','ADMIN','OPERATOR')) then raise exception 'SFI_CASE_REPORT_FORBIDDEN'; end if;
+ if c.closure_revision is distinct from p_expected_revision then raise exception 'SFI_CASE_REPORT_REVISION_CONFLICT'; end if;
+ if p_report->>'caseId' is distinct from p_case::text or p_report->>'contract' is distinct from 'SFI-REPORT-1.0' or p_report->'executionAuthority' is distinct from 'false'::jsonb or coalesce(p_hash,'') !~ '^[a-f0-9]{64}$' or coalesce(p_report->>'version','')='' or jsonb_typeof(p_report->'deliveryFormats') is distinct from 'array' then raise exception 'SFI_CASE_REPORT_CONTRACT_INVALID'; end if;
+ rid:=(p_report->>'id')::uuid;
+ ref:=jsonb_build_object('id',rid,'version',p_report->>'version','hash',p_hash);
+ insert into sfi_case_reports(id,case_id,owner_id,tenant_id,report_contract,version,report_payload,execution_authority,generated_at) values(rid,p_case,c.owner_id,c.tenant_id,p_report->>'contract',p_report->>'version',p_report,false,(p_report->>'generatedAt')::timestamptz);
+ insert into sfi_case_objects(case_id,owner_id,tenant_id,object_kind,epistemic_role,canonical_ref,payload) values(p_case,c.owner_id,c.tenant_id,'REPORT','RECORD',ref,jsonb_build_object('reportContract',p_report->>'contract','deliveryFormats',p_report->'deliveryFormats','executionAuthority',false));
+ insert into sfi_case_audit_events(case_id,tenant_id,actor_id,action,after_state,context,created_at) values
+ (p_case,c.tenant_id,p_actor,'CASE_OBJECT_RECORDED',jsonb_build_object('kind','REPORT','epistemicRole','RECORD','canonicalRef',ref),jsonb_build_object('contract','SFI-CASE-REPORT-ATOMIC-1.0'),stamp),
+ (p_case,c.tenant_id,p_actor,'CASE_REPORT_GENERATED',jsonb_build_object('reportId',rid,'canonicalRef',ref,'executionAuthority',false),jsonb_build_object('contract','SFI-CASE-REPORT-ATOMIC-1.0'),stamp);
+ return jsonb_build_object('reportId',rid,'canonicalRef',ref);
+end $$;
+revoke all on function public.sfi_record_case_report_v1(uuid,uuid,bigint,jsonb,text) from public,anon,authenticated;
+grant execute on function public.sfi_record_case_report_v1(uuid,uuid,bigint,jsonb,text) to service_role;
