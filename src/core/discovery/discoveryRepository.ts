@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { createHash } from 'node:crypto';
+import { SFI_PUBLIC_PROFILE } from '@/app/_shared/public/institutionProfile';
 import { runPublicResearch, runZeroKeyDiscoveryResearch } from '@/agents/services/publicResearch';
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 import type { SfiDiscoveryObservationInput, SfiDiscoveryRetrievalObservation } from './discoveryMesh';
@@ -245,7 +246,7 @@ export async function runBoundedGeminiDiscoveryProbe(probeIndex: number) {
     // A model's self-reported URL is not an independently verified citation.
     citedCanonicalUrl: null,
     reconstructedFields: answered && mentionsName && mentionsCanonical
-      ? { name: 'System Friction Institute', domain: 'https://systemfriction.org' }
+      ? { name: 'System Friction Institute', domain: SFI_PUBLIC_PROFILE.institution.canonicalUrl }
       : undefined,
     status: answered ? 'AVAILABLE' : 'UNAVAILABLE',
   };

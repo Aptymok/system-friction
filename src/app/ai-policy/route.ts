@@ -1,7 +1,8 @@
+import { SFI_PUBLIC_PROFILE } from '../_shared/public/institutionProfile';
 import { SFI_DISCOVERY_CRAWLER_POLICY } from '@/core/discovery/crawlerPolicy';
 
 export async function GET() {
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://systemfriction.org';
+  const baseUrl = SFI_PUBLIC_PROFILE.institution.canonicalUrl;
   const content = `
 # SYSTEM FRICTION INSTITUTE — AI POLICY
 
