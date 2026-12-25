@@ -1,3 +1,5 @@
+import { isConfiguredFounderIdentity } from '@/root/system/access/founderAuthority';
+import { copilotCodeScopesAllowed } from '@/integrations/auth/copilotCimd';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { mintExternalAccessToken } from '@/integrations/auth/externalSessionToken';
@@ -99,6 +101,14 @@ export async function POST(req: NextRequest) {
     return oauthError('invalid_grant', 'Authorization code is invalid, expired, or already consumed.');
   }
 
+  if (client.source==='copilot_cimd') {
+    if (!found.record.code_challenge || !/^[A-Za-z0-9_-]{43}$/.test(String(found.record.code_challenge))
+      || found.record.code_challenge_method!=='S256' || !/^[A-Za-z0-9._~-]{43,128}$/.test(codeVerifier)
+      || !copilotCodeScopesAllowed(found.record.scopes,req.nextUrl.origin,resource)
+      || found.record.role!=='agent' || found.record.tenant_id!=='sfi' || !isConfiguredFounderIdentity({userId:found.record.subject_id})) {
+      return oauthError('invalid_grant','Copilot requires an exact read-only authorization and PKCE S256.');
+    }
+  }
   if ((client.source === 'chatgpt_cimd' || client.source === 'dcr_stateless') && !found.record.code_challenge) {
     return oauthError('invalid_grant', 'PKCE is required for remote public/dynamically registered MCP clients.');
   }

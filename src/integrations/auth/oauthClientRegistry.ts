@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { COPILOT_CIMD_CLIENT_ID, parseCopilotCimd, isCopilotLoopbackRedirect } from './copilotCimd';
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 import { readContinuityOAuthClient, touchContinuityOAuthClient } from '@/memory/data-plane/continuityPostgres';
@@ -28,7 +29,7 @@ export type ResolvedSfiOAuthClient = {
   allowedScopes: string[];
   audience: 'OWNER_ONLY' | 'TRUSTED_MULTI_USER';
   ownerId: string | null;
-  source: 'registry' | 'continuity_registry' | 'legacy_env' | 'chatgpt_cimd' | 'claude_cimd' | 'dcr_stateless';
+  source: 'registry' | 'continuity_registry' | 'legacy_env' | 'chatgpt_cimd' | 'claude_cimd' | 'copilot_cimd' | 'dcr_stateless';
   secretHash?: string;
   legacySecret?: string;
 };
@@ -222,6 +223,13 @@ function resolveStatelessSfiDcrClient(clientId: string): ResolvedSfiOAuthClient 
 
 export async function resolveSfiOAuthClient(clientId: string): Promise<ResolvedSfiOAuthClient | null> {
   if (!clientId) return null;
+  if (clientId === COPILOT_CIMD_CLIENT_ID) {
+    // Fetch only this pinned first-party URL, never a caller-controlled host.
+    // No fallback to registry or broader privileges on invalid metadata.
+    const response = await fetch(COPILOT_CIMD_CLIENT_ID, { headers: { Accept: 'application/json' }, redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(5000) });
+    if (!response.ok) return null;
+    return parseCopilotCimd(await response.json());
+  }
 
   const claude = claudeCimdClient(clientId);
   if (claude) return claude;
@@ -278,6 +286,7 @@ function isLoopbackIpRedirectMatch(registeredUri: string, requestedUri: string) 
 }
 
 export function isAllowedSfiOAuthRedirect(client: ResolvedSfiOAuthClient, redirectUri: string) {
+  if (client.source === 'copilot_cimd') return isCopilotLoopbackRedirect(redirectUri,client.redirectUris);
   return client.redirectUris.some(
     (registeredUri) => registeredUri === redirectUri || isLoopbackIpRedirectMatch(registeredUri, redirectUri),
   );
@@ -288,7 +297,7 @@ export function canSfiOAuthClientAuthorizeSubject(client: ResolvedSfiOAuthClient
 }
 
 export function validateSfiOAuthClientSecret(client: ResolvedSfiOAuthClient, clientSecret: string) {
-  if (client.source === 'chatgpt_cimd' || client.source === 'claude_cimd') return clientSecret === '';
+  if (client.source === 'chatgpt_cimd' || client.source === 'claude_cimd' || client.source === 'copilot_cimd') return clientSecret === '';
   if (client.source === 'dcr_stateless') {
     if (client.legacySecret === 'PUBLIC_PKCE') return clientSecret === '';
     return safeEqual(hashSfiOAuthClientSecret(clientSecret), client.secretHash || '');
