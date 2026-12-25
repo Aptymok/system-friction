@@ -28,6 +28,8 @@ import type {
 } from '@/core/contracts/sfi';
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 import { projectCommittedDecision, type RemovalProjection } from './evidenceRemoval';
+import { projectCaseActionReceipt } from './evidenceRemoval';
+import { projectSourceVerification } from './sourceVerification';
 import { projectCaseTemporalProvenance, projectCaseReconstructionHorizon } from './temporalProvenance';
 import { projectCaseAuthorityEvidence } from './authorityEvidenceReadModel';
 import { projectCaseTrajectoryContrast } from './trajectoryContrastReadModel';
@@ -488,7 +490,7 @@ export async function readOperationalCase(caseId: string, userId: string) {
 
 /** Optional, authorized Reality Chain projection; existing case readers retain their shape and behavior. */
 export async function readOperationalRealityChain(
-  caseId: string, userId: string, temporal?: { t0?: string | null; t1?: string | null; horizonOffset?: number },
+  caseId: string, userId: string, temporal?: { t0?: string | null; t1?: string | null; horizonOffset?: number; horizonAt?:string|null },
 ) {
   const base = await readOperationalCase(caseId, userId);
   const startingRow = await caseRow(caseId);
@@ -514,8 +516,9 @@ export async function readOperationalRealityChain(
   const removalDecisions=removalRows.map(row=>projectCommittedDecision(row,removalRequests.get(text(record(row.context).requestId))??{}));
   const evidenceRemovals=removalDecisions.map(x=>x?.removal??null).filter((x):x is RemovalProjection=>x!==null);
   const removalReceiptIncomplete=removalDecisions.some(x=>x===null);
+  const sourceVerifications=audits.map(projectSourceVerification).filter((v):v is NonNullable<typeof v>=>v!==null);
   const input = {
-    caseRecord, objects, ...temporal, readComplete: true, evidenceRemovals, removalReceiptIncomplete,
+    caseRecord, objects, ...temporal, readComplete: true, evidenceRemovals, removalReceiptIncomplete,sourceVerifications,
     atomicClosureReady: startingRow.closure_revision !== undefined,
     knownReportCount: reports.length, closureRequest,
     actions: actions.map(row => ({
@@ -527,7 +530,7 @@ export async function readOperationalRealityChain(
     decisions: decisions.map(row => ({
       id: text(row.id), caseId: text(row.case_id), proposalId: text(row.proposal_id),
       decision: text(row.decision), authorityRole: text(row.authority_role),
-      decidedBy: text(row.decided_by), createdAt: text(row.created_at),
+      decidedBy: text(row.decided_by), createdAt: text(row.created_at), rationale: text(row.rationale)||null, signedReceipt:projectCaseActionReceipt(audits.find(a=>a.action==='CASE_ACTION_DECISION_SIGNED'&&a.id===row.id)??{},row),
     })),
   };
   const preliminary = buildSfiRealityChain(input);
@@ -558,7 +561,7 @@ export async function readOperationalRealityChain(
     objects,
     realityChain,
     temporalProvenance: projectCaseTemporalProvenance(objects, caseRecord.temporalWindow.cutoff),
-    reconstructionHorizon: projectCaseReconstructionHorizon(objects, realityChain.authority, realityChain.provenance.adjudications, !removalReceiptIncomplete, 100, temporal?.horizonOffset, evidenceRemovals),
+    reconstructionHorizon: projectCaseReconstructionHorizon(objects, realityChain.authority, realityChain.provenance.adjudications, !removalReceiptIncomplete, 100, temporal?.horizonOffset, evidenceRemovals, sourceVerifications, temporal?.horizonAt),
     authorityEvidence: projectCaseAuthorityEvidence(realityChain),
     trajectoryContrast: projectCaseTrajectoryContrast(caseRecord, objects, realityChain),
     returnLearning: projectCaseReturnLearning(realityChain),

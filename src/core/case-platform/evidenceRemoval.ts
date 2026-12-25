@@ -17,7 +17,7 @@ function trustedKey(jwk:unknown){
 export function publicKeyFingerprint(jwk:unknown){
  return createHash('sha256').update(trustedKey(jwk).export({type:'spki',format:'der'})).digest('hex');
 }
-export function approvalMaterial(request:Row,approverId:string,decision:RemovalDecision,justification:string,keyId:string){
+export function approvalMaterial(request:Row,approverId:string,decision:RemovalDecision|'REJECT',justification:string,keyId:string){
  return JSON.stringify(canonical({request,approverId,decision,justification,keyId}));
 }
 /** No caller-provided key or shared machine signer can grant human authority.
@@ -59,3 +59,24 @@ export function projectCommittedDecision(audit:Row,requestAudit:Row):{decision:R
 }
 
 export function projectCommittedRemoval(audit:Row,requestAudit:Row):RemovalProjection|null{return projectCommittedDecision(audit,requestAudit)?.removal??null;}
+
+export function verifyCaseActionApproval(input:{request:Row;approverId:string;decision:'APPROVE'|'REJECT';justification:string;signature:string;trust:Record<string,unknown>}){
+ const {request,approverId,decision,justification,signature,trust}=input;
+ if(request.contract!=='SFI-CASE-ACTION-DECISION-1.0'||request.approverId!==approverId||typeof request.requestedBy!=='string'||request.requestedBy===approverId)throw new Error('SFI_CASE_ACTION_DISTINCT_APPROVER_REQUIRED');
+ if(!justification.trim()||justification.length>4000)throw new Error('SFI_CASE_ACTION_RATIONALE_REQUIRED');
+ const jwk=Object.prototype.hasOwnProperty.call(trust,approverId)?trust[approverId]:null;
+ if(!jwk)throw new Error('SFI_CASE_ACTION_KEY_REQUIRED');
+ const key=trustedKey(jwk),keyId=publicKeyFingerprint(jwk);
+ for(const [id,other] of Object.entries(trust)){if(id!==approverId && publicKeyFingerprint(other)===keyId)throw new Error('SFI_CASE_ACTION_KEY_NOT_INDEPENDENT');}
+ const signedBytes=approvalMaterial(request,approverId,decision,justification,keyId);
+ if(!/^[A-Za-z0-9_-]{86}$/.test(signature)||!verify(null,Buffer.from(signedBytes,'utf8'),key,Buffer.from(signature,'base64url')))throw new Error('SFI_CASE_ACTION_SIGNATURE_INVALID');
+ return {signedBytes,keyId,publicKey:key.export({format:'jwk'})};
+}
+export function projectCaseActionReceipt(audit:Row,decision:Row){
+ try{
+  const c=row(audit.context),m=row(JSON.parse(String(c.signedBytes))),packet=row(m.request);
+  if(audit.action!=='CASE_ACTION_DECISION_SIGNED'||c.contract!=='SFI-CASE-ACTION-DECISION-1.0'||audit.id!==decision.id||c.decisionId!==decision.id||audit.case_id!==decision.case_id||audit.tenant_id!==decision.tenant_id||audit.actor_id!==decision.decided_by||packet.proposalId!==decision.proposal_id||packet.caseId!==decision.case_id||packet.tenantId!==decision.tenant_id||packet.requestedBy===decision.decided_by||packet.approverId!==decision.decided_by||packet.authorityRole!==decision.authority_role||m.approverId!==decision.decided_by||m.decision!==decision.decision||m.justification!==decision.rationale||m.keyId!==c.keyId||publicKeyFingerprint(c.publicKey)!==c.keyId||!verify(null,Buffer.from(String(c.signedBytes)),trustedKey(c.publicKey),Buffer.from(String(c.signature),'base64url')))return null;
+  if(digest([c.signedBytes,c.signature,c.decisionId,c.recordedAt,m.decision].join('\n'))!==c.receiptHash)return null;
+  return {receiptHash:String(c.receiptHash),requesterId:String(packet.requestedBy),approverId:String(packet.approverId),recordedAt:String(c.recordedAt),contextRefs:Array.isArray(packet.contextRefs)?packet.contextRefs:[],signedBytes:String(c.signedBytes),signature:String(c.signature),publicKey:row(c.publicKey),keyId:String(c.keyId)};
+ }catch{return null;}
+}

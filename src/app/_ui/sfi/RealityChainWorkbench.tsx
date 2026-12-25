@@ -58,7 +58,7 @@ function payloadDescription(o:CaseObject){
 function htmlSafe(value:unknown){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]??c));}
 async function requestJson(url:string,init?:RequestInit){
  const response=await fetch(url,{cache:'no-store',...init});const body=await response.json().catch(()=>null);
- if(!response.ok||!body?.ok)throw new Error(safeText(body?.error??body?.message,'Request failed: '+response.status));
+ if(!response.ok||!body?.ok)throw new Error(safeText(body?.details??body?.error??body?.message,'Request failed: '+response.status));
  return body;
 }
 function download(name:string,content:string,type:string){
@@ -128,12 +128,12 @@ export function RealityChainWorkbench(){
   else if(requestedProject&&index.projects.some(p=>p.id===requestedProject))setProjectId(requestedProject);
  }).catch(e=>{if(alive)setError(String(e.message??e));});return()=>{alive=false;requestSequence.current++};},[refreshCases]);
  useEffect(()=>{void loadCase(caseId);setExtraction(null);setSourceRef(null);setChosen([]);setSelectedObject(null);setFile(null);setExternalRef('');setCaseToLink('');setCutoff('');setCloseConfirm(false);setClosureGaps(null);},[caseId,loadCase]);
- const reviewRealityChain=async(horizonOffset=0)=>{
+ const reviewRealityChain=async(horizonOffset=0,horizonAt?:string|null)=>{
   if(!caseData||caseData.caseRecord.id!==caseId||working)return;
   const sequence=requestSequence.current;
   setWorking(true);setError('');
   try {
-   const result=await requestJson('/api/cases/'+encodeURIComponent(caseId)+'?includeRealityChain=1&horizonOffset='+horizonOffset);
+   const result=await requestJson('/api/cases/'+encodeURIComponent(caseId)+'?includeRealityChain=1&horizonOffset='+horizonOffset+(horizonAt?'&horizonAt='+encodeURIComponent(horizonAt):''));
    if(sequence!==requestSequence.current)return;
    if(horizonOffset>0&&chainReview?.inputHash!==result.realityChain?.inputHash)throw new Error('Case changed since the previous inventory page. Refresh before continuing.');
    if(result.realityChain?.caseId!==caseId)throw new Error('REALITY_CHAIN_CASE_ID_MISMATCH');
@@ -144,6 +144,23 @@ export function RealityChainWorkbench(){
    if(sequence!==requestSequence.current)return;
    setChainReview(null);setChainAudit(null);setError('Reality Chain verification unavailable: '+String((e as Error).message));
   } finally{setWorking(false);}
+ };
+ const verifyHorizonSource=async(objectId:string,file:File)=>{
+  if(working||!caseId||!caseData||caseData.caseRecord.id!==caseId)return;
+  const sequence=requestSequence.current;
+  setWorking(true);setError('');
+  try{
+   if(file.size>2000000||file.size<1)throw new Error('Source verification accepts files of up to 2 MB.');
+   const form=new FormData();form.append('objectId',objectId);form.append('file',file);
+   await requestJson('/api/cases/'+encodeURIComponent(caseId)+'/source-verification',{method:'POST',body:form});
+   if(sequence!==requestSequence.current)return;
+   const result=await requestJson('/api/cases/'+encodeURIComponent(caseId)+'?includeRealityChain=1');
+   if(sequence!==requestSequence.current||result.realityChain?.caseId!==caseId)return;
+   setChainReview({...result.realityChain,inactivity:result.inactivity} as RealityReadReview);
+   setChainAudit({reconstructionHorizon:result.reconstructionHorizon,temporalProvenance:result.temporalProvenance,authorityEvidence:result.authorityEvidence,trajectoryContrast:result.trajectoryContrast,returnLearning:result.returnLearning} as RealityChainAuditRead);
+   setMessage('Source verification recorded and read back.');
+  }catch(e){if(sequence===requestSequence.current)setError(String((e as Error).message));}
+  finally{setWorking(false);}
  };
  const closeAdministrative=async()=>{
   if(!caseData||caseData.caseRecord.id!==caseId||working||!closeConfirm)return;
@@ -549,7 +566,7 @@ export function RealityChainWorkbench(){
               {!closeConfirm?<button type="button" disabled={working} onClick={()=>setCloseConfirm(true)}>Stop work and archive the task…</button>:<div className="rcClosureDecision"><strong>Stop working on this task?</strong><p>This marks the task as closed administratively. It does not prove your question was resolved or that an action succeeded. The case remains available for inspection.</p><button type="button" disabled={working} onClick={closeAdministrative}>Confirm administrative closure</button><button type="button" disabled={working} onClick={()=>setCloseConfirm(false)}>Keep working</button></div>}
             </>:null}
             {caseData?.caseRecord.status==='CLOSED'&&<div className="rcClosureDecision" role="status"><strong>Closed administratively</strong><p>Work on this task has stopped. Closure alone does not certify its conclusions.</p>{closureGaps&&closureGaps.length>0&&<><h3>What remains unresolved</h3><ul className="rcGapList">{closureGaps.map((gap,index)=><li key={index}>{humanGap(gap)}</li>)}</ul><details><summary>Original diagnostic details</summary><ul>{closureGaps.map((gap,index)=><li key={index}>{gap}</li>)}</ul></details></>}</div>}
-            {chainReview?.caseId===caseId?<><RealityChainAuditPanel audit={chainAudit} section="trajectory" cutoff={cutoff}/><RealityChainAuditPanel audit={chainAudit} section="clocks" cutoff={cutoff}/><RealityChainAuditPanel audit={chainAudit} section="horizon" onHorizonPage={offset=>void reviewRealityChain(offset)} working={working}/></>:null}
+            {chainReview?.caseId===caseId?<><RealityChainAuditPanel audit={chainAudit} section="trajectory" cutoff={cutoff}/><RealityChainAuditPanel audit={chainAudit} section="clocks" cutoff={cutoff}/><RealityChainAuditPanel audit={chainAudit} section="horizon" onHorizonPage={offset=>void reviewRealityChain(offset,chainAudit?.reconstructionHorizon?.atCursor?.at)} onHorizonCursor={at=>void reviewRealityChain(0,at)} onVerifySource={(id,file)=>void verifyHorizonSource(id,file)} working={working}/></>:null}
             <button type="button" disabled={!caseData||working} onClick={makeReport}>Download case trace (JSON and HTML)</button>
             <button type="button" disabled={!caseData||working} onClick={persistTraceManifest}>Save a trace record</button>
             <button type="button" disabled={!caseData||working} onClick={createInstitutionalReport}>Request an institutional report</button>

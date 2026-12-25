@@ -84,7 +84,8 @@ export async function GET(request: Request, context: RouteContext) {
       return NextResponse.json({ ok: true, ...base });
     }
     const horizonOffset = Number(new URL(request.url).searchParams.get('horizonOffset') ?? 0);
-    const projection = await readOperationalRealityChain(caseId, user.id, {horizonOffset});
+    const horizonAt=new URL(request.url).searchParams.get('horizonAt');
+    const projection = await readOperationalRealityChain(caseId, user.id, {horizonOffset,horizonAt});
     return NextResponse.json({
       ok: true, ...base,
       caseRecord: { ...projection.caseRecord, projectId: base.caseRecord.projectId },

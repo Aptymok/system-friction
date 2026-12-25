@@ -636,3 +636,12 @@ canonical_promotion=false
 schema_change=false
 release_limit=one_prebuilt_production_build_and_deploy
 release_gate=prebuilt_production_workflow
+
+SFI Production Release 2026-12-25
+base=88d13e935f379ea500b4b01e0fc5e09a99148236
+reason=founder_authorized_copilot_cli_cimd_read_only_hotfix_pr_902
+scope=observe_or_studio_read_founder_verified_account_only
+engineering_pr_901_included=false
+root_delegate_issued=false
+schema_change=false
+release_gate=prebuilt_production_workflow

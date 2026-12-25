@@ -106,14 +106,26 @@ export function projectCaseTemporalProvenance(
  */
 import type { RemovalProjection } from './evidenceRemoval';
 type HorizonRef={id:string;version?:string|null;hash?:string|null};
-type HorizonObject=TemporalCaseObject & {canonicalRef:HorizonRef;sourceRefs?:HorizonRef[];recordRefs?:HorizonRef[];evidenceRefs?:HorizonRef[]};
-type HorizonDecision={id:string;createdAt:string};
+import type { SourceVerification } from './sourceVerification';
+type HorizonObject=TemporalCaseObject & {id?:string;canonicalRef:HorizonRef;sourceRefs?:HorizonRef[];recordRefs?:HorizonRef[];evidenceRefs?:HorizonRef[]};
+type HorizonDecision={id:string;createdAt:string;decidedBy?:string;signedReceipt?:{receiptHash:string;contextRefs:unknown[]}|null};
 type HorizonAdjudication={evidenceRef:HorizonRef;state:string;assessments?:{decision:string|null}[]};
 const refKey=(r:HorizonRef)=>JSON.stringify([r.id,r.version??null,r.hash??null]);
 export function projectCaseReconstructionHorizon(
   objects:readonly HorizonObject[],decisions:readonly HorizonDecision[],
-  adjudications:readonly HorizonAdjudication[],readComplete:boolean,maxRows=100,offset=0,removals:readonly RemovalProjection[]=[],
+  adjudications:readonly HorizonAdjudication[],readComplete:boolean,maxRows=100,offset=0,removals:readonly RemovalProjection[]=[],sourceVerifications:readonly SourceVerification[]=[],asOf?:string|null,
 ){
+  const cursor=asOf?validTime(asOf):null;
+  if(asOf&&(!cursor||cursor.precision!=='TIMESTAMP'))throw new Error('SFI_HORIZON_CURSOR_INVALID');
+  const atCursor=cursor?{
+    at:cursor.value,
+    currentRecordsKnownByCursor:objects.filter(o=>compareTemporalFact(o.createdAt,cursor.value)==='BEFORE_OR_ON_CUTOFF').length,
+    currentRecordsRegisteredLater:objects.filter(o=>compareTemporalFact(o.createdAt,cursor.value)==='AFTER_CUTOFF').length,
+    removedByCursor:removals.filter(r=>compareTemporalFact(r.removedAt,cursor.value)==='BEFORE_OR_ON_CUTOFF').length,
+    checkedByCursor:sourceVerifications.filter(r=>compareTemporalFact(r.checkedAt,cursor.value)==='BEFORE_OR_ON_CUTOFF').length,
+    decisionsRecordedByCursor:decisions.filter(d=>compareTemporalFact(d.createdAt,cursor.value)==='BEFORE_OR_ON_CUTOFF').length,
+    boundary:'CURRENT_RECORDS_AND_RETAINED_RECEIPTS_ONLY_NOT_FULL_HISTORICAL_STATE'
+  }:null;
   const index=new Map<string,HorizonObject[]>();
   for(const o of objects)index.set(o.canonicalRef.id,[...(index.get(o.canonicalRef.id)??[]),o]);
   const resolve=(r:HorizonRef)=>{
@@ -128,6 +140,7 @@ export function projectCaseReconstructionHorizon(
   }
   const adjudicationByRef=new Map(adjudications.map(a=>[refKey(a.evidenceRef),a]));
   const evidence=objects.filter(o=>o.kind==='EVIDENCE');
+  const sourceRows=objects.filter(o=>o.kind==='SOURCE').map(o=>({objectId:o.id??null,ref:o.canonicalRef,eligible:typeof o.canonicalRef.hash==='string'&&/^[a-f0-9]{64}$/.test(o.canonicalRef.hash)&&o.canonicalRef.id==='case-source:local-sha256:'+o.canonicalRef.hash,checks:sourceVerifications.filter(v=>refKey(v.sourceRef)===refKey(o.canonicalRef)).sort((a,b)=>a.checkedAt.localeCompare(b.checkedAt))}));
   const inventory=evidence.map(o=>{
     const a=adjudicationByRef.get(refKey(o.canonicalRef));
     return {ref:o.canonicalRef,recordedAt:validTime(o.createdAt)?.value??null,
@@ -142,21 +155,24 @@ export function projectCaseReconstructionHorizon(
   const decisionRows=decisions.map(d=>{
     const relations=evidence.map(e=>compareTemporalFact(e.createdAt,d.createdAt));
     return {decisionId:d.id,decisionAt:validTime(d.createdAt)?.value??null,
+      signedContextReceipt:d.signedReceipt?.receiptHash??null,
+      signedContextCount:d.signedReceipt?.contextRefs.length??null,
       recordedBeforeOrAt:relations.filter(r=>r==='BEFORE_OR_ON_CUTOFF').length,
       recordedAfter:relations.filter(r=>r==='AFTER_CUTOFF').length,
       indeterminate:relations.filter(r=>r==='NOT_COMPARABLE').length,
+      independentDigestMatches:sourceRows.flatMap(s=>s.checks.filter(v=>v.result==='MATCH'&&d.decidedBy&&v.auditorId!==d.decidedBy&&compareTemporalFact(v.checkedAt,d.createdAt)==='AFTER_CUTOFF')).length,
       boundary:'CASE_REGISTRATION_NOT_DECISION_MAKER_ACCESS'};
   });
   const cap=Number.isFinite(maxRows)?Math.max(1,Math.min(300,Math.trunc(maxRows))):100;
   const allMissing=[...missing.values()].sort((a,b)=>refKey(a).localeCompare(refKey(b)));
   const removed=[...removals].sort((a,b)=>a.removedAt.localeCompare(b.removedAt)||a.receiptId.localeCompare(b.receiptId));
-  const pageExtent=Math.max(inventory.length,allMissing.length,removed.length);
+  const pageExtent=Math.max(inventory.length,allMissing.length,removed.length,sourceRows.length);
   const start=Number.isFinite(offset)?Math.min(pageExtent,Math.max(0,Math.trunc(offset))):0;
   return {contract:'SFI-CASE-RECONSTRUCTION-HORIZON-READ-1.0' as const,
     status:!readComplete?'READ_INCOMPLETE':removals.length?'GAPS_PRESENT':!evidence.length||!decisions.length?'NOT_ESTABLISHED'
       :counts.unlinked||counts.invalidated||counts.missingReferences||decisionRows.some(d=>d.indeterminate||!d.recordedBeforeOrAt)?'GAPS_PRESENT':'REGISTRATION_RECONSTRUCTED_ONLY',
-    horizonCrossedAt:null,availability:'ACTOR_ACCESS_AND_INDEPENDENT_RETRIEVAL_NOT_VERIFIED' as const,
-    counts,decisions:decisionRows,removed:removed.slice(start,start+cap),inventory:inventory.slice(start,start+cap),totalInventory:inventory.length,offset:start,
+    horizonCrossedAt:null,availability:sourceVerifications.length?'SOURCE_BYTE_CHECKS_RECORDED_CUSTODY_NOT_VERIFIED': 'ACTOR_ACCESS_AND_INDEPENDENT_RETRIEVAL_NOT_VERIFIED',
+    counts,atCursor,decisions:decisionRows,sources:sourceRows.slice(start,start+cap),sourceVerificationCount:sourceVerifications.length, removed:removed.slice(start,start+cap),inventory:inventory.slice(start,start+cap),totalInventory:inventory.length,offset:start,
     pageLimit:cap,nextOffset:start+cap<pageExtent?start+cap:null,missingRefs:allMissing.slice(start,start+cap),missingRefsTruncated:missing.size>cap,
     boundary:'Case removal records the loss of the specific case copy, not irretrievability of every copy or an established reconstruction horizon. Invalidated means adjudication, not source disappearance.'};
 }

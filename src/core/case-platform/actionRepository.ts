@@ -10,6 +10,7 @@ import {
 import type { SfiCanonicalRef } from '@/core/contracts/sfi';
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 import { recordOperationalCaseObject } from './repository';
+import { approvalMaterial, configuredRemovalTrust, publicKeyFingerprint, verifyCaseActionApproval, projectCaseActionReceipt } from './evidenceRemoval';
 import { assertCaseReferenceIntegrity, readCaseAuthorityRole } from './integrity';
 
 type Row = Record<string, unknown>;
@@ -93,38 +94,21 @@ export async function createCaseActionProposal(input: {
   return proposal;
 }
 
-export async function decideCaseActionProposal(input: {
-  caseId: string;
-  proposalId: string;
-  userId: string;
-  decision: SfiCaseActionDecision;
-  rationale?: string | null;
-}) {
-  const authority = await readCaseAuthorityRole(input.caseId, input.userId);
-  if (!['OWNER','ADMIN'].includes(authority.role)) throw new Error('SFI_CASE_ACTION_AUTHORITY_REQUIRED');
-  const row = await proposalRow(input.caseId, input.proposalId);
-  const proposal = proposalFromRow(row);
-  const next: SfiCaseActionStatus = input.decision === 'APPROVE' ? 'APPROVED' : 'REJECTED';
-  assertSfiCaseActionTransition(proposal.status, next);
-  const service = createServiceSupabaseClient();
-  const updated = await service.from('sfi_case_action_proposals').update({ status: next }).eq('id', input.proposalId).eq('status', 'PENDING').select('*').maybeSingle();
-  if (updated.error || !updated.data) throw new Error(`SFI_CASE_ACTION_DECISION_CONFLICT:${updated.error?.message ?? 'status_changed'}`);
-  const decisionInsert = await service.from('sfi_case_action_decisions').insert({
-    proposal_id: input.proposalId,
-    case_id: input.caseId,
-    tenant_id: authority.tenantId,
-    decision: input.decision,
-    authority_role: authority.role,
-    decided_by: input.userId,
-    rationale: input.rationale?.trim() || null,
-  }).select('id').single();
-  if (decisionInsert.error || !decisionInsert.data?.id) {
-    await service.from('sfi_case_action_proposals').update({ status: 'PENDING' }).eq('id', input.proposalId).eq('status', next);
-    throw new Error(`SFI_CASE_ACTION_DECISION_WRITE_FAILED:${decisionInsert.error?.message ?? 'unknown'}`);
-  }
-  const result = proposalFromRow(updated.data as Row);
-  await audit(input.caseId, authority.tenantId, input.userId, `CASE_ACTION_${next}`, { proposalId: input.proposalId, decisionId: String(decisionInsert.data.id), authorityRole: authority.role });
-  return result;
+export async function prepareCaseActionDecision(input:{caseId:string;proposalId:string;userId:string;decision:SfiCaseActionDecision;rationale:string}) {
+  const authority=await readCaseAuthorityRole(input.caseId,input.userId);
+  if(!['OWNER','ADMIN'].includes(authority.role))throw new Error('SFI_CASE_ACTION_AUTHORITY_REQUIRED');
+  const r=await createServiceSupabaseClient().rpc('sfi_case_action_decision_context_v1',{p_case:input.caseId,p_proposal:input.proposalId,p_actor:input.userId});
+  if(r.error||!r.data)throw new Error(r.error?.message??'SFI_CASE_ACTION_CONTEXT_UNAVAILABLE');
+  const keyId=publicKeyFingerprint(configuredRemovalTrust()[input.userId]);
+  return {request:r.data as Row,keyId,signedBytes:approvalMaterial(r.data as Row,input.userId,input.decision,input.rationale,keyId)};
+}
+export async function decideCaseActionProposal(input:{caseId:string;proposalId:string;userId:string;decision:SfiCaseActionDecision;rationale:string;signature:string}) {
+  const prepared=await prepareCaseActionDecision(input);
+  const verified=verifyCaseActionApproval({request:prepared.request,approverId:input.userId,decision:input.decision,justification:input.rationale,signature:input.signature,trust:configuredRemovalTrust()});
+  const r=await createServiceSupabaseClient().rpc('sfi_decide_case_action_v1',{p_case:input.caseId,p_proposal:input.proposalId,p_actor:input.userId,p_signed_utf8:verified.signedBytes,p_signature:input.signature,p_public_key:verified.publicKey,p_key_id:verified.keyId});
+  if(r.error||!r.data)throw new Error(r.error?.message??'SFI_CASE_ACTION_DECISION_WRITE_FAILED');
+  const data=object(r.data);
+  return {proposal:proposalFromRow(object(data.proposal)),receipt:data.receipt};
 }
 
 export async function recordApprovedCaseIntervention(input: {
@@ -138,6 +122,14 @@ export async function recordApprovedCaseIntervention(input: {
   if (!['OWNER','ADMIN','OPERATOR'].includes(authority.role)) throw new Error('SFI_TENANT_WRITE_FORBIDDEN');
   const proposal = proposalFromRow(await proposalRow(input.caseId, input.proposalId));
   assertSfiCaseActionTransition(proposal.status, 'EXECUTED');
+  const db=createServiceSupabaseClient();
+  const d=await db.from('sfi_case_action_decisions').select('*').eq('case_id',input.caseId).eq('tenant_id',authority.tenantId).eq('proposal_id',input.proposalId).eq('decision','APPROVE').maybeSingle();
+  if(d.error||!d.data)throw new Error('SFI_CASE_ACTION_SIGNED_APPROVAL_REQUIRED');
+  const a=await db.from('sfi_case_audit_events').select('*').eq('id',d.data.id).eq('case_id',input.caseId).eq('tenant_id',authority.tenantId).eq('action','CASE_ACTION_DECISION_SIGNED').maybeSingle();
+  if(a.error||!a.data||!projectCaseActionReceipt(a.data as Row,d.data as Row))throw new Error('SFI_CASE_ACTION_SIGNED_APPROVAL_REQUIRED');
+  const details=object(proposal.action.details);
+  const from=Date.parse(text(details.validFrom)),until=Date.parse(text(details.validUntil)),observed=Date.parse(input.observedAt),now=Date.now();
+  if(!Number.isFinite(from)||!Number.isFinite(until)||!Number.isFinite(observed)||observed<from||observed>until||observed<Date.parse(text(d.data.created_at))||observed>now)throw new Error('SFI_CASE_ACTION_TIMEFRAME_INVALID');
   if (Number.isNaN(Date.parse(input.observedAt))) throw new Error('SFI_CASE_INTERVENTION_TIME_INVALID');
   const interventionRef: SfiCanonicalRef = { id: `case-intervention:${input.proposalId}`, version: '1.0', hash: null };
   const intervention = await recordOperationalCaseObject({
@@ -171,6 +163,7 @@ export async function recordCaseActionReturn(input: {
   observedAt: string;
   outcome: string;
   measurements?: Record<string, unknown>;
+  evidenceRefs: SfiCanonicalRef[];
 }) {
   const authority = await readCaseAuthorityRole(input.caseId, input.userId);
   if (!['OWNER','ADMIN','OPERATOR'].includes(authority.role)) throw new Error('SFI_TENANT_WRITE_FORBIDDEN');
@@ -179,7 +172,8 @@ export async function recordCaseActionReturn(input: {
   if (!proposal.interventionRef) throw new Error('SFI_CASE_RETURN_INTERVENTION_REQUIRED');
   if (Number.isNaN(Date.parse(input.observedAt))) throw new Error('SFI_CASE_RETURN_TIME_INVALID');
   if (!input.outcome.trim()) throw new Error('SFI_CASE_RETURN_OUTCOME_REQUIRED');
-  await assertCaseReferenceIntegrity({ caseId: input.caseId, userId: input.userId, interventionRefs: [proposal.interventionRef] });
+  if (!input.evidenceRefs.length || input.evidenceRefs.some(ref=>!ref.hash||!ref.version)) throw new Error('SFI_CASE_RETURN_EVIDENCE_REQUIRED');
+  await assertCaseReferenceIntegrity({ caseId: input.caseId, userId: input.userId, interventionRefs: [proposal.interventionRef], evidenceRefs: input.evidenceRefs });
   const returnRef: SfiCanonicalRef = { id: `case-return:${input.proposalId}`, version: '1.0', hash: null };
   const returnRecord = await recordOperationalCaseObject({
     caseId: input.caseId,
@@ -188,6 +182,7 @@ export async function recordCaseActionReturn(input: {
     epistemicRole: 'RECORD',
     canonicalRef: returnRef,
     recordRefs: [proposal.interventionRef],
+    evidenceRefs: input.evidenceRefs,
     payload: {
       contract: 'SFI-CASE-ACTION-1.0',
       proposalId: input.proposalId,

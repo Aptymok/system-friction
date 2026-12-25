@@ -28,3 +28,11 @@ test('no evidence or decision cannot establish that horizon was crossed',()=>{
  const p=projectCaseReconstructionHorizon([],[],[],true);
  assert.equal(p.status,'NOT_ESTABLISHED');assert.equal(p.horizonCrossedAt,null);
 });
+test('explicit UTC cursor compares retained records to cutoff without pretending historic access',()=>{
+ const p=projectCaseReconstructionHorizon(objects,[{id:'d',createdAt:cutoff}],adjudications,true,100,0,[],[],cutoff);
+ assert.equal(p.atCursor.currentRecordsKnownByCursor,4);
+ assert.equal(p.atCursor.currentRecordsRegisteredLater,1);
+ assert.equal(p.atCursor.decisionsRecordedByCursor,1);
+ assert.equal(p.horizonCrossedAt,null);
+ assert.throws(()=>projectCaseReconstructionHorizon(objects,[],[],true,100,0,[],[],'2026-12-24'),/CURSOR_INVALID/);
+});
