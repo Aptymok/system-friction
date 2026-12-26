@@ -230,3 +230,19 @@
 
 /* Square editorial surfaces; the circular institutional node symbols retain their meaning. */
 .sfiPageContent :where(input:not([type=radio]):not([type=checkbox]),select,textarea,button:not([class*=Node]):not([class*=node]),fieldset,article,section,dialog,details,[class*=Panel],[class*=Card],[class*=panel],[class*=card]){border-radius:0!important;}
+/* Category anchors show the declared schema, even when source qualification
+   withholds the world-pressure field. Open outlines are NOT measured nodes. */
+.sfiFieldDomains button[data-observation-state=NO_REGISTERED_SOURCE] i{border:1px dashed #867b685e;background:transparent}
+.sfiFieldDomains button[data-observation-state=AWAITING_CONTEXT] i{border:1px dashed #b4a56f99;background:transparent}
+.sfiFieldDomains button[data-observation-state=NATIVE_CONTEXT_AVAILABLE] i{border:2px solid #8badc0;background:#8badc01c;box-shadow:0 0 10px #8badc034}
+.sfiFieldDomains button[data-observation-state=NO_REGISTERED_SOURCE] span,.sfiFieldDomains button[data-observation-state=AWAITING_CONTEXT] span{color:#a79d8c}
+.sfiFieldDomains button[data-observation-state=NATIVE_CONTEXT_AVAILABLE] span{color:#a9ccd9}
+.sfiFieldDomains button span small{display:block;font-size:8px;font-weight:400;letter-spacing:.025em;color:inherit;text-transform:lowercase}
+.sfiFieldDomains button[aria-pressed=true] span{color:#ffe2a4}
+.sfiNativeDomainReading{max-height:58vh;overflow:auto;overflow-wrap:anywhere;letter-spacing:0}
+.sfiNativeDomainReading details{border-top:1px solid var(--sfi-field-rule);padding:8px 0}
+@media(max-width:850px){.sfiFieldDomains button span small{font-size:7px}.sfiFieldDomains button[data-observation-state=NO_REGISTERED_SOURCE] i,.sfiFieldDomains button[data-observation-state=AWAITING_CONTEXT] i,.sfiFieldDomains button[data-observation-state=NATIVE_CONTEXT_AVAILABLE] i{width:7px;height:7px}.sfiFieldDomains button[data-observation-state=NATIVE_CONTEXT_AVAILABLE] i{border-width:1px}}
+
+.sfiWorkNode[data-principal=true] i{width:26px;height:26px;border:2px solid #f4d68d;background:#171309;box-shadow:0 0 20px #e8bc6da6,inset 0 0 10px #e8bc6d80}.sfiWorkNode[data-principal=true] span{display:block;font:600 13px/1.15 ui-monospace,monospace;letter-spacing:.15em;color:#ffe2a0}
+
+.sfiWorkOverlay path[data-world-context=true]{stroke:#97aec7;stroke-dasharray:4 6;stroke-opacity:.65;stroke-width:1.2}

@@ -106,6 +106,7 @@ export function NewCaseIngress() {
       if(preselected&&nextProjects.some(p=>p.id===preselected&&p.status==='ACTIVE')){
         setProjectId(preselected);setMode('CASE');
       }
+      else {const umbrella=nextProjects.find(p=>p.key==='sfi-institution'&&p.status==='ACTIVE');if(umbrella)setProjectId(current=>current||String(umbrella.id));}
       if(nextTenants.length===1)setTenantId(current=>current||String(nextTenants[0].id??''));
     }).catch((cause) => { if (!cancelled) setError(cause instanceof Error ? cause.message : 'SFI_CONTEXT_READ_FAILED'); });
     return () => { cancelled = true; };
@@ -161,6 +162,7 @@ export function NewCaseIngress() {
       if(description.length>2000)throw new Error('The question and scope together must fit in 2,000 characters.');
       const autoBoundary = `${subjectType}:${slug(subject)}`;
       const selectedProject = projects.find((item) => String(item.id) === projectId);
+      if(!selectedProject)throw new Error('Choose an existing project/attractor before creating the case.');
       const response = await fetch('/api/cases', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -221,14 +223,14 @@ export function NewCaseIngress() {
           <details className="newCaseAdvanced newCaseWide"><summary>Refine the question or change its scope (optional)</summary><label><span>What should SFI observe, and what is out of scope?</span><textarea maxLength={2000} rows={3} value={scope} onChange={(event) => setScope(event.target.value)} placeholder="Describe the problem in ordinary language, its boundaries and what would be useful to determine." /></label>
           <label><span>Work function</span><select value={serviceProfileId} onChange={event=>changeProfile(event.target.value)}>{SFI_SERVICE_PROFILES.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
           <label><span>What are we observing?</span><select required value={subjectType} onChange={event=>setSubjectType(event.target.value)}><option value="">Choose system type…</option>{profile.acceptedSubjects.map(item=><option key={item} value={item}>{item.replaceAll('_',' ').toLowerCase()}</option>)}</select></label></details>
-          <label className="newCaseWide"><span>Related Project / Attractor · optional</span><select value={projectId} onChange={(event) => setProjectId(event.target.value)}><option value="">No related project</option>{projects.filter((project) => project.status === 'ACTIVE').map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label>
+          <label className="newCaseWide"><span>Project / Attractor · required</span><select required value={projectId} onChange={(event) => setProjectId(event.target.value)}><option value="">Choose an existing attractor project</option>{projects.filter((project) => project.status === 'ACTIVE').map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label>
           <details className="newCaseAdvanced newCaseWide"><summary>Advanced options</summary><div className="newCaseAdvancedGrid"><p>Required sources: {profile.requiredSources.join(' · ')}</p><label><span>Temporal mode</span><select value={temporalMode} onChange={(event) => setTemporalMode(event.target.value as SfiTemporalMode)}>{profile.temporalPolicy.map((item) => <option key={item} value={item}>{item}</option>)}</select></label><label><span>Temporal basis</span><select value={temporalBasis} onChange={(event) => setTemporalBasis(event.target.value as SfiTemporalBasis)}>{TEMPORAL_BASES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label><label><span>Knowledge cutoff</span><input required type="datetime-local" value={cutoffLocal} onChange={(event) => setCutoffLocal(event.target.value)} /></label>{(temporalMode==='PROJECTIVE'||temporalBasis==='PROJECTED_TIME')&&<label><span>Projection horizon</span><input required type="datetime-local" value={horizonLocal} onChange={event=>setHorizonLocal(event.target.value)}/></label>}<label><span>Timezone</span><input required maxLength={120} value={timezone} onChange={(event) => setTimezone(event.target.value)} /></label></div></details>
           {!subjectType&&<p role="alert" className="newCaseWide">Choose a system type in Refine the question to use this specialist function.</p>}<div className="newCaseAuthority newCaseWide"><strong>Next step</strong><p>The question is saved exactly as declared, initially as unclassified custom research unless you choose a specialist function. SFI must establish the system boundary and required evidence before drawing conclusions.</p></div>
         </>}
 
         {declaration.trim()&&<div className="newCaseAuthority newCaseWide"><strong>Initial reading · proposed, not verified</strong><p>{intake.caseClass.toLowerCase().replaceAll('_',' ')}{intake.missingContext.some(key=>clarificationLabels[key])?' · SFI still needs to resolve:':''}</p>{intake.missingContext.filter(key=>clarificationLabels[key]).length>0&&<ul>{intake.missingContext.filter(key=>clarificationLabels[key]).map(key=><li key={key}>{clarificationLabels[key]}</li>)}</ul>}<small>These are preliminary questions, not additional required form fields. Observation may resolve them.</small></div>}
         {error && <div className="newCaseError newCaseWide" role="alert">{error}</div>}
-        <div className="newCaseSubmit newCaseWide"><Link href="/cases">CANCEL</Link><button type="submit" disabled={submitting || (mode === 'PROJECT' ? !attractor.trim() || !projectName.trim() || !tenantId : !subject.trim() || !subjectType)}>{submitting ? 'PERSISTING…' : mode === 'PROJECT' ? 'CREATE PROJECT / ATTRACTOR' : 'CREATE CASE'}</button></div>
+        <div className="newCaseSubmit newCaseWide"><Link href="/cases">CANCEL</Link><button type="submit" disabled={submitting || (mode === 'PROJECT' ? !attractor.trim() || !projectName.trim() || !tenantId : !subject.trim() || !subjectType || !projectId)}>{submitting ? 'PERSISTING…' : mode === 'PROJECT' ? 'CREATE PROJECT / ATTRACTOR' : 'CREATE CASE'}</button></div>
       </form>
     </section>
   </main>;

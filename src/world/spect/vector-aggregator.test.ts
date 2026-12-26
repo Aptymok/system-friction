@@ -296,3 +296,46 @@ test('public source context projects only corroborated native fields, not histor
   assert.equal(result[0].pressureAdmission,'WITHHELD_PENDING_VALIDATION');
   assert.equal(JSON.stringify(result).includes('privateField'),false);
 });
+
+test('native-source topography represents the entire declared domain schema even without observations', async () => {
+  const registry = await import('./source-registry');
+  assert.equal(typeof registry.projectNativeSourceTopography,'function');
+  const terrain = registry.projectNativeSourceTopography([]);
+  assert.equal(terrain.domains.length,10);
+  assert.equal(terrain.sourceCount,0);
+  assert.equal(terrain.observedDomainCount,0);
+  assert.equal(terrain.pressure, null);
+  assert.equal(terrain.domains.find(d=>d.domain==='CLIMATE')?.status,'AWAITING_CONTEXT');
+  assert(terrain.domains.every(d=>d.status===(d.registeredSourceCount?'AWAITING_CONTEXT':'NO_REGISTERED_SOURCE')));
+  assert.ok(terrain.domains.every(d=>d.sourceCount===0&&d.sources.length===0));
+});
+
+test('native-source topography retains native units, rejects mismatched identities and counts a source once',async()=>{
+  const registry=await import('./source-registry');
+  const candidate=registry.qualifyPublicSourceObservation(observation({sourceId:'climate_nasa_gistemp_global_public',domain:'CLIMATE',raw:{raw_value:1.2,referencePeriod:'2026-11'}}));
+  const context=registry.readPublicSourceContext({observations:[candidate]});
+  assert.equal(context.length,1);
+  const terrain=registry.projectNativeSourceTopography([...context,{...context[0],nativeValue:1.3,retrievedAt:'2026-12-14T00:00:00Z'}, {...context[0],domain:'BIO'}, {...context[0],sourceId:'unregistered'}, {...context[0],nativeUnit:'pressure'}, {...context[0],retrievedAt:'invalid-clock'}]);
+  const climate=terrain.domains.find(d=>d.domain==='CLIMATE');
+  assert.equal(terrain.sourceCount,1);
+  assert.equal(climate?.sourceCount,1);
+  assert.equal(climate?.status,'NATIVE_CONTEXT_AVAILABLE');
+  assert.equal(climate?.sources[0].nativeUnit,'°C');
+  assert.equal(climate?.sources[0].nativeValue,1.3);
+  assert.equal(terrain.domains.find(d=>d.domain==='BIO')?.sourceCount,0);
+  assert.equal(terrain.pressure,null);
+});
+
+test('native source coverage elevation depends on receipts and never raw magnitude or unavailable categories',async()=>{
+  const registry=await import('./source-registry');
+  const candidate=registry.qualifyPublicSourceObservation(observation({sourceId:'climate_nasa_gistemp_global_public',domain:'CLIMATE',raw:{raw_value:1.2}}));
+  const context=registry.readPublicSourceContext({observations:[candidate]});
+  const positions={CLIMATE:[.5,.5] as const};
+  const empty=registry.projectNativeSourceTopography([]);
+  assert.equal(registry.sampleNativeSourceCoverage(empty,positions,{x:.5,y:.5},1),0);
+  const terrain=registry.projectNativeSourceTopography(context);
+  const changed=registry.projectNativeSourceTopography(context.map(source=>({...source,nativeValue:2000})));
+  assert.equal(registry.sampleNativeSourceCoverage(terrain,positions,{x:.5,y:.5},1),1);
+  assert.equal(registry.sampleNativeSourceCoverage(changed,positions,{x:.5,y:.5},1),1);
+  assert(registry.sampleNativeSourceCoverage(terrain,positions,{x:.9,y:.9},1)<1);
+});

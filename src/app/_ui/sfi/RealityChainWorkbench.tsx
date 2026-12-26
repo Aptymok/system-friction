@@ -71,6 +71,7 @@ export function RealityChainWorkbench(){
  const sovereign=auth.status==='authenticated'&&['root','system'].includes(auth.identity?.role.toLowerCase()??'');
  const requestSequence=useRef(0);
  const [cases,setCases]=useState<CaseRecord[]>([]);
+ const [indexRead,setIndexRead]=useState<'loading'|'ready'|'unavailable'>('loading');
  const [projects,setProjects]=useState<Project[]>([]);
  const [caseId,setCaseId]=useState('');
  const [caseToLink,setCaseToLink]=useState('');
@@ -101,10 +102,11 @@ export function RealityChainWorkbench(){
  const [generatedAt,setGeneratedAt]=useState('');
  const [loading,setLoading]=useState(false);
  const refreshCases=useCallback(async()=>{
-  const c=await requestJson('/api/cases');
+  setIndexRead('loading');
+  const c=await requestJson('/api/cases').catch(e=>{setIndexRead('unavailable');throw e;});
   const nextCases:CaseRecord[]=Array.isArray(c.cases)?c.cases:[];
   const nextProjects:Project[]=Array.isArray(c.projects)?c.projects:[];
-  setCases(nextCases);setProjects(nextProjects);
+  setCases(nextCases);setProjects(nextProjects);setIndexRead('ready');
   return {cases:nextCases,projects:nextProjects};
  },[]);
  const loadCase=useCallback(async(id:string)=>{
@@ -387,7 +389,7 @@ export function RealityChainWorkbench(){
     </label>
     <label>Choose a task or case
       <select disabled={working} value={caseId} onChange={e=>changeCase(e.target.value)}>
-        <option value="">Choose a task to see its records</option>
+        <option value="">{indexRead==='loading'?'Reading cases…':indexRead==='unavailable'?'Case index unavailable':'Choose a task to see its records'}</option>
         {visibleCases.map(c=><option key={c.id} value={c.id}>{projectCaseLabel(c).title} · {c.status}</option>)}
       </select>
     </label>
@@ -409,7 +411,7 @@ export function RealityChainWorkbench(){
           {!asOfObjects.some(o=>o.kind==='EVIDENCE')&&<small>No evidence rows in the selected UTC date filter.</small>}
         </div>}
       </div>)}
-      {!visibleCases.length&&<span>No tasks/cases recorded.</span>}
+      {!visibleCases.length&&<span>{indexRead==='loading'?'Reading cases…':indexRead==='unavailable'?'Case index unavailable. No conclusion.':'No cases in this project.'}</span>}
     </div>
     <small className="rcHierarchyBoundary">Recorded project → task → evidence links. Not inferred causal relations.</small>
   </section>}

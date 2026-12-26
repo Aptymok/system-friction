@@ -37,7 +37,7 @@ import { projectCaseAuthorityEvidence } from './authorityEvidenceReadModel';
 import { projectCaseTrajectoryContrast } from './trajectoryContrastReadModel';
 import { projectCaseReturnLearning } from './returnLearningReadModel';
 import { evaluateCaseInactivity, type CaseReviewCycle } from '@/core/case-platform/closurePolicy';
-import { resolveCaseProjectAssignment } from './caseProjectAssignment';
+import { requireCaseAttractorProject, resolveCaseProjectAssignment } from './caseProjectAssignment';
 import { computeCaseSourceReadiness } from './sourceProtocolReadiness';
 
 export type SfiTenantRole = 'OWNER' | 'ADMIN' | 'OPERATOR' | 'VIEWER' | 'AUDITOR';
@@ -380,16 +380,26 @@ export async function createOperationalCase(input: {
   const requestedProjectId = input.projectId?.trim();
   let project = null;
   if (requestedProjectId) {
-    const result = await service.from('sfi_projects').select('id,tenant_id,status').eq('id', requestedProjectId).maybeSingle();
+    const result = await service.from('sfi_projects').select('id,tenant_id,status,attractor_ref').eq('id', requestedProjectId).maybeSingle();
     if (result.error) throw new Error(`SFI_PROJECT_READ_FAILED:${result.error.message}`);
     if (result.data) {
-      project = { id: text(result.data.id), tenantId: text(result.data.tenant_id), status: text(result.data.status) };
+      project = { id: text(result.data.id), tenantId: text(result.data.tenant_id), status: text(result.data.status), attractorRefId: text(record(result.data.attractor_ref).id) };
       await assertTenantAccess(project.tenantId, input.userId, 'WRITE');
     }
   }
   const assignment = resolveCaseProjectAssignment(input.tenantId, input.projectId, project);
   const tenantId = assignment.tenantId || await ensurePersonalTenant(input.userId, input.userEmail);
-  if (!project) await assertTenantAccess(tenantId, input.userId, 'WRITE');
+  if (!project) {
+    await assertTenantAccess(tenantId, input.userId, 'WRITE');
+    const umbrella=await service.from('sfi_projects').select('id,tenant_id,status,attractor_ref')
+      .eq('tenant_id',tenantId).eq('project_key','sfi-institution').eq('status','ACTIVE').maybeSingle();
+    if(umbrella.error)throw new Error('SFI_PROJECT_READ_FAILED:'+umbrella.error.message);
+    const row=umbrella.data;
+    const candidate=row&&record(row.attractor_ref).id==='SFI-INSTITUTIONAL-ATTRACTOR-001'
+      ? {id:text(row.id),tenantId:text(row.tenant_id),status:text(row.status),attractorRefId:text(record(row.attractor_ref).id)}:null;
+    project=requireCaseAttractorProject(candidate,tenantId);
+  }
+  const membership=requireCaseAttractorProject(project,tenantId);
   const createdAt = new Date().toISOString();
   const caseRecord = { ...createSfiCaseV1({
     id: randomUUID(),
@@ -401,7 +411,7 @@ export async function createOperationalCase(input: {
     systemBoundaryRef: input.systemBoundaryRef,
     temporalWindow: input.temporalWindow,
     createdAt,
-  }), projectId: assignment.projectId };
+  }), projectId: membership.id };
   const inserted = await service.from('sfi_cases').insert({
     id: caseRecord.id,
     owner_id: input.userId,

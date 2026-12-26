@@ -21,7 +21,7 @@ const createCaseSchema = z.object({
   serviceProfileId:z.string().trim().min(1).max(120), subject:z.string().trim().min(1).max(160), scope:z.string().trim().min(1).max(2000), systemBoundaryRef:refSchema, temporalWindow:temporalSchema,
 }).strict();
 const createProjectSchema = z.object({
-  resource:z.literal('PROJECT'), tenantId:z.string().uuid(), projectKey:z.string().trim().min(3).max(100), name:z.string().trim().min(1).max(240), description:z.string().trim().max(4000).optional().default(''), attractorRef:refSchema.nullable().optional(), trajectoryRef:refSchema.nullable().optional(),
+  resource:z.literal('PROJECT'), tenantId:z.string().uuid(), projectKey:z.string().trim().min(3).max(100), name:z.string().trim().min(1).max(240), description:z.string().trim().max(4000).optional().default(''), attractorRef:refSchema, trajectoryRef:refSchema.nullable().optional(),
 }).strict();
 
 function normalizedProjectKey(value:string){return value.trim().toLowerCase().replace(/[^a-z0-9:_-]+/g,'-').replace(/^-+|-+$/g,'').slice(0,100)}
@@ -53,13 +53,16 @@ export async function GET(request:Request){
     if(new URL(request.url).searchParams.get('view')==='field'){
       const personal=await db.from('sfi_user_attractors').select('id,case_id,label,objective,status').eq('owner_id',user.id).order('updated_at',{ascending:false}).limit(100);
       const ids=cases.map(item=>item.id);
-      const objects=ids.length?await db.from('sfi_case_objects').select('case_id,canonical_ref,object_kind,evidence_refs,payload').in('case_id',ids).order('created_at',{ascending:false}).limit(200):{data:[],error:null};
+      const objects=ids.length?await db.from('sfi_case_objects').select('case_id,canonical_ref,object_kind,evidence_refs,payload').in('case_id',ids).eq('object_kind','EVIDENCE').order('created_at',{ascending:false}).limit(200):{data:[],error:null};
+      const refs=[...new Set(projects.map(p=>p.attractorRef?.id).filter((id):id is string=>typeof id==='string'&&id.startsWith('SFI-')))];
+      const institutional=refs.length?await db.from('sfi_attractors').select('id,attractor_key,label,status,owner_node_key').in('attractor_key',refs):{data:[],error:null};
+      const directAttractors=ids.length?await db.from('sfi_case_objects').select('case_id,canonical_ref,payload').in('case_id',ids).eq('object_kind','ATTRACTOR').limit(200):{data:[],error:null};
       const links=(objects.data??[]).flatMap(row=>{
-        const refs=[...(row.object_kind==='EVIDENCE'?[row.canonical_ref]:[]),...(Array.isArray(row.evidence_refs)?row.evidence_refs:[])];
+        const refs=[row.canonical_ref];
         return refs.filter(ref=>ref&&typeof ref.id==='string').map(ref=>({case_id:row.case_id,evidence_id:[ref.id,ref.version??'',ref.hash??''].join('|'),evidence_source:'canonical',relation_type:'references evidence',label:row.object_kind==='EVIDENCE'&&typeof row.payload?.title==='string'?row.payload.title:undefined}));
       });
       const uniqueLinks=[...new Map(links.map(link=>[link.case_id+'|'+link.evidence_id,link])).values()].slice(0,200);
-      return NextResponse.json({ok:true,contract:'SFI-CASE-1.0',projects,cases,personalAttractors:personal.data??[],evidenceLinks:uniqueLinks,fieldWarnings:[personal.error?'Personal attractors unavailable':null,objects.error?'Evidence relations unavailable':null,((objects.data?.length??0)===200||links.length>200)?'Evidence relation view is bounded to 200 recent objects and links':null].filter(Boolean)},{headers:{'Cache-Control':'private, no-store'}});
+      return NextResponse.json({ok:true,contract:'SFI-CASE-1.0',projects,cases,personalAttractors:personal.data??[],institutionalAttractors:institutional.data??[],caseAttractorRefs:directAttractors.data??[],evidenceLinks:uniqueLinks,fieldWarnings:[institutional.error?'Institutional attractors unavailable':null,directAttractors.error?'Direct case attractors unavailable':null,personal.error?'Personal attractors unavailable':null,objects.error?'Evidence relations unavailable':null,((objects.data?.length??0)===200||links.length>200)?'Evidence view is bounded to 200 admitted case objects and links':null].filter(Boolean)},{headers:{'Cache-Control':'private, no-store'}});
     }
     return NextResponse.json({ok:true,contract:'SFI-CASE-1.0',projects,cases:cases});
   }catch(error){
@@ -73,6 +76,7 @@ export async function POST(request:Request){
     const {user}=await requireAuthenticatedUser(); const raw=await request.json();
     if(raw&&typeof raw==='object'&&raw.resource==='PROJECT'){
       const body=createProjectSchema.parse(raw); await writableTenant(user.id,body.tenantId); const projectKey=normalizedProjectKey(body.projectKey); if(!projectKey)throw new Error('SFI_PROJECT_KEY_INVALID');
+      if(body.attractorRef.id!==('ATTRACTOR:'+projectKey))throw new Error('SFI_PROJECT_ATTRACTOR_DECLARATION_REQUIRED');
       const db=createServiceSupabaseClient();
       const inserted=await db.from('sfi_projects').insert({tenant_id:body.tenantId,owner_id:user.id,project_key:projectKey,name:body.name,description:body.description,attractor_ref:body.attractorRef??null,trajectory_ref:body.trajectoryRef??null}).select('id,tenant_id,project_key,name,description,attractor_ref,trajectory_ref,status,created_at,updated_at').single();
       if(inserted.error||!inserted.data)throw new Error(`SFI_PROJECT_CREATE_FAILED:${inserted.error?.message??'unknown'}`);

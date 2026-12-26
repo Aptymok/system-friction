@@ -1,3 +1,4 @@
+import { WORLDSPECT_DOMAINS } from './vector-contract'
 import {
   legacyWorldSpectNormalization,
   type SourceObservation,
@@ -133,4 +134,47 @@ export function readPublicSourceContext(payload:unknown) {
 
     }];
   });
+}
+
+export type PublicNativeSourceContext = ReturnType<typeof readPublicSourceContext>[number];
+
+/** Derived coverage topology of the native-source panel, not a pressure
+ * surface. The domain schema includes unavailable categories. Distinct source
+ * receipts count once; native quantities are never summed across units. */
+export function projectNativeSourceTopography(context:unknown) {
+  const domains=WORLDSPECT_DOMAINS;
+  const observed=new Map<string,PublicNativeSourceContext>();
+  for(const item of Array.isArray(context)?context:[]) {
+    if(!item||typeof item!=='object')continue;
+    const source=item as Partial<PublicNativeSourceContext>;
+    const definition=WORLDSPECT_SOURCE_REGISTRY.find(def=>def.sourceId===source.sourceId);
+    if(!definition||source.domain!==definition.domain||source.nativeUnit!==definition.unit||source.metric!==definition.metric||source.pressureAdmission!=='WITHHELD_PENDING_VALIDATION')continue;
+    if(typeof source.retrievedAt!=='string'||!Number.isFinite(Date.parse(source.retrievedAt))||!(source.nativeValue===null||(typeof source.nativeValue==='number'&&Number.isFinite(source.nativeValue))))continue;
+    const previous=observed.get(definition.sourceId);
+    if(previous&&Date.parse(previous.retrievedAt)>=Date.parse(source.retrievedAt))continue;
+    observed.set(definition.sourceId,{sourceId:definition.sourceId,domain:definition.domain,metric:definition.metric,scope:definition.scope,timeBasis:definition.timeBasis,documentation:definition.documentation,nativeValue:source.nativeValue,nativeUnit:definition.unit,referencePeriod:source.referencePeriod??null,referenceBaseline:source.referenceBaseline??null,retrievedAt:source.retrievedAt,pressureAdmission:'WITHHELD_PENDING_VALIDATION'});
+  }
+  const projected=domains.map(domain=>{
+    const registeredSourceCount=WORLDSPECT_SOURCE_REGISTRY.filter(def=>def.domain===domain).length;
+    const sources=[...observed.values()].filter(source=>source.domain===domain).sort((a,b)=>a.sourceId.localeCompare(b.sourceId));
+    return {domain,registeredSourceCount,sourceCount:sources.length,sources,status:sources.length?'NATIVE_CONTEXT_AVAILABLE' as const:registeredSourceCount?'AWAITING_CONTEXT' as const:'NO_REGISTERED_SOURCE' as const};
+  });
+  return {domains:projected,sourceCount:observed.size,observedDomainCount:projected.filter(domain=>domain.sourceCount>0).length,pressure:null,epistemicClass:'DERIVED_COVERAGE_NOT_PRESSURE' as const};
+}
+
+/** Visualization kernel only. Coordinates are semantic display positions,
+ * not geography; amplitude is a count of distinct source receipts. */
+export function sampleNativeSourceCoverage(
+  topography:ReturnType<typeof projectNativeSourceTopography>,
+  positions:Partial<Record<WorldSpectDomain,readonly[number,number]>>,
+  point:{x:number;y:number},aspect:number,
+):number {
+  if(!Number.isFinite(point.x)||!Number.isFinite(point.y)||!Number.isFinite(aspect)||aspect<=0)return 0;
+  return topography.domains.reduce((sum,domain)=>{
+    const position=positions[domain.domain];
+    if(!domain.sourceCount||!position)return sum;
+    const [x,y]=position;
+    const squaredDistance=((point.x-x)*aspect)**2+(point.y-y)**2;
+    return sum+domain.sourceCount*Math.exp(-squaredDistance/.012);
+  },0);
 }

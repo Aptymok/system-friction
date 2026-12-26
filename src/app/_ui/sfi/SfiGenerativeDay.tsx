@@ -5,7 +5,7 @@ import { projectCaseLabel } from '@/root/caseDisplayName';
 import { usePathname } from 'next/navigation';
 import { useAuthState } from '@/app/_ui/auth/AuthProvider';
 import { WORLDSPECT_DOMAINS, type WorldSpectVector, type WorldSpectVectorSnapshot, type WorldTemporalScreen } from '@/world/spect/vector-contract';
-import type { readPublicSourceContext } from '@/world/spect/source-registry';
+import { projectNativeSourceTopography, sampleNativeSourceCoverage, type PublicNativeSourceContext } from '@/world/spect/source-registry';
 import './SfiGenerativeDay.css';
 
 type FunctionLink={label:string;href:string;access?:'signed-in'|'root'|'guest'};
@@ -139,10 +139,12 @@ function usable(v:WorldSpectVector){
     Number.isFinite(v.degradation)&&v.degradation<1&&Number.isFinite(v.persistence)&&Number.isFinite(v.volatility)&&
     WORLDSPECT_DOMAINS.includes(v.domain);
 }
-const domainLabel=(name:string)=>name.toLowerCase().replaceAll('_',' ').replace(/^./,s=>s.toUpperCase());
+const DOMAIN_LABELS:Record<WorldSpectVector['domain'],string>={CULTURAL:'Culture',ECONOMY:'Economy',GEO_DIGITAL:'Geo-digital',GEOPOLITICAL:'Geopolitics',BIO:'Biology',CLIMATE:'Climate',INSTITUTIONAL:'Institutions',MEMETIC:'Memetics',TECH:'Technology',AFFECTIVE:'Affective'};
+const domainLabel=(name:string)=>DOMAIN_LABELS[name as WorldSpectVector['domain']]??name.toLowerCase().replaceAll('_',' ').replace(/^./,s=>s.toUpperCase());
 // The layout is semantic and invariant across observations. Neither a map nor
-// a causal graph. Only nodes with actual admissible WorldSpect inputs appear.
-const DOMAIN_POSITION:Record<WorldSpectVector['domain'],readonly[number,number]>={
+// a causal graph. All categories are declared anchors; only admitted inputs
+// can contribute to the pressure model.
+export const DOMAIN_POSITION:Record<WorldSpectVector['domain'],readonly[number,number]>={
   CULTURAL:[.365,.205],ECONOMY:[.535,.485],GEO_DIGITAL:[.665,.215],GEOPOLITICAL:[.845,.33],
   BIO:[.765,.59],CLIMATE:[.605,.755],INSTITUTIONAL:[.445,.68],MEMETIC:[.185,.455],
   TECH:[.695,.425],AFFECTIVE:[.385,.39],
@@ -166,7 +168,7 @@ function fieldNodes(vectors:WorldSpectVector[]):FieldNode[]{
  * The only inputs are measured-domain records; the filaments are numerical
  * visualization, NOT evidence of physical flows, edges or future trajectories.
  * Raster sampling is bounded; rendering resolution is independent of the grid. */
-export function drawWorldField(canvas:HTMLCanvasElement,vectors:WorldSpectVector[],motion:boolean,current=true,onProbeReader?:(reader:ProbeReader)=>void,screen:WorldTemporalScreen|null=null){
+export function drawWorldField(canvas:HTMLCanvasElement,vectors:WorldSpectVector[],motion:boolean,current=true,onProbeReader?:(reader:ProbeReader)=>void,screen:WorldTemporalScreen|null=null,nativeTopography:ReturnType<typeof projectNativeSourceTopography>=projectNativeSourceTopography([])){
   const context=canvas.getContext('2d',{alpha:false});if(!context)return ()=>{};
   const width=Math.max(1,canvas.clientWidth||window.innerWidth),height=Math.max(1,canvas.clientHeight||window.innerHeight);
   const scale=Math.min(window.devicePixelRatio||1,1.7,Math.sqrt(2_200_000/(width*height)));
@@ -250,17 +252,29 @@ export function drawWorldField(canvas:HTMLCanvasElement,vectors:WorldSpectVector
   const background=c.createLinearGradient(0,height*.1,width,height);
   background.addColorStop(0,'#050505');background.addColorStop(.47,'#0c0b09');background.addColorStop(1,'#080807');
   c.fillStyle=background;c.fillRect(0,0,width,height);
-  const opacity=current?1:.47;
+  const opacity=current||!nodes.length?1:.47;
   const rgba=(rgb:string,alpha:number)=>`rgba(${rgb},${Math.max(0,Math.min(1,opacity*alpha))})`;
   // Subtle equipotential contours: numerical field topology, no decorative
   // stars or false points. Marching squares uses actual potential samples.
-  const maximum=field.reduce((m,v)=>Math.max(m,v),0);
+  // Separate coverage terrain: each distinct qualified source receipt adds one
+  // unit to a bounded spatial kernel at its semantic domain. The field's
+  // elevation is documentary source availability, NEVER native magnitude,
+  // pressure, uncertainty calibration, geographic position or causal effect.
+  const coverageTerrain=!nodes.length&&nativeTopography.sourceCount>0;
+  const contourField=coverageTerrain?new Float32Array(count):field;
+  if(coverageTerrain){
+    for(let y=0;y<NY;y++)for(let x=0;x<NX;x++) {
+      const px=x/(NX-1),py=y/(NY-1);
+      contourField[idx(x,y)]=sampleNativeSourceCoverage(nativeTopography,DOMAIN_POSITION,{x:px,y:py},aspect);
+    }
+  }
+  const maximum=contourField.reduce((m,v)=>Math.max(m,v),0);
   if(maximum>0){
-    c.lineWidth=.5;c.setLineDash([3,4]);
+    c.lineWidth=coverageTerrain?.8:.5;c.setLineDash(coverageTerrain?[2,3]:[3,4]);
     for(let l=1;l<=8;l++){
-      const level=maximum*l/9;c.strokeStyle=rgba('181,146,82',.035+(l%3===0?.045:0));c.beginPath();
+      const level=maximum*l/9;c.strokeStyle=coverageTerrain?rgba('139,173,192',.48+(l%3===0?.18:0)):rgba('181,146,82',.12+(l%3===0?.18:0));c.beginPath();
       for(let y=0;y<NY-1;y++)for(let x=0;x<NX-1;x++){
-        const corners=[{x,y,v:field[idx(x,y)]},{x:x+1,y,v:field[idx(x+1,y)]},{x:x+1,y:y+1,v:field[idx(x+1,y+1)]},{x,y:y+1,v:field[idx(x,y+1)]}];
+        const corners=[{x,y,v:contourField[idx(x,y)]},{x:x+1,y,v:contourField[idx(x+1,y)]},{x:x+1,y:y+1,v:contourField[idx(x+1,y+1)]},{x,y:y+1,v:contourField[idx(x,y+1)]}];
         const hits:FieldPoint[]=[];
         for(let j=0;j<4;j++){
           const a=corners[j],b=corners[(j+1)%4];
@@ -274,6 +288,19 @@ export function drawWorldField(canvas:HTMLCanvasElement,vectors:WorldSpectVector
     }
   }
   c.setLineDash([]);
+  // Declared semantic positions are visible even when the source panel is
+  // entirely empty. Open rings mean unavailable context, not zero pressure.
+  if(!nodes.length){
+    for(const domain of nativeTopography.domains){
+      const [px,py]=DOMAIN_POSITION[domain.domain],x=px*width,y=py*height;
+      const observed=domain.sourceCount>0;
+      c.strokeStyle=rgba(observed?'139,173,192':'155,143,116',observed?.9:.38);
+      c.lineWidth=observed?1.2:.7;c.setLineDash(observed?[]:[2,3]);
+      c.beginPath();c.arc(x,y,observed?5:4,0,Math.PI*2);c.stroke();
+      if(width<540){c.setLineDash([]);c.font='8px ui-monospace,monospace';c.fillStyle=rgba(observed?'170,206,220':'181,169,145',.8);c.fillText(domain.domain==='GEOPOLITICAL'?'GEO-POL':domain.domain==='GEO_DIGITAL'?'GEO-DIG':domain.domain==='INSTITUTIONAL'?'INST':domain.domain,x+7,y+2);}
+    }
+    c.setLineDash([]);
+  }
   const path=(points:FieldPoint[],offset=0)=>{
     c.beginPath();c.moveTo(points[0].x*width,points[0].y*height+offset);
     for(let i=1;i<points.length;i++)c.lineTo(points[i].x*width,points[i].y*height+offset);
@@ -347,27 +374,68 @@ type FieldProject={id:string;name:string;status:string;tenantId:string;descripti
 type FieldTask={id:string;subject:string;scope:string;status:string;projectId?:string|null};
 type FieldAttractor={id:string;label:string;status:string;objective?:string;case_id?:string;attractor_key?:string};
 type FieldEvidenceLink={case_id:string;evidence_id:string;evidence_source:string;relation_type:string;label?:string};
-type FieldIndex={owner:string;projects:FieldProject[];tasks:FieldTask[];personal:FieldAttractor[];institutional:FieldAttractor[];evidence:FieldEvidenceLink[];warnings:string[]};
+type FieldIndex={owner:string;projects:FieldProject[];tasks:FieldTask[];personal:FieldAttractor[];institutional:FieldAttractor[];direct:{case_id:string;canonical_ref?:{id:string}}[];evidence:FieldEvidenceLink[];warnings:string[]};
 type WorkNode={id:string;label:string;kind:'project'|'case'|'attractor'|'evidence';status:string;description?:string;href?:string;x:number;y:number};
 type WorkLink={source:string;target:string;label:string};
-/** This is a projection of the authorized case index; layout is not evidence or causal force. */
-function workTopology(index:FieldIndex|null){
-  const nodes:WorkNode[]=[],links:WorkLink[]=[];
-  if(!index)return {nodes,links};
-  const add=(node:Omit<WorkNode,'x'|'y'>,x:number,y:number)=>nodes.push({...node,x,y});
-  const addLink=(source:string,target:string,label:string)=>{if(nodes.some(n=>n.id===source)&&nodes.some(n=>n.id===target))links.push({source,target,label})};
-  const attractors=[...index.institutional,...index.personal];
-  attractors.forEach((a,i)=>add({id:'attractor:'+a.id,label:a.label,kind:'attractor',status:a.status,description:a.objective,href:a.case_id?'/reality-chain?case='+encodeURIComponent(a.case_id):'/root?view=reports'},.46+(i%4)*.10,.15+Math.floor(i/4)*.055));
-  index.projects.forEach((p,i)=>add({id:'project:'+p.id,label:p.name,kind:'project',status:p.status,description:p.description,href:'/reality-chain?project='+encodeURIComponent(p.id)},.40+(i%4)*.13,.25+Math.floor(i/4)*.055));
-  const columns=Math.max(3,Math.min(8,Math.ceil(Math.sqrt(index.tasks.length*2))));
-  index.tasks.forEach((t,i)=>add({id:'case:'+t.id,label:projectCaseLabel(t).title,kind:'case',status:t.status,description:t.scope,href:'/reality-chain?case='+encodeURIComponent(t.id)},.23+(i%columns)*(.43/Math.max(1,columns-1)),.34+Math.floor(i/columns)*(.30/Math.max(1,Math.ceil(index.tasks.length/columns)-1))));
-  index.tasks.forEach(t=>{if(t.projectId)addLink('project:'+t.projectId,'case:'+t.id,'Recorded project membership')});
-  index.personal.forEach(a=>{if(a.case_id)addLink('attractor:'+a.id,'case:'+a.case_id,'Declared case attractor')});
-  index.projects.forEach(p=>{const target=attractors.find(a=>p.attractorRef?.id===a.id||p.attractorRef?.id===a.attractor_key);if(target)addLink('attractor:'+target.id,'project:'+p.id,'Recorded attractor reference')});
-  const uniqueEvidence=Array.from(new Map(index.evidence.map(e=>[e.evidence_source+':'+e.evidence_id,e])).values());
-  uniqueEvidence.forEach((e,i)=>add({id:'evidence:'+e.evidence_source+':'+e.evidence_id,label:e.label??'Linked evidence',kind:'evidence',status:'Recorded link',href:'/reality-chain?case='+encodeURIComponent(e.case_id)},.30+(i%8)*.055,.70+Math.floor(i/8)*.018));
-  index.evidence.forEach(e=>addLink('case:'+e.case_id,'evidence:'+e.evidence_source+':'+e.evidence_id,e.relation_type.replaceAll('_',' ')));
-  return {nodes,links};
+/** Recorded owner-scoped hierarchy. Position follows membership, never uncalibrated pressure. */
+export function workTopology(index:FieldIndex|null){
+  const nodes:WorkNode[]=[],links:WorkLink[]=[],unassigned:FieldTask[]=[];
+  if(!index)return {nodes,links,unassigned};
+  const add=(node:Omit<WorkNode,'x'|'y'>,x:number,y:number)=>{if(!nodes.some(n=>n.id===node.id))nodes.push({...node,x:clamp(x),y:clamp(y)});};
+  const addLink=(source:string,target:string,label:string)=>{if(nodes.some(n=>n.id===source)&&nodes.some(n=>n.id===target)&&!links.some(l=>l.source===source&&l.target===target))links.push({source,target,label})};
+  const canonical=[...index.institutional,...index.personal];
+  const attractors=[...new Map(canonical.map(a=>[a.id,a])).values()];
+  const match=(id:string)=>attractors.find(a=>a.id===id||a.attractor_key===id);
+  // Project declarations are themselves valid declared attractor identities; do not fabricate numerical attainment.
+  for(const p of index.projects){
+    const ref=p.attractorRef?.id;
+    if(ref&&!match(ref)&&ref.startsWith('ATTRACTOR:'))attractors.push({id:ref,label:p.name,status:'declared',objective:p.description});
+  }
+  const principal=attractors.find(a=>a.attractor_key==='SFI-INSTITUTIONAL-ATTRACTOR-001');
+  const ordered=[...(principal?[principal]:[]),...attractors.filter(a=>a!==principal)];
+  ordered.forEach((a,i)=>{
+    const root=a===principal;
+    const [x,y]=root?[.56,.39]:[.74+((i-1)%2)*.13,.18+Math.floor(Math.max(0,i-1)/2)*.155];
+    add({id:'attractor:'+a.id,label:root?'SFI':a.label,kind:'attractor',status:a.status,description:a.objective??(root?'Declared institutional attractor; no measured attainment or world effect.':undefined),href:a.case_id?'/reality-chain?case='+encodeURIComponent(a.case_id):'/reality-chain'},x,y);
+  });
+  const projects=index.projects.map(p=>({p,a:p.attractorRef?.id?match(p.attractorRef.id):undefined})).filter(x=>x.a!==undefined);
+  for(const {p,a} of projects){
+    const parent=nodes.find(n=>n.id==='attractor:'+a!.id)!;
+    // A project declaration may share its attractor node; canonical SFI retains a child project.
+    const isOwn=a!.id===p.attractorRef?.id&&a!.id.startsWith('ATTRACTOR:');
+    const siblings=projects.filter(x=>x.a?.id===a!.id);
+    const offset=siblings.indexOf(projects.find(x=>x.p.id===p.id)!);
+    const dx=(offset-(siblings.length-1)/2)*.11;
+    if(!isOwn){add({id:'project:'+p.id,label:p.name,kind:'project',status:p.status,description:p.description,href:'/reality-chain?project='+encodeURIComponent(p.id)},parent.x+dx,parent.y+.075);addLink(parent.id,'project:'+p.id,'Recorded attractor reference');}
+  }
+  const parentFor=(t:FieldTask)=>{
+    const item=projects.find(x=>x.p.id===t.projectId);
+    if(item){const a=item.a!;return nodes.find(n=>n.id==='project:'+item.p.id)??nodes.find(n=>n.id==='attractor:'+a.id);}
+    const direct=index.direct.find(d=>d.case_id===t.id&&d.canonical_ref?.id&&match(d.canonical_ref.id));
+    const a=direct?.canonical_ref?.id?match(direct.canonical_ref.id):index.personal.find(a=>a.case_id===t.id);
+    return a?nodes.find(n=>n.id==='attractor:'+a.id):undefined;
+  };
+  const assigned=index.tasks.map(t=>({t,parent:parentFor(t)}));
+  for(const {t,parent} of assigned){
+    if(!parent){unassigned.push(t);continue;}
+    const siblings=assigned.filter(item=>item.parent?.id===parent.id);
+    const i=siblings.findIndex(item=>item.t.id===t.id);
+    const radius=.10+.047*Math.floor(i/12);const angle=(i%12)*2*Math.PI/Math.min(12,siblings.length)-Math.PI/2;
+    add({id:'case:'+t.id,label:projectCaseLabel(t).title,kind:'case',status:t.status,description:t.scope,href:'/reality-chain?case='+encodeURIComponent(t.id)},parent.x+radius*Math.cos(angle),parent.y+radius*.80*Math.sin(angle));
+    addLink(parent.id,'case:'+t.id,'Recorded case membership');
+  }
+  // Only actual evidence references whose authorized parent is present may appear.
+  const visibleEvidence=index.evidence.filter(e=>nodes.some(n=>n.id==='case:'+e.case_id));
+  for(const e of visibleEvidence){
+    const parent=nodes.find(n=>n.id==='case:'+e.case_id)!;
+    const siblings=visibleEvidence.filter(v=>v.case_id===e.case_id);const i=siblings.indexOf(e);
+    // Per-case node identity keeps shared evidence connected to each recorded case.
+    const id='evidence:'+e.case_id+':'+e.evidence_source+':'+e.evidence_id;
+    const angle=2*Math.PI*i/Math.max(1,siblings.length);
+    add({id,label:e.label??'Linked evidence',kind:'evidence',status:'Recorded link',href:'/reality-chain?case='+encodeURIComponent(e.case_id)},parent.x+.032*Math.cos(angle),parent.y+.032*Math.sin(angle));
+    addLink(parent.id,id,e.relation_type.replaceAll('_',' '));
+  }
+  return {nodes,links,unassigned};
 }
 
 type ProjectFocus={project:string;task:string|null;cutoff:string|null};
@@ -388,7 +456,8 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
   const panel=useRef<HTMLDivElement>(null);
   const [snapshot,setSnapshot]=useState<WorldSpectVectorSnapshot|null>(null);
   const [pressureWithheld,setPressureWithheld]=useState(false);
-  const [sourceContext,setSourceContext]=useState<ReturnType<typeof readPublicSourceContext>>([]);
+  const [sourceContext,setSourceContext]=useState<PublicNativeSourceContext[]>([]);
+  const nativeTopography=useMemo(()=>projectNativeSourceTopography(sourceContext),[sourceContext]);
   const [availability,setAvailability]=useState<'loading'|'active'|'unavailable'>('loading');
   const [temporalScreen,setTemporalScreen]=useState<WorldTemporalScreen|null>(null);
   const [screenStatus,setScreenStatus]=useState<'loading'|'ready'|'unavailable'>('loading');
@@ -421,12 +490,12 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
     void fetch('/api/cases?view=field',{cache:'no-store',signal:controller.signal}).then(async r=>{
       const v=await r.json();
       if(!r.ok||!v.ok||!Array.isArray(v.projects)||!Array.isArray(v.cases))throw new Error('Project index unavailable');
-      const institutional:FieldAttractor[]=[];
+      const institutional:FieldAttractor[]=Array.isArray(v.institutionalAttractors)?v.institutionalAttractors:[];
       const warnings:string[]=Array.isArray(v.fieldWarnings)?v.fieldWarnings:[];
       if(sovereign){
         try{const response=await fetch('/api/sfi/attractors',{cache:'no-store',signal:controller.signal});const a=await response.json();if(!response.ok||!a.ok||!Array.isArray(a.data))throw new Error('unavailable');institutional.push(...a.data.map((item:FieldAttractor & {vector?:{desiredFutureState?:string}})=>({id:item.id,label:item.label,status:item.status,attractor_key:item.attractor_key,objective:item.vector?.desiredFutureState})));}catch{warnings.push('Institutional attractors unavailable');}
       }
-      if(!controller.signal.aborted)setIndex({owner,projects:v.projects,tasks:v.cases,personal:Array.isArray(v.personalAttractors)?v.personalAttractors:[],institutional,evidence:Array.isArray(v.evidenceLinks)?v.evidenceLinks:[],warnings});
+      if(!controller.signal.aborted)setIndex({owner,projects:v.projects,tasks:v.cases,personal:Array.isArray(v.personalAttractors)?v.personalAttractors:[],institutional,direct:Array.isArray(v.caseAttractorRefs)?v.caseAttractorRefs:[],evidence:Array.isArray(v.evidenceLinks)?v.evidenceLinks:[],warnings});
     }).catch(()=>{if(!controller.signal.aborted)setIndexError(true)});
     return()=>controller.abort();
   },[home,owner,sovereign]);
@@ -452,7 +521,7 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
         const withheld=r.ok&&payload?.measurementAdmission==='WITHHELD_PENDING_VALIDATION';
         if(alive){setPressureWithheld(withheld);setSourceContext(withheld&&Array.isArray(payload.sourceContext)?payload.sourceContext:[])}
         if(withheld){
-          if(alive){setSnapshot(null);setTemporalScreen(null);setAvailability('unavailable');setScreenStatus('unavailable');setProbe(null);select(null);}
+          if(alive){setSnapshot(null);setTemporalScreen(null);setAvailability('unavailable');setScreenStatus('unavailable');setProbe(null);}
           screenedId=null;
           return;
         }
@@ -468,7 +537,7 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
             if(alive){setTemporalScreen(screen);setScreenStatus('ready');screenedId=snap.id;}
           }catch{if(alive)setScreenStatus('unavailable')}
         }
-      }catch{if(alive)setAvailability('unavailable')}
+      }catch{if(alive){setAvailability('unavailable');setPressureWithheld(false);setSourceContext([]);}}
       finally{pending=false;lastCompletedRead=Date.now();}
     }
     const tick=()=>{
@@ -484,15 +553,17 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
   },[]);
   useEffect(()=>{
     let dispose:()=>void=()=>{},scheduled=0;
-    const redraw=()=>{dispose();probeReader.current=null;if(canvas.current)dispose=drawWorldField(canvas.current,snapshot?.vectors??[],home&&motionAllowed&&!paused,availability==='active',reader=>{probeReader.current=reader;setProbe(pointRef.current?reader(pointRef.current):null)},matchedScreen)};
+    const redraw=()=>{dispose();probeReader.current=null;if(canvas.current)dispose=drawWorldField(canvas.current,snapshot?.vectors??[],home&&motionAllowed&&!paused,availability==='active',reader=>{probeReader.current=reader;setProbe(pointRef.current?reader(pointRef.current):null)},matchedScreen,nativeTopography)};
     const resize=()=>{cancelAnimationFrame(scheduled);scheduled=requestAnimationFrame(redraw)};
     redraw();window.addEventListener('resize',resize);
     const observer=new ResizeObserver(resize);if(canvas.current)observer.observe(canvas.current);
     const visibility=()=>{if(!document.hidden)resize()};document.addEventListener('visibilitychange',visibility);
     return()=>{dispose();cancelAnimationFrame(scheduled);observer.disconnect();window.removeEventListener('resize',resize);document.removeEventListener('visibilitychange',visibility)};
-  },[snapshot,home,motionAllowed,paused,availability,matchedScreen]);
+  },[snapshot,home,motionAllowed,paused,availability,matchedScreen,nativeTopography]);
   const active=snapshot?.vectors.filter(usable)??[];
   const selectedVector=active.find(v=>v.domain===selected);
+  const selectedNativeDomain=nativeTopography.domains.find(domain=>domain.domain===selected);
+  const domainCoverageCount=nativeTopography.observedDomainCount;
   const selectedSignal=matchedScreen?.signals.find(s=>s.domain===selected);
   const inspectPoint=(point:FieldPoint)=>{
     setSignalOpen(false);select(null);setProbePoint(point);setProbe(probeReader.current?.(point)??null);
@@ -500,29 +571,35 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
   const topology=useMemo(()=>workTopology(visibleIndex),[visibleIndex]);
   const workNode=topology.nodes.find(n=>n.id===workSelected);
   const related=topology.links.filter(l=>l.source===workSelected||l.target===workSelected);
+  const principalWork=topology.nodes.find(n=>n.kind==='attractor'&&n.label==='SFI');
+  const institutionDomain=nativeTopography.domains.find(d=>d.domain==='INSTITUTIONAL');
+  const workCoverage=workNode&&nativeTopography.sourceCount?sampleNativeSourceCoverage(nativeTopography,DOMAIN_POSITION,{x:workNode.x,y:workNode.y},1):null;
   const chooseWork=(id:string)=>{setWorkSelected(id);setProjectsCollapsed(false);setSignalOpen(false);select(null);setProbePoint(null);setProbe(null);};
   const projectSelection=visibleIndex?.projects.find(p=>p.id===fieldProject);
   const nav=groups.find(item=>item.label===menu);
   return <WorldFieldContext.Provider value={{snapshot,availability,focusProject}}>
     <div className="sfiInstitutionField" data-mode={home?'field':identityGate?'identity':'workspace'} data-function={viewGroup} data-authenticated={signedIn}>
-    <div className="sfiDayScene"><canvas ref={canvas} aria-hidden="true"/>{signedIn&&!identityGate&&<button type="button" className="sfiFieldProbe" aria-label="Inspect tension at a point in the world field" onClick={e=>{const rect=e.currentTarget.getBoundingClientRect();inspectPoint(e.detail===0?{x:.5,y:.5}:{x:clamp((e.clientX-rect.left)/rect.width),y:clamp((e.clientY-rect.top)/rect.height)})}}/>}</div>
+    <div className="sfiDayScene"><canvas ref={canvas} aria-hidden="true"/>{signedIn&&!identityGate&&<button type="button" className="sfiFieldProbe" aria-label="Inspect admitted model potential at a point in the world field" onClick={e=>{const rect=e.currentTarget.getBoundingClientRect();inspectPoint(e.detail===0?{x:.5,y:.5}:{x:clamp((e.clientX-rect.left)/rect.width),y:clamp((e.clientY-rect.top)/rect.height)})}}/>}</div>
     <div className="sfiDayFrame" aria-hidden="true"/>
-    <div className="sfiFieldTop"><Link href="/" aria-label="System Friction Institute home"><img src="/icon.svg" alt="" width={42} height={42}/><span>SFI</span></Link><span>{home?'WORLD FIELD':currentFunction?.group??'Institute'}</span><span className="sfiFieldState">{pressureWithheld?'SOURCE CONTEXT · PRESSURE UNCALIBRATED':availability==='active'?'OBSERVATION AVAILABLE':snapshot?'LAST OBSERVATION · READ UNAVAILABLE':availability==='loading'?'READING':'NO OBSERVATION'}</span>{!identityGate&&<button className="sfiSignalControl" type="button" aria-expanded={signalOpen} aria-label={pressureWithheld?"Inspect native source context":"Inspect temporal signal candidates"} onClick={()=>{setSignalOpen(v=>!v);select(null);setProbePoint(null);setProbe(null)}}>{pressureWithheld?`SOURCES · ${sourceContext.length}`:matchedScreen?`SIGNALS · ${matchedScreen.signals.length}`:screenStatus==='loading'&&availability!=='unavailable'?'SCREENING':'HISTORY UNAVAILABLE'}</button>}</div>
+    <div className="sfiFieldTop"><Link href="/" aria-label="System Friction Institute home"><img src="/icon.svg" alt="" width={42} height={42}/><span>SFI</span></Link><span>{home?'WORLD FIELD':currentFunction?.group??'Institute'}</span><span className="sfiFieldState">{pressureWithheld?(nativeTopography.sourceCount?'NATIVE CONTEXT · PRESSURE WITHHELD':'NO CONTEXT · PRESSURE WITHHELD'):availability==='active'?'OBSERVATION AVAILABLE':snapshot?'LAST OBSERVATION · READ UNAVAILABLE':availability==='loading'?'READING':'NO OBSERVATION'}</span>{!identityGate&&<button className="sfiSignalControl" type="button" aria-expanded={signalOpen} aria-label={pressureWithheld?"Inspect native source context":"Inspect temporal signal candidates"} onClick={()=>{setSignalOpen(v=>!v);select(null);setProbePoint(null);setProbe(null)}}>{pressureWithheld?`SOURCES · ${nativeTopography.sourceCount}`:matchedScreen?`SIGNALS · ${matchedScreen.signals.length}`:screenStatus==='loading'&&availability!=='unavailable'?'SCREENING':'HISTORY UNAVAILABLE'}</button>}</div>
     {!identityGate&&<aside className="sfiFieldInspector" aria-label="Explore the observed world domains">
-      <div className="sfiFieldDomains">{active.map(v=>{
-        const [x,y]=DOMAIN_POSITION[v.domain];
-        return <button type="button" key={v.domain} style={{'--node-x':`${x*100}%`,'--node-y':`${y*100}%`} as CSSProperties}
-          aria-label={`Inspect ${domainLabel(v.domain)}`} aria-pressed={selected===v.domain}
-          onClick={()=>{setSignalOpen(false);setProbePoint(null);setProbe(null);select(selected===v.domain?null:v.domain)}}><i/><span>{domainLabel(v.domain)}</span></button>;
+      <div className="sfiFieldDomains" aria-label="Declared semantic domains and source coverage">{nativeTopography.domains.map(domain=>{
+        const [x,y]=DOMAIN_POSITION[domain.domain];
+        const measured=active.some(v=>v.domain===domain.domain);
+        const state=measured?'ADMITTED_SNAPSHOT':domain.status;
+        const label=measured?'admitted snapshot':domain.sourceCount?`${domain.sourceCount} native source ${domain.sourceCount===1?'record':'records'} · pressure withheld`:domain.registeredSourceCount?'awaiting native source context':'no registered source';
+        return <button type="button" key={domain.domain} data-observation-state={state} style={{'--node-x':`${x*100}%`,'--node-y':`${y*100}%`} as CSSProperties}
+          title={`${domainLabel(domain.domain)}: ${label}`} aria-label={`Inspect ${domainLabel(domain.domain)} · ${label}`} aria-pressed={selected===domain.domain}
+          onClick={()=>{setSignalOpen(false);setProbePoint(null);setProbe(null);select(selected===domain.domain?null:domain.domain)}}><i/><span>{domainLabel(domain.domain)}{!measured&&<small>{domain.sourceCount?`${domain.sourceCount} source${domain.sourceCount===1?'':'s'}`:domain.registeredSourceCount?'awaiting':'unobserved'}</small>}</span></button>;
       })}</div>
       {home&&signedIn&&visibleIndex&&<div className="sfiWorkOverlay" aria-label="Your projects, cases and recorded connections">
-        <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">{topology.links.map((l,i)=>{const a=topology.nodes.find(n=>n.id===l.source),b=topology.nodes.find(n=>n.id===l.target);if(!a||!b)return null;return <path key={i} d={`M ${a.x*1000} ${a.y*1000} Q ${(a.x+b.x)*500+22} ${(a.y+b.y)*500-18} ${b.x*1000} ${b.y*1000}`} data-focused={workSelected===l.source||workSelected===l.target}><title>{l.label}</title></path>})}</svg>
-        {topology.nodes.map(n=><button className="sfiWorkNode" key={n.id} type="button" data-kind={n.kind} aria-pressed={workSelected===n.id} aria-label={n.label+' · '+n.kind+' · '+n.status} title={n.label} style={{'--node-x':n.x*100+'%','--node-y':n.y*100+'%'} as CSSProperties} onClick={()=>chooseWork(n.id)}><i/>{(n.kind==='project'||n.kind==='attractor'||workSelected===n.id)&&<span>{n.label}</span>}</button>)}
+        <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">{principalWork&&<path data-world-context="true" d={`M ${principalWork.x*1000} ${principalWork.y*1000} L ${DOMAIN_POSITION.INSTITUTIONAL[0]*1000} ${DOMAIN_POSITION.INSTITUTIONAL[1]*1000}`}><title>Declared institutional context · not a measured effect</title></path>}{topology.links.map((l,i)=>{const a=topology.nodes.find(n=>n.id===l.source),b=topology.nodes.find(n=>n.id===l.target);if(!a||!b)return null;return <path key={i} d={`M ${a.x*1000} ${a.y*1000} Q ${(a.x+b.x)*500+22} ${(a.y+b.y)*500-18} ${b.x*1000} ${b.y*1000}`} data-focused={workSelected===l.source||workSelected===l.target}><title>{l.label}</title></path>})}</svg>
+        {topology.nodes.map(n=><button className="sfiWorkNode" key={n.id} type="button" data-kind={n.kind} data-principal={n.kind==='attractor'&&n.label==='SFI'} aria-pressed={workSelected===n.id} aria-label={n.label+' · '+n.kind+' · '+n.status} title={n.label} style={{'--node-x':n.x*100+'%','--node-y':n.y*100+'%'} as CSSProperties} onClick={()=>chooseWork(n.id)}><i/>{(n.kind==='project'||n.kind==='attractor'||workSelected===n.id)&&<span>{n.label}</span>}</button>)}
       </div>}
       {signalOpen&&<div className="sfiFieldReading sfiSignalReading">
         <h2>{pressureWithheld?'Source context and measurement limits':'Changes worth investigating'}</h2>
         {pressureWithheld?<><p>Source quantities are retained in their native units. Global pressure, dynamics and regime are withheld until independently validated.</p>
-          {sourceContext.length===0?<p>Awaiting the next qualified source acquisition; earlier composite values are not current evidence.</p>:<details open><summary>{sourceContext.length} native source readings</summary>{sourceContext.map(source=><details key={source.sourceId}><summary>{domainLabel(source.domain)} · {source.metric}</summary><p>{source.nativeValue===null?'Multiple native fields':source.nativeValue.toLocaleString('en-US')} {source.nativeUnit}</p>{source.referenceBaseline&&<p>Reference baseline: {String(source.referenceBaseline)}</p>}<small>{source.scope} · {source.timeBasis}</small><p>Retrieved {source.retrievedAt}</p><a href={source.documentation} target="_blank" rel="noreferrer">Source definition ↗</a></details>)}</details>}</>:matchedScreen?<><p>{matchedScreen.comparableDomains.length}/{WORLDSPECT_DOMAINS.length} world domains can be compared · {matchedScreen.inspectedSnapshots} archived measurements.</p>
+          {nativeTopography.sourceCount===0?<p>Awaiting the next qualified source acquisition; earlier composite values are not current evidence.</p>:<details open><summary>{nativeTopography.sourceCount} native source readings</summary>{nativeTopography.domains.flatMap(domain=>domain.sources).map(source=><details key={source.sourceId}><summary>{domainLabel(source.domain)} · {source.metric}</summary><p>{source.nativeValue===null?'Native scalar unavailable':source.nativeValue.toLocaleString('en-US')} {source.nativeUnit}</p>{source.referenceBaseline&&<p>Reference baseline: {String(source.referenceBaseline)}</p>}<small>{source.scope} · {source.timeBasis}</small><p>Retrieved {source.retrievedAt}</p><a href={source.documentation} target="_blank" rel="noreferrer">Source definition ↗</a></details>)}</details>}</>:matchedScreen?<><p>{matchedScreen.comparableDomains.length}/{WORLDSPECT_DOMAINS.length} world domains can be compared · {matchedScreen.inspectedSnapshots} archived measurements.</p>
         <small>Snapshot: {matchedScreen.observedAt ? new Date(matchedScreen.observedAt).toISOString() : 'Unavailable'}</small>{matchedScreen.insufficientDomains.length>0&&<p>Not enough comparable measurements for {matchedScreen.insufficientDomains.map(domainLabel).join(' · ')}. No trend can be established.</p>}{active.some(v=>v.value===0||v.value===1)&&<p>Measurement scale limit: {active.filter(v=>v.value===0||v.value===1).map(v=>domainLabel(v.domain)).join(' · ')}. These readings are at the end of the scale; changes beyond it cannot be distinguished.</p>}
         {matchedScreen.signals.length===0?<p>{matchedScreen.comparableDomains.length?'No deviation detected by this screen.':'Insufficient comparable history. No conclusion.'}</p>:<div className="sfiSignalList">{matchedScreen.signals.map(signal=><button type="button" key={signal.domain} onClick={()=>{setSignalOpen(false);select(signal.domain)}}><span>{domainLabel(signal.domain)}</span><strong>{signal.delta>0?'Above recent baseline':'Below recent baseline'}</strong><small>{signal.state==='REPEATED_DEVIATION'?'Repeated change':'Change from recent baseline'} · {signal.sampleCount} samples</small></button>)}</div>}
         {matchedScreen.configurations.map(configuration=><p key={configuration.direction}><b>Derived co-occurrence:</b> {configuration.domains.map(domainLabel).join(' · ')}. Not a causal relation.</p>)}
@@ -536,6 +613,13 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
         <small>{availability==='active'?'Current snapshot':'Last available snapshot'} · derived from observed domain inputs; not a geographic or physical measurement.</small></>:<p>No admissible observation is available for this point.</p>}
         <Link href="/observatory">Inspect observations ↗</Link><Link href="/cases/new">+ New project</Link><button type="button" onClick={()=>{setProbePoint(null);setProbe(null)}}>Close reading</button>
       </div>}
+      {!selectedVector&&selectedNativeDomain&&<div className="sfiFieldReading sfiNativeDomainReading">
+        <h2>{domainLabel(selectedNativeDomain.domain)}</h2>
+        <p>{selectedNativeDomain.sourceCount?'Native source context available. Contours represent distinct retrieved source records, not pressure or the measured magnitude of this domain.':selectedNativeDomain.registeredSourceCount?'A source is registered, but no qualified native context was returned by the current read.':'No source is registered for this domain in the current public panel. Its conditions remain unobserved.'}</p>
+        <p>{selectedNativeDomain.sourceCount}/{selectedNativeDomain.registeredSourceCount} registered sources represented · Pressure and dynamics not admitted.</p>
+        {selectedNativeDomain.sources.map(source=><details key={source.sourceId}><summary>{source.metric}</summary><p>{source.nativeValue===null?'Native scalar unavailable':`${source.nativeValue.toLocaleString('en-US')} ${source.nativeUnit}`}</p><small>{source.scope} · {source.timeBasis}</small>{source.referencePeriod!==null&&<p>Reference period: {typeof source.referencePeriod==='object'?JSON.stringify(source.referencePeriod):String(source.referencePeriod)}</p>}<p>Retrieved {source.retrievedAt}</p><a href={source.documentation} target="_blank" rel="noreferrer">Source definition ↗</a></details>)}
+        <Link href="/observatory">Inspect world observations ↗</Link><button type="button" onClick={()=>select(null)}>Close reading</button>
+      </div>}
       {selectedVector&&<div className="sfiFieldReading">
         <h2>{domainLabel(selectedVector.domain)}</h2>
         <p>{selectedSignal?'The recent observations differ from their comparable baseline. This is a reason to investigate, not a diagnosis or prediction.':'This is the latest recorded composite of available sources. Its value alone does not establish that conditions are improving or worsening.'}</p><details><summary>Measurements and their limits</summary><dl><div><dt>Value</dt><dd>{selectedVector.value.toFixed(3)}</dd></div><div><dt>Sources</dt><dd>{selectedVector.source_count}</dd></div><div><dt>Trust index</dt><dd>{selectedVector.trust.toFixed(3)}</dd></div><div><dt>Persistence</dt><dd>{selectedVector.persistence.toFixed(3)}</dd></div><div><dt>Volatility</dt><dd>{selectedVector.volatility.toFixed(3)}</dd></div><div><dt>Degradation</dt><dd>{selectedVector.degradation.toFixed(3)}</dd></div></dl></details>
@@ -547,7 +631,7 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
     {!identityGate&&<div className="sfiWorldOutside">
       <div className="sfiOutsideIcons"><button type="button" title="World conditions" aria-label="World conditions" aria-expanded={outside==='world'} onClick={()=>setOutside(v=>v==='world'?null:'world')}>◎</button>{signedIn&&<button type="button" title="Projects and agents" aria-label="Projects and agents" aria-expanded={outside==='work'} onClick={()=>setOutside(v=>v==='work'?null:'work')}>⌘</button>}{sovereign&&<button type="button" title="Reports and activity" aria-label="Reports and activity" aria-expanded={outside==='records'} onClick={()=>setOutside(v=>v==='records'?null:'records')}>≡</button>}</div>
       {outside&&<div className="sfiWorldOutsideMenu">
-        {outside==='world'?<><Link href="/observatory">World conditions</Link><Link href="/observatory/reports">Published observations</Link>{active.map(v=><button key={v.domain} onClick={()=>{setSignalOpen(false);setProbePoint(null);setProbe(null);select(v.domain);setOutside(null)}}>{domainLabel(v.domain)}</button>)}</>:outside==='work'?<><Link href="/reality-chain">Projects, tasks and evidence</Link><Link href="/method-lab">Investigations and hypotheses</Link><Link href="/governance">Agents and their work</Link>{sovereign&&<Link href="/root">Institutional connections</Link>}</>:<><Link href="/root?view=reports">Reports and client research</Link><Link href="/root?view=activity">SFI and agent activity</Link><Link href="/twin/learning">Learning and returns</Link><Link href="/root/evidence-review">Evidence and reconstruction</Link><Link href="/root/discovery">External discovery</Link></>}
+        {outside==='world'?<><Link href="/observatory">World conditions</Link><Link href="/observatory/reports">Published observations</Link>{nativeTopography.domains.map(domain=><button key={domain.domain} onClick={()=>{setSignalOpen(false);setProbePoint(null);setProbe(null);select(domain.domain);setOutside(null)}}>{domainLabel(domain.domain)} · {active.some(v=>v.domain===domain.domain)?'admitted snapshot':domain.sourceCount?`${domain.sourceCount} sources`:domain.registeredSourceCount?'awaiting source':'unobserved'}</button>)}</>:outside==='work'?<><Link href="/reality-chain">Projects, tasks and evidence</Link><Link href="/method-lab">Investigations and hypotheses</Link><Link href="/governance">Agents and their work</Link>{sovereign&&<Link href="/root">Institutional connections</Link>}</>:<><Link href="/root?view=reports">Reports and client research</Link><Link href="/root?view=activity">SFI and agent activity</Link><Link href="/twin/learning">Learning and returns</Link><Link href="/root/evidence-review">Evidence and reconstruction</Link><Link href="/root/discovery">External discovery</Link></>}
       </div>}
     </div>}
     {signedIn&&home&&<section className="sfiFieldProjects" data-collapsed={projectsCollapsed} aria-label="Your recorded projects and tasks">
@@ -555,17 +639,17 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
       <div id="sfi-your-field-content" hidden={projectsCollapsed}>
       {indexError?<p>Projects could not be read. <Link href="/reality-chain">Open work area ↗</Link></p>:!visibleIndex?<p>Reading your projects…</p>:<>
       {!visibleIndex.projects.length&&!visibleIndex.tasks.length&&<p>No projects or tasks recorded. Create a project to begin.</p>}
-      <small>{topology.nodes.length} records · {topology.links.length} recorded links. Lines show recorded relationships, not measured causal effects.</small>
+      <small>{topology.nodes.length} records · {topology.links.length} recorded links. Nested nodes follow declared membership. World pressure effects require independently validated case-domain measurements.</small>
       {visibleIndex.warnings.map(w=><p key={w} role="status">{w}</p>)}
-      {workNode&&<div className="sfiWorkSelection"><strong>{workNode.label}</strong><small>{workNode.kind} · {workNode.status.toLowerCase().replaceAll('_',' ')}</small>{workNode.description&&<p>{workNode.description}</p>}<p>{related.length?related.map(l=>l.label+' → '+(topology.nodes.find(n=>n.id===(l.source===workSelected?l.target:l.source))?.label??'Linked record')).join(' · '):'No recorded connection in this view.'}</p>{workNode.href&&<Link href={workNode.href}>Open record ↗</Link>}<button onClick={()=>setWorkSelected(null)}>Close</button></div>}
+      {workNode&&<div className="sfiWorkSelection"><strong>{workNode.label}</strong><small>{workNode.kind} · {workNode.status.toLowerCase().replaceAll('_',' ')}</small>{workNode.description&&<p>{workNode.description}</p>}{workNode.id===principalWork?.id&&<p>Institutional world domain · {institutionDomain?.sourceCount?institutionDomain.sourceCount+' native source receipts':'no admitted native context'}.</p>}{workCoverage!==null&&<small>Local modeled source coverage: {workCoverage.toFixed(3)} · not case pressure.</small>}<p>{related.length?related.map(l=>l.label+' → '+(topology.nodes.find(n=>n.id===(l.source===workSelected?l.target:l.source))?.label??'Linked record')).join(' · '):'No recorded connection in this view.'}</p>{workNode.href&&<Link href={workNode.href}>Open record ↗</Link>}<button onClick={()=>setWorkSelected(null)}>Close</button></div>}
       <div className="sfiProjectTopology">
-      {[...visibleIndex.institutional,...visibleIndex.personal].map(a=><button className="sfiStandaloneTask" key={a.id} type="button" onClick={()=>chooseWork('attractor:'+a.id)}><i/> {a.label} · declared attractor</button>)}
+      {[...new Map([...visibleIndex.institutional,...visibleIndex.personal].map(a=>[a.id,a])).values()].map(a=><button className="sfiStandaloneTask" key={a.id} type="button" onClick={()=>chooseWork('attractor:'+a.id)}><i/> {a.attractor_key==='SFI-INSTITUTIONAL-ATTRACTOR-001'?'SFI':a.label} · declared attractor</button>)}
 {visibleIndex.projects.map(p=><section key={p.id} className="sfiProjectBranch" data-selected={fieldProject===p.id}>
-        <button type="button" onClick={()=>{setFieldProject(v=>v===p.id?null:p.id);chooseWork('project:'+p.id)}} aria-expanded={fieldProject===p.id}><i/>{p.name}</button>
+        <button type="button" onClick={()=>{setFieldProject(v=>v===p.id?null:p.id);chooseWork(topology.nodes.some(n=>n.id==='project:'+p.id)?'project:'+p.id:'attractor:'+p.attractorRef?.id)}} aria-expanded={fieldProject===p.id}><i/>{p.name}</button>
         {fieldProject===p.id&&<div className="sfiProjectActions"><Link href={'/reality-chain?project='+encodeURIComponent(p.id)}>Open</Link>{p.status==='ACTIVE'&&<Link href={'/cases/new?project='+encodeURIComponent(p.id)}>+ Task</Link>}{sovereign&&<Link href={'/root?mission='+encodeURIComponent('PROJECT:'+p.id)} title="Inspect authorized agents and conditions">A</Link>}</div>}
         <div className="sfiTaskBranches">{visibleIndex.tasks.filter(t=>t.projectId===p.id).map(t=><button className="sfiStandaloneTask" key={t.id} type="button" onClick={()=>chooseWork('case:'+t.id)} title={t.scope}><i/>{projectCaseLabel(t).title}<small>{t.status.toLowerCase().replaceAll('_',' ')}</small></button>)}</div>
       </section>)}
-      {visibleIndex.tasks.filter(t=>!visibleIndex.projects.some(p=>p.id===t.projectId)).map(t=><button className="sfiStandaloneTask" key={t.id} type="button" onClick={()=>chooseWork('case:'+t.id)}>{projectCaseLabel(t).title}</button>)}</div>
+      {topology.unassigned.length>0&&<details><summary>{topology.unassigned.length} cases need an attractor assignment (not plotted)</summary>{topology.unassigned.map(t=><Link key={t.id} href={'/reality-chain?case='+encodeURIComponent(t.id)}>{projectCaseLabel(t).title}</Link>)}</details>}</div>
       </>}
       {projectSelection&&<small>Recorded links only · project effect on the world is not inferred.</small>}
       </div>
@@ -578,8 +662,8 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
     <footer className="sfiDayHud">
       <span>{clock}</span>
       {snapshot&&<span>OBS {new Date(snapshot.observed_at).toISOString().slice(0,16).replace('T',' ')} UTC · {active.length}/{WORLDSPECT_DOMAINS.length} DOMAINS</span>}
-      <span>SIMULATED FLOW · DERIVED POTENTIAL · OBSERVED INPUTS</span>
-      {home&&motionAllowed&&<button type="button" onClick={()=>setPaused(p=>!p)} aria-pressed={paused}>{paused?'RESUME':'PAUSE'}</button>}
+      <span>{active.length?'SIMULATED FLOW · DERIVED POTENTIAL · ADMITTED INPUTS':domainCoverageCount?`${domainCoverageCount}/${WORLDSPECT_DOMAINS.length} DOMAINS · NATIVE SOURCE COVERAGE · PRESSURE WITHHELD`:'0 OBSERVED DOMAINS · SCHEMA ONLY · NO PRESSURE'}</span>
+      {home&&motionAllowed&&active.length>0&&<button type="button" onClick={()=>setPaused(p=>!p)} aria-pressed={paused}>{paused?'RESUME':'PAUSE'}</button>}
     </footer>
     {home||identityGate?<div className="sfiPageContent">{children}</div>:<section className="sfiWorkspacePanel" aria-label={currentFunction?.label??'Institutional workspace'}>
       <header className="sfiWorkspaceBar"><div><small>{viewGroup} / {currentFunction?.label??'Record'}</small>{purpose&&<><h1>{purpose[0]}</h1><p>{purpose[1]}</p></>}</div><Link href="/" aria-label="Return to full world field">Full field ↗</Link></header>
