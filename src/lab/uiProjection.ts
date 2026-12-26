@@ -68,6 +68,24 @@ function iso(value: string, field: string) {
   return new Date(value).toISOString();
 }
 
+/** Portable designs freeze what the owner could access at T0, not a
+ * backdated observation time independently asserted by a participant. */
+export function assertPortableDomainInputAvailability(input:{
+  cutoff:string;asOf:string;caseRef:string;caseCreatedAt:unknown;evidence:Row[];twinState:Row|null;
+}){
+  const cutoff=Date.parse(input.cutoff),asOf=Date.parse(input.asOf);
+  const before=(v:unknown)=>typeof v==='string'&&Boolean(v.trim())&&Number.isFinite(Date.parse(v))&&Date.parse(v)<=cutoff;
+  const error='METHOD_LAB_UI_DOMAIN_RESEARCH_FROZEN_INPUT';
+  if(!Number.isFinite(cutoff)||!Number.isFinite(asOf)||cutoff>asOf||!before(input.caseCreatedAt))throw new Error(error+'_CLOCK_INVALID');
+  for(const evidence of input.evidence){
+    if(!before(evidence.created_at)||evidence.observed_at!==null&&evidence.observed_at!==undefined&&!before(evidence.observed_at))
+      throw new Error(error+'_UNAVAILABLE:'+String(evidence.id));
+  }
+  if(input.twinState&&(input.twinState.case_id!==input.caseRef||
+    !before(input.twinState.started_at)||!before(input.twinState.finished_at)||!before(input.twinState.created_at)))
+    throw new Error(error+'_TWIN_UNAVAILABLE_OR_CASE_MISMATCH');
+}
+
 async function requireOwnedCase(ownerId: string, caseRef: string) {
   const db = createServiceSupabaseClient();
   const result = await db.from('field_cases')
@@ -231,6 +249,8 @@ export async function persistMethodLabUiPreregistration(input: {
     requireOwnedTwinState(input.ownerId, definition.twinStateRef?.trim() || null),
   ]);
 
+  if(groundingPlan?.domainResearch)assertPortableDomainInputAvailability({cutoff:t0Cutoff,asOf:new Date().toISOString(),caseRef,
+    caseCreatedAt:ownedCaseRow.created_at,evidence:ownedEvidenceRows,twinState});
   for (const evidence of ownedEvidenceRows) {
     const observedAt = text(evidence.observed_at) || text(evidence.created_at);
     if (observedAt && Date.parse(observedAt) > Date.parse(t0Cutoff)) {
@@ -271,7 +291,9 @@ export async function persistMethodLabUiPreregistration(input: {
     },
     INPUTS: [
       { ref: caseRef, role: 'CONTEXT', epistemicClass: 'DECLARED' },
-      ...ownedEvidenceRows.map((evidence) => ({ ref: String(evidence.id), role: 'EVIDENCE' as const, epistemicClass: 'OBSERVED' as const })),
+      // Owner-submitted material may be a note, artifact or declaration, not an
+      // independently measured observation. Portable designs do not inherit OBSERVED.
+      ...ownedEvidenceRows.map((evidence) => ({ ref: String(evidence.id), role: 'EVIDENCE' as const, epistemicClass: groundingPlan?.domainResearch?'DECLARED' as const:'OBSERVED' as const })),
       ...(twinStateRef ? [{ ref: twinStateRef, role: 'TWIN_STATE' as const, epistemicClass: 'DERIVED' as const }] : []),
     ],
     CONTROL: {

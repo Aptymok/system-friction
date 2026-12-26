@@ -183,7 +183,7 @@ export async function persistMethodLabRealityReturn(input: {
         ...(input.contrastPayload.identifiabilityEvidence!==undefined?{
           identifiabilityEvidence:input.contrastPayload.identifiabilityEvidence as InstrumentIdentifiabilityEvidence,
         }:{}),
-        ...(Array.isArray(input.contrastPayload.realityGroundingEvidence)||input.contrastPayload.identifiabilityEvidence!==undefined?{
+        ...(Array.isArray(input.contrastPayload.realityGroundingEvidence)||input.contrastPayload.identifiabilityEvidence!==undefined||input.realityReturn.outcome?.domainObservations!==undefined?{
           groundingRecordedAt:new Date().toISOString(),
         }:{})},
     },
@@ -260,7 +260,7 @@ export async function persistInstitutionalMethodLabRealityReturn(input: {
         ...(input.contrastPayload.identifiabilityEvidence!==undefined?{
           identifiabilityEvidence:input.contrastPayload.identifiabilityEvidence as InstrumentIdentifiabilityEvidence,
         }:{}),
-        ...(Array.isArray(input.contrastPayload.realityGroundingEvidence)||input.contrastPayload.identifiabilityEvidence!==undefined?{
+        ...(Array.isArray(input.contrastPayload.realityGroundingEvidence)||input.contrastPayload.identifiabilityEvidence!==undefined||input.realityReturn.outcome?.domainObservations!==undefined?{
           groundingRecordedAt:new Date().toISOString(),
         }:{})},
     },

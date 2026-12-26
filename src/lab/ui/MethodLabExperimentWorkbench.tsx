@@ -237,6 +237,30 @@ export function MethodLabExperimentWorkbench() {
   const missingPreregistration=[!caseRef?'Select a task.':'',!hypothesis.trim()?'State a testable hypothesis.':'',!stoppingRule.trim()?'Define when testing stops.':'',!variantText.trim()?'Describe the experimental variation.':'',!measureText.trim()?'Specify what must be measured.':''].filter(Boolean);
   const canPreregister = missingPreregistration.length===0;
   const canExecute = experimentType === 'SIMULATION' && Boolean(preregistered);
+  const inspectedDomain=record(record(inspectedRun?.realityGrounding).domainResearch);
+  const registeredGrounding=record(record(preregistered?.preregistration).REALITY_GROUNDING);
+  const registeredDomain=record(registeredGrounding.domainResearch);
+  const selectedCaseDomain=text((projection?.cases??[]).find(item=>String(item.id)===caseRef)?.domain);
+  function addDomainDesignTemplate(){
+    try{
+      if(!groundingPlanText.trim())throw new Error('Write the grounding claim, measurand, unit, scope and criteria first.');
+      const parsed:unknown=JSON.parse(groundingPlanText);
+      if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw new Error('Grounding plan must be a JSON object.');
+      const plan=record(parsed);
+      if(plan.domainResearch!==undefined)throw new Error('Domain design already present; edit the existing declaration.');
+      const identification=record(record(plan.identifiability).criterion);
+      setGroundingPlanText(JSON.stringify({...plan,domainResearch:{
+        contract:'SFI-DOMAIN-RESEARCH-1.0',domain:selectedCaseDomain,phenomenon:'',population:'',
+        sampling:{startsAt:'',endsAt:'',frequency:'',availabilityRule:''},
+        variables:[{id:'',role:'TARGET',quantity:text(plan.measurand),unit:text(plan.unit),instrument:'',sourceFamilies:[],
+          calibration:{method:'',referenceDescription:'',uncertaintyMethod:''}}],
+        comparison:{kind:plan.claimType==='DESCRIPTIVE'?'DESCRIPTIVE_CONTROL':'M0_M1',baseline:'',alternative:'',holdout:'',
+          metric:text(identification.metric),unit:text(identification.unit)},
+        minimumReturn:{variableIds:[],observationsPerVariable:null,independentLineagesPerVariable:null}
+      }},null,2));
+      setMessage('Blank domain template prepared. Complete every measurement, clock, comparison and RETURN requirement before freezing.');
+    }catch(error){setMessage(error instanceof Error?error.message:String(error));}
+  }
   const comparison = inspectedRun ? reentryComparison(inspectedRun) : {};
   const comparisonDeltas = record(comparison.deltas);
   const execution = inspectedRun ? reentryExecution(inspectedRun) : {};
@@ -294,6 +318,11 @@ export function MethodLabExperimentWorkbench() {
               <label>Grounding plan JSON (optional for exploratory studies)<textarea style={{...input,minHeight:92}} value={groundingPlanText} onChange={e=>setGroundingPlanText(e.target.value)} /></label>
               <p style={mono}>claim, measurand, unit, scope, claimType, independenceBoundary, reviewerSeparationRequired, criteria [{'{level, method, metric, unit, comparison, threshold}'}]. Blank means UNASSESSED, never validated.</p>
               <p style={mono}>identifiability {'{estimand, strategy, observationMapping, assumptions[], rivalExplanations[], discriminatingObservations[], criterion: {metric, unit, comparison, threshold}}'}. Strategy DIRECT_OBSERVATION is limited to descriptive claims; MODEL_BASED_ESTIMATION additionally requires separate structural and common-support receipts. RETURN must link the independent identifiabilityEvidence reference, discriminating observations, measurement uncertainty and calibration provenance. A failed or missing support/identification test is retained; no result certifies itself.</p>
+              <p><b>Portable domain research</b> · any explicitly bounded domain, including finance, development, health, infrastructure or culture. Domain names do not confer authority or calibration. Register the phenomenon, population, time/availability window, measured quantities and units, source families, instrument, independent calibration design, M0/M1 contrast (or descriptive control) and minimum RETURN. The expected measures above must include the required variable IDs.</p>
+              <button type="button" style={button} disabled={busy||Boolean(preregistered)} onClick={addDomainDesignTemplate}>ADD BLANK DOMAIN DESIGN</button>
+              <p style={mono}>A candidate RETURN must link actual variable-level reference material, independent declared lineage, measurement uncertainty and calibration reference. Missing or unresolved material blocks readiness; a completed dossier only proceeds to existing grounding and independent review. No clinical, financial or other operational action is authorized by this form.</p>
+              {preregistered&&<div style={mono}>Frozen domain: {text(registeredDomain.domain)||'NOT_DECLARED'} · {Object.keys(registeredDomain).length?'DECLARED DESIGN · NO CALIBRATION CLAIM':'Legacy/exploratory registration'}</div>}
+
             </details>
             <label>Stopping rule<textarea style={{ ...input, minHeight: 56 }} value={stoppingRule} onChange={(event) => setStoppingRule(event.target.value)} /></label>
             <label>Max executions<input style={input} inputMode="numeric" value={maxExecutions} onChange={(event) => setMaxExecutions(event.target.value)} /></label>
@@ -337,6 +366,13 @@ export function MethodLabExperimentWorkbench() {
             <div style={mono}>Identifiability: {text(record(record(inspectedRun?.realityGrounding).identifiability).status)||'UNASSESSED'} · not independent calibration</div>
             <details><summary>Reality Grounding · {text(record(inspectedRun?.realityGrounding).status)||'UNASSESSED'}</summary>
               <pre style={{...mono,whiteSpace:'pre-wrap',maxHeight:260,overflow:'auto'}}>{inspectedRun?.realityGrounding?JSON.stringify(inspectedRun.realityGrounding,null,2):'No evaluated grounding dossier for this record. No measurement or causal validation inferred.'}</pre>
+            </details>
+            <details><summary>Domain research · {text(inspectedDomain.status)||'NOT_DECLARED'}</summary>
+              {Object.keys(inspectedDomain).length?<div style={{...mono,display:'grid',gap:6}}>
+                <div>domain: {text(record(inspectedDomain.design).domain)||'—'} · {text(inspectedDomain.status)} · no certified calibration</div>
+                {rows(inspectedDomain.variables).map(v=><div key={text(v.variableId)}>{text(v.variableId)}: {String(v.admissibleObservations)} / {String(v.requiredObservations)} linked receipts; {String(v.declaredIndependentLineages)} / {String(v.requiredLineages)} declared disjoint lineages.</div>)}
+                {Array.isArray(inspectedDomain.reasons)&&<ul>{inspectedDomain.reasons.filter((v):v is string=>typeof v==='string').map((reason,i)=><li key={i}>{reason}</li>)}</ul>}
+              </div>:<p>Portable design or evaluated RETURN not available. No quantities, coverage or calibration inferred.</p>}
             </details>
             <details><summary>Reality Chain · Passport · Reconstruction Horizon · {text(inspectedRun?.reconstructionStatus)||'UNASSESSED'}</summary>
               <p>Bounded owner-scoped documentary reconstruction. Missing references remain unresolved; source custody, independent approval and loss instant are not presumed.</p>

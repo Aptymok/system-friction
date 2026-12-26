@@ -25,6 +25,7 @@ export type MethodLabPreregistrationExport = {
   VARIANTS: MethodLabExperimentPreregistration['VARIANTS'];
   STOPPING_TERMS: MethodLabExperimentPreregistration['STOPPING_RULE'];
   EXPECTED_SIGNAL: MethodLabExperimentPreregistration['EXPECTED_SIGNAL'];
+  REALITY_GROUNDING?: MethodLabExperimentPreregistration['REALITY_GROUNDING'];
   RETURN_CRITERIA: {
     returnWindow: MethodLabExperimentPreregistration['RETURN_WINDOW'];
     falsification: MethodLabExperimentPreregistration['FALSIFICATION'];
@@ -95,6 +96,7 @@ export function buildMethodLabPreregistrationExport(input: {
     VARIANTS: preregistration.VARIANTS,
     STOPPING_TERMS: preregistration.STOPPING_RULE,
     EXPECTED_SIGNAL: preregistration.EXPECTED_SIGNAL,
+    ...(preregistration.REALITY_GROUNDING?{REALITY_GROUNDING:preregistration.REALITY_GROUNDING}:{}),
     RETURN_CRITERIA: {
       returnWindow: preregistration.RETURN_WINDOW,
       falsification: preregistration.FALSIFICATION,

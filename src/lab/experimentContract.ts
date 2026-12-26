@@ -46,6 +46,34 @@ export type InstrumentIdentifiabilityEvidence = {
   observedAt:string; availableAt:string; capturedAt:string;
 };
 
+export const SFI_DOMAIN_RESEARCH_CONTRACT = 'SFI-DOMAIN-RESEARCH-1.0' as const;
+
+/** Portable declaration of a measurable research design, not a registry of
+ * certified instruments or a sector-specific model. No authority follows from
+ * the domain label. The existing grounding and identifiability criteria retain
+ * ownership of the contrast and its review. */
+export type DomainResearchPlan = {
+  contract:typeof SFI_DOMAIN_RESEARCH_CONTRACT;
+  domain:string; phenomenon:string; population:string;
+  sampling:{startsAt:string;endsAt:string;frequency:string;availabilityRule:string};
+  variables:Array<{
+    id:string;role:'TARGET'|'COVARIATE'|'CONTROL';quantity:string;unit:string;instrument:string;
+    sourceFamilies:string[];
+    calibration:{method:string;referenceDescription:string;uncertaintyMethod:string};
+  }>;
+  comparison:{kind:'M0_M1'|'DESCRIPTIVE_CONTROL';baseline:string;alternative:string;holdout:string;metric:string;unit:string};
+  minimumReturn:{variableIds:string[];observationsPerVariable:number;independentLineagesPerVariable:number};
+};
+
+/** Linked, submitted reference receipt. The dossier check below does NOT
+ * establish actual source authenticity, independence or metrological quality. */
+export type DomainObservationReceipt = {
+  variableId:string;scope:string;unit:string;sourceFamily:string;
+  sourceKind:'OBSERVED_REFERENCE';referenceRef:string;referenceHash:string;lineageRoots:string[];
+  calibrationRef:string;value:number;uncertainty:number;
+  observedAt:string;availableAt:string;capturedAt:string;
+};
+
 export type RealityGroundingPlan = {
   claim:string; measurand:string; unit:string; scope:string;
   claimType:'DESCRIPTIVE'|'PREDICTIVE'|'CAUSAL';
@@ -56,6 +84,8 @@ export type RealityGroundingPlan = {
   reviewerSeparationRequired:true;
   /** Optional for historical compatibility and exploratory work, mandatory for readiness. */
   identifiability?:InstrumentIdentifiabilityPlan;
+  /** Legacy/exploratory plans may omit this; portable readiness then stays NOT_DECLARED. */
+  domainResearch?:DomainResearchPlan;
   criteria:Array<{level:1|2|3|4|5; method:string; metric:string; unit:string;
     comparison:'AT_MOST'|'AT_LEAST'; threshold:number}>;
 };
@@ -83,6 +113,7 @@ export function parseRealityGroundingPlan(value:unknown):RealityGroundingPlan|nu
     new Set(p.independenceBoundary).size!==p.independenceBoundary.length||
     p.constructionHashes!==undefined&&(!Array.isArray(p.constructionHashes)||p.constructionHashes.some(x=>typeof x!=='string'||!/^[a-f0-9]{64}$/i.test(x)))||
     p.identifiability!==undefined&&!validIdentificationPlan(p.identifiability,p.claimType)||
+    p.domainResearch!==undefined&&!validDomainResearchPlan(p.domainResearch,p)||
     !Array.isArray(p.criteria)||p.criteria.length!==n||
     !Array.from({length:n},(_,i)=>i+1).every(level=>p.criteria.filter(c=>c?.level===level&&text(c.method)&&text(c.metric)&&text(c.unit)&&
       ['AT_MOST','AT_LEAST'].includes(c.comparison)&&Number.isFinite(c.threshold)).length===1))return null;
@@ -100,6 +131,115 @@ function validIdentificationPlan(value:unknown,claimType:RealityGroundingPlan['c
     [p.estimand,p.observationMapping,p.criterion?.metric,p.criterion?.unit].every(identificationText)&&
     identificationRefs(p.assumptions)&&identificationRefs(p.rivalExplanations)&&identificationRefs(p.discriminatingObservations)&&
     ['AT_MOST','AT_LEAST'].includes(p.criterion?.comparison)&&Number.isFinite(p.criterion?.threshold);
+}
+
+function validDomainResearchPlan(value:unknown,plan:RealityGroundingPlan):value is DomainResearchPlan {
+  if(!value||typeof value!=='object'||Array.isArray(value))return false;
+  const p=value as DomainResearchPlan;
+  const boundedText=(v:unknown)=>identificationText(v)&&v.length<=2000;
+  const integer=(v:unknown):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>0&&v<=1000;
+  const boundedRefs=(v:unknown)=>identificationRefs(v)&&v.length<=100&&v.every(r=>boundedText(r)&&r===r.trim());
+  if(p.contract!==SFI_DOMAIN_RESEARCH_CONTRACT||![p.domain,p.phenomenon,p.population].every(boundedText)||
+    !identificationInstant(p.sampling?.startsAt)||!identificationInstant(p.sampling?.endsAt)||
+    Date.parse(p.sampling.startsAt)>Date.parse(p.sampling.endsAt)||
+    ![p.sampling.frequency,p.sampling.availabilityRule].every(boundedText)||
+    !Array.isArray(p.variables)||p.variables.length===0||p.variables.length>100||
+    p.variables.some(v=>!v||typeof v!=='object'||!['TARGET','COVARIATE','CONTROL'].includes(v.role)||
+      ![v.id,v.quantity,v.unit,v.instrument,v.calibration?.method,v.calibration?.referenceDescription,v.calibration?.uncertaintyMethod].every(boundedText)||
+      !boundedRefs(v.sourceFamilies)||v.id!==v.id.trim())||new Set(p.variables.map(v=>v.id)).size!==p.variables.length||
+    !['M0_M1','DESCRIPTIVE_CONTROL'].includes(p.comparison?.kind)||
+    p.comparison.kind==='DESCRIPTIVE_CONTROL'&&plan.claimType!=='DESCRIPTIVE'||
+    ![p.comparison.baseline,p.comparison.alternative,p.comparison.holdout,p.comparison.metric,p.comparison.unit].every(boundedText)||
+    p.comparison.baseline.trim()===p.comparison.alternative.trim()||
+    p.comparison.kind==='M0_M1'&&(!plan.identifiability||
+      plan.identifiability.criterion.metric!==p.comparison.metric||plan.identifiability.criterion.unit!==p.comparison.unit)||
+    !boundedRefs(p.minimumReturn?.variableIds)||!integer(p.minimumReturn?.observationsPerVariable)||
+    !integer(p.minimumReturn?.independentLineagesPerVariable)||
+    (p.minimumReturn.independentLineagesPerVariable>p.minimumReturn.observationsPerVariable||
+      p.minimumReturn.variableIds.length*p.minimumReturn.observationsPerVariable>5000))return false;
+  const targets=p.variables.filter(v=>v.role==='TARGET');
+  return targets.length===1&&targets[0].quantity===plan.measurand&&targets[0].unit===plan.unit&&
+    p.minimumReturn.variableIds.includes(targets[0].id)&&
+    p.minimumReturn.variableIds.every(id=>p.variables.some(v=>v.id===id));
+}
+
+/** Count disjoint components, not distinct labels. Two receipts connected by
+ * any shared root (including transitive overlap) are one lineage component.
+ * Their asserted roots still require independent verification. */
+function countDeclaredDisjointLineages(receipts:DomainObservationReceipt[]):number {
+  const parent=receipts.map((_,i)=>i);
+  const root=(i:number):number=>{while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i];}return i;};
+  const first=new Map<string,number>();
+  receipts.forEach((receipt,index)=>{
+    for(const ref of receipt.lineageRoots){
+      const previous=first.get(ref);
+      if(previous===undefined)first.set(ref,index);
+      else parent[root(index)]=root(previous);
+    }
+  });
+  return new Set(parent.map((_,i)=>root(i))).size;
+}
+
+/** Read-only, domain-agnostic completeness check for the declared minimum
+ * RETURN. It cannot admit a source, certify calibration, or adjudicate claims;
+ * those remain with grounding, identifiability and governed independent review. */
+export function assessDomainResearchReturn(plan:RealityGroundingPlan|null|undefined,observations:unknown,context:GroundingContext){
+  const boundary={empiricalCalibrationValidated:false as const,sourceTraceabilityVerified:false as const,
+    reviewerIndependenceVerified:false as const,canonicalMutation:false as const};
+  type VariableStatus={variableId:string;admissibleObservations:number;declaredIndependentLineages:number;
+    requiredObservations:number;requiredLineages:number;referenceRefs:string[]};
+  const status=(state:'NOT_DECLARED'|'INVALID_DESIGN'|'WAITING_FOR_RETURN'|'INSUFFICIENT_RETURN'|'READY_FOR_GROUNDING_REVIEW',
+    reasons:string[],variables:VariableStatus[]=[])=>({...boundary,status:state,reasons,design:plan?.domainResearch??null,variables});
+  if(!plan?.domainResearch)return status('NOT_DECLARED',['PORTABLE_DOMAIN_DESIGN_NOT_REGISTERED']);
+  if(!parseRealityGroundingPlan(plan))return status('INVALID_DESIGN',['PORTABLE_DOMAIN_DESIGN_INVALID']);
+  const d=plan.domainResearch;
+  if(!identificationInstant(context.cutoff)||!identificationInstant(context.asOf)||Date.parse(context.cutoff)>Date.parse(context.asOf)||
+    !Array.isArray(context.constructionRefs)||!Array.isArray(context.constructionHashes)||!Array.isArray(context.returnRefs))
+    return status('INSUFFICIENT_RETURN',['INVALID_CONTRAST_CLOCK_OR_LINEAGE']);
+  const minimum=d.minimumReturn;
+  const variableStatus=(id:string,receipts:DomainObservationReceipt[]):VariableStatus=>{
+    const matched=receipts.filter(r=>r.variableId===id);
+    return {variableId:id,admissibleObservations:matched.length,declaredIndependentLineages:countDeclaredDisjointLineages(matched),
+      requiredObservations:minimum.observationsPerVariable,requiredLineages:minimum.independentLineagesPerVariable,referenceRefs:matched.map(r=>r.referenceRef)};
+  };
+  if(observations===undefined||observations===null||Array.isArray(observations)&&observations.length===0)
+    return status('WAITING_FOR_RETURN',['NO_DOMAIN_OBSERVATION_RECEIPTS'],minimum.variableIds.map(id=>variableStatus(id,[])));
+  if(!Array.isArray(observations)||observations.length>5000)return status('INSUFFICIENT_RETURN',['INVALID_OR_UNBOUNDED_DOMAIN_OBSERVATION_RECEIPTS']);
+  const refs=new Set(context.constructionRefs),roots=new Set([...plan.independenceBoundary,...context.constructionRefs]);
+  const hashes=new Set([...context.constructionHashes,...(plan.constructionHashes??[])].filter(identificationDigest).map(h=>h.toLowerCase()));
+  const linked=new Set(context.returnRefs),seenRefs=new Set<string>(),seenHashes=new Set<string>();
+  const allReferenceRefs=new Set(observations.flatMap(v=>v&&typeof v==='object'&&identificationText(v.referenceRef)?[v.referenceRef]:[]));
+  const admitted:DomainObservationReceipt[]=[],reasons:string[]=[];
+  for(const [index,raw] of observations.entries()){
+    const e=raw as DomainObservationReceipt;
+    const variable=e&&d.variables.find(v=>v.id===e.variableId);
+    const invalid:string[]=[];
+    if(!e||typeof e!=='object'||!variable){reasons.push('OBSERVATION_'+index+':UNDECLARED_VARIABLE');continue;}
+    if(e.scope!==plan.scope||e.unit!==variable.unit||!variable.sourceFamilies.includes(e.sourceFamily))invalid.push('TARGET_SCOPE_UNIT_OR_SOURCE_MISMATCH');
+    if(e.sourceKind!=='OBSERVED_REFERENCE'||!identificationText(e.referenceRef)||!identificationDigest(e.referenceHash)||
+      !linked.has(e.referenceRef)||e.referenceRef!==e.referenceRef.trim()||!identificationRefs(e.lineageRoots)||e.lineageRoots.length>100||e.lineageRoots.some(r=>r!==r.trim()||r.length>2000))invalid.push('UNLINKED_OR_UNOBSERVED_REFERENCE');
+    if(!identificationText(e.calibrationRef)||!linked.has(e.calibrationRef)||allReferenceRefs.has(e.calibrationRef)||
+      refs.has(e.calibrationRef)||roots.has(e.calibrationRef))invalid.push('SEPARATE_CALIBRATION_REFERENCE_REQUIRED');
+    if(refs.has(e.referenceRef)||identificationDigest(e.referenceHash)&&hashes.has(e.referenceHash.toLowerCase())||
+      Array.isArray(e.lineageRoots)&&e.lineageRoots.some(r=>roots.has(r)))invalid.push('CIRCULAR_REFERENCE_LINEAGE');
+    if(seenRefs.has(e.referenceRef)||identificationDigest(e.referenceHash)&&seenHashes.has(e.referenceHash.toLowerCase()))invalid.push('DUPLICATE_REFERENCE_MATERIAL');
+    if(typeof e.value!=='number'||typeof e.uncertainty!=='number'||!Number.isFinite(e.value)||!Number.isFinite(e.uncertainty)||
+      e.uncertainty<0||!Number.isFinite(e.value+e.uncertainty)||!Number.isFinite(e.value-e.uncertainty))invalid.push('UNKNOWN_OR_INVALID_MEASUREMENT_UNCERTAINTY');
+    if(!identificationInstant(e.observedAt)||!identificationInstant(e.availableAt)||!identificationInstant(e.capturedAt)||
+      Date.parse(e.observedAt)<Date.parse(d.sampling.startsAt)||Date.parse(e.observedAt)>Date.parse(d.sampling.endsAt)||
+      Date.parse(e.observedAt)>Date.parse(e.availableAt)||Date.parse(e.availableAt)>Date.parse(e.capturedAt)||
+      Date.parse(e.capturedAt)>Date.parse(context.asOf)||
+      (plan.claimType!=='DESCRIPTIVE'&&Date.parse(e.observedAt)<=Date.parse(context.cutoff)))invalid.push('OUTSIDE_DECLARED_OR_AVAILABLE_OBSERVATION_WINDOW');
+    if(identificationText(e.referenceRef))seenRefs.add(e.referenceRef);
+    if(identificationDigest(e.referenceHash))seenHashes.add(e.referenceHash.toLowerCase());
+    if(invalid.length)reasons.push(...invalid.map(r=>'OBSERVATION_'+index+':'+r));
+    else admitted.push(e);
+  }
+  const variables=minimum.variableIds.map(id=>variableStatus(id,admitted));
+  if(variables.some(v=>v.admissibleObservations<v.requiredObservations||v.declaredIndependentLineages<v.requiredLineages))
+    reasons.push('MINIMUM_RETURN_NOT_SATISFIED');
+  return reasons.length?status('INSUFFICIENT_RETURN',reasons,variables):
+    status('READY_FOR_GROUNDING_REVIEW',['DECLARED_RECEIPT_SUFFICIENCY_ONLY_NOT_CALIBRATION_OR_VALIDATION'],variables);
 }
 
 /** Boolean conjunction used by the read-only admission projection. */
@@ -180,11 +320,11 @@ function assessInstrumentIdentifiability(plan:RealityGroundingPlan|null|undefine
  * reviewer. It cannot grant canon/validation. A negative is retained even
  * when higher-level claims remain unsupported; unknown is never a zero. */
 export function assessRealityGrounding(
-  plan:RealityGroundingPlan|null|undefined,evidence:RealityGroundingEvidence[],context:GroundingContext,identificationEvidence?:InstrumentIdentifiabilityEvidence,
+  plan:RealityGroundingPlan|null|undefined,evidence:RealityGroundingEvidence[],context:GroundingContext,identificationEvidence?:InstrumentIdentifiabilityEvidence,domainObservations?:unknown,
 ){
   const boundary={validated:false as const,causalMechanismValidated:false as const,
     sourceTraceabilityVerified:false as const,reviewerIndependenceVerified:false as const,canonicalMutation:false as const};
-  const empty=(status:'UNASSESSED'|'NOT_VALIDATED',reason:string)=>({...boundary,status,levelContrastStatus:status,reason,requiredLevels:0,consecutiveSatisfiedLevels:0,levels:[],identifiability:assessInstrumentIdentifiability(undefined,identificationEvidence,[],{cutoff:'',asOf:'',constructionRefs:[],constructionHashes:[],returnRefs:[]})});
+  const empty=(status:'UNASSESSED'|'NOT_VALIDATED',reason:string)=>({...boundary,status,levelContrastStatus:status,reason,requiredLevels:0,consecutiveSatisfiedLevels:0,levels:[],domainResearch:assessDomainResearchReturn(plan,domainObservations,context),identifiability:assessInstrumentIdentifiability(undefined,identificationEvidence,[],{cutoff:'',asOf:'',constructionRefs:[],constructionHashes:[],returnRefs:[]})});
   const nonempty=(v:unknown):v is string=>typeof v==='string'&&Boolean(v.trim());
   const instant=(v:unknown)=>nonempty(v)&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(v)&&Number.isFinite(Date.parse(v));
   const digest=(v:unknown):v is string=>typeof v==='string'&&/^[a-f0-9]{64}$/i.test(v);
@@ -248,9 +388,11 @@ export function assessRealityGrounding(
   const levelContrastStatus=refuted?'REFUTATION_RECORDED_REVIEW_REQUIRED' as const:
     consecutiveSatisfiedLevels===n?'READY_FOR_INDEPENDENT_REVIEW' as const:'NOT_VALIDATED' as const;
   const identifiability=assessInstrumentIdentifiability(plan,identificationEvidence,evidence,context);
-  return {...boundary,requiredLevels:n,consecutiveSatisfiedLevels,levels,levelContrastStatus,identifiability,
+  const domainResearch=assessDomainResearchReturn(plan,domainObservations,context);
+  const portableReady=!plan.domainResearch||domainResearch.status==='READY_FOR_GROUNDING_REVIEW';
+  return {...boundary,requiredLevels:n,consecutiveSatisfiedLevels,levels,levelContrastStatus,identifiability,domainResearch,
     status:refuted||identifiability.status==='IDENTIFICATION_CRITERION_REFUTED'?'REFUTATION_RECORDED_REVIEW_REQUIRED' as const:
-      instrumentClaimReady(levelContrastStatus==='READY_FOR_INDEPENDENT_REVIEW',identifiability.status==='READY_FOR_INDEPENDENT_REVIEW')?'READY_FOR_INDEPENDENT_REVIEW' as const:'NOT_VALIDATED' as const,
+      portableReady&&instrumentClaimReady(levelContrastStatus==='READY_FOR_INDEPENDENT_REVIEW',identifiability.status==='READY_FOR_INDEPENDENT_REVIEW')?'READY_FOR_INDEPENDENT_REVIEW' as const:'NOT_VALIDATED' as const,
     reason:'Dossier-level interval contrast only. Independent metrological and methodological review is required; no automatic empirical or causal certification.',
   };
 }
@@ -426,6 +568,16 @@ export function assertMethodLabExperimentPreregistration(value: MethodLabExperim
   if (value.RETURN_WINDOW.closesAt !== null && Date.parse(value.RETURN_WINDOW.closesAt) < Date.parse(value.RETURN_WINDOW.opensAt)) throw new Error('METHOD_LAB_EXPERIMENT_RETURN_WINDOW_INVALID');
   assertIso(value.preregisteredAt, 'preregistered_at');
   if (value.REALITY_GROUNDING!==undefined&&!parseRealityGroundingPlan(value.REALITY_GROUNDING))throw new Error('METHOD_LAB_REALITY_GROUNDING_PLAN_INVALID');
+  const domain=value.REALITY_GROUNDING?.domainResearch;
+  if(domain){
+    if(!value.RETURN_WINDOW.required||Date.parse(domain.sampling.startsAt)<Date.parse(value.RETURN_WINDOW.opensAt)||
+      value.RETURN_WINDOW.closesAt!==null&&Date.parse(domain.sampling.endsAt)>Date.parse(value.RETURN_WINDOW.closesAt)||
+      value.REALITY_GROUNDING!.claimType!=='DESCRIPTIVE'&&
+        Date.parse(domain.sampling.startsAt)<=Math.max(Date.parse(value.T0.cutoff),Date.parse(value.preregisteredAt)))
+      throw new Error('METHOD_LAB_DOMAIN_RESEARCH_RETURN_WINDOW_INVALID');
+    if(!domain.minimumReturn.variableIds.every(id=>value.EXPECTED_SIGNAL.measures.includes(id)))
+      throw new Error('METHOD_LAB_DOMAIN_RESEARCH_EXPECTED_MEASURE_MISMATCH');
+  }
   if (value.canonicalMutation !== false) throw new Error('METHOD_LAB_EXPERIMENT_CANNOT_MUTATE_CANON');
   return value;
 }
@@ -533,7 +685,7 @@ export function projectMethodLabMethodResult(
       constructionRefs:[...preregistration.T0.frozenInputRefs,...preregistration.INPUTS.map(x=>x.ref),...checked.artifacts.RESULT.evidenceRefs],
       constructionHashes:[checked.artifacts.RESULT.resultHash,checked.artifacts.REPRODUCIBILITY_RECEIPT.inputHash],
       returnRefs:checked.artifacts.CONTRAST.realityReturn?.evidenceRefs??[],
-    },checked.artifacts.CONTRAST.identifiabilityEvidence),
+    },checked.artifacts.CONTRAST.identifiabilityEvidence,checked.artifacts.CONTRAST.realityReturn?.outcome?.domainObservations),
   };
 }
 
