@@ -3,14 +3,14 @@ import 'server-only';
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 import { readUniversalCycleHistory } from '@/core/cycle/universalSignalCycle';
 import { getVerifiedLatestUniversalReturnContrast } from '@/core/cycle/universalCalibrationState';
-import { SFI_INDEPENDENT_INTERVAL_RETURN, evaluateIndependentIntervalReturn, independentIntervalReceiptsMatch } from '@/core/cycle/universalReturnContrastIdempotency';
+import { SFI_INDEPENDENT_INTERVAL_RETURN, evaluateIndependentIntervalReturn, independentIntervalReceiptsMatch, parseExplicitUtcInstant } from '@/core/cycle/universalReturnContrastIdempotency';
 
 export const SFI_CT_ADAPTIVE_LEARNING_CONTEXT = 'SFI-CT-ADAPTIVE-LEARNING-1.2' as const;
 type Row=Record<string,unknown>;
 type Scope={tenantId:string;actorId:string};
 const row=(value:unknown):Row=>value&&typeof value==='object'&&!Array.isArray(value)?value as Row:{};
 const text=(value:unknown)=>typeof value==='string'&&value.trim()?value.trim():null;
-const knownAt=(event:Row,cutoff:string)=>[event.occurred_at,event.created_at].every(t=>typeof t==='string'&&Number.isFinite(Date.parse(t))&&Date.parse(t)<=Date.parse(cutoff));
+const knownAt=(event:Row,cutoff:string)=>{const bound=parseExplicitUtcInstant(cutoff);return Boolean(bound&&[event.occurred_at,event.created_at].every(t=>{const at=parseExplicitUtcInstant(t);return at!==null&&at.microseconds<=bound.microseconds;}));};
 const CANDIDATE='SFI_UNIVERSAL_LEARNING_CANDIDATE_RECORDED';
 const TERMINAL=['SFI_UNIVERSAL_LEARNING_PROMOTED','SFI_UNIVERSAL_LEARNING_REJECTED'];
 const boundary='Scoped current observed interval contrasts may inform future context as non-canonical revisions. No evidence, authority, canon, personal diagnosis or model training is inherited. Source identity separation is not proof of metrological independence.';
@@ -19,14 +19,14 @@ export function projectAdaptiveUniversalRevision(input:{candidate:Row;events:Row
  const {candidate,scope,cutoff}=input;
  if(!scope.actorId||!scope.tenantId||!knownAt(candidate,cutoff)||candidate.event_name!==CANDIDATE||candidate.epistemic_class!=='derived'||!text(candidate.hash_self))return null;
  const p=row(candidate.payload),id=text(candidate.event_id),cycleId=text(p.cycleId),lineage=row(p.lineage);
- if(!id||!cycleId||p.tenantId!==scope.tenantId||p.classification!=='CALIBRATED_RETURN'||p.eligibleForRootPromotion!==true)return null;
+ if(!id||!cycleId||p.tenantId!==scope.tenantId||p.classification!=='CALIBRATED_RETURN'||p.eligibleForRootPromotion!==true||p.confidenceAssessment!=='UNASSESSED'||p.metrologicalIndependenceVerified!==false)return null;
  const events=input.events.filter(e=>knownAt(e,cutoff));
  const opening=events.find(e=>e.event_name==='SFI_UNIVERSAL_CYCLE_OPENED'),owner=row(opening?.payload);
  if(owner.actorId!==scope.actorId||owner.tenantId!==scope.tenantId||owner.cycleId!==cycleId)return null;
  if(events.some(e=>TERMINAL.includes(String(e.event_name))&&row(e.payload).candidateEventId===id))return null;
  const contrast=getVerifiedLatestUniversalReturnContrast(events),value=row(contrast?.payload),interval=row(value.independentInterval),receipt=row(interval.receipt);
  if(!contrast||!knownAt(contrast,cutoff)||contrast.event_id!==lineage.contrastEventId||!text(contrast.hash_self)||
- value.tenantId!==scope.tenantId||value.cycleId!==cycleId||value.classificationSource!=='DETERMINISTIC_INTERVAL'||value.additionalModelCalls!==0||
+ value.tenantId!==scope.tenantId||value.cycleId!==cycleId||value.contrastMode!=='DETERMINISTIC_INTERVAL'||value.classificationSource!=='DETERMINISTIC_INTERVAL'||value.additionalModelCalls!==0||
  interval.contract!==SFI_INDEPENDENT_INTERVAL_RETURN||receipt.canonicalMutation!==false||interval.classification!==value.classification||
  !['CONFIRMED','CONTRADICTED'].includes(String(value.classification))||
  !Array.isArray(receipt.baseline)||!receipt.baseline.length||!Array.isArray(receipt.observations)||!receipt.observations.length)return null;
@@ -66,7 +66,7 @@ export function projectAdaptiveUniversalRevision(input:{candidate:Row;events:Row
 }
 
 export async function readAdaptiveUniversalLearningContext(limit=6,sourceCutoff?:string|null,scope?:Scope){
- const cutoff=sourceCutoff&&Number.isFinite(Date.parse(sourceCutoff))?new Date(sourceCutoff).toISOString():null;
+ const cutoff=parseExplicitUtcInstant(sourceCutoff)?.canonical??null;
  const base={contract:SFI_CT_ADAPTIVE_LEARNING_CONTEXT,generatedAt:new Date().toISOString(),sourceCutoff:cutoff,adaptiveCandidates:[] as NonNullable<ReturnType<typeof projectAdaptiveUniversalRevision>>[],promotedCandidateIds:[] as string[],rejectedCandidateIds:[] as string[],boundary};
  if(!scope?.tenantId||!scope.actorId||!cutoff)return {...base,warning:'ADAPTIVE_SCOPE_OR_CUTOFF_REQUIRED'};
  const db=createServiceSupabaseClient();

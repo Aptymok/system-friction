@@ -336,12 +336,6 @@ export async function contrastLatestUniversalReturn(input: { history: UniversalC
 
   const linkedContrasts = (history.returnContrasts ?? []).filter((value) => strings(row(value).lineage).includes(returnEventId));
   const existingContrast = linkedContrasts.length ? linkedContrasts[linkedContrasts.length - 1] : null;
-  // Reuse only a contrast that still establishes the canonical latest-RETURN
-  // calibration state. Failed or superseding defective attempts remain in
-  // history but must not block a later corrective contrast.
-  if (existingContrast && hasVerifiedLatestUniversalReturnCalibration(history.events)) {
-    return { ok: true as const, reused: true as const, event: existingContrast, data: existingContrast };
-  }
 
   const declaredReturnEvidenceRefs = [
     ...strings(returnPayload.evidenceRefs),
@@ -401,12 +395,14 @@ export async function contrastLatestUniversalReturn(input: { history: UniversalC
     evidenceValidationWarning: evidenceValidation.warning,
     evidenceValidationSucceeded: evidenceValidation.ok,
     returnTraceability,
-    ...(frozen?{independentInterval:interval}:{}),
+    ...(intervalRequested?{contrastMode:'DETERMINISTIC_INTERVAL' as const,independentInterval:interval}:{}),
   };
-  // After checking CURRENT evidence, the same immutable RETURN with the
-  // same inputs must not call another model or append another contrast.
-  if (existingContrast && payload(existingContrast).calibrationStatus !== 'CONTRAST_RECORDED' && reusableReturnContrast(existingContrast, contrastInputs)) {
-    return { ok: true as const, reused: true as const, event: existingContrast, data: existingContrast };
+  // Revalidate the exact mode, currently available evidence and frozen
+  // inputs. Legacy calibrated results remain valid for explicit historical
+  // review only, never for autonomous deterministic closure or learning.
+  if(existingContrast&&reusableReturnContrast(existingContrast,contrastInputs)
+      &&(intervalRequested||payload(existingContrast).calibrationStatus!=='CONTRAST_RECORDED'||hasVerifiedLatestUniversalReturnCalibration(history.events))){
+    return {ok:true as const,reused:true as const,event:existingContrast,data:existingContrast};
   }
   // No chargeable classification when preregistration, measurable criteria or
   // admissible evidence are absent. The missing prerequisite is the result.
@@ -416,7 +412,7 @@ export async function contrastLatestUniversalReturn(input: { history: UniversalC
   const classification = blockedReason
     ? {
         classification: 'INCONCLUSIVE' as const,
-        source: 'PREREQUISITE_GATE' as const,
+        source: intervalRequested?'DETERMINISTIC_INTERVAL' as const:'PREREQUISITE_GATE' as const,
         eventId: null,
         provider: null,
         model: null,
@@ -440,8 +436,8 @@ export async function contrastLatestUniversalReturn(input: { history: UniversalC
     ...(deterministicId?{eventId:deterministicId}:{}),
     eventName: 'SFI_UNIVERSAL_RETURN_CONTRASTED',
     epistemicClass: 'derived',
-    confidence: calibrationStatus === 'CONTRAST_RECORDED' ? updatedConfidence ?? 0 : 0,
-    uncertainty: calibrationStatus !== 'CONTRAST_RECORDED' ? 'No confirmed calibration; numeric ledger projection zero.' : undefined,
+    confidence: intervalRequested?0:calibrationStatus === 'CONTRAST_RECORDED' ? updatedConfidence ?? 0 : 0,
+    uncertainty: intervalRequested?'Deterministic interval comparison; numeric ledger confidence projection zero is unassessed, not a probability.':calibrationStatus !== 'CONTRAST_RECORDED' ? 'No confirmed calibration; numeric ledger projection zero.' : undefined,
     payload: {
       contract: 'SFI-RETURN-CONTRAST-1.3',
       cycleId,
@@ -470,7 +466,7 @@ export async function contrastLatestUniversalReturn(input: { history: UniversalC
       classificationProvider: classification.provider,
       classificationModel: classification.model,
       classificationReason: classification.reason,
-      ...(intervalRequested?{independentInterval:interval,additionalModelCalls:0}:{}),
+      ...(intervalRequested?{contrastMode:'DETERMINISTIC_INTERVAL',independentInterval:interval,additionalModelCalls:0,confidenceAssessment:'UNASSESSED',ledgerConfidenceBoundary:'NUMERIC_PROJECTION_ZERO_NOT_PROBABILITY',metrologicalIndependenceVerified:false}:{}),
       classificationConfidence: classification.confidence,
       priorConfidence,
       updatedConfidence,
@@ -519,9 +515,13 @@ async function continueOne(cycleId: string) {
   const tenantId = text(payload(history.opened).tenantId);
   if (!tenantId || text(payload(latestReturn).tenantId) !== tenantId || text(payload(latestReturn).cycleId) !== cycleId) return { cycleId, state: 'RETURN_IDENTITY_NOT_AUTHORIZED' };
 
-  if (history.closures?.length) {
-    const learning = await finalizeLearningIfEligible(cycleId, tenantId, history);
-    return { cycleId, state: learning.state, learning };
+  if(history.closures?.length){
+    const last=row(latest(history.returnContrasts)),p=payload(last);
+    if(p.contrastMode!=='DETERMINISTIC_INTERVAL'||p.classificationSource!=='DETERMINISTIC_INTERVAL'||p.additionalModelCalls!==0||!hasVerifiedLatestUniversalReturnCalibration(history.events)){
+      return {cycleId,state:'CLOSED_HISTORICAL_REVIEW_ONLY'};
+    }
+    const learning=await finalizeLearningIfEligible(cycleId,tenantId,history);
+    return {cycleId,state:learning.state,learning};
   }
 
   const contrast = await contrastLatestUniversalReturn({ history, cycleId, tenantId, actorId: 'sfi_empirical_continuation', autonomousNoModel:true });
@@ -531,7 +531,15 @@ async function continueOne(cycleId: string) {
 
   const latestContrast = row(latest(history.returnContrasts));
   const contrastPayload = payload(latestContrast);
-  if (text(contrastPayload.calibrationStatus) !== 'CONTRAST_RECORDED') {
+  // Fail closed if a concurrent or legacy writer replaced the just-verified
+  // deterministic result. Only the same exact return revision may advance.
+  if (text(contrastPayload.calibrationStatus) !== 'CONTRAST_RECORDED'
+      ||contrastPayload.contrastMode!=='DETERMINISTIC_INTERVAL'
+      ||contrastPayload.classificationSource!=='DETERMINISTIC_INTERVAL'
+      ||contrastPayload.additionalModelCalls!==0
+      ||latestContrast.event_id!==row(contrast.data).event_id
+      ||contrastPayload.contrastInputFingerprint!==payload(contrast.data).contrastInputFingerprint
+      ||!hasVerifiedLatestUniversalReturnCalibration(history.events)) {
     return {
       cycleId,
       state: 'CONTRAST_NOT_CALIBRATED',

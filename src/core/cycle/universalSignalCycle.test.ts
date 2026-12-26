@@ -153,7 +153,7 @@ test('O05: shared gateway and autonomous RETURN, closure, learning and preregist
           range: (from: number,to: number) => { offset=from;max=to-from+1;return query; },
           maybeSingle: () => { single=true;return query; },
           then: (done: (value: unknown)=>unknown, fail: (error: unknown)=>unknown) =>
-            db.query('select * from epistemic_events'+(filters.length?' where '+filters.join(' and '):'')+' order by sequence '+(ascending?'asc':'desc')+' limit '+max+' offset '+offset,params)
+            db.query('select *, to_char(created_at at time zone ' + "'UTC'" + ' , ' + "'YYYY-MM-DD\"T\"HH24:MI:SS.US'" + ' ) || ' + "'+00:00'" + ' as created_at, to_char(occurred_at at time zone ' + "'UTC'" + ' , ' + "'YYYY-MM-DD\"T\"HH24:MI:SS.US'" + ' ) || ' + "'+00:00'" + ' as occurred_at from epistemic_events'+(filters.length?' where '+filters.join(' and '):'')+' order by sequence '+(ascending?'asc':'desc')+' limit '+max+' offset '+offset,params)
               .then(r=>{const rows=r.rows.map(v=>Object.fromEntries(Object.entries(v as Record<string,unknown>).map(([k,x])=>[k,x instanceof Date?x.toISOString():x])));return {data:single?rows[0]??null:rows,error:null};}, e=>({data:null,error:{message:String(e)}})).then(done,fail),
         };
         return query;
@@ -223,22 +223,23 @@ test('O05: shared gateway and autonomous RETURN, closure, learning and preregist
     // A later analysis cannot change the predictive snapshot used in closure.
     await record(good.cycleId,'SFI_UNIVERSAL_COGNITIVE_CYCLE_EXECUTED',{hypotheses:[{statement:'later claim'}],predictions:[{statement:'later prediction'}]});
     const closed=await continueCycle({cycleId:good.cycleId});
-    assert.equal(closed.results[0].state,'CLOSED_AUTONOMOUSLY',JSON.stringify(closed));
+    assert.equal(closed.results[0].state,'CONTRAST_NOT_CALIBRATED',JSON.stringify(closed));
     const after=await history(good.cycleId);
-    assert.equal(after.state,'CLOSED');assert.equal(after.returnContrasts.length,1);
-    assert.equal(after.events.filter((e:any)=>e.event_name==='SFI_UNIVERSAL_LEARNING_CANDIDATE_RECORDED').length,1);
-    const candidate=after.events.find((e:any)=>e.event_name==='SFI_UNIVERSAL_LEARNING_CANDIDATE_RECORDED');
-    assert.equal(candidate.payload.eligibleForRootPromotion,true);
-    assert.equal(candidate.payload.learning.prediction.statement,'P1');
-    assert.equal(after.events.filter((e:any)=>e.event_name==='SFI_UNIVERSAL_LEARNING_PROMOTED').length,0);
-    assert.equal((await promote({candidateEventId:candidate.event_id,actorId:'test-root'})).ok,true);
-    assert.equal((await history(good.cycleId)).events.filter((e:any)=>e.event_name==='SFI_UNIVERSAL_LEARNING_PROMOTED').length,1);
+    assert.equal(after.state,'RETURN_RECORDED');assert.equal(after.returnContrasts.length,2);
+    assert.equal(after.returnContrasts[0].payload.classificationSource,'RETURN_DECLARED');
+    assert.equal(after.returnContrasts[1].payload.classificationSource,'DETERMINISTIC_INTERVAL');
+    assert.equal(after.returnContrasts[1].payload.classification,'INCONCLUSIVE');
+    assert.equal(after.returns.length,1,'blocked contrast is not a new material RETURN');
+    assert.equal(after.events.filter((e:any)=>e.event_name==='SFI_UNIVERSAL_LEARNING_CANDIDATE_RECORDED').length,0);
+    await continueCycle({cycleId:good.cycleId});
+    assert.equal((await history(good.cycleId)).returnContrasts.length,2,'same abstention is reused');
 
     const late=await open(false);
     assert.equal((await late.submit()).body.calibrated,false);await late.run();
     const lateResult=await continueCycle({cycleId:late.cycleId});
     assert.equal(lateResult.results[0].calibrationStatus,'PREDICTION_MISSING');
-    assert.equal((await history(late.cycleId)).returnContrasts.length,1);
+    assert.equal((await history(late.cycleId)).returnContrasts.length,2);
+    await continueCycle({cycleId:late.cycleId});assert.equal((await history(late.cycleId)).returnContrasts.length,2);
     assert.equal(assess({history:await history(late.cycleId),requested:{closureClass:'EMPIRICAL_CONTRAST',updatedConfidence:1}}).ready,false);
     const missing=await open(true,null);
     const absent=await missing.submit();
@@ -252,8 +253,13 @@ test('O05: shared gateway and autonomous RETURN, closure, learning and preregist
     assert.equal(modelCalls,0,'declared or blocked contrasts need no model');
     const inferred=await open();
     assert.equal((await inferred.submit([inferred.evidenceRef],null)).body.calibrated,true);
-    await continueCycle({cycleId:inferred.cycleId});
-    assert.equal(modelCalls,1,'unchanged RETURN reuses the persisted AI contrast');
+    const inferredScheduled=await continueCycle({cycleId:inferred.cycleId});
+    assert.equal(inferredScheduled.results[0].state,'CONTRAST_NOT_CALIBRATED');
+    assert.equal(modelCalls,1,'scheduled processing must not call another model');
+    const inferredHistory=await history(inferred.cycleId);
+    assert.equal(inferredHistory.returnContrasts.length,2);assert.equal(inferredHistory.returns.length,1);
+    assert.equal(inferredHistory.returnContrasts[1].payload.classificationSource,'DETERMINISTIC_INTERVAL');
+    await continueCycle({cycleId:inferred.cycleId});assert.equal((await history(inferred.cycleId)).returnContrasts.length,2);
     // Isolated test-only measurements use actual append RPC and a frozen
     // interval. No provider invocation and no production evidence.
     const adaptiveCycle=randomUUID();const actor='test-only-adaptive-owner';
@@ -280,6 +286,8 @@ test('O05: shared gateway and autonomous RETURN, closure, learning and preregist
     const updated=await history(adaptiveCycle);
     const adaptiveContrast=updated.returnContrasts.at(-1).payload;
     assert.equal(adaptiveContrast.classification,'CONTRADICTED');assert.equal(adaptiveContrast.classificationSource,'DETERMINISTIC_INTERVAL');
+    const deterministicCandidate=updated.events.find((e:any)=>e.event_name==='SFI_UNIVERSAL_LEARNING_CANDIDATE_RECORDED');
+    assert.equal(Number(deterministicCandidate.confidence),0);assert.equal(deterministicCandidate.payload.confidenceAssessment,'UNASSESSED');
     assert.equal(modelCalls,priorCalls);assert.equal(adaptiveContrast.additionalModelCalls,0);assert.equal(adaptiveContrast.updatedConfidence,.6,'no fabricated probability update');
     await continueCycle({cycleId:adaptiveCycle});
     assert.equal((await history(adaptiveCycle)).returnContrasts.length,1);
@@ -291,6 +299,8 @@ test('O05: shared gateway and autonomous RETURN, closure, learning and preregist
     assert.ok(!('primaryHypothesis' in scoped.adaptiveCandidates[0]));
     assert.equal((await readAdaptive(6,cutoff,{tenantId:tenant,actorId:'other'})).adaptiveCandidates.length,0);
     assert.equal((await readAdaptive(6,cutoff,{tenantId:'other',actorId:actor})).adaptiveCandidates.length,0);
+    assert.equal((await promote({candidateEventId:deterministicCandidate.event_id,actorId:'test-root'})).ok,true,'explicit ROOT promotion remains separate');
+    const promotedAdaptive=(await history(adaptiveCycle)).events.find((e:any)=>e.event_name==='SFI_UNIVERSAL_LEARNING_PROMOTED');assert.equal(Number(promotedAdaptive.confidence),0);assert.equal(promotedAdaptive.payload.metrologicalIndependenceVerified,false);
     const noPlan=await open();
     await record(noPlan.cycleId,'SFI_UNIVERSAL_RETURN_RECORDED',{actorId:actor,outcome:{result:'untyped observation'},evidenceRefs:[noPlan.evidenceRef]},'observed');
     const held=await continueCycle({cycleId:noPlan.cycleId});assert.equal(held.results[0].state,'CONTRAST_NOT_CALIBRATED');

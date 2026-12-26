@@ -90,6 +90,7 @@ export type ReturnContrastInputs = {
   evidenceValidationSucceeded: boolean;
   returnTraceability: 'VERIFIED_EVIDENCE_LINKED' | 'DECLARED_BUT_UNVERIFIED' | 'UNLINKED_OBSERVATION';
   independentInterval?:unknown;
+  contrastMode?:'DETERMINISTIC_INTERVAL';
 };
 
 const COMPARABLE_FIELDS = [
@@ -134,6 +135,16 @@ export function reusableReturnContrast(
       || !Array.isArray(event.lineage)
       || !event.lineage.includes(input.returnEventId)) return false;
   const fingerprint = returnContrastInputFingerprint(input);
+  // A legacy textual or AI contrast may be kept for review, but can never
+  // satisfy the deterministic lane. No compatibility fallback across modes.
+  if(input.contrastMode==='DETERMINISTIC_INTERVAL'){
+    return payload.contrastMode===input.contrastMode
+      && payload.classificationSource==='DETERMINISTIC_INTERVAL'
+      && payload.additionalModelCalls===0
+      && payload.contrastInputFingerprint===fingerprint
+      && same(payload.independentInterval,input.independentInterval);
+  }
+  if(payload.contrastMode==='DETERMINISTIC_INTERVAL'||payload.classificationSource==='DETERMINISTIC_INTERVAL')return false;
   if (typeof payload.contrastInputFingerprint === 'string') {
     return payload.contrastInputFingerprint === fingerprint;
   }
@@ -148,7 +159,30 @@ export function reusableReturnContrast(
 export const SFI_INDEPENDENT_INTERVAL_RETURN='SFI-INDEPENDENT-INTERVAL-RETURN-1.0' as const;
 const finite=(v:unknown):v is number=>typeof v==='number'&&Number.isFinite(v);
 const nonempty=(v:unknown):v is string=>typeof v==='string'&&!!v.trim();
-const utc=(v:unknown)=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}T.*Z$/.test(v)?Date.parse(v):NaN;
+/**
+ * PostgREST serializes timestamptz with an explicit offset and up to six
+ * fractional digits. Compare integer microseconds, not JS's rounded Date.
+ * Reject timezone-less, impossible calendar dates, leap seconds and precision
+ * beyond the database's timestamp resolution instead of guessing.
+ */
+export function parseExplicitUtcInstant(value:unknown):{microseconds:bigint;canonical:string}|null{
+ if(typeof value!=='string')return null;
+ const m=/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,6}))?(Z|[+-]\d{2}:\d{2})$/.exec(value);
+ if(!m||m[1].startsWith('0000')||m[3]==='-00:00')return null;
+ const base=Date.parse(m[1]+'Z');
+ if(!Number.isFinite(base)||new Date(base).toISOString().slice(0,19)!==m[1])return null;
+ const zone=m[3];let offset=0;
+ if(zone!=='Z'){
+  const hours=Number(zone.slice(1,3)),minutes=Number(zone.slice(4,6));
+  if(hours>14||minutes>59||(hours===14&&minutes!==0))return null;
+  offset=(zone[0]==='-'?-1:1)*(hours*60+minutes);
+ }
+ const millis=base-offset*60000,utcDate=new Date(millis).toISOString();
+ if(!/^\d{4}-/.test(utcDate)||utcDate.startsWith('0000'))return null;
+ const fraction=(m[2]??'').padEnd(6,'0');
+ return {microseconds:BigInt(millis)*1000n+BigInt(fraction),canonical:utcDate.slice(0,19)+'.'+fraction+'Z'};
+}
+const utc=(v:unknown)=>parseExplicitUtcInstant(v)?.microseconds??null;
 
 /**
  * Deterministic interval contrast for an explicitly frozen operational target.
@@ -164,18 +198,18 @@ export function evaluateIndependentIntervalReturn(input:{
  const abstain=(reason:string)=>({contract:SFI_INDEPENDENT_INTERVAL_RETURN,classification:'INCONCLUSIVE' as const,reason,receipt:null});
  if(p.contract!==SFI_INDEPENDENT_INTERVAL_RETURN||!nonempty(p.quantity)||!nonempty(p.unit)||!nonempty(p.scope)||!finite(p.expectedLow)||!finite(p.expectedHigh)||p.expectedLow>p.expectedHigh||
  !Array.isArray(p.baselineRefs)||!p.baselineRefs.length||p.baselineRefs.length>20||p.baselineRefs.some(x=>!nonempty(x))||new Set(p.baselineRefs).size!==p.baselineRefs.length||
- ![t0,t1,from,until].every(Number.isFinite)||from<=t0||until<from||t1<from||!wasRecordedBeforeReturn(input.preregisteredSequence,input.returnSequence))return abstain('FROZEN_INTERVAL_DESIGN_MISSING_OR_INVALID');
+ t0===null||t1===null||from===null||until===null||from<=t0||until<from||t1<from||!wasRecordedBeforeReturn(input.preregisteredSequence,input.returnSequence))return abstain('FROZEN_INTERVAL_DESIGN_MISSING_OR_INVALID');
  const qualify=(value:unknown,baseline:boolean)=>{
   const e=record(value),q=record(e.payload),m=record(q.measurement),s=record(e.source),event=utc(e.occurred_at),recorded=utc(e.created_at),observed=utc(m.observedAt);
   if(e.epistemic_class!=='observed'||!nonempty(e.event_id)||!nonempty(e.hash_self)||!/^[a-f0-9]{64}$/.test(e.hash_self)||!nonempty(s.sourceId)||!nonempty(s.sourceType)||
     !Array.isArray(e.lineage)||e.lineage.length!==0||q.tenantId!==input.tenantId||q.cycleId!==input.cycleId||
     m.quantity!==p.quantity||m.unit!==p.unit||m.scope!==p.scope||q.synthetic===true||q.test===true||q.fixture===true||['SIMULATED','TEST_SYNTHETIC','FAILED_EXPERIMENT'].includes(String(q.classification))||!finite(m.value)||!finite(m.uncertainty)||m.uncertainty<0||
-    ![event,recorded,observed].every(Number.isFinite)||observed>event||event>recorded||
+    event===null||recorded===null||observed===null||observed>event||event>recorded||
     !Number.isSafeInteger(e.sequence)||(!baseline&&!(Number(e.sequence)>input.preregisteredSequence&&Number(e.sequence)<input.returnSequence))||
     (baseline&&!(Number(e.sequence)<input.preregisteredSequence&&recorded<=t0))||
     (!baseline&&!(observed>=from&&observed<=until&&recorded<=t1))||
     !finite(m.value-m.uncertainty)||!finite(m.value+m.uncertainty))return null;
-  return {eventId:e.event_id,hash:e.hash_self,sourceId:s.sourceId,sourceType:s.sourceType,observedAt:m.observedAt,value:m.value,uncertainty:m.uncertainty};
+  return {eventId:e.event_id,hash:e.hash_self,sourceId:s.sourceId,sourceType:s.sourceType,observedAt:parseExplicitUtcInstant(m.observedAt)!.canonical,value:m.value,uncertainty:m.uncertainty};
  };
  const baseline=input.baselineEvents.map(v=>qualify(v,true)),returns=input.returnEvents.map(v=>qualify(v,false));
  if(baseline.length!==p.baselineRefs.length||baseline.some(x=>!x)||!returns.length||returns.some(x=>!x)||returns.length>50)return abstain('OBSERVED_RECORD_OR_SCOPE_NOT_VERIFIED');
@@ -184,7 +218,7 @@ export function evaluateIndependentIntervalReturn(input:{
  const decisions=r.map(x=>x.value-x.uncertainty>=Number(p.expectedLow)&&x.value+x.uncertainty<=Number(p.expectedHigh)?'CONFIRMED':x.value+x.uncertainty<Number(p.expectedLow)||x.value-x.uncertainty>Number(p.expectedHigh)?'CONTRADICTED':'INCONCLUSIVE');
  if(decisions.includes('INCONCLUSIVE')||new Set(decisions).size!==1)return abstain('UNCERTAINTY_OR_MIXED_RETURN');
  const classification=decisions[0] as 'CONFIRMED'|'CONTRADICTED';
- return {contract:SFI_INDEPENDENT_INTERVAL_RETURN,classification,reason:'OBSERVED_INTERVAL_'+classification,receipt:{quantity:p.quantity,unit:p.unit,scope:p.scope,expectedLow:p.expectedLow,expectedHigh:p.expectedHigh,windowStart:p.windowStart,windowEnd:p.windowEnd,baseline:b,observations:r,sourceBoundary:'DISTINCT_REGISTERED_ORIGINAL_SOURCE_IDENTITIES_NOT_METROLOGICAL_PROOF',canonicalMutation:false}};
+ return {contract:SFI_INDEPENDENT_INTERVAL_RETURN,classification,reason:'OBSERVED_INTERVAL_'+classification,receipt:{quantity:p.quantity,unit:p.unit,scope:p.scope,expectedLow:p.expectedLow,expectedHigh:p.expectedHigh,windowStart:parseExplicitUtcInstant(p.windowStart)!.canonical,windowEnd:parseExplicitUtcInstant(p.windowEnd)!.canonical,baseline:b,observations:r,sourceBoundary:'DISTINCT_REGISTERED_ORIGINAL_SOURCE_IDENTITIES_NOT_METROLOGICAL_PROOF',canonicalMutation:false}};
 }
 
 

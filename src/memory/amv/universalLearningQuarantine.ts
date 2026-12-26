@@ -203,17 +203,20 @@ export async function recordUniversalLearningCandidate(input: {
   });
   if (!candidate.cycleId) return { ok: false as const, error: 'LEARNING_CANDIDATE_CYCLE_ID_MISSING', candidate };
   const lineage = Object.values(candidate.lineage).filter((value): value is string => typeof value === 'string' && value.length > 0);
-  const adaptive=row(candidate.learning.contrast).classificationSource==='DETERMINISTIC_INTERVAL'&&candidate.lineage.contrastEventId;
+  const contrast=row(candidate.learning.contrast);
+  const adaptive=contrast.contrastMode==='DETERMINISTIC_INTERVAL'&&contrast.classificationSource==='DETERMINISTIC_INTERVAL'&&candidate.lineage.contrastEventId;
   const eventId=adaptive?returnAdaptiveEventId('learning-candidate',input.tenantId,candidate.cycleId,adaptive):undefined;
   const event = await appendEpistemicEvent({
     ...(eventId?{eventId}:{}),
     eventName: 'SFI_UNIVERSAL_LEARNING_CANDIDATE_RECORDED',
     epistemicClass: 'derived',
-    confidence: candidate.classification === 'CALIBRATED_RETURN' ? 0.9 : 0.65,
+    confidence: adaptive?0:candidate.classification === 'CALIBRATED_RETURN' ? 0.9 : 0.65,
+    ...(adaptive?{uncertainty:'Deterministic interval candidate; numeric ledger confidence projected to zero because probability is unassessed.'}:{}),
     payload: {
       actorId: input.actorId,
       tenantId: input.tenantId,
       ...candidate,
+      ...(adaptive?{confidenceAssessment:'UNASSESSED',confidenceBoundary:'NUMERIC_LEDGER_PROJECTION_ZERO_NOT_PROBABILITY',assessmentScope:'DETERMINISTIC_INTERVAL_COMPARISON_ONLY',metrologicalIndependenceVerified:false}:{}),
     },
     occurredAt: new Date().toISOString(),
     source: { sourceId: 'universal_learning_quarantine', sourceType: 'learning_candidate' },
@@ -364,10 +367,12 @@ export async function promoteUniversalLearningCandidate(input: {
   const lineage = Array.isArray(candidateRead.event.lineage)
     ? candidateRead.event.lineage.filter((item): item is string => typeof item === 'string')
     : [];
+  const deterministic=candidatePayload.assessmentScope==='DETERMINISTIC_INTERVAL_COMPARISON_ONLY'&&candidatePayload.confidenceAssessment==='UNASSESSED';
   const event = await appendEpistemicEvent({
     eventName: 'SFI_UNIVERSAL_LEARNING_PROMOTED',
     epistemicClass: 'derived',
-    confidence: 0.92,
+    confidence: deterministic?0:0.92,
+    ...(deterministic?{uncertainty:'ROOT authorized use of a deterministic interval comparison; probability and metrological independence remain unassessed.'}:{}),
     payload: {
       contract: SFI_UNIVERSAL_LEARNING_QUARANTINE_CONTRACT,
       candidateEventId: input.candidateEventId,
@@ -375,6 +380,7 @@ export async function promoteUniversalLearningCandidate(input: {
       classification: candidatePayload.classification,
       promotionState: 'PROMOTED',
       assessmentClass: 'VERIFIED_CONTRAST',
+      ...(deterministic?{confidenceAssessment:'UNASSESSED',confidenceBoundary:'NUMERIC_LEDGER_PROJECTION_ZERO_NOT_PROBABILITY',assessmentScope:'DETERMINISTIC_INTERVAL_COMPARISON_ONLY',metrologicalIndependenceVerified:false}:{}),
       learning: candidatePayload.learning ?? null,
       candidateLineage: candidatePayload.lineage ?? null,
       promotedBy: input.actorId,
