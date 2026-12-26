@@ -1,3 +1,4 @@
+import { prepareAgentContinuity, type ContinuityReaderWriter, type AgentContinuity } from './agentContinuity';
 import type { KernelContext } from './kernelContext';
 import { captureAcceptanceInput } from './executionAcceptanceInput';
 import { agentLlmAugmentationAllowed } from './llmAugmentationPolicy';
@@ -26,7 +27,9 @@ export type RuntimeAgentExecutorDependencies = {
   executeAgent?: typeof executeRegisteredAgent;
   augmentAgentWithLlm?: typeof augmentAgentWithLlm;
   emitGovernedProposals?: typeof emitGovernedProposalsFromAgentInsight;
-  recordExecutionEvent?: (agentId: string, eventType: string, payload: unknown) => Promise<PersistedEvent | void>;
+  continuityStore?: ContinuityReaderWriter;
+  readFounderAnswers?: typeof import("./agentQuestionResponse").readVerifiedFounderAnswers;
+  recordExecutionEvent?: (agentId: string, eventType: string, payload: unknown, continuity?: AgentContinuity) => Promise<PersistedEvent | void>;
 };
 
 function row(value: unknown): Record<string, unknown> {
@@ -54,9 +57,13 @@ function compactExecutionMetadata(agentId: string, context: KernelContext) {
   const insights = metadata.agentInsights && typeof metadata.agentInsights === 'object'
     ? metadata.agentInsights as Record<string, unknown>
     : {};
-  const selectedInsight = insights[agentId] && typeof insights[agentId] === 'object'
+  const selectedInsightRaw = insights[agentId] && typeof insights[agentId] === 'object'
     ? insights[agentId]
     : null;
+  // Do not retain raw provider transcript or private reasoning in a receipt.
+  const insightRow=row(selectedInsightRaw);
+  const {raw: _raw, ...structuredInsight}=insightRow;
+  const selectedInsight=selectedInsightRaw?structuredInsight:null;
   const keys = [
     'executionId',
     'missionId',
@@ -150,6 +157,18 @@ export async function runCognitiveAgent(
   const augment = dependencies.augmentAgentWithLlm ?? augmentAgentWithLlm;
   const emitProposals = dependencies.emitGovernedProposals ?? emitGovernedProposalsFromAgentInsight;
   const recordExecution = dependencies.recordExecutionEvent ?? recordAgentExecutionEvent;
+  const invocationStartedAt=nowMs();
+  const continuity=await prepareAgentContinuity(agentId,context,invocationStartedAt,dependencies.continuityStore);
+  // Never carry another agent's answer bodies into this invocation.
+  context.metadata={...context.metadata,agentFounderResponses:null};
+  if(continuity){
+    context.metadata={...context.metadata,executionId:continuity.executionId,agentContinuity:continuity};
+    if(continuity.scopeKind==='INSTITUTIONAL_SYSTEM'&&(!dependencies.continuityStore||dependencies.readFounderAnswers)){
+      try {const {readVerifiedFounderAnswers}=await import('./agentQuestionResponse'); const answers=await (dependencies.readFounderAnswers??readVerifiedFounderAnswers)({identity:continuity.identity,cutoff:continuity.sourceCutoff,limit:3});
+        context.metadata.agentFounderResponses={agentId,identity:continuity.identity,status:'VERIFIED_DECLARATIONS_AVAILABLE',answers:answers.map(a=>({...a,answer:a.answer.slice(0,500)}))};
+      }catch{context.metadata.agentFounderResponses={agentId,identity:continuity.identity,status:'READ_UNAVAILABLE',answers:[]};}
+    }
+  }
   const acceptanceInput=captureAcceptanceInput(context,nowMs());
   const beforeEvidence = context.evidence.length;
   const beforeMetadataKeys = Object.keys(context.metadata ?? {}).length;
@@ -282,16 +301,34 @@ export async function runCognitiveAgent(
     ? metadata.executionRequest as Record<string, unknown>
     : null;
 
+  const currentInsight=Boolean(continuity&&llmRequested&&!llmError&&insight?.status==='COMPLETE'&&insight.agentId===agentId&&typeof insight.generatedAt==='string'&&Date.parse(insight.generatedAt)>=invocationStartedAt);
+  const boundedOutput=(v:unknown,keys:string[])=>{const r=row(v);return keys.every(k=>typeof r[k]==='string'&&String(r[k]).trim()&&String(r[k]).length<=500)?Object.fromEntries(keys.map(k=>[k,String(r[k]).trim()])):null;};
+  const rawQuestion=currentInsight?boundedOutput(insight?.curiosityQuestion,['question','purpose','uncertainty']):null;
+  const questionRefs=row(insight?.curiosityQuestion).evidenceRefs;
+  const actualEvidence=new Set(updatedContext.evidence.map(e=>e.id));
+  const question=rawQuestion&&Array.isArray(questionRefs)&&questionRefs.length<=8&&questionRefs.every(k=>typeof k==='string'&&actualEvidence.has(k))?{...rawQuestion,evidenceRefs:questionRefs}:null;
+  const styleRevision=currentInsight?boundedOutput(insight?.proposedPersonalityRevision,['style','reason','scope']):null;
   const durableReceipt = await recordExecution(
     agentId,
     executed ? 'SFI_AGENT_EXECUTED' : 'SFI_AGENT_SKIPPED',
     {
-      executionId: metadata.executionId ?? null,
+      executionId: continuity?.executionId ?? metadata.executionId ?? null,
       executionContractVersion: metadata.executionContractVersion ?? null,
       requestSource: metadata.executionRequestSource ?? (metadata.manualRootExecution === true ? 'ROOT_MANUAL' : updatedContext.currentEvent),
       requestedBy: acceptanceInput.requestedBy,
       purpose: acceptanceInput.purpose,
       acceptanceInput,
+      journal:{contract:'SFI-AGENT-OPERATIONAL-JOURNAL-1.0',recordedAt:new Date().toISOString(),
+        action:executed?'REGISTERED_EXECUTOR_RAN':'REGISTERED_EXECUTOR_SKIPPED',purposeRef:acceptanceInput.purpose?'acceptanceInput.purpose':null,
+        evidenceRef:'acceptanceInput.inputEvidence',outputRef:insight?.summary?'metadata.agentInsight.summary':null,
+        alternativesRef:Array.isArray(insight?.rivalCauses)&&insight.rivalCauses.length?'metadata.agentInsight.rivalCauses':null,
+        unresolvedRef:Array.isArray(insight?.missingEvidence)&&insight.missingEvidence.length?'metadata.agentInsight.missingEvidence':null,
+        reflectionStatus:insight?.summary?'STRUCTURED_INFERENCE_RECORDED':'NOT_RECORDED',
+        founderResponseRefs:Array.isArray(row(context.metadata.agentFounderResponses).answers)?(row(context.metadata.agentFounderResponses).answers as unknown[]).map(x=>row(x).eventId).filter(x=>typeof x==='string'):[],
+        founderResponseDelivery:'AVAILABLE_IN_SCOPED_CONTEXT_NOT_PROOF_OF_MODEL_COMPREHENSION',
+        curiosityQuestion:question,proposedPersonalityRevision:styleRevision,revisionStatus:styleRevision?'NONCANONICAL_SUGGESTION_REQUIRES_REVIEW':'NOT_RECORDED',
+        boundary:'OPERATIONAL_SUMMARY_ONLY_NOT_PRIVATE_REASONING_OR_SELF_CERTIFICATION'},
+      continuity:continuity??{status:'UNSCOPED_ROLE_ONLY',boundary:'NO_DURABLE_IDENTITY_OR_MEMORY_INHERITANCE'},
       anchors: executionRequest?.anchors ?? metadata.anchors ?? [],
       targets: executionRequest?.targets ?? metadata.targets ?? [],
       requestedOutputs: Array.isArray(executionRequest?.requestedOutputs) ? executionRequest.requestedOutputs : null,
@@ -317,8 +354,10 @@ export async function runCognitiveAgent(
       runtimeControls: runtimeControlSnapshot(updatedContext),
       metadata: compactExecutionMetadata(agentId, updatedContext),
     },
+    continuity??undefined,
   );
 
+  if(continuity&&durableReceipt?.id!==continuity.receiptEventId)throw new Error('SFI_AGENT_CONTINUITY_TERMINAL_RECEIPT_MISSING');
   return {
     agentId,
     executed,

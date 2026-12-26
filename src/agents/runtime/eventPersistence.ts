@@ -5,6 +5,7 @@ interface SFIEvent {
   agentId: string;
   payload: unknown;
   timestamp: string;
+  lineage?: string[];
 }
 
 export interface PersistedEvent {
@@ -39,6 +40,7 @@ export async function persistSFIEvent(
     confidence: 1,
     payload: event.payload,
     occurredAt: event.timestamp,
+    lineage: event.lineage ?? [],
     logbookId: (event.payload as Record<string, unknown> | null)?.logbookId as string | undefined ?? 'runtime-default',
     source: {
       sourceId: event.agentId ?? 'runtime',
@@ -61,9 +63,10 @@ export async function persistSFIEvent(
   };
 }
 
-export function recordAgentExecutionEvent(agentId: string, eventType: string, payload: unknown): Promise<PersistedEvent> {
+export function recordAgentExecutionEvent(agentId: string, eventType: string, payload: unknown, continuity?: {receiptEventId:string;claimEventId:string;predecessor?: {eventId:string}|null}): Promise<PersistedEvent> {
   return persistSFIEvent({
-    id: crypto.randomUUID(),
+    id: continuity?.receiptEventId ?? crypto.randomUUID(),
+    lineage: continuity ? [continuity.claimEventId, ...(continuity.predecessor ? [continuity.predecessor.eventId] : [])] : [],
     type: eventType,
     agentId,
     payload,

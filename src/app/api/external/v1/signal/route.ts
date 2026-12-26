@@ -525,11 +525,14 @@ export async function POST(req: Request) {
   };
 
   try {
-    const cycle = await runUniversalCognitiveCycle(preparedInput, actorId, tenantId, resumeValidation.valid ? {
+    const continuityOwnerId=credential.authMethod==='oauth'&&credential.subjectId&&credential.tenantId?credential.subjectId:credential.actorId&&credential.tenantId?credential.actorId:null;
+    const cycle = await runUniversalCognitiveCycle(preparedInput, actorId, tenantId, {
+      continuityOwnerId,
+      ...(resumeValidation.valid ? {
       resumeCycleId: resumeValidation.cycleId ?? undefined,
       resumeReason: text(body.resumeReason) ?? 'CAPABILITY_REMEDIATION_OR_NEW_OBSERVATION',
       resumeLineageEventId: resumeValidation.previousEventId,
-    } : undefined);
+    } : {})});
 
     const resumeEventId = cycle.resumed ? eventId(cycle.lifecycleEvent) : null;
     const cognitiveRunEventId = eventId(cycle.completedEvent);

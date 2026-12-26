@@ -44,6 +44,7 @@ export async function executeInstitutionalRuntimeWithCognitiveSpine(input: {
 
   input.context.metadata = {
     ...input.context.metadata,
+    cognitiveSpineSourceCutoff: input.sourceCutoff,
     cognitiveSpine: materialized.runtimeProjection,
     cognitiveTwinContext: materialized.runtimeProjection.cognitiveTwinContext,
     llmAugmentation: true,

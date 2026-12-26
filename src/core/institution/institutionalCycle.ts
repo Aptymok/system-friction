@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { establishInstitutionalAgentScope } from '@/agents/runtime/agentContinuity';
 import type { KernelContext, KernelEvidence } from '@/agents/runtime/kernelContext';
 import { createCognitiveTwinEnvelope } from '@/core/cognitive-twin/contract';
 import { syncRecentInstitutionalEvidenceToCognitiveTwin } from '@/core/cognitive-twin/evidenceIngestion';
@@ -188,7 +189,7 @@ export async function runInstitutionalCycle(trigger = 'scheduled') {
   // sync writes. This prevents a cycle from feeding its own newly materialized
   // memory back into the state it claims to have started with.
   const runtimeExecution = await executeInstitutionalRuntimeWithCognitiveSpine({
-    context,
+    context: establishInstitutionalAgentScope(context),
     sourceCutoff: startedAt,
     createdAt: startedAt,
     consume: true,

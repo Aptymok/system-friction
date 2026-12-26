@@ -8,6 +8,7 @@ import { appendEpistemicEvent } from '@/memory/events/eventStore';
 import { sha256 } from '@/core/operational/common';
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 import { getLatestWorldSpectSnapshot, snapshotRowToApiData } from '@/world/spect/snapshotStore';
+import { establishTenantAgentScope,verifyContinuityEvent } from '@/agents/runtime/agentContinuity';
 import { createKernelContext } from '@/agents/runtime/createKernelContext';
 import { executeCognitiveCycle, type CognitiveCycleResult } from '@/agents/runtime/cognitiveCycle';
 import { SFI_CONVERGED_COGNITIVE_AGENT_REGISTRY } from '@/agents/runtime/convergedRegistry';
@@ -75,6 +76,8 @@ export type UniversalCycleRunOptions = {
   resumeCycleId?: string;
   resumeReason?: string;
   resumeLineageEventId?: string | null;
+  /** Server-authenticated owner; never derived from caller body. */
+  continuityOwnerId?: string | null;
 };
 
 export type UniversalCycleHistory = {
@@ -447,8 +450,16 @@ export async function runUniversalCognitiveCycle(input: UniversalCycleInput, act
   const resumeCycleId = text(options.resumeCycleId);
   const resumed = Boolean(resumeCycleId);
   const cycleId = resumeCycleId ?? randomUUID();
-  const taskId = randomUUID();
+  let taskId:string = randomUUID(), ownerId=text(options.continuityOwnerId);
   const logbookId = `universal-cycle:${cycleId}`;
+  if(resumed){
+    const db=createServiceSupabaseClient();
+    const opening=await db.from('epistemic_events').select('*').eq('logbook_id',logbookId).eq('event_name','SFI_UNIVERSAL_CYCLE_OPENED').order('sequence',{ascending:true}).limit(1).maybeSingle();
+    const p=record(opening.data?.payload);
+    if(opening.error||!opening.data||!verifyContinuityEvent(opening.data)||text(p.cycleId)!==cycleId||text(p.tenantId)!==tenantId||!text(p.actorId)||(!text(p.taskId)&&p.humanIngress!==true))throw new Error('SFI_AGENT_CONTINUITY_OPENING_SCOPE_UNVERIFIED');
+    ownerId=text(p.continuityOwnerId)??(p.humanIngress===true?text(p.actorId):null);taskId=text(p.taskId)??cycleId;
+    if(options.continuityOwnerId&&ownerId&&options.continuityOwnerId!==ownerId)throw new Error('SFI_AGENT_CONTINUITY_OWNER_MISMATCH');
+  }
   const resolvedMethodPlan = methodPlan(input);
   const worldContextRequested = resolvedMethodPlan.worldContext === 'RELEVANT';
   const worldSnapshot = worldContextRequested ? await getLatestWorldSpectSnapshot() : null;
@@ -586,14 +597,14 @@ export async function runUniversalCognitiveCycle(input: UniversalCycleInput, act
   const lifecycleLineage = [signal.objectHash, hydrationEventId, webEvidenceEventId, text(options.resumeLineageEventId)].filter((value): value is string => Boolean(value));
   const lifecycleEvent = await appendEpistemicEvent({
     eventName: resumed ? 'SFI_UNIVERSAL_CYCLE_RESUMED' : 'SFI_UNIVERSAL_CYCLE_OPENED', epistemicClass: 'derived', confidence: 1,
-    payload: { cycleId, taskId, resumed, resumeReason: text(options.resumeReason), objectKey: signal.objectKey, objectHash: signal.objectHash, referenceHash: signal.referenceHash, objectHashBasis: signal.objectHashBasis, actorId, tenantId, question: text(input.question), objective: text(input.objective), methodPlan: resolvedMethodPlan, agentPlan: resolvedAgentPlan, hydrationEventId, webEvidenceEventId, worldSnapshotId: worldSnapshot?.id ?? null, worldContextRequested, worldContextUsed: useWorldContext },
+    payload: { cycleId, taskId, resumed, resumeReason: text(options.resumeReason), objectKey: signal.objectKey, objectHash: signal.objectHash, referenceHash: signal.referenceHash, objectHashBasis: signal.objectHashBasis, actorId, tenantId, continuityOwnerId:ownerId, question: text(input.question), objective: text(input.objective), methodPlan: resolvedMethodPlan, agentPlan: resolvedAgentPlan, hydrationEventId, webEvidenceEventId, worldSnapshotId: worldSnapshot?.id ?? null, worldContextRequested, worldContextUsed: useWorldContext },
     occurredAt: new Date().toISOString(), source: { sourceId: 'universal_signal_gateway', sourceType: resumed ? 'cognitive_runtime_resume' : 'cognitive_runtime' }, logbookId, lineage: lifecycleLineage,
   });
 
   if (!lifecycleEvent.ok || !lifecycleEvent.data?.event_id) {
     throw new Error('SFI_UNIVERSAL_CYCLE_LIFECYCLE_WRITE_FAILED');
   }
-  const result = await executeCognitiveCycle(context);
+  const result = await executeCognitiveCycle(ownerId?establishTenantAgentScope(context,{tenantId,ownerId}):context);
   const completedEvent = await appendUniversalCognitiveRun({
     result,
     resumed,

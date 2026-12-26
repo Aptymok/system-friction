@@ -54,6 +54,8 @@ export type SfiExecutionRecord = {
   requestSource: string | null;
   requestedBy: string | null;
   purpose: string | null;
+  continuity: {contract:string|null;identity:string|null;invocationId:string|null;scopeKind:string|null;predecessorEventId:string|null;status:string};
+  journal: {contract:string|null;reflectionStatus:string;revisionStatus:string;curiosityQuestionRecorded:boolean};
   acceptance: {status:'NOT_ACCEPTED'|'REVIEW_REQUIRED'|'EXECUTION_NOT_OBSERVED';gaps:string[];boundary:string};
   anchors: SfiExecutionObjectRef[];
   targets: SfiExecutionObjectRef[];
@@ -272,6 +274,8 @@ export function projectExecutionRecordFromEvent(event: unknown): SfiExecutionRec
     requestSource: text(payload.requestSource, 300),
     requestedBy: text(payload.requestedBy, 500),
     purpose: text(payload.purpose, 5_000),
+    continuity:{contract:text(asRow(payload.continuity).contract),identity:text(asRow(payload.continuity).identity),invocationId:text(asRow(payload.continuity).invocationId),scopeKind:text(asRow(payload.continuity).scopeKind),predecessorEventId:text(asRow(asRow(payload.continuity).predecessor).eventId),status:text(asRow(payload.continuity).state??asRow(payload.continuity).status)??'LEGACY_UNVERIFIED_ROLE_ONLY'},
+    journal:{contract:text(asRow(payload.journal).contract),reflectionStatus:text(asRow(payload.journal).reflectionStatus)??'NOT_RECORDED',revisionStatus:text(asRow(payload.journal).revisionStatus)??'NOT_RECORDED',curiosityQuestionRecorded:Boolean(text(asRow(asRow(payload.journal).curiosityQuestion).question))},
     acceptance: executionAcceptance(source,payload,eventName==='SFI_AGENT_EXECUTED'),
     anchors: refs(payload.anchors),
     targets: refs(payload.targets),

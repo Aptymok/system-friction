@@ -13,6 +13,7 @@ import {
 import { materialEvidenceView } from '@/agents/runtime/materialEvidence';
 import { verifyCognitiveExecutionReceipt } from '@/agents/runtime/executionReceiptVerification';
 import { projectExecutionRecordFromEvent } from '@/agents/runtime/executionRecords';
+import { establishTenantAgentScope } from './agentContinuity';
 import { runCognitiveAgent } from '@/agents/runtime/runtimeAgentExecutor';
 import { readUniversalCycleHistory } from '@/core/cycle/universalSignalCycle';
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
@@ -219,6 +220,7 @@ export async function executeManualCognitiveAgent(
       principal.requestSource === 'QUEUE_WORKER' ? 'SFI_QUEUED_AGENT_REQUESTED' : 'SFI_MANUAL_AGENT_REQUESTED');
     context.metadata = {
       actorId: principal.actorId,
+      executionOwnerId: principal.userId,
       executionId,
       missionId,
       executionContractVersion: contract.version,
@@ -409,7 +411,7 @@ export async function executeManualCognitiveAgent(
     }
 
     const inputEvidenceIds = new Set(context.evidence.map((item) => item.id));
-    const result = await runCognitiveAgent(agentId, context);
+    const result = await runCognitiveAgent(agentId, establishTenantAgentScope(context,{tenantId:principal.tenantId,ownerId:principal.userId}));
     if (!result.receipt || result.receipt.acknowledgement !== 'PERSISTED') {
       throw new Error('SFI_AGENT_EXECUTION_RECEIPT_NOT_PERSISTED');
     }

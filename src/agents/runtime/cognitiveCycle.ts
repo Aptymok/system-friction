@@ -3,6 +3,8 @@ import { materializeInstitutionalRuntimeCognitiveSpine } from '@/core/institutio
 import { resolveUniversalReturnCapability, SFI_UNIVERSAL_RETURN_CAPABILITY_CONTRACT } from '@/core/cycle/universalReturnCapabilityResolver';
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 import type { KernelContext, KernelEvidence } from './kernelContext';
+import { parseExplicitUtcInstant } from '@/core/cycle/universalReturnContrastIdempotency';
+import { agentScope, verifyContinuityEvent } from './agentContinuity';
 import { runCognitiveAgent } from './runtimeAgentExecutor';
 import {
   activeTaskGraphNodeForCapability,
@@ -139,6 +141,17 @@ function mergeEvidence(base: KernelEvidence[], checkpoint: KernelEvidence[]) {
 }
 
 export function mergeCheckpointContext(base: KernelContext, checkpoint: KernelContext): KernelContext {
+  if(base.cycleId!==checkpoint.cycleId||base.logbookId!==checkpoint.logbookId)throw new Error('SFI_CHECKPOINT_CYCLE_MISMATCH');
+  const baseScope=agentScope(base), storedScope=agentScope(checkpoint);
+  // Institutional trust is a nonserializable mark on the live server context.
+  // The checkpoint projection stores only its scope discriminator.
+  const projectedScope=row(checkpoint.metadata).agentCheckpointScope;
+  const scopeKey=(v:unknown)=>{const r=row(v);return JSON.stringify([r.kind,r.tenantId??null,r.namespace??null,r.ownerId]);};
+  if(baseScope?.kind==='TENANT_OWNER'&&!projectedScope&&(checkpoint.metadata.tenantId!==baseScope.tenantId||checkpoint.metadata.actorId!==baseScope.ownerId))throw new Error('SFI_CHECKPOINT_LEGACY_SCOPE_UNVERIFIED');
+  if(baseScope?.kind==='INSTITUTIONAL_SYSTEM'&&storedScope?.kind==='TENANT_OWNER')throw new Error('SFI_CHECKPOINT_SCOPE_MISMATCH');
+  if(!baseScope&&storedScope)throw new Error('SFI_CHECKPOINT_SCOPE_MISMATCH');
+  if(projectedScope&&scopeKey(projectedScope)!==scopeKey(baseScope))throw new Error('SFI_CHECKPOINT_SCOPE_MISMATCH');
+  if(projectedScope&&base.taskId&&checkpoint.taskId&&base.taskId!==checkpoint.taskId)throw new Error('SFI_CHECKPOINT_TASK_MISMATCH');
   const merged: KernelContext = {
     ...base,
     ...checkpoint,
@@ -155,8 +168,19 @@ export function mergeCheckpointContext(base: KernelContext, checkpoint: KernelCo
     metadata: {
       ...base.metadata,
       ...checkpoint.metadata,
+      // Never restore actor/tenant/owner from persisted context.
+      actorId: base.metadata.actorId, tenantId: base.metadata.tenantId, executionOwnerId: base.metadata.executionOwnerId,
+      capabilityGrant:base.metadata.capabilityGrant,capabilityBroker:base.metadata.capabilityBroker,
+      aiGovernance:base.metadata.aiGovernance,aiGovernancePolicyId:base.metadata.aiGovernancePolicyId,
+      authorityBoundary:base.metadata.authorityBoundary,executionAllowed:base.metadata.executionAllowed,
+      externalExecutionRequested:base.metadata.externalExecutionRequested,canonicalPromotionAllowed:base.metadata.canonicalPromotionAllowed,
+      publishRequested:base.metadata.publishRequested,contactRequested:base.metadata.contactRequested,
+      executionRequest:base.metadata.executionRequest,executionRequestSource:base.metadata.executionRequestSource,
+      llmAugmentation:base.metadata.llmAugmentation,llmAugmentationAgents:base.metadata.llmAugmentationAgents,
+      manualRootExecution:base.metadata.manualRootExecution,selectedAgentId:base.metadata.selectedAgentId,
       durableContinuation: {
         restored: true,
+        continuityStatus: projectedScope?'SCOPED_CHECKPOINT':'LEGACY_UNVERIFIED_ROLE_STATE',
         restoredAt: new Date().toISOString(),
         rule: 'Continue the same cycle from the latest unfinalized checkpoint; never promote checkpoint state to observed truth.',
       },
@@ -194,14 +218,17 @@ export function checkpointContextProjection(context: KernelContext): KernelConte
         ],
       }
     : context.metadata;
-  return { ...context, evidence, metadata };
+  const insights=row(metadata.agentInsights);
+  const structuredInsights=Object.fromEntries(Object.entries(insights).map(([key,value])=>{const {raw:_raw,...summary}=row(value);return [key,summary];}));
+  return { ...context, evidence, metadata:{...metadata,...(metadata.agentInsights?{agentInsights:structuredInsights}:{}),agentFounderResponses:null,agentCheckpointScope:agentScope(context)} };
 }
 
 async function readLatestUnfinalizedCheckpoint(context: KernelContext): Promise<DurableCheckpoint | null> {
   const db = createServiceSupabaseClient();
   const latest = await db.from('epistemic_events')
-    .select('sequence,event_id,payload')
+    .select('*')
     .eq('event_name', SFI_UNIVERSAL_COGNITIVE_CHECKPOINT)
+    .eq('payload->>cycleId',context.cycleId)
     .eq('logbook_id', context.logbookId)
     .order('sequence', { ascending: false })
     .limit(1)
@@ -209,6 +236,8 @@ async function readLatestUnfinalizedCheckpoint(context: KernelContext): Promise<
   if (latest.error) throw new Error('SFI_COGNITIVE_CHECKPOINT_READ_FAILED:' + latest.error.message);
   if (!latest.data) return null;
 
+  if(!verifyContinuityEvent(latest.data))throw new Error('SFI_COGNITIVE_CHECKPOINT_HASH_UNVERIFIED');
+  if([latest.data.created_at,latest.data.occurred_at].some(v=>{const t=parseExplicitUtcInstant(v);return !t||t.microseconds>BigInt(Date.now())*1000n;}))throw new Error('SFI_COGNITIVE_CHECKPOINT_AVAILABILITY_UNVERIFIED');
   const sequence = Number(latest.data.sequence ?? 0);
   const payload = row(latest.data.payload);
   if (text(payload.cycleId) !== context.cycleId) return null;

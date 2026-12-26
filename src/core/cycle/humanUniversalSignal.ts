@@ -59,6 +59,7 @@ export async function openHumanUniversalSignalCycle(input: UniversalCycleInput, 
       objectKey: persisted.signal.objectKey,
       objectHash: persisted.signal.objectHash,
       humanIngress: true,
+      taskId:cycleId,continuityOwnerId:actorId,
       input: {
         signal: persisted.signal,
         question: input.question ?? null,
@@ -142,6 +143,7 @@ export async function runOwnedHumanUniversalCycle(cycleId: string, actorId: stri
   };
   return runUniversalCognitiveCycle(cycleInput, actorId, tenantId, {
     resumeCycleId: cycleId,
+    continuityOwnerId:actorId,
     resumeReason: 'HUMAN_REENTRY_RUN',
     resumeLineageEventId: text(record(lastEvent).event_id),
   });
