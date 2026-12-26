@@ -180,12 +180,14 @@ function hexRgb(hex:string){return `${parseInt(hex.slice(1,3),16)},${parseInt(he
 function SftGrammarLegend(){return <details className="sfiEpistemicLegend"><summary>Visual grammar · SFT-0.3 / S00</summary><p>Line style denotes epistemic status; domain hue is separate. Line thickness is not load unless a calibrated transfer or residual supports it.</p>
   <div className="sfiGrammarSamples">{(Object.keys(SFT_VISUAL_GRAMMAR) as SftVisualStatus[]).map(status=>{const s=SFT_VISUAL_GRAMMAR[status];const d='M2 10 C14 4 22 16 34 10 S54 4 66 10';return <div key={status} data-status={status}><svg aria-hidden="true" width="76" height="24" viewBox="0 0 68 24" style={{background:'#f4eddf'}}>
     {status==='BLOCKED'?<><path d="M2 10 C15 3 24 17 40 10" fill="none" stroke={s.color} strokeWidth={s.width}/><path d="M40 2 V18" stroke={s.color} strokeWidth="1.7933"/><path d="M46 10 H66" stroke={s.color} strokeWidth=".29887" strokeDasharray=".29887 1.99255"/></>:status==='CONTRADICTED'?<><path d={d} fill="none" stroke={s.color} strokeWidth={s.width}/><path d="M2 10 C14 16 22 4 34 10 S54 16 66 10" fill="none" stroke={s.color} strokeWidth={s.width}/></>:Array.from({length:s.threads},(_,i)=><path key={i} d={d} transform={`translate(0 ${(i-(s.threads-1)/2)*(status==='UNKNOWN'?1.25:3.1)})`} fill="none" stroke={s.color} strokeWidth={s.width} strokeDasharray={s.dash.length?s.dash.join(' '):undefined}/>)}</svg><span>{SFT_STATUS_LABELS[status]}</span></div>})}</div>
-  <small>Documented memberships are declared edges; coverage contours derived; modeled flow simulated; sparse marks mean measurement not obtained. The steady gold coordinate reference encodes no relief or movement. Open a world reading to reveal the unchanged derived overlay in green. The central SFI node is a stable declared reference, not measured attainment.</small><p>Annex A1/P5 domain palette (six families; no canonical equivalence to these ten WorldSpect categories has been established):</p><div className="sfiGrammarFamilies">{SFT_ANNEX_DOMAIN_PALETTE.map(family=><div key={family.label}><i style={{background:family.color}}/><span>{family.label}</span></div>)}</div></details>;}
+  <small>Documented memberships are declared edges; coverage contours derived; modeled flow simulated; sparse marks mean measurement not obtained. The steady gold coordinate reference encodes no relief or movement. Gold dashed contours remain visible as derived source coverage only (or derived model potential when inputs are admitted). Opening a world reading emphasizes the same contours in green; closing it does not alter their geometry. The central SFI node is a stable declared reference, not measured attainment.</small><p>Annex A1/P5 domain palette (six families; no canonical equivalence to these ten WorldSpect categories has been established):</p><div className="sfiGrammarFamilies">{SFT_ANNEX_DOMAIN_PALETTE.map(family=><div key={family.label}><i style={{background:family.color}}/><span>{family.label}</span></div>)}</div></details>;}
 function NativeSourceDetails({source}:{source:PublicNativeSourceContext}){return <><p>{source.nativeValue===null?'Native scalar unavailable':`${source.nativeValue.toLocaleString('en-US')} ${source.nativeUnit}`}</p><small>{source.scope} · {source.timeBasis}</small>
   {source.nativeKind&&<p>Native quantity: {source.nativeKind.toLowerCase().replaceAll('_',' ')}</p>}
   {source.referencePeriod!==null&&<p>Reference period: {typeof source.referencePeriod==='object'?JSON.stringify(source.referencePeriod):String(source.referencePeriod)}</p>}
   {source.referenceBaseline!==null&&<p>Reference baseline: {String(source.referenceBaseline)}</p>}
   {source.nativeUncertainty&&<p>{source.nativeUncertainty.label}: {source.nativeUncertainty.low.toLocaleString('en-US')}–{source.nativeUncertainty.high.toLocaleString('en-US')} {source.nativeUnit}</p>}
+  {source.nativeSampleSize&&<p>Survey sample: {source.nativeSampleSize.toLocaleString('en-US')} respondents</p>}
+  {(source.responseSha256||source.qualityResponseSha256)&&<details><summary>Source integrity receipts</summary><div style={{overflowWrap:'anywhere'}}>{source.responseSha256&&<p>Data SHA-256: {source.responseSha256}</p>}{source.qualityResponseSha256&&<p>Quality SHA-256: {source.qualityResponseSha256}</p>}</div></details>}
   {source.sourcePublishedAt&&<p>Source published: {source.sourcePublishedAt}</p>}{source.sourceUpdatedAt&&<p>Source updated: {source.sourceUpdatedAt}</p>}{source.sourceVersion&&<p>Source version: {source.sourceVersion}</p>}
   <p>Retrieved {source.retrievedAt}</p>{source.attribution&&<p>{source.attribution}</p>}{source.license&&<a href={source.license} target="_blank" rel="noreferrer">Source terms / license ↗</a>}
   <a href={source.documentation} target="_blank" rel="noreferrer">Source definition ↗</a></>;}
@@ -314,10 +316,13 @@ export function drawWorldField(canvas:HTMLCanvasElement,vectors:WorldSpectVector
     }
   }
   const maximum=contourField.reduce((m,v)=>Math.max(m,v),0);
-  if(inspectDerived&&maximum>0){
+  // Coverage/model geometry is independent of the transient reading panel.
+  // Gold is the quiet field presentation; green emphasizes the same derived
+  // contours during inspection. Both retain the derived dash vocabulary.
+  if(maximum>0){
     const derived=SFT_VISUAL_GRAMMAR.DERIVED;c.lineWidth=derived.width;c.setLineDash([...derived.dash]);
     for(let l=1;l<=8;l++){
-      const level=maximum*l/9;c.strokeStyle=rgba(hexRgb(derived.darkColor),coverageTerrain?.56:.48);c.beginPath();
+      const level=maximum*l/9;c.strokeStyle=rgba(inspectDerived?hexRgb(derived.darkColor):'184,144,47',coverageTerrain?.56:.48);c.beginPath();
       for(let y=0;y<NY-1;y++)for(let x=0;x<NX-1;x++){
         const corners=[{x,y,v:contourField[idx(x,y)]},{x:x+1,y,v:contourField[idx(x+1,y)]},{x:x+1,y:y+1,v:contourField[idx(x+1,y+1)]},{x,y:y+1,v:contourField[idx(x,y+1)]}];
         const hits:FieldPoint[]=[];
@@ -844,7 +849,7 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
     <footer className="sfiDayHud">
       <span>{clock}</span>
       {snapshot&&<span>OBS {new Date(snapshot.observed_at).toISOString().slice(0,16).replace('T',' ')} UTC · {active.length}/{WORLDSPECT_DOMAINS.length} DOMAINS</span>}
-      <span>{active.length?(inspectDerived?'SFT S00 · SIMULATED FLOW · DERIVED POTENTIAL':'SFT S00 · REFERENCE PLANE · ADMITTED INPUTS AVAILABLE'):domainCoverageCount?`${domainCoverageCount}/${WORLDSPECT_DOMAINS.length} DOMAINS · ${inspectDerived?'DERIVED SOURCE COVERAGE':'REFERENCE PLANE · NATIVE SOURCES'} · PRESSURE WITHHELD`:'0 OBSERVED DOMAINS · DECLARED COORDINATE PLANE · NO MEASURED RELIEF OR PRESSURE'}</span>
+      <span>{active.length?(inspectDerived?'SFT S00 · SIMULATED FLOW · DERIVED POTENTIAL':motionAllowed&&home&&!paused?'SFT S00 · DERIVED POTENTIAL · SIMULATED FLOW':'SFT S00 · DERIVED POTENTIAL · ADMITTED INPUTS AVAILABLE'):domainCoverageCount?`${domainCoverageCount}/${WORLDSPECT_DOMAINS.length} DOMAINS · DERIVED SOURCE COVERAGE ONLY · PRESSURE WITHHELD`:'0 OBSERVED DOMAINS · DECLARED COORDINATE PLANE · NO MEASURED RELIEF OR PRESSURE'}</span>
       {home&&motionAllowed&&active.length>0&&<button type="button" onClick={()=>setPaused(p=>!p)} aria-pressed={paused}>{paused?'RESUME':'PAUSE'}</button>}
     </footer>
     {home||identityGate?<div className="sfiPageContent">{children}</div>:<section className="sfiWorkspacePanel" aria-label={currentFunction?.label??'Institutional workspace'}>

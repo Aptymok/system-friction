@@ -411,3 +411,23 @@ test('canonical representation lens routes remain gated and do not depict unavai
  assert(field.includes('A lens is not evidence that its measurements exist. No unavailable plot is drawn in this field.'));
  assert(field.includes('The WorldSpect field, source contours and structural positions stay invariant'));
 });
+
+test('field contours stay visible with Sources closed and do not invent relief or pressure',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const field=readFileSync('src/app/_ui/sfi/SfiGenerativeDay.tsx','utf8');
+ // The contour geometry depends only on the admitted field or qualified
+ // native coverage, never the transient inspection panel. Its hue can vary.
+ assert.match(field,/if\(maximum>0\)\{/,'nonzero data contours must not depend on inspection');
+ assert.match(field,/inspectDerived\?hexRgb\(derived\.darkColor\):'184,144,47'/);
+ assert(field.includes('DERIVED SOURCE COVERAGE ONLY'));
+ assert(field.includes('PRESSURE WITHHELD'));
+ assert(field.includes('0 OBSERVED DOMAINS · DECLARED COORDINATE PLANE · NO MEASURED RELIEF OR PRESSURE'));
+});
+
+test('native source inspection exposes survey sample size and response provenance without rendering raw bodies',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const field=readFileSync('src/app/_ui/sfi/SfiGenerativeDay.tsx','utf8');
+ assert.match(field,/source\.nativeSampleSize&&<p>Survey sample:/);
+ assert.match(field,/source\.responseSha256&&<p>Data SHA-256:/);
+ assert.match(field,/source\.qualityResponseSha256&&<p>Quality SHA-256:/);
+});

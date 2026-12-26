@@ -22,7 +22,7 @@ export type WorldSpectSourceDefinition = {
   forbiddenInterpretation: string;
   documentation: string;
   admission: 'CONTEXT_ONLY';
-  nativeKind?: 'REPORTED_ANNUAL_STOCK'|'VERSIONED_CATALOG_COUNT'|'ESTIMATED_ANNUAL_RATE';
+  nativeKind?: 'REPORTED_ANNUAL_STOCK'|'VERSIONED_CATALOG_COUNT'|'ESTIMATED_ANNUAL_RATE'|'REPORTED_ANNUAL_PERCENTAGE'|'SURVEY_QUARTERLY_MEAN';
   attribution?: string;
   license?: string;
 };
@@ -72,6 +72,21 @@ export const WORLDSPECT_SOURCE_REGISTRY: readonly WorldSpectSourceDefinition[] =
     'Latest populated completed reference year in the two-year window; provider date and uncertainty retained',
     'Not all disease, global health condition, epidemic risk or pressure','https://data.who.int/indicators/i/13B4226/C288D13'),
     nativeKind:'ESTIMATED_ANNUAL_RATE',attribution:'World Health Organization, Global Health Observatory, MDG_0000000020',license:'https://data.who.int/about/data/terms-and-conditions'},
+  {...source('geo_digital_itu_internet_users_public','GEO_DIGITAL','DIGITAL_ACTIVITY','Individuals using the Internet in the last three months','percent of population',
+    'World Bank WLD aggregate of ITU Internet use indicator; use from any location or device',
+    'Latest populated completed reference year in the two-year query; WDI update date, not retrieval time',
+    'Not connectivity quality, access affordability, data flow, surveillance, digital sovereignty or pressure','https://databank.worldbank.org/metadataglossary/world-development-indicators/series/IT.NET.USER.ZS'),
+    nativeKind:'REPORTED_ANNUAL_PERCENTAGE',attribution:'International Telecommunication Union (ITU), World Bank World Development Indicators',license:'https://creativecommons.org/licenses/by/4.0/'},
+  {...source('institutional_ipu_women_parliament_public','INSTITUTIONAL','GOVERNANCE','Proportion of national single or lower parliamentary seats held by women','percent of occupied seats',
+    'World Bank WLD aggregate of IPU parliamentary representation indicator; legislatures with reported data',
+    'Latest populated completed reference year in the two-year query; WDI update date, not retrieval time',
+    'Not quality of governance, actual participation, parliamentary power, political freedom, institutional performance or pressure','https://data.worldbank.org/indicator/SG.GEN.PARL.ZS'),
+    nativeKind:'REPORTED_ANNUAL_PERCENTAGE',attribution:'Inter-Parliamentary Union (IPU), World Bank World Development Indicators',license:'https://creativecommons.org/licenses/by/4.0/'},
+  {...source('affective_ons_uk_anxiety_public','AFFECTIVE','AFFECTIVE_PROXY','Self-reported anxiety yesterday: population mean','score out of 10',
+    'United Kingdom residents aged 16+, ONS Annual Population Survey weighted national estimate; non-seasonally adjusted, official statistics in development',
+    'Latest jointly released complete survey quarter; publication date, provider confidence bounds and sample size, separate from retrieval',
+    'Not global affect, individual mental state, clinical anxiety, social-media sentiment or calibrated pressure; proxy only for the wider affective domain','https://www.ons.gov.uk/peoplepopulationandcommunity/wellbeing/datasets/quarterlypersonalwellbeingestimatesnonseasonallyadjusted'),
+    nativeKind:'SURVEY_QUARTERLY_MEAN',attribution:'Office for National Statistics (ONS), Annual Population Survey',license:'https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/'},
 ];
 
 // Historical identities are needed to reject old composites at read time.
@@ -136,13 +151,16 @@ export function isWorldPressureWithheld(sources:readonly {key?:unknown;sourceId?
 function nativeMetadata(definition:WorldSpectSourceDefinition,data:Record<string,unknown>,center:unknown) {
   const u=data.nativeUncertainty&&typeof data.nativeUncertainty==='object'&&!Array.isArray(data.nativeUncertainty)?data.nativeUncertainty as Record<string,unknown>:{};
   const low=u.low,high=u.high;
-  const uncertainty=definition.nativeKind==='ESTIMATED_ANNUAL_RATE'&&typeof center==='number'&&Number.isFinite(center)
+  const uncertainty=(definition.nativeKind==='ESTIMATED_ANNUAL_RATE'||definition.nativeKind==='SURVEY_QUARTERLY_MEAN')&&typeof center==='number'&&Number.isFinite(center)
     &&typeof low==='number'&&Number.isFinite(low)&&low>=0&&typeof high==='number'&&Number.isFinite(high)&&low<=center&&center<=high
     ?{low,high,label:'Provider-reported uncertainty bounds'}:null;
   return {nativeKind:definition.nativeKind??null,attribution:definition.attribution??null,license:definition.license??null,
     sourcePublishedAt:typeof data.sourcePublishedAt==='string'&&Number.isFinite(Date.parse(data.sourcePublishedAt))?data.sourcePublishedAt:null,
     sourceUpdatedAt:typeof data.sourceUpdatedAt==='string'&&Number.isFinite(Date.parse(data.sourceUpdatedAt))?data.sourceUpdatedAt:null,
-    sourceVersion:definition.nativeKind==='VERSIONED_CATALOG_COUNT'&&typeof data.sourceVersion==='string'&&/^\d{4}\.\d{2}\.\d{2}$/.test(data.sourceVersion)?data.sourceVersion:null,
+    sourceVersion:typeof data.sourceVersion==='string'&&((definition.nativeKind==='VERSIONED_CATALOG_COUNT'&&/^\d{4}\.\d{2}\.\d{2}$/.test(data.sourceVersion))||(definition.nativeKind==='REPORTED_ANNUAL_PERCENTAGE'&&/^\d{4}-\d{2}-\d{2}$/.test(data.sourceVersion))||(definition.nativeKind==='SURVEY_QUARTERLY_MEAN'&&/^\d{4}-Q[1-4]@\d{4}-\d{2}-\d{2}$/.test(data.sourceVersion)))?data.sourceVersion:null,
+    nativeSampleSize:definition.nativeKind==='SURVEY_QUARTERLY_MEAN'&&typeof data.nativeSampleSize==='number'&&Number.isSafeInteger(data.nativeSampleSize)&&data.nativeSampleSize>0?data.nativeSampleSize:null,
+    responseSha256:typeof data.responseSha256==='string'&&/^[a-f0-9]{64}$/.test(data.responseSha256)?data.responseSha256:null,
+    qualityResponseSha256:definition.nativeKind==='SURVEY_QUARTERLY_MEAN'&&typeof data.qualityResponseSha256==='string'&&/^[a-f0-9]{64}$/.test(data.qualityResponseSha256)?data.qualityResponseSha256:null,
     nativeUncertainty:uncertainty};
 }
 
