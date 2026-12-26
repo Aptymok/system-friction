@@ -96,29 +96,37 @@ export function resolveUniversalMethodReferences(methods: string[]) {
 // Read-only reconciliation of the existing owners. Entries are not promoted;
 // a declared lifecycle or a source symbol is not an observed runtime receipt.
 export function readInstitutionalMethodInventory() {
+  // A catalog cannot decide a particular measurement claim. Mark every source
+  // identity as subject to the shared per-claim contractual gate, not certified.
+  const identificationAdmission={
+    status:'UNASSESSED_IN_INVENTORY' as const,
+    requiredForEmpiricalClaims:true as const,
+    empiricalCalibrationVerified:false as const,
+    gateRef:'src/lab/experimentContract.ts#assessRealityGrounding',
+  };
   const developments = SFI_RESOLVED_DEVELOPMENT_REGISTRY.map(entry => ({
-    ...entry, sourceRef: 'src/core/institutional/developmentRegistry.ts#' + entry.id,
+    ...entry, identificationAdmission, sourceRef: 'src/core/institutional/developmentRegistry.ts#' + entry.id,
     runtimeReturn: 'NOT_OBSERVED_IN_THIS_PROJECTION' as const,
   }));
   const mihm = Object.values(MIHM_METHOD_REGISTRY).map(method => ({
     id: method.id, label: method.label, version: method.formulaVersion,
     source: method.formulaAuthority, inputs: method.primaryInputs, outputs: method.outputs,
-    exclusions: method.exclusions, measurementPlan: method.measurementPlan, status: 'DEFINED_IN_CODE' as const,
+    exclusions: method.exclusions, measurementPlan: method.measurementPlan, identificationAdmission, status: 'DEFINED_IN_CODE' as const,
   }));
   const lab = METHOD_LAB_PROTOCOLS.map(protocol => ({
     id: protocol.id, label: protocol.name, version: protocol.version,
     source: protocol.implementationPath, maximumValidationLevel: protocol.maximumValidationLevel,
     status: 'REGISTERED_SIMULATION_CONTRACT' as const,
-    promotionRequiresRoot: protocol.promotionRequiresRoot,
+    promotionRequiresRoot: protocol.promotionRequiresRoot, identificationAdmission,
   }));
   const mops = MOPS_PROTOCOLS.map(protocol => ({
     id: protocol.id, label: protocol.label, version: MOPS_CONTRACT_VERSION,
-    status: protocol.status, prohibitions: protocol.prohibitions,
+    status: protocol.status, prohibitions: protocol.prohibitions, identificationAdmission,
   }));
   // Documented or code-located items missing from the older development register.
   // These are reconciliation references, not additions to the canonical corpus.
   return {
-    developments, mihm, lab, mops, additionalRefs: ADDITIONAL_METHOD_REFS,
+    developments, mihm, lab, mops, additionalRefs: ADDITIONAL_METHOD_REFS.map(ref=>({...ref,identificationAdmission})),
     phiSymbols: Object.keys(MIHM_PHI_REGISTRY),
     realityPassportStages: [...REALITY_PASSPORT_STAGES],
     boundary: 'Source inventory only; actual evidence, authority, runtime, validation and RETURN must be checked per method. Distinct source records may refer to the same development.',

@@ -84,4 +84,9 @@ def groundingReady (claim : Nat) (l1 l2 l3 l4 l5 noCircular : Bool) : Bool :=
   noCircular && l1 && l2 && l3 &&
     ((claim == 3) || ((claim == 4) && l4) || ((claim == 5) && l4 && l5))
 
+/-- Additional claim-readiness requirement, not a proof of identifiability.
+A separate externally reviewed assessment is still needed. -/
+def instrumentClaimReady (levelsReady identificationReady : Bool) : Bool :=
+  levelsReady && identificationReady
+
 end SFI

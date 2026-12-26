@@ -89,6 +89,7 @@ export type MihmMeasurementPlan = {
   control:string;
   errorPolicy:string;
   abstention:string;
+  identifiability:string;
 };
 export type MihmSelectedMethod = {
   methodId: MihmMethodId;

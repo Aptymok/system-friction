@@ -128,4 +128,12 @@ theorem grounding_all_claims_require_operational (claim : Nat) (b c d e clean : 
     groundingReady claim false b c d e clean = false := by
   simp [groundingReady]
 
+theorem instrument_claim_requires_identifiability (levelsReady : Bool) :
+    instrumentClaimReady levelsReady false = false := by
+  cases levelsReady <;> rfl
+
+theorem instrument_claim_requires_levels (identificationReady : Bool) :
+    instrumentClaimReady false identificationReady = false := by
+  cases identificationReady <;> rfl
+
 end SFI

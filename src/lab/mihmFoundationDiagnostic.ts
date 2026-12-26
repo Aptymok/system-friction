@@ -231,7 +231,7 @@ export function reconstructMihmObservedEpisode(input:{
     !Array.isArray(current.failures)||current.failures.length||!Array.isArray(current.panel)||current.panel.length!==archive.rows.length||
     !Array.isArray(current.sourceReads)||current.sourceReads.length!==archive.sourceReads.length||
     archive.sourceReads.some(s=>current.sourceReads.filter((r:any)=>r?.source===s.source&&r.queryUrl===s.queryUrl&&
-    typeof r.sourceResponseSha256==='string'&&/^[a-f0-9]{64}$/.test(r.sourceResponseSha256)).length!==1))
+    typeof r.sourceResponseSha256==='string'&&/^[a-f0-9]{64}$/.test(r.sourceResponseSha256)&&r.observed===s.observed&&Array.isArray(r.missing)&&r.missing.length===0&&Number.isSafeInteger(r.bytes)&&r.bytes>0).length!==1))
     return blocked('LATER_SOURCE_COHORT_NOT_COMPARABLE');
   if(archive.rows.some((r,i)=>current.panel[i]?.day!==r.day||
     keys.some(k=>!Number.isSafeInteger(current.panel[i][k])||current.panel[i][k]<0)))return blocked('LATER_PANEL_INVALID');
@@ -314,4 +314,130 @@ export function reconstructMihmObservedEpisode(input:{
     method:'Eight prior same weekdays, same cohort and scope, recomputed independently per vintage. Exposed retrospective event; not an independent prediction.',
     independentFunctionalOutcomeVerified:false,causalMechanismValidated:false,calibrationIndependentlyValidated:false,
     canonicalMutation:false,decision:'ABSTAIN_FROM_FUNCTIONAL_OR_CAUSAL_CLAIM'};
+}
+
+/** Sensitivity of an already reconstructed archive episode to reference-day
+ * selection. No statistical confidence interval or sensor calibration is inferred.
+ * Calendar is supplied by the caller with source provenance; dates are not invented. */
+export function evaluateMihmHolidayDesignSensitivity(input:Parameters<typeof reconstructMihmObservedEpisode>[0],calendarBytes:Buffer){
+  const blocked=(reason:string)=>({status:'ABSTAINED' as const,reason,empiricalUncertaintyCalibrated:false as const,canonicalMutation:false as const});
+  const episode=reconstructMihmObservedEpisode(input);
+  if(episode.status!=='DOCUMENTARY_EPISODE_RECONSTRUCTED')return blocked('EPISODE_RECONSTRUCTION_REQUIRED');
+  let calendar:{nyc_calendar_regular_dates:Record<string,string>;nyc_calendar_floating:Record<string,string>;calendar_sources:string[];calendar_download_hashes?:Record<string,string>;[key:string]:unknown};
+  try{calendar=JSON.parse(calendarBytes.toString());}catch{return blocked('CALENDAR_PARSE_FAILURE');}
+  const validDay=(d:string)=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(Date.parse(d)).toISOString().slice(0,10)===d;
+  const labels=(v:unknown):v is Record<string,string>=>Boolean(v&&typeof v==='object'&&!Array.isArray(v)&&Object.entries(v).every(([d,l])=>validDay(d)&&typeof l==='string'&&l.trim()));
+  if(!calendar||!labels(calendar.nyc_calendar_regular_dates)||!Object.keys(calendar.nyc_calendar_regular_dates).length||!labels(calendar.nyc_calendar_floating)||
+    !Array.isArray(calendar.calendar_sources)||!calendar.calendar_sources.length||calendar.calendar_sources.some(s=>typeof s!=='string'||!/^https:\/\//.test(s)))return blocked('MISSING_CALENDAR_PROVENANCE_OR_DATES');
+  const manifest=calendar.calendar_download_hashes;
+  if(!manifest||typeof manifest!=='object'||Array.isArray(manifest)||!Object.keys(manifest).length||Object.entries(manifest).some(([url,sha])=>!calendar.calendar_sources.includes(url)||typeof sha!=='string'||!/^[a-f0-9]{64}$/.test(sha)))return blocked('CALENDAR_SOURCE_HASH_MANIFEST_MISSING_OR_INVALID');
+  const archive=JSON.parse(input.archive.toString()) as MihmManhattanP1Archive,current=JSON.parse(input.laterCapture.toString()) as {panel:MihmManhattanP1Archive['rows']};
+  const day=86_400_000,date=(d:string)=>Date.parse(d+'T00:00:00Z'),anchor=date(input.eventDay);
+  const exact=Object.keys(calendar.nyc_calendar_regular_dates),broad=[...new Set([...exact,...Object.keys(calendar.nyc_calendar_floating)])];
+  if(calendar.knownEpisodeAnchors!==undefined&&(!Array.isArray(calendar.knownEpisodeAnchors)||!calendar.knownEpisodeAnchors.every(x=>typeof x==='string'&&validDay(x))))return blocked('INVALID_KNOWN_EPISODE_ANCHORS');
+  const eventAnchors=Array.isArray(calendar.knownEpisodeAnchors)?calendar.knownEpisodeAnchors as string[]:[];
+  const prior=archive.rows.filter(r=>date(r.day)<anchor&&(anchor-date(r.day))%(7*day)===0).map(r=>r.day).reverse();
+  const base=prior.slice(0,8);
+  const near=(d:string,days:string[],width:number)=>days.some(h=>Math.abs(date(d)-date(h))<=width*day);
+  const designs={
+    frozen_8:base,
+    exact_regular_fixed:base.filter(d=>!near(d,exact,0)),
+    exact_plus_floating_fixed:base.filter(d=>!near(d,broad,0)),
+    holiday_proximity_1d_fixed:base.filter(d=>!near(d,broad,1)),
+    holiday_proximity_3d_fixed:base.filter(d=>!near(d,broad,3)),
+    holiday_proximity_3d_replenished:prior.filter(d=>!near(d,broad,3)).slice(0,8),
+    holiday_proximity_3d_plus_known_NWS_episode_fixed:base.filter(d=>!near(d,broad,3)&&!eventAnchors.includes(d)),
+    holiday_proximity_3d_plus_known_NWS_episode_replenished:prior.filter(d=>!near(d,broad,3)&&!eventAnchors.includes(d)).slice(0,8),
+  };
+  const med=(vs:number[])=>{const v=[...vs].sort((a,b)=>a-b);const i=Math.floor(v.length/2);return v.length%2?v[i]:(v[i-1]+v[i])/2;};
+  const calculate=(rows:MihmManhattanP1Archive['rows'],days:string[],dimension:typeof episode.metrics[number]['dimension'])=>{
+    const byDate=new Map(rows.map(r=>[r.day,r]));const observed=byDate.get(input.eventDay)![dimension];
+    const values=days.map(d=>byDate.get(d)?.[dimension]);
+    if(!values.length||values.some(v=>typeof v!=='number'||!Number.isFinite(v)))return null;
+    const numeric=values as number[],median=med(numeric);const deviation=median>0?100*(observed/median-1):null;
+    const loo=numeric.length>2?numeric.map((_,i)=>med(numeric.filter((_,j)=>j!==i))).filter(b=>b>0).map(b=>100*(observed/b-1)):[];
+    return {observed,values:numeric,median,deviationPct:deviation,leaveOneOutPctRange:loo.length?[Math.min(...loo),Math.max(...loo)]:null};
+  };
+  const metrics=episode.metrics.map(m=>{
+    const variants=Object.entries(designs).map(([id,referenceDays])=>({id,referenceDays,original:calculate(archive.rows,referenceDays,m.dimension),later:calculate(current.panel,referenceDays,m.dimension)}));
+    const points=variants.flatMap(v=>[v.original?.deviationPct,v.later?.deviationPct]).filter((n):n is number=>typeof n==='number');
+    const loo=variants.flatMap(v=>[...(v.original?.leaveOneOutPctRange??[]),...(v.later?.leaveOneOutPctRange??[])]);
+    return {dimension:m.dimension,root:m.root,unit:m.unit,variants,designVintageRangePct:points.length?[Math.min(...points),Math.max(...points)]:null,
+      leaveOneOutDesignVintageRangePct:loo.length?[Math.min(...loo),Math.max(...loo)]:null};
+  });
+  return {status:'EXPLORATORY_DESIGN_SENSITIVITY' as const,eventDay:input.eventDay,
+    calendarSHA256:createHash('sha256').update(calendarBytes).digest('hex'),calendarSources:calendar.calendar_sources,calendarSourceHashes:manifest,calendarHashCoverage:{represented:Object.keys(manifest).length,declared:calendar.calendar_sources.length,boundary:'CALLER_SUPPLIED_DIGESTS_NOT_SOURCE_AUTHENTICATION'},
+    inputs:episode.materialSHA256,exactHolidayDaysExcluded:base.length-designs.exact_regular_fixed.length,metrics,
+    empiricalUncertaintyCalibrated:false,calendarSourceIndependentlyAuthenticated:false,causalIdentification:false,canonicalMutation:false,
+    boundary:'Calendar proximity and omitted episode dates are analyst-defined retrospective sensitivity; leave-one-out ranges are not confidence intervals or metrological uncertainty.'};
+}
+
+/** S21 H11/H12 exposed documentary policy replay. Time-misaligned revision
+ * placebos preserve same-source co-movement. No observed external decisions,
+ * material effects, human observer, or confirmatory benefit are asserted. */
+export function evaluateMihmArchiveLearningContrast(input:Parameters<typeof reconstructMihmObservedEpisode>[0],plan:{
+  start:string;end:string;corridor:number;placeboCount:number;seed:number;
+}){
+  const blocked=(reason:string)=>({status:'ABSTAINED' as const,reason,canonicalMutation:false as const});
+  const i0Before=createHash('sha256').update(input.archive).digest('hex');
+  const episode=reconstructMihmObservedEpisode(input);
+  if(episode.status!=='DOCUMENTARY_EPISODE_RECONSTRUCTED')return blocked('COMPARABLE_DOCUMENTARY_MATERIAL_REQUIRED');
+  if(!Number.isFinite(plan.corridor)||plan.corridor<=0||plan.corridor>=1||
+    !Number.isSafeInteger(plan.placeboCount)||plan.placeboCount<1||plan.placeboCount>2000||
+    !Number.isSafeInteger(plan.seed)||plan.seed<0||plan.seed>0xffffffff)return blocked('INVALID_BOUNDED_REPLAY_DESIGN');
+  const old=(JSON.parse(input.archive.toString()) as MihmManhattanP1Archive).rows;
+  const later=(JSON.parse(input.laterCapture.toString()) as {panel:MihmManhattanP1Archive['rows']}).panel;
+  const indices=old.map((r,i)=>r.day>=plan.start&&r.day<=plan.end?i:-1).filter(i=>i>=0);
+  if(!indices.length||indices[0]<56||old[indices[0]].day!==plan.start||old[indices.at(-1)!].day!==plan.end||
+    [...old,...later].some(r=>r.cbdEntries<r.crzEntries))return blocked('WINDOW_OR_NESTED_SOURCE_SCOPE_INVALID');
+  const keys=['service311','fdnyCount','cbdEntries','crzEntries'] as const;
+  const primary=['service311','fdnyCount','cbdEntries'] as const;
+  type Row=MihmManhattanP1Archive['rows'][number];
+  const median=(vs:number[])=>{const v=[...vs].sort((a,b)=>a-b);const i=Math.floor(v.length/2);return v.length%2?v[i]:(v[i-1]+v[i])/2;};
+  const states=(rows:Row[])=>indices.map(i=>primary.map(k=>{
+    const b=median(Array.from({length:8},(_,j)=>rows[i-7*(j+1)][k]));
+    if(b<=0)throw Error('NONPOSITIVE_REFERENCE');
+    return rows[i][k]<(1-plan.corridor)*b?'LOW':rows[i][k]>(1+plan.corridor)*b?'HIGH':'WITHIN';
+  }).join('|'));
+  const mean=(v:number[])=>v.reduce((s,x)=>s+x,0)/v.length;
+  const distance=(a:string[],b:string[])=>{
+    const freq=(xs:string[])=>{const m=new Map<string,number>();for(const s of xs)m.set(s,(m.get(s)??0)+1);return m;};
+    const p=freq(a),q=freq(b),states=new Set([...p.keys(),...q.keys()]);
+    return {totalVariation:[...states].reduce((s,k)=>s+Math.abs((p.get(k)??0)-(q.get(k)??0)),0)/(2*a.length),pairedChangeRate:mean(a.map((s,i)=>s===b[i]?0:1))};
+  };
+  let before:string[],after:string[];
+  try{before=states(old);after=states(later);}catch{return blocked('NONPOSITIVE_REFERENCE');}
+  const real=distance(before,after),deltas=old.map((r,i)=>Object.fromEntries(keys.map(k=>[k,later[i][k]-r[k]])) as Record<typeof keys[number],number>);
+  const strata=new Map<string,number[]>();
+  for(let i=0;i<old.length;i++){const key=old[i].day.slice(0,7)+':'+new Date(old[i].day+'T00:00:00Z').getUTCDay();strata.set(key,[...(strata.get(key)??[]),i]);}
+  let rng=plan.seed>>>0;
+  // Fixed deterministic PRNG, separate from Python reference implementation.
+  const next=()=>{rng=(Math.imul(rng,1664525)+1013904223)>>>0;return rng/4294967296;};
+  const placebo:Array<ReturnType<typeof distance>>=[];let rejected=0;
+  for(let j=0;j<plan.placeboCount;j++){
+    const assigned=old.map((_,i)=>i);
+    for(const ids of strata.values()){const perm=[...ids];for(let i=perm.length-1;i>0;i--){const q=Math.floor(next()*(i+1));[perm[i],perm[q]]=[perm[q],perm[i]];}ids.forEach((id,i)=>{assigned[id]=perm[i];});}
+    const rows=old.map((r,i)=>({...r,...Object.fromEntries(keys.map(k=>[k,r[k]+deltas[assigned[i]][k]]))}));
+    if(rows.some(r=>keys.some(k=>r[k]<0)||r.cbdEntries<r.crzEntries)){rejected++;continue;}
+    try{placebo.push(distance(before,states(rows)));}catch{rejected++;}
+  }
+  if(!placebo.length)return blocked('NO_ADMISSIBLE_PLACEBO');
+  const q95=(v:number[])=>[...v].sort((a,b)=>a-b)[Math.ceil(.95*v.length)-1];
+  const p95=q95(placebo.map(p=>p.totalVariation)),paired95=q95(placebo.map(p=>p.pairedChangeRate));
+  const h12=primary.map(k=>{
+    const errors=(nonadj:boolean)=>indices.map(i=>Math.abs(old[i][k]-median(Array.from({length:8},(_,j)=>old[i-(j+1)*(nonadj?7:1)][k]))));
+    const adjacent=mean(errors(false)),nonadjacent=mean(errors(true));
+    return {dimension:k,adjacentMAE:adjacent,nonadjacentMAE:nonadjacent,relativeReductionPct:adjacent>0?100*(adjacent-nonadjacent)/adjacent:null};
+  });
+  const i0After=createHash('sha256').update(input.archive).digest('hex');
+  if(i0After!==i0Before)return blocked('ORIGINAL_ARCHIVE_MUTATED');
+  return {status:'EXPLORATORY_DOCUMENTARY_LEARNING_CONTRAST' as const,window:{start:plan.start,end:plan.end,days:indices.length},plan,
+    materialSHA256:episode.materialSHA256,originalMutationAllowed:false,independentFunctionalOutcomeVerified:false,reviewerIndependenceVerified:false,
+    H11:{real,i0Before,i0After,i0Unchanged:i0Before===i0After,placeboAdmissible:placebo.length,placeboRejected:rejected,placeboMedianTV:median(placebo.map(x=>x.totalVariation)),
+      placeboP95TV:p95,placeboP95PairedChangeRate:paired95,strictAbovePlacebo:real.totalVariation>p95,changedDays:indices.filter((_,i)=>before[i]!==after[i]).map(i=>old[i].day),
+      boundary:'Deterministic retrospective alert policy output, not observed institutional decision; no calibrated crisis threshold.'},
+    H12:{metrics:h12,allRootsImproved:h12.every(m=>m.relativeReductionPct!==null&&m.relativeReductionPct>0),sameInputCount:8,
+      boundary:'Equal observation budgets, different elapsed time and calendar structure; exposed documentary target not heldout independent outcome.'},
+    H13:{status:'NOT_EXECUTED_INDEPENDENT_BLINDED_OBSERVER_AND_FROZEN_RUBRIC_REQUIRED'},
+    canonicalMutation:false,scientificValidation:false};
 }

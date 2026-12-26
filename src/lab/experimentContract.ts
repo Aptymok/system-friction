@@ -21,6 +21,31 @@ export function balancedPairedContentCeiling(total:number,changed:number):number
   return (1+changed/total)/2;
 }
 
+export type InstrumentIdentifiabilityPlan = {
+  estimand:string;
+  strategy:'DIRECT_OBSERVATION'|'MODEL_BASED_ESTIMATION';
+  observationMapping:string;
+  assumptions:string[];
+  rivalExplanations:string[];
+  discriminatingObservations:string[];
+  criterion:{metric:string;unit:string;comparison:'AT_MOST'|'AT_LEAST';threshold:number};
+};
+
+/** Separate identification diagnostic. A supplied receipt is not itself verification. */
+export type InstrumentIdentifiabilityEvidence = {
+  referenceRef:string; referenceHash:string; lineageRoots:string[];
+  scope:string; measurand:string; unit:string; estimand:string;
+  strategy:InstrumentIdentifiabilityPlan['strategy'];
+  structuralAssessment:'DISTINGUISHABLE_UNDER_DECLARED_MODEL'|'OBSERVATIONALLY_EQUIVALENT'|'UNKNOWN'|'NOT_APPLICABLE_DIRECT_OBSERVATION';
+  structuralAssessmentRef?:string;
+  commonSupport:'ADEQUATE'|'ABSENT'|'UNKNOWN'|'NOT_APPLICABLE_DIRECT_OBSERVATION';
+  commonSupportRef?:string;
+  observations:Array<{description:string;referenceRef:string}>;
+  metric:string; metricUnit:string; value:number|null; uncertainty:number|null; traceabilityRef:string;
+  sourceKind:'OBSERVED_REFERENCE';
+  observedAt:string; availableAt:string; capturedAt:string;
+};
+
 export type RealityGroundingPlan = {
   claim:string; measurand:string; unit:string; scope:string;
   claimType:'DESCRIPTIVE'|'PREDICTIVE'|'CAUSAL';
@@ -29,6 +54,8 @@ export type RealityGroundingPlan = {
   independenceBoundary:string[];
   constructionHashes?:string[];
   reviewerSeparationRequired:true;
+  /** Optional for historical compatibility and exploratory work, mandatory for readiness. */
+  identifiability?:InstrumentIdentifiabilityPlan;
   criteria:Array<{level:1|2|3|4|5; method:string; metric:string; unit:string;
     comparison:'AT_MOST'|'AT_LEAST'; threshold:number}>;
 };
@@ -55,21 +82,109 @@ export function parseRealityGroundingPlan(value:unknown):RealityGroundingPlan|nu
     !Array.isArray(p.independenceBoundary)||!p.independenceBoundary.length||!p.independenceBoundary.every(text)||
     new Set(p.independenceBoundary).size!==p.independenceBoundary.length||
     p.constructionHashes!==undefined&&(!Array.isArray(p.constructionHashes)||p.constructionHashes.some(x=>typeof x!=='string'||!/^[a-f0-9]{64}$/i.test(x)))||
+    p.identifiability!==undefined&&!validIdentificationPlan(p.identifiability,p.claimType)||
     !Array.isArray(p.criteria)||p.criteria.length!==n||
     !Array.from({length:n},(_,i)=>i+1).every(level=>p.criteria.filter(c=>c?.level===level&&text(c.method)&&text(c.metric)&&text(c.unit)&&
       ['AT_MOST','AT_LEAST'].includes(c.comparison)&&Number.isFinite(c.threshold)).length===1))return null;
   return p;
 }
 
+const identificationText=(v:unknown):v is string=>typeof v==='string'&&Boolean(v.trim());
+const identificationRefs=(v:unknown):v is string[]=>Array.isArray(v)&&v.length>0&&v.every(identificationText)&&new Set(v).size===v.length;
+const identificationDigest=(v:unknown):v is string=>typeof v==='string'&&/^[a-f0-9]{64}$/i.test(v);
+const identificationInstant=(v:unknown):v is string=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(v)&&Number.isFinite(Date.parse(v));
+function validIdentificationPlan(value:unknown,claimType:RealityGroundingPlan['claimType']):value is InstrumentIdentifiabilityPlan {
+  if(!value||typeof value!=='object'||Array.isArray(value))return false;
+  const p=value as InstrumentIdentifiabilityPlan;
+  return (p.strategy==='MODEL_BASED_ESTIMATION'||p.strategy==='DIRECT_OBSERVATION'&&claimType==='DESCRIPTIVE')&&
+    [p.estimand,p.observationMapping,p.criterion?.metric,p.criterion?.unit].every(identificationText)&&
+    identificationRefs(p.assumptions)&&identificationRefs(p.rivalExplanations)&&identificationRefs(p.discriminatingObservations)&&
+    ['AT_MOST','AT_LEAST'].includes(p.criterion?.comparison)&&Number.isFinite(p.criterion?.threshold);
+}
+
+/** Boolean conjunction used by the read-only admission projection. */
+export function instrumentClaimReady(levelContrastReady:boolean, identificationReady:boolean):boolean{
+  return levelContrastReady&&identificationReady;
+}
+
+type IdentificationStatus='UNASSESSED'|'INCONCLUSIVE'|'NO_COMMON_SUPPORT'|'STRUCTURAL_NONIDENTIFICATION_REPORTED'|'IDENTIFICATION_CRITERION_REFUTED'|'READY_FOR_INDEPENDENT_REVIEW';
+
+/** Identification, support, and measured discrimination are separate gates.
+ * No submitted diagnostic, theorem, or source metadata proves its own validity. */
+function assessInstrumentIdentifiability(plan:RealityGroundingPlan|null|undefined,evidence:InstrumentIdentifiabilityEvidence|undefined,
+    groundingEvidence:RealityGroundingEvidence[],context:GroundingContext){
+  const base={structuralProofVerified:false as const,empiricalCalibrationValidated:false as const,
+    reviewerIndependenceVerified:false as const,canonicalMutation:false as const};
+  const assessment=(status:IdentificationStatus,reasons:string[],structuralAssessment:InstrumentIdentifiabilityEvidence['structuralAssessment']|null=null,
+      commonSupport:InstrumentIdentifiabilityEvidence['commonSupport']|null=null)=>({...base,status,reasons,structuralAssessment,commonSupport,
+    plan:plan?.identifiability??null,reference:evidence??null});
+  const p=plan?.identifiability;
+  if(!plan||!p)return assessment('UNASSESSED',['IDENTIFIABILITY_PLAN_REQUIRED_FOR_ALL_INSTRUMENT_CLAIMS']);
+  if(!validIdentificationPlan(p,plan.claimType))return assessment('UNASSESSED',['INVALID_IDENTIFIABILITY_PLAN']);
+  if(!evidence||typeof evidence!=='object'||Array.isArray(evidence))return assessment('UNASSESSED',['INDEPENDENT_IDENTIFICATION_RECEIPT_REQUIRED']);
+  const e=evidence;
+  const reasons:string[]=[];
+  const groundRefs=new Set(groundingEvidence.map(r=>r?.referenceRef));
+  const roots=new Set(plan.independenceBoundary);
+  const construction=new Set(context.constructionRefs);
+  const constructionHashes=new Set([...context.constructionHashes,...(plan.constructionHashes??[])].map(h=>h.toLowerCase()));
+  const separateRef=(r:unknown)=>identificationText(r)&&context.returnRefs.includes(r)&&!construction.has(r)&&!groundRefs.has(r)&&!roots.has(r);
+  if(!separateRef(e.referenceRef)||!identificationDigest(e.referenceHash)||!identificationRefs(e.lineageRoots)||
+     !identificationText(e.traceabilityRef)||e.sourceKind!=='OBSERVED_REFERENCE')reasons.push('UNVERIFIABLE_OR_UNLINKED_IDENTIFICATION_RECEIPT');
+  if(identificationDigest(e.referenceHash)&&(constructionHashes.has(e.referenceHash.toLowerCase())||
+      groundingEvidence.some(r=>identificationDigest(r?.referenceHash)&&r.referenceHash.toLowerCase()===e.referenceHash.toLowerCase()))||
+    Array.isArray(e.lineageRoots)&&e.lineageRoots.some(r=>roots.has(r)||construction.has(r)))reasons.push('CIRCULAR_OR_REUSED_IDENTIFICATION_MATERIAL');
+  if(e.scope!==plan.scope||e.measurand!==plan.measurand||e.unit!==plan.unit||e.estimand!==p.estimand||e.strategy!==p.strategy||
+    e.metric!==p.criterion.metric||e.metricUnit!==p.criterion.unit)reasons.push('IDENTIFICATION_TARGET_OR_CRITERION_MISMATCH');
+  const numeric=typeof e.value==='number'&&typeof e.uncertainty==='number'&&Number.isFinite(e.value)&&Number.isFinite(e.uncertainty)&&e.uncertainty>=0&&Number.isFinite(e.value+e.uncertainty)&&Number.isFinite(e.value-e.uncertainty);
+  if(!numeric&&!(e.value===null&&e.uncertainty===null))reasons.push('IDENTIFICATION_UNCERTAINTY_INVALID');
+  if(!identificationInstant(e.observedAt)||!identificationInstant(e.availableAt)||!identificationInstant(e.capturedAt)||
+     Date.parse(e.observedAt)>Date.parse(e.availableAt)||Date.parse(e.availableAt)>Date.parse(e.capturedAt)||
+     Date.parse(e.capturedAt)>Date.parse(context.asOf)||
+     (plan.claimType!=='DESCRIPTIVE'&&Date.parse(e.observedAt)<=Date.parse(context.cutoff)))reasons.push('INVALID_IDENTIFICATION_CLOCK');
+  const direct=p.strategy==='DIRECT_OBSERVATION';
+  const observationRefs=Array.isArray(e.observations)?e.observations.map(x=>x?.referenceRef):[];
+  // A valid negative support/structural receipt may lack actual discriminating observations.
+  // Missing observations block positive admission; they do not erase recorded nonidentification.
+  const observationCoverage=Array.isArray(e.observations)&&p.discriminatingObservations.every(d=>e.observations.filter(x=>x?.description===d&&separateRef(x.referenceRef)).length===1);
+  if(!Array.isArray(e.observations)||e.observations.some(x=>!x||!p.discriminatingObservations.includes(x.description)||!separateRef(x.referenceRef))||
+    new Set(observationRefs).size!==observationRefs.length||observationRefs.includes(e.referenceRef))reasons.push('DISCRIMINATING_OBSERVATIONS_NOT_DISTINCT_OR_LINKED');
+  if(direct){
+    if(e.structuralAssessment!=='NOT_APPLICABLE_DIRECT_OBSERVATION'||e.commonSupport!=='NOT_APPLICABLE_DIRECT_OBSERVATION')
+      reasons.push('DIRECT_OBSERVATION_IDENTIFICATION_MODE_MISMATCH');
+  }else{
+    if(!['DISTINGUISHABLE_UNDER_DECLARED_MODEL','OBSERVATIONALLY_EQUIVALENT','UNKNOWN'].includes(e.structuralAssessment)||
+       !['ADEQUATE','ABSENT','UNKNOWN'].includes(e.commonSupport))reasons.push('INVALID_STRUCTURAL_OR_SUPPORT_ASSESSMENT');
+    if(e.structuralAssessment!=='UNKNOWN'&&!separateRef(e.structuralAssessmentRef)||
+       e.commonSupport!=='UNKNOWN'&&!separateRef(e.commonSupportRef)||
+       typeof e.structuralAssessmentRef==='string'&&(e.structuralAssessmentRef===e.referenceRef||observationRefs.includes(e.structuralAssessmentRef))||
+       typeof e.commonSupportRef==='string'&&(e.commonSupportRef===e.referenceRef||e.commonSupportRef===e.structuralAssessmentRef||observationRefs.includes(e.commonSupportRef)))
+      reasons.push('MISSING_OR_REUSED_STRUCTURAL_OR_SUPPORT_RECEIPT');
+  }
+  if(reasons.length)return assessment('UNASSESSED',reasons);
+  const verdict=(status:IdentificationStatus,reasons:string[])=>assessment(status,reasons,e.structuralAssessment,e.commonSupport);
+  if(e.structuralAssessment==='OBSERVATIONALLY_EQUIVALENT')
+    return verdict('STRUCTURAL_NONIDENTIFICATION_REPORTED',['ALTERNATIVES_REPORTED_OBSERVATIONALLY_EQUIVALENT_UNDER_DECLARED_MODEL']);
+  if(e.commonSupport==='ABSENT')return verdict('NO_COMMON_SUPPORT',['OUTSIDE_DECLARED_MODEL_OR_CONTRAST_SUPPORT']);
+  if(!numeric||!observationCoverage)return verdict('INCONCLUSIVE',['DISCRIMINATING_OBSERVATIONS_OR_UNCERTAINTY_NOT_OBSERVED']);
+  const lo=e.value!-e.uncertainty!,hi=e.value!+e.uncertainty!,limit=p.criterion.threshold;
+  const decision=p.criterion.comparison==='AT_MOST'?(hi<=limit?'SUPPORTS':lo>limit?'REFUTES':'INCONCLUSIVE'):
+    (lo>=limit?'SUPPORTS':hi<limit?'REFUTES':'INCONCLUSIVE');
+  if(decision==='REFUTES')return verdict('IDENTIFICATION_CRITERION_REFUTED',['INTERVAL_FAILS_DECLARED_DISCRIMINATING_CRITERION']);
+  if(decision==='INCONCLUSIVE'||e.structuralAssessment==='UNKNOWN'||e.commonSupport==='UNKNOWN')
+    return verdict('INCONCLUSIVE',['INTERVAL_OR_MODEL_SUPPORT_DOES_NOT_ESTABLISH_IDENTIFICATION']);
+  return verdict('READY_FOR_INDEPENDENT_REVIEW',['DECLARED_IDENTIFICATION_DIAGNOSTIC_SATISFIES_CRITERION_NOT_EMPIRICAL_CALIBRATION']);
+}
+
 /** This checks a dossier, not the truth of a sensor or the independence of a
  * reviewer. It cannot grant canon/validation. A negative is retained even
  * when higher-level claims remain unsupported; unknown is never a zero. */
 export function assessRealityGrounding(
-  plan:RealityGroundingPlan|null|undefined,evidence:RealityGroundingEvidence[],context:GroundingContext,
+  plan:RealityGroundingPlan|null|undefined,evidence:RealityGroundingEvidence[],context:GroundingContext,identificationEvidence?:InstrumentIdentifiabilityEvidence,
 ){
   const boundary={validated:false as const,causalMechanismValidated:false as const,
     sourceTraceabilityVerified:false as const,reviewerIndependenceVerified:false as const,canonicalMutation:false as const};
-  const empty=(status:'UNASSESSED'|'NOT_VALIDATED',reason:string)=>({...boundary,status,reason,requiredLevels:0,consecutiveSatisfiedLevels:0,levels:[]});
+  const empty=(status:'UNASSESSED'|'NOT_VALIDATED',reason:string)=>({...boundary,status,levelContrastStatus:status,reason,requiredLevels:0,consecutiveSatisfiedLevels:0,levels:[],identifiability:assessInstrumentIdentifiability(undefined,identificationEvidence,[],{cutoff:'',asOf:'',constructionRefs:[],constructionHashes:[],returnRefs:[]})});
   const nonempty=(v:unknown):v is string=>typeof v==='string'&&Boolean(v.trim());
   const instant=(v:unknown)=>nonempty(v)&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(v)&&Number.isFinite(Date.parse(v));
   const digest=(v:unknown):v is string=>typeof v==='string'&&/^[a-f0-9]{64}$/i.test(v);
@@ -130,9 +245,12 @@ export function assessRealityGrounding(
   let consecutiveSatisfiedLevels=0;
   for(const level of levels){if(level.decision!=='SUPPORTS')break;consecutiveSatisfiedLevels++;}
   const refuted=levels.some(l=>l.decision==='REFUTES');
-  return {...boundary,requiredLevels:n,consecutiveSatisfiedLevels,levels,
-    status:refuted?'REFUTATION_RECORDED_REVIEW_REQUIRED' as const:
-      consecutiveSatisfiedLevels===n?'READY_FOR_INDEPENDENT_REVIEW' as const:'NOT_VALIDATED' as const,
+  const levelContrastStatus=refuted?'REFUTATION_RECORDED_REVIEW_REQUIRED' as const:
+    consecutiveSatisfiedLevels===n?'READY_FOR_INDEPENDENT_REVIEW' as const:'NOT_VALIDATED' as const;
+  const identifiability=assessInstrumentIdentifiability(plan,identificationEvidence,evidence,context);
+  return {...boundary,requiredLevels:n,consecutiveSatisfiedLevels,levels,levelContrastStatus,identifiability,
+    status:refuted||identifiability.status==='IDENTIFICATION_CRITERION_REFUTED'?'REFUTATION_RECORDED_REVIEW_REQUIRED' as const:
+      instrumentClaimReady(levelContrastStatus==='READY_FOR_INDEPENDENT_REVIEW',identifiability.status==='READY_FOR_INDEPENDENT_REVIEW')?'READY_FOR_INDEPENDENT_REVIEW' as const:'NOT_VALIDATED' as const,
     reason:'Dossier-level interval contrast only. Independent metrological and methodological review is required; no automatic empirical or causal certification.',
   };
 }
@@ -235,6 +353,7 @@ export type MethodLabExperimentRunArtifacts = {
     payload: Record<string, unknown> | null;
     realityReturn: MethodLabRealityReturn | null;
     groundingEvidence?:RealityGroundingEvidence[];
+    identifiabilityEvidence?:InstrumentIdentifiabilityEvidence;
     groundingRecordedAt?:string;
   };
   LIMITATIONS: string[];
@@ -414,7 +533,7 @@ export function projectMethodLabMethodResult(
       constructionRefs:[...preregistration.T0.frozenInputRefs,...preregistration.INPUTS.map(x=>x.ref),...checked.artifacts.RESULT.evidenceRefs],
       constructionHashes:[checked.artifacts.RESULT.resultHash,checked.artifacts.REPRODUCIBILITY_RECEIPT.inputHash],
       returnRefs:checked.artifacts.CONTRAST.realityReturn?.evidenceRefs??[],
-    }),
+    },checked.artifacts.CONTRAST.identifiabilityEvidence),
   };
 }
 

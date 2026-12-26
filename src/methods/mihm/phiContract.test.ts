@@ -73,6 +73,11 @@ test('O06 inventory preserves every existing development and protocol; aliases d
   assert.equal(inventory.lab.length,6);assert.equal(inventory.mops.length,3);
   assert.equal(inventory.additionalRefs.length,9);assert.equal(inventory.realityPassportStages.length,14);
   assert.ok(inventory.developments.every(x=>x.runtimeReturn==='NOT_OBSERVED_IN_THIS_PROJECTION'));
+  for(const instrument of [...inventory.developments,...inventory.mihm,...inventory.lab,...inventory.mops,...inventory.additionalRefs]){
+    assert.equal((instrument as any).identificationAdmission.status,'UNASSESSED_IN_INVENTORY');
+    assert.equal((instrument as any).identificationAdmission.requiredForEmpiricalClaims,true);
+    assert.equal((instrument as any).identificationAdmission.empiricalCalibrationVerified,false);
+  }
   const refs=resolveUniversalMethodReferences(['WVS','WSV','WORLD_VECTOR','I²E','PRM','MIHM-T','MOP_H','MOP_S','FAD','REALITY_CHAIN','REALITY_PASSPORT','nonexistent']);
   assert.deepEqual(refs.slice(0,3).map(x=>x.developmentId),['worldspect','worldspect','worldspect']);
   assert.equal(refs[3].referenceId,'i2e');assert.equal(refs[3].developmentId,null);
@@ -215,6 +220,7 @@ test('all five registered instruments expose explicit measurement and independen
   for(const method of Object.values(MIHM_METHOD_REGISTRY)){
     const p=(method as any).measurementPlan;
     assert.equal(p.scientificStatus,'REQUIRES_INDEPENDENT_VALIDATION');
+    assert.equal(typeof p.identifiability,'string');assert(p.identifiability.length>10);
     for(const key of ['measurand','reference','control','errorPolicy','abstention'])assert.ok(p[key]?.trim(),method.id+':'+key);
   }
   const selected=resolveMihmMethod(asInput());

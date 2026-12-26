@@ -8,6 +8,7 @@ import {
   assertMethodLabExperimentRun,
   type MethodLabExperimentPreregistration,
   type MethodLabExperimentRun,
+  type InstrumentIdentifiabilityEvidence,
 } from './experimentContract';
 import { recordUniversalLearningCandidate } from '@/memory/amv/universalLearningQuarantine';
 import { methodLabPreregistrationId, methodLabRunId, methodLabReturnId } from './experimentIds';
@@ -178,6 +179,11 @@ export async function persistMethodLabRealityReturn(input: {
       CONTRAST: {status:'AVAILABLE',payload:input.contrastPayload,realityReturn:input.realityReturn,
         ...(Array.isArray(input.contrastPayload.realityGroundingEvidence)?{
           groundingEvidence:input.contrastPayload.realityGroundingEvidence,
+        }:{}),
+        ...(input.contrastPayload.identifiabilityEvidence!==undefined?{
+          identifiabilityEvidence:input.contrastPayload.identifiabilityEvidence as InstrumentIdentifiabilityEvidence,
+        }:{}),
+        ...(Array.isArray(input.contrastPayload.realityGroundingEvidence)||input.contrastPayload.identifiabilityEvidence!==undefined?{
           groundingRecordedAt:new Date().toISOString(),
         }:{})},
     },
@@ -250,6 +256,11 @@ export async function persistInstitutionalMethodLabRealityReturn(input: {
       CONTRAST: {status:'AVAILABLE',payload:input.contrastPayload,realityReturn:input.realityReturn,
         ...(Array.isArray(input.contrastPayload.realityGroundingEvidence)?{
           groundingEvidence:input.contrastPayload.realityGroundingEvidence,
+        }:{}),
+        ...(input.contrastPayload.identifiabilityEvidence!==undefined?{
+          identifiabilityEvidence:input.contrastPayload.identifiabilityEvidence as InstrumentIdentifiabilityEvidence,
+        }:{}),
+        ...(Array.isArray(input.contrastPayload.realityGroundingEvidence)||input.contrastPayload.identifiabilityEvidence!==undefined?{
           groundingRecordedAt:new Date().toISOString(),
         }:{})},
     },

@@ -48,3 +48,32 @@ A confirmatory S21/H9-H10 study is a separate preregistered, blinded protocol:
 - Reuse the immutable Method Lab preregistration and RETURN dossiers with Reality Grounding; candidate or refuting evidence does not self-certify. No public preregistration, empirical mechanism claim, independent reviewer or human-subject execution is inferred by writing this protocol.
 
 The single formal-return CI also runs on relevant main changes, without deployment or production effects. A local sandbox failure is retained as such; a successful Lean compilation alone is not Comparator certification.
+
+### Instrument identifiability admission
+
+Every empirical Method Lab claim now requires the separately preregistered identification strategy, estimand, observation mapping, assumptions, rival explanations and discriminating criterion. A held-out, reference-linked diagnostic records (without certifying) structural distinction, common support where relevant and an uncertainty interval for the discriminating test. Direct observation is descriptive only; model-based claims require the distinct structural and support receipts. Missing/unknown is not zero; non-identification and negative discrimination remain visible.
+
+The previous five-level Grounding readiness predicate remains the scoped `levelContrastStatus`. Final readiness for **independent review only** is its conjunction with identification diagnostic readiness. The two new Lean obligations prove this conjunction cannot pass if either input is false; runtime QA tests all four Boolean combinations in addition to the previous 6,297 cases. These are logical checks, not proofs of a model's structural identifiability, data independence or empirical calibration. Legacy results remain untouched and exploratory until a future prospectively identifiable study; no retrospective validation.
+
+### Retrospective episode, holiday and archive-learning contrasts
+
+The existing runner also takes a source-hosted original excerpt, the exact later normalized response receipt, a source-context document and its selected literal extract, plus actual capture clocks. A calendar input must carry the regular and floating observed-date maps and official source URLs; optional source hashes and known episode anchors are retained. The original eight-weekday median is not overwritten. Exclusion of exact holidays, proximity windows, replenished references and known episode anchors are reported separately. Leave-one-out/design-vintage ranges are deterministic sensitivity, not statistical confidence intervals or metrological calibration.
+
+```sh
+node --import tsx scripts/research/mihm-foundation-calibration-t0.ts \
+  --s21-log path/to/hosted-excerpt.txt --episode YYYY-MM-DD \
+  --later-capture path/to/later-normalized-receipt.json --later-captured-at ISO-UTC-INSTANT \
+  --context-document path/to/source-document --context-source https://public-source.example/path \
+  --context-captured-at ISO-UTC-INSTANT --context-text 'exact observed extract' \
+  --holiday-calendar path/to/verified-calendar-receipt.json \
+  --s21-history replay --history-start YYYY-MM-DD --history-end YYYY-MM-DD \
+  --history-corridor 0.20 --history-placebos 999 --history-seed 20261225
+```
+
+The calendar receipt fields are `nyc_calendar_regular_dates` and `nyc_calendar_floating` (maps from ISO day to source label), `calendar_sources` (source URLs), optional `calendar_download_hashes`, and optional `knownEpisodeAnchors`. The caller must independently establish provenance; the program does not authenticate supplied calendar metadata.
+
+H11 replays a fixed illustrative reference corridor on the originally captured and later revised values, holding the policy constant. Its placebo shuffles whole revision vectors within month and weekday (preserving nested MTA relationships); impossible negative or inconsistent nested counts are rejected. The primary contrast is paired decision change and empirical distribution total variation against the descriptive placebo 95th percentile, with the preserved original digest. No shift, equal or weaker effect is a negative result for this particular replay; absence of change neither confirms nor disproves the general H11 claim. This is not an observed human or institutional decision, causal intervention or validated crisis threshold.
+
+H12 uses the same eight-value evidence budget per arm: adjacent prior days versus nonadjacent same-weekday observations. Scores are per-source MAE against stored archive counts, not independently measured system function. Different elapsed lookbacks and calendar structure must be controlled by stronger comparators before confirmation. Preserve worsening per root, not only pooled improvement.
+
+H13 deliberately stays NOT EXECUTED. A prospective, independently timestamped study requires neutral structured facts, factual-equivalent narrative, and matched-length neutral prose; fixed event information, blinded/randomized conditions, separated observers and independent blinded scoring; predefined valid/unsupported alternatives and uncertainty, inter-rater reliability and coverage, and a frozen minimum effect. Test whether narrative merely shifts beliefs or causes unsupported explanations. Consent/ethics review for humans, held-out events and distinct reviewer authority are mandatory. Do not substitute deterministic parsing for cognitive observation. All three studies are noncanonical until separately adjudicated under the existing Method Lab governance contract.

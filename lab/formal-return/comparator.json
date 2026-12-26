@@ -26,7 +26,9 @@
     "SFI.grounding_circularity_blocks",
     "SFI.grounding_causal_requires_intervention",
     "SFI.grounding_predictive_requires_outcome",
-    "SFI.grounding_all_claims_require_operational"
+    "SFI.grounding_all_claims_require_operational",
+    "SFI.instrument_claim_requires_identifiability",
+    "SFI.instrument_claim_requires_levels"
   ],
   "permitted_axioms": [
     "propext",

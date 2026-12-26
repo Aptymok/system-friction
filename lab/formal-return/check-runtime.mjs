@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { assessRealityGrounding, balancedPairedContentCeiling } from '../../src/lab/experimentContract.ts';
+import { assessRealityGrounding, balancedPairedContentCeiling, instrumentClaimReady } from '../../src/lab/experimentContract.ts';
 import { empiricalContrastPrerequisite, wasRecordedBeforeReturn } from '../../src/core/cycle/universalReturnContrastIdempotency.ts';
 let checked = 0;
 for (let bits = 0; bits < 256; bits++) {
@@ -43,7 +43,8 @@ for(const n of [3,4,5])for(let bits=0;bits<64;bits++){
   const levels=Array.from({length:5},(_,i)=>Boolean(bits&(1<<i)));
   const clean=Boolean(bits&32);
   const r=assessRealityGrounding(plan(n),obs(n,levels.map(s=>s?2:5),clean),context);
-  assert.equal(r.status==='READY_FOR_INDEPENDENT_REVIEW',clean&&levels.slice(0,n).every(Boolean));
+  assert.equal(r.levelContrastStatus==='READY_FOR_INDEPENDENT_REVIEW',clean&&levels.slice(0,n).every(Boolean));
+  assert.equal(r.status,'NOT_VALIDATED'); // No identification receipt; previous formal predicate still checked above.
   assert.equal(r.validated,false);
   checked++;
 }
@@ -55,5 +56,10 @@ for(const comparison of ['AT_MOST','AT_LEAST'])for(let value=-4;value<=4;value++
   assert.equal(assessRealityGrounding(p,ev,context).levels[0].decision,expected);
   checked++;
 }
-console.log(JSON.stringify({runtimeCasesPassed:checked,previousReturnCases:previous,groundingAndS21Cases:checked-previous,
+const previousGroundingAndS21=checked-previous;
+for(const levelReady of [false,true])for(const identificationReady of [false,true]){
+  assert.equal(instrumentClaimReady(levelReady,identificationReady),levelReady&&identificationReady);
+  checked++;
+}
+console.log(JSON.stringify({runtimeCasesPassed:checked,previousReturnCases:previous,groundingAndS21Cases:previousGroundingAndS21,identifiabilityGateCases:4,
   scope:'bounded predicate, interval and matched-corpus arithmetic parity; QA only, not empirical evidence'}));

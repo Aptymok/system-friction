@@ -74,7 +74,9 @@ test('Reality Grounding is cumulative, rejects shared lineage, preserves refutat
     observedAt:'2026-11-01T00:00:00Z',availableAt:'2026-11-02T00:00:00Z',capturedAt:'2026-11-03T00:00:00Z',
   }));
   const ready=assessRealityGrounding(plan,evidence,context);
-  assert.equal(ready.status,'READY_FOR_INDEPENDENT_REVIEW');
+  assert.equal(ready.levelContrastStatus,'READY_FOR_INDEPENDENT_REVIEW');
+  assert.equal(ready.status,'NOT_VALIDATED');
+  assert.equal(ready.identifiability.status,'UNASSESSED');
   assert.equal(ready.validated,false);
   assert.equal(ready.requiredLevels,4);
   const reused=structuredClone(evidence);reused[1].lineageRoots=['training-source'];
@@ -94,7 +96,8 @@ test('Reality Grounding is cumulative, rejects shared lineage, preserves refutat
   const causalContext={...context,returnRefs:[...context.returnRefs,'r5','intervention','control']};
   assert(assessRealityGrounding(causalPlan,causalEvidence,causalContext).levels[4].reasons.includes('INTERVENTION_AND_CONTROL_EVIDENCE_REQUIRED'));
   Object.assign(causalEvidence[4],{interventionRef:'intervention',controlEvidenceRef:'control'});
-  assert.equal(assessRealityGrounding(causalPlan,causalEvidence,causalContext).status,'READY_FOR_INDEPENDENT_REVIEW');
+  assert.equal(assessRealityGrounding(causalPlan,causalEvidence,causalContext).levelContrastStatus,'READY_FOR_INDEPENDENT_REVIEW');
+  assert.equal(assessRealityGrounding(causalPlan,causalEvidence,causalContext).status,'NOT_VALIDATED');
   assert.equal(assessRealityGrounding(causalPlan,causalEvidence,causalContext).causalMechanismValidated,false);
   const reusedOutcome=structuredClone(evidence);reusedOutcome[3].referenceHash=reusedOutcome[1].referenceHash;
   assert(assessRealityGrounding(plan,reusedOutcome,context).levels[3].reasons.includes('OUTCOME_REUSED_FROM_EARLIER_LEVEL'));
@@ -153,4 +156,99 @@ test('episode reconstruction is source-linked and fails closed on missing vintag
   assert.equal(reconstructMihmObservedEpisode({...input,externalEvidenceText:'nonexistent'}).status,'ABSTAINED');
   assert.equal(reconstructMihmObservedEpisode({...input,laterCapture:Buffer.from('{}')}).status,'ABSTAINED');
   assert.equal(reconstructMihmObservedEpisode({...input,archiveDigest:'0'.repeat(64)}).status,'ABSTAINED');
+});
+
+test('instrument identifiability gate distinguishes candidate structural mapping, common support and measured discrimination; legacy remains unassessed', async()=>{
+  const {assessRealityGrounding,parseRealityGroundingPlan}=await import('./experimentContract') as any;
+  const plan={claim:'Historical state prediction',measurand:'Service downtime',unit:'minutes',scope:'building cohort',
+    claimType:'PREDICTIVE',independenceBoundary:['fit-root'],reviewerSeparationRequired:true,
+    criteria:[1,2,3,4].map(level=>({level,method:'bounded test',metric:'error',unit:'minutes',comparison:'AT_MOST',threshold:5})),
+    identifiability:{estimand:'incremental error vs present state',strategy:'MODEL_BASED_ESTIMATION',observationMapping:'M0 and M1 evaluated on identical present observations',
+      assumptions:['No future observations in train'],rivalExplanations:['State mismeasurement'],discriminatingObservations:['Held-out state-matched outcomes'],
+      criterion:{metric:'incremental error reduction',unit:'minutes',comparison:'AT_LEAST',threshold:2}}};
+  const context={cutoff:'2026-10-01T00:00:00Z',asOf:'2026-12-01T00:00:00Z',
+    constructionRefs:['fit'],constructionHashes:['a'.repeat(64)],returnRefs:['r1','r2','r3','r4','identification','structure','support','matched-outcome']};
+  const evidence=[1,2,3,4].map(level=>({level,referenceRef:'r'+level,referenceHash:String(level).repeat(64),lineageRoots:['root-'+level],
+    scope:plan.scope,measurand:plan.measurand,unit:plan.unit,metric:'error',metricUnit:'minutes',value:2,uncertainty:1,
+    traceabilityRef:'trace-'+level,sourceKind:'OBSERVED_REFERENCE',
+    testKind:['OPERATIONAL_DEFINITION','CONVERGENT_MEASUREMENT','DISCRIMINANT_CONTROL','PROSPECTIVE_OUTCOME'][level-1],
+    observedAt:'2026-11-01T00:00:00Z',availableAt:'2026-11-02T00:00:00Z',capturedAt:'2026-11-03T00:00:00Z'}));
+  const identification={referenceRef:'identification',referenceHash:'b'.repeat(64),lineageRoots:['holdout-root'],scope:plan.scope,measurand:plan.measurand,
+    unit:plan.unit,estimand:plan.identifiability.estimand,strategy:plan.identifiability.strategy,structuralAssessment:'DISTINGUISHABLE_UNDER_DECLARED_MODEL',
+    structuralAssessmentRef:'structure',commonSupport:'ADEQUATE',commonSupportRef:'support',
+    observations:[{description:'Held-out state-matched outcomes',referenceRef:'matched-outcome'}],
+    metric:'incremental error reduction',metricUnit:'minutes',value:4,uncertainty:1,sourceKind:'OBSERVED_REFERENCE',
+    traceabilityRef:'trace-identification',observedAt:'2026-11-01T00:00:00Z',availableAt:'2026-11-02T00:00:00Z',capturedAt:'2026-11-03T00:00:00Z'};
+  const assess=(id:any,p:any=plan,c:any=context)=>assessRealityGrounding(p,evidence,c,id);
+  assert.equal(assess(undefined).identifiability.status,'UNASSESSED');
+  assert.equal(assess(undefined).status,'NOT_VALIDATED');
+  const supported=assess(identification);
+  assert.equal(supported.status,'READY_FOR_INDEPENDENT_REVIEW');
+  assert.equal(supported.identifiability.status,'READY_FOR_INDEPENDENT_REVIEW');
+  assert.equal(supported.identifiability.structuralProofVerified,false);
+  assert.equal(supported.identifiability.empiricalCalibrationValidated,false);
+  assert.equal(supported.reviewerIndependenceVerified,false);
+  assert.equal(assess({...identification,commonSupport:'ABSENT'}).identifiability.status,'NO_COMMON_SUPPORT');
+  assert.equal(assess({...identification,commonSupport:'ABSENT'}).status,'NOT_VALIDATED');
+  assert.equal(assess({...identification,commonSupport:'ABSENT',value:null,uncertainty:null,observations:[]}).identifiability.status,'NO_COMMON_SUPPORT');
+  assert.equal(assess({...identification,value:null,uncertainty:null}).identifiability.status,'INCONCLUSIVE');
+  assert.equal(assess({...identification,structuralAssessment:'OBSERVATIONALLY_EQUIVALENT'}).identifiability.status,'STRUCTURAL_NONIDENTIFICATION_REPORTED');
+  assert.equal(assess({...identification,structuralAssessment:'UNKNOWN',commonSupport:'UNKNOWN'}).identifiability.status,'INCONCLUSIVE');
+  assert.equal(assess({...identification,value:2}).identifiability.status,'INCONCLUSIVE');
+  assert.equal(assess({...identification,value:0}).status,'REFUTATION_RECORDED_REVIEW_REQUIRED');
+  assert.equal(assess({...identification,value:0}).identifiability.status,'IDENTIFICATION_CRITERION_REFUTED');
+  for(const bad of [{referenceRef:'fit'},{referenceHash:'a'.repeat(64)},{lineageRoots:['fit-root']},{referenceRef:'r3',referenceHash:'3'.repeat(64)},
+    {estimand:'different'},{commonSupportRef:'fit'},{observations:[{description:'Held-out state-matched outcomes',referenceRef:'fit'}]},
+    {observedAt:'2026-09-01T00:00:00Z'},{uncertainty:-1}]){
+    assert.equal(assess({...identification,...bad}).status,'NOT_VALIDATED');
+  }
+  assert.equal(parseRealityGroundingPlan({...plan,identifiability:{...plan.identifiability,strategy:'DIRECT_OBSERVATION'}}),null);
+  assert.equal(assess(identification,{...plan,identifiability:undefined}).identifiability.status,'UNASSESSED');
+  const descriptive={...plan,claimType:'DESCRIPTIVE',criteria:plan.criteria.slice(0,3),identifiability:{...plan.identifiability,strategy:'DIRECT_OBSERVATION'}};
+  const direct={...identification,strategy:'DIRECT_OBSERVATION',structuralAssessment:'NOT_APPLICABLE_DIRECT_OBSERVATION',commonSupport:'NOT_APPLICABLE_DIRECT_OBSERVATION',structuralAssessmentRef:undefined,commonSupportRef:undefined};
+  const directResult=assessRealityGrounding(descriptive,evidence.slice(0,3),context,direct);
+  assert.equal(directResult.status,'READY_FOR_INDEPENDENT_REVIEW');
+  assert.equal(directResult.validated,false);
+});
+
+test('holiday sensitivity preserves original baseline and changes only comparison dates (documentary replay QA)',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const {evaluateMihmHolidayDesignSensitivity}=await import('./mihmFoundationDiagnostic');
+  const bytes=readFileSync('docs/research/evidence/MIHM-MANHATTAN-365D-2025-10-2026-09.json');
+  const archive=JSON.parse(bytes.toString());
+  const digest=JSON.parse(readFileSync('docs/research/evidence/MIHM-FOUNDATION-T0-CALIBRATION-2026-10-29.json','utf8')).sourceArchiveSHA256;
+  const fixture={contract:'MIHM-MANHATTAN-365D-RETROSPECTIVE-SOURCE-0.1',status:'COMPLETE_OBSERVED_PANEL',sourceReads:archive.sourceReads,panel:archive.rows,failures:[]};
+  const log=Buffer.from('2026-10-25T13:11:07Z '+JSON.stringify(fixture));
+  const input={archive:bytes,archiveDigest:digest,providerLog:log,laterCapture:Buffer.from(JSON.stringify(fixture)),laterCapturedAt:'2026-12-25T22:00:00Z',
+    eventDay:'2026-02-22',externalDocument:Buffer.from('QA only'),externalSource:'https://example.invalid/context',externalCapturedAt:'2026-12-25T22:01:00Z',externalEvidenceText:'QA only'};
+  const cal=Buffer.from(JSON.stringify({nyc_calendar_regular_dates:{'2026-02-16':'Presidents Day'},nyc_calendar_floating:{},calendar_sources:['https://example.invalid/calendar'],calendar_download_hashes:{'https://example.invalid/calendar':'a'.repeat(64)},knownEpisodeAnchors:['2026-01-25']}));
+  const x=evaluateMihmHolidayDesignSensitivity(input,cal);
+  assert.equal(x.status,'EXPLORATORY_DESIGN_SENSITIVITY');
+  if(x.status!=='EXPLORATORY_DESIGN_SENSITIVITY')throw Error('unexpected abstention');
+  assert.equal(x.exactHolidayDaysExcluded,0);
+  assert.equal(x.empiricalUncertaintyCalibrated,false);
+  const fdny=x.metrics.find(m=>m.dimension==='fdnyCount')!;
+  assert.equal(fdny.variants[0].referenceDays.length,8);
+  assert(fdny.variants.find(v=>v.id==='holiday_proximity_3d_fixed')!.referenceDays.length<8);
+  assert(fdny.variants.every(v=>v.referenceDays.every(d=>d<input.eventDay)));
+  assert.equal(evaluateMihmHolidayDesignSensitivity(input,Buffer.from('{}')).status,'ABSTAINED');
+});
+
+test('S21 learning replay preserves negative outcomes and abstains from H13 without independent blinded observer (QA only)',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const {evaluateMihmArchiveLearningContrast}=await import('./mihmFoundationDiagnostic');
+  const bytes=readFileSync('docs/research/evidence/MIHM-MANHATTAN-365D-2025-10-2026-09.json');
+  const archive=JSON.parse(bytes.toString());
+  const digest=JSON.parse(readFileSync('docs/research/evidence/MIHM-FOUNDATION-T0-CALIBRATION-2026-10-29.json','utf8')).sourceArchiveSHA256;
+  const f={contract:'MIHM-MANHATTAN-365D-RETROSPECTIVE-SOURCE-0.1',status:'COMPLETE_OBSERVED_PANEL',sourceReads:archive.sourceReads,panel:archive.rows,failures:[]};
+  const input={archive:bytes,archiveDigest:digest,providerLog:Buffer.from('2026-10-25T13:11:07Z '+JSON.stringify(f)),laterCapture:Buffer.from(JSON.stringify(f)),laterCapturedAt:'2026-12-25T22:00:00Z',
+    eventDay:'2026-01-25',externalDocument:Buffer.from('QA only'),externalSource:'https://example.invalid/context',externalCapturedAt:'2026-12-25T22:01:00Z',externalEvidenceText:'QA only'};
+  const plan={start:'2026-07-01',end:'2026-09-30',corridor:.2,placeboCount:10,seed:12};
+  const x=evaluateMihmArchiveLearningContrast(input,plan);
+  assert.equal(x.status,'EXPLORATORY_DOCUMENTARY_LEARNING_CONTRAST');
+  if(x.status!=='EXPLORATORY_DOCUMENTARY_LEARNING_CONTRAST')throw Error('unexpected abstention');
+  assert.equal(x.H11.real.totalVariation,0);assert.equal(x.H11.strictAbovePlacebo,false);
+  assert.equal(x.H12.allRootsImproved,false);assert.equal(x.scientificValidation,false);
+  assert.match(x.H13.status,/NOT_EXECUTED/);
+  assert.equal(evaluateMihmArchiveLearningContrast(input,{...plan,start:'2025-10-01'}).status,'ABSTAINED');
 });

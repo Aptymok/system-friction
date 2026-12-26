@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { calibrateMihmHistoricalVariationEnvelope } from '../../packages/mihm-core/src/index';
-import { evaluateMihmHistoricalSignalCalibration, evaluateMihmArchiveEquivalence, reconstructMihmObservedEpisode } from '../../src/lab/mihmFoundationDiagnostic';
+import { evaluateMihmHistoricalSignalCalibration, evaluateMihmArchiveEquivalence, reconstructMihmObservedEpisode, evaluateMihmHolidayDesignSensitivity, evaluateMihmArchiveLearningContrast } from '../../src/lab/mihmFoundationDiagnostic';
 
 const archivePath='docs/research/evidence/MIHM-MANHATTAN-365D-2025-10-2026-09.json';
 const receiptPath='docs/research/evidence/MIHM-FOUNDATION-T0-CALIBRATION-2026-10-29.json';
@@ -59,18 +59,33 @@ const logPos=process.argv.indexOf('--s21-log');
 if(logPos>=0&&!process.argv[logPos+1])throw Error('S21_SOURCE_LOG_EXCERPT_REQUIRED');
 const episodePos=process.argv.indexOf('--episode');
 const arg=(name:string)=>{const i=process.argv.indexOf(name);if(i<0||!process.argv[i+1])throw Error('Missing episode argument '+name);return process.argv[i+1];};
-const episode=episodePos<0?null:reconstructMihmObservedEpisode({
+const episodeInput=episodePos<0?null:{
   archive:bytes,archiveDigest:sha,providerLog:readFileSync(arg('--s21-log')),
   laterCapture:readFileSync(arg('--later-capture')),laterCapturedAt:arg('--later-captured-at'),
   eventDay:arg('--episode'),externalDocument:readFileSync(arg('--context-document')),
   externalSource:arg('--context-source'),externalCapturedAt:arg('--context-captured-at'),
   externalEvidenceText:arg('--context-text'),
-});
+};
+const episode=episodeInput?reconstructMihmObservedEpisode(episodeInput):null;
+const calendarPos=process.argv.indexOf('--holiday-calendar');
+if(calendarPos>=0&&!episodeInput)throw Error('HOLIDAY_CALENDAR_REQUIRES_EPISODE_MATERIAL');
+const holidaySensitivity=calendarPos>=0&&episodeInput?evaluateMihmHolidayDesignSensitivity(episodeInput,readFileSync(arg('--holiday-calendar'))):null;
+const learningPos=process.argv.indexOf('--s21-history');
+if(learningPos>=0&&!episodeInput)throw Error('S21_HISTORY_REQUIRES_EPISODE_MATERIAL');
+const learning=learningPos>=0&&episodeInput?evaluateMihmArchiveLearningContrast(episodeInput,{start:arg('--history-start'),end:arg('--history-end'),corridor:Number(arg('--history-corridor')),placeboCount:Number(arg('--history-placebos')),seed:Number(arg('--history-seed'))}):null;
+const equivalence=logPos>=0?evaluateMihmArchiveEquivalence(bytes,receipt.sourceArchiveSHA256,readFileSync(process.argv[logPos+1])):null;
+const archiveSHA256After=createHash('sha256').update(readFileSync(archivePath)).digest('hex');
+const archiveUnchanged=archiveSHA256After===sha;
+const requestedChecksCompleted=archiveUnchanged&&[episode,holidaySensitivity,learning,equivalence].filter(Boolean).every(c=>c?.status!=='ABSTAINED');
 console.log(JSON.stringify({
-  ok:true,study:receipt.study,archiveSHA256:sha,classification:receipt.classification,
+  ok:requestedChecksCompleted,requestedChecksCompleted,archiveSHA256After,archiveUnchanged,study:receipt.study,archiveSHA256:sha,classification:receipt.classification,
   originalAsOfSourceAvailability:'NOT_VERIFIED',calibratedOperationalViability:false,
   independentlyVerifiedFuturePrediction:false,readings,
   historicalSignalCalibration:evaluateMihmHistoricalSignalCalibration(bytes,receipt.sourceArchiveSHA256),
   ...(episode?{episodeReconstruction:episode}:{}),
-  ...(logPos>=0?{s21ArchiveEquivalence:evaluateMihmArchiveEquivalence(bytes,receipt.sourceArchiveSHA256,readFileSync(process.argv[logPos+1]))}:{}),
+  ...(holidaySensitivity?{holidaySensitivity}:{}),
+  ...(learning?{archiveLearningContrast:learning}:{}),
+  ...(equivalence?{s21ArchiveEquivalence:equivalence}:{}),
 },null,2));
+
+if(!requestedChecksCompleted)process.exitCode=2;

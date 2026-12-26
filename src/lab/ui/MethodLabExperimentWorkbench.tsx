@@ -288,10 +288,12 @@ export function MethodLabExperimentWorkbench() {
           <div style={panel}>
             <strong>04 · STOPPING + RETURN TERMS</strong>
             <label>Falsification<textarea style={{ ...input, minHeight: 56 }} value={falsification} onChange={(event) => setFalsification(event.target.value)} /></label>
+            <div style={mono}>Identifiability: {text(record(record(inspectedRun?.realityGrounding).identifiability).status)||'UNASSESSED'} · not independent calibration</div>
             <details><summary>Reality Grounding · empirical claim plan</summary>
-              <p>Register an operational definition, independent reference lineage, units and ordered falsifiable criteria before measuring. Descriptive claims require levels 1–3; predictive 1–4; causal 1–5. No automatic validation.</p>
+              <p>Register an operational definition, independent reference lineage, units and ordered falsifiable criteria before measuring. Every empirical claim also requires an estimand, identification strategy, observable mapping, rivals, assumptions and a discriminating test. Descriptive claims require levels 1–3; predictive 1–4; causal 1–5. Missing identification blocks readiness, not exploratory execution. No automatic validation.</p>
               <label>Grounding plan JSON (optional for exploratory studies)<textarea style={{...input,minHeight:92}} value={groundingPlanText} onChange={e=>setGroundingPlanText(e.target.value)} /></label>
               <p style={mono}>claim, measurand, unit, scope, claimType, independenceBoundary, reviewerSeparationRequired, criteria [{'{level, method, metric, unit, comparison, threshold}'}]. Blank means UNASSESSED, never validated.</p>
+              <p style={mono}>identifiability {'{estimand, strategy, observationMapping, assumptions[], rivalExplanations[], discriminatingObservations[], criterion: {metric, unit, comparison, threshold}}'}. Strategy DIRECT_OBSERVATION is limited to descriptive claims; MODEL_BASED_ESTIMATION additionally requires separate structural and common-support receipts. RETURN must link the independent identifiabilityEvidence reference, discriminating observations, measurement uncertainty and calibration provenance. A failed or missing support/identification test is retained; no result certifies itself.</p>
             </details>
             <label>Stopping rule<textarea style={{ ...input, minHeight: 56 }} value={stoppingRule} onChange={(event) => setStoppingRule(event.target.value)} /></label>
             <label>Max executions<input style={input} inputMode="numeric" value={maxExecutions} onChange={(event) => setMaxExecutions(event.target.value)} /></label>
@@ -332,6 +334,7 @@ export function MethodLabExperimentWorkbench() {
           <div style={panel}>
             <strong>08 · LINEAGE + EXECUTION RECEIPT</strong>
             <div style={mono}>experiment: {inspectedRun ? runExperimentId(inspectedRun) : '—'}</div>
+            <div style={mono}>Identifiability: {text(record(record(inspectedRun?.realityGrounding).identifiability).status)||'UNASSESSED'} · not independent calibration</div>
             <details><summary>Reality Grounding · {text(record(inspectedRun?.realityGrounding).status)||'UNASSESSED'}</summary>
               <pre style={{...mono,whiteSpace:'pre-wrap',maxHeight:260,overflow:'auto'}}>{inspectedRun?.realityGrounding?JSON.stringify(inspectedRun.realityGrounding,null,2):'No evaluated grounding dossier for this record. No measurement or causal validation inferred.'}</pre>
             </details>
