@@ -3,7 +3,7 @@ import 'server-only';
 import { runLlmTask } from '@/integrations/ai/providerRouter';
 import { appendEpistemicEvent } from '@/memory/events/eventStore';
 import { assessUniversalClosure } from '@/core/cycle/universalClosure';
-import { empiricalContrastPrerequisite, returnContrastInputFingerprint, reusableReturnContrast, SFI_RETURN_CONTRAST_IDEMPOTENCY, wasRecordedBeforeReturn } from '@/core/cycle/universalReturnContrastIdempotency';
+import { empiricalContrastPrerequisite, returnContrastInputFingerprint, reusableReturnContrast, SFI_RETURN_CONTRAST_IDEMPOTENCY, wasRecordedBeforeReturn, evaluateIndependentIntervalReturn, SFI_INDEPENDENT_INTERVAL_RETURN, returnAdaptiveEventId } from '@/core/cycle/universalReturnContrastIdempotency';
 import { getCurrentUniversalClosureRecommendation, hasVerifiedLatestUniversalReturnCalibration } from '@/core/cycle/universalCalibrationState';
 import {
   recordUniversalLearningCandidate,
@@ -176,7 +176,7 @@ async function validateReturnEvidenceRefs(input: {
   if (!refs.length) return { ok: true as const, verified: [] as string[], rejected: declaredRefs, warning: null as string | null };
   const db = createServiceSupabaseClient();
   const result = await db.from('epistemic_events')
-    .select('event_id,event_name,epistemic_class,payload,logbook_id')
+    .select('event_id,event_name,epistemic_class,payload,logbook_id,sequence,source,lineage,occurred_at,created_at,hash_self')
     .in('event_id', refs);
   if (result.error) return { ok: false as const, verified: [] as string[], rejected: declaredRefs, warning: result.error.message };
 
@@ -204,7 +204,7 @@ async function validateReturnEvidenceRefs(input: {
     if (eventId && sameTenant && sameCycle && evidenceBearing) verified.push(eventId);
   }
   const verifiedSet = new Set(verified);
-  return { ok: true as const, verified, rejected: declaredRefs.filter((ref) => !verifiedSet.has(normalizeReturnEvidenceRef(ref))), warning: null as string | null };
+  return { ok: true as const, verified, rejected: declaredRefs.filter((ref) => !verifiedSet.has(normalizeReturnEvidenceRef(ref))), warning: null as string | null, records:(result.data??[]).filter(v=>verifiedSet.has(String(v.event_id))) as Row[] };
 }
 
 function parseAiClassification(value: string): { classification: Classification; reason: string; confidence: number | null } | null {
@@ -312,7 +312,7 @@ async function classifyReturnWithAi(history: UniversalCycleHistory, cycleId: str
   };
 }
 
-export async function contrastLatestUniversalReturn(input: { history: UniversalCycleHistory; cycleId: string; tenantId: string; actorId: string }) {
+export async function contrastLatestUniversalReturn(input: { history: UniversalCycleHistory; cycleId: string; tenantId: string; actorId: string; autonomousNoModel?:boolean }) {
   const { history, cycleId, tenantId, actorId } = input;
   const opening = payload(history.opened);
   if (!history.ok || history.cycleId !== cycleId || text(opening.cycleId) !== cycleId || text(opening.tenantId) !== tenantId || history.closures?.length) {
@@ -348,6 +348,37 @@ export async function contrastLatestUniversalReturn(input: { history: UniversalC
     ...strings(lastReturn.lineage).filter(ref => ref !== text(row(history.opened).event_id)),
   ].filter((value, index, values) => values.indexOf(value) === index);
   const evidenceValidation = await validateReturnEvidenceRefs({ refs: declaredReturnEvidenceRefs, cycleId, tenantId, history });
+  // Structured prediction is sourced from the original pre-RETURN event, not
+  // the model/classification narrative. An explicitly supplied interval is
+  // evaluated even for an explicit user run, never sent to a model.
+  const designs=(history.events??[]).flatMap(event=>{
+    if(!wasRecordedBeforeReturn(event.sequence,lastReturn.sequence))return [];
+    const p=payload(event);
+    const source=event.event_name==='SFI_UNIVERSAL_COGNITIVE_CYCLE_EXECUTED'?p:
+      event.event_name==='SFI_STRUCTURED_ANALYSIS_RESULT_RECEIVED'?row(p.result):
+      event.event_name==='SFI_UNIVERSAL_AI_SYNTHESIS_COMPLETED'?row(p.synthesis):{};
+    return (Array.isArray(source.predictions)?source.predictions:[]).flatMap(value=>{
+      const plan=row(row(value).operationalContrast);
+      return plan.contract===SFI_INDEPENDENT_INTERVAL_RETURN?[{plan,event}]:[];
+    });
+  });
+  const frozen=designs[0];
+  const distinctDesigns=new Set(designs.map(x=>JSON.stringify(x.plan)));
+  const intervalRequested=Boolean(frozen)||input.autonomousNoModel===true;
+  let interval:ReturnType<typeof evaluateIndependentIntervalReturn>|null=null;
+  if(intervalRequested){
+    let baselineEvents:Row[]=[];
+    const baselineRefs=frozen&&Array.isArray(frozen.plan.baselineRefs)?strings(frozen.plan.baselineRefs,20):[];
+    if(frozen&&distinctDesigns.size===1&&baselineRefs.length){
+      const result=await createServiceSupabaseClient().from('epistemic_events')
+       .select('event_id,event_name,epistemic_class,payload,logbook_id,sequence,source,lineage,occurred_at,created_at,hash_self').in('event_id',baselineRefs);
+      if(!result.error)baselineEvents=(result.data??[]) as Row[];
+    }
+    interval=evaluateIndependentIntervalReturn({prediction:distinctDesigns.size===1?frozen?.plan:null,
+      preregisteredAt:String(frozen?.event.created_at??''),preregisteredSequence:Number(frozen?.event.sequence),
+      returnAt:String(lastReturn.created_at??''),returnSequence:Number(lastReturn.sequence),
+      tenantId,cycleId,baselineEvents,returnEvents:evidenceValidation.records??[]});
+  }
   const returnTraceability = evidenceValidation.verified.length > 0
     ? 'VERIFIED_EVIDENCE_LINKED' as const
     : declaredReturnEvidenceRefs.length > 0
@@ -370,6 +401,7 @@ export async function contrastLatestUniversalReturn(input: { history: UniversalC
     evidenceValidationWarning: evidenceValidation.warning,
     evidenceValidationSucceeded: evidenceValidation.ok,
     returnTraceability,
+    ...(frozen?{independentInterval:interval}:{}),
   };
   // After checking CURRENT evidence, the same immutable RETURN with the
   // same inputs must not call another model or append another contrast.
@@ -391,11 +423,11 @@ export async function contrastLatestUniversalReturn(input: { history: UniversalC
         reason: `Empirical classification was not attempted: ${blockedReason}`,
         confidence: null,
       }
-    : await classifyReturnWithAi(history, cycleId, lastReturn);
+    : intervalRequested ? {classification:interval?.classification??'INCONCLUSIVE' as const,source:'DETERMINISTIC_INTERVAL' as const,eventId:null,provider:null,model:null,reason:interval?.reason??'FROZEN_INTERVAL_DESIGN_MISSING_OR_INVALID',confidence:null} : await classifyReturnWithAi(history, cycleId, lastReturn);
   const calibrationStatus = blockedReason
     ?? (classification.classification === 'INCONCLUSIVE' ? 'REQUIRES_REVIEW' : 'CONTRAST_RECORDED');
   const accepted: Classification = calibrationStatus === 'CONTRAST_RECORDED' ? classification.classification : 'INCONCLUSIVE';
-  const updatedConfidence = priorConfidence === null ? null : accepted === 'CONFIRMED'
+  const updatedConfidence = priorConfidence === null ? null : intervalRequested ? priorConfidence : accepted === 'CONFIRMED'
     ? Math.min(0.95, Math.max(priorConfidence, 0.7) + 0.1)
     : accepted === 'PARTIAL'
       ? Math.min(0.8, Math.max(0.5, priorConfidence))
@@ -403,7 +435,9 @@ export async function contrastLatestUniversalReturn(input: { history: UniversalC
         ? Math.max(0.05, Math.min(priorConfidence, 0.4) - 0.15)
         : priorConfidence;
 
-  return appendEpistemicEvent({
+  const deterministicId=intervalRequested?returnAdaptiveEventId('contrast',tenantId,cycleId,returnContrastInputFingerprint(contrastInputs)):undefined;
+  const appended=await appendEpistemicEvent({
+    ...(deterministicId?{eventId:deterministicId}:{}),
     eventName: 'SFI_UNIVERSAL_RETURN_CONTRASTED',
     epistemicClass: 'derived',
     confidence: calibrationStatus === 'CONTRAST_RECORDED' ? updatedConfidence ?? 0 : 0,
@@ -436,19 +470,26 @@ export async function contrastLatestUniversalReturn(input: { history: UniversalC
       classificationProvider: classification.provider,
       classificationModel: classification.model,
       classificationReason: classification.reason,
+      ...(intervalRequested?{independentInterval:interval,additionalModelCalls:0}:{}),
       classificationConfidence: classification.confidence,
       priorConfidence,
       updatedConfidence,
       calibrationStatus,
-      calibrationHeuristic: 'BOUNDED_DIRECTIONAL_V1',
-      confidenceBoundary: priorConfidence === null ? 'NO_EVALUATED_PRIOR_CONFIDENCE_NUMERIC_LEDGER_PROJECTION_ZERO' : 'PERSISTED_PRIOR_BOUNDED_HEURISTIC_NOT_TRUTH_PROBABILITY',
-      epistemicBoundary: 'AI proposes classification only. Contrast becomes calibrated only when a preregistered discriminating observation and discriminating prediction signals exist and the RETURN links to verified evidence-bearing events. Updated confidence is bounded operational calibration, not truth probability or canon.',
+      calibrationHeuristic: intervalRequested?'FROZEN_INTERVAL_DIRECTION_ONLY':'BOUNDED_DIRECTIONAL_V1',
+      confidenceBoundary: priorConfidence === null ? 'NO_EVALUATED_PRIOR_CONFIDENCE_NUMERIC_LEDGER_PROJECTION_ZERO' : intervalRequested?'PRIOR_RETAINED_NO_PROBABILITY_UPDATE_WITHOUT_CALIBRATION':'PERSISTED_PRIOR_BOUNDED_HEURISTIC_NOT_TRUTH_PROBABILITY',
+      epistemicBoundary: intervalRequested?'Deterministic interval comparison only; prior confidence is retained because no probabilistic calibration was supplied. Distinct source identities do not establish independent metrological custody or causal validity. Not canon.':'AI proposes classification only. Contrast becomes calibrated only when a preregistered discriminating observation and discriminating prediction signals exist and the RETURN links to verified evidence-bearing events. Updated confidence is bounded operational calibration, not truth probability or canon.',
     },
     occurredAt: new Date().toISOString(),
     source: { sourceId: 'sfi_empirical_continuation', sourceType: 'governed_return_contrast' },
     logbookId: `universal-cycle:${cycleId}`,
     lineage: [returnEventId, classification.eventId, ...evidenceValidation.verified].filter((item): item is string => Boolean(item)),
   });
+  if(!appended.ok&&deterministicId){
+    const fresh=await readUniversalCycleHistory(cycleId);
+    const prior=fresh.ok?fresh.returnContrasts?.find(e=>e.event_id===deterministicId&&reusableReturnContrast(e,contrastInputs)):null;
+    if(prior)return {ok:true as const,reused:true as const,event:prior,data:prior};
+  }
+  return appended;
 }
 
 async function finalizeLearningIfEligible(cycleId: string, tenantId: string, history: UniversalCycleHistory) {
@@ -483,7 +524,7 @@ async function continueOne(cycleId: string) {
     return { cycleId, state: learning.state, learning };
   }
 
-  const contrast = await contrastLatestUniversalReturn({ history, cycleId, tenantId, actorId: 'sfi_empirical_continuation' });
+  const contrast = await contrastLatestUniversalReturn({ history, cycleId, tenantId, actorId: 'sfi_empirical_continuation', autonomousNoModel:true });
   if (!contrast.ok) return { cycleId, state: 'CONTRAST_FAILED', contrast };
   history = await readUniversalCycleHistory(cycleId);
   if (!history.ok) return { cycleId, state: 'POST_CONTRAST_HISTORY_UNAVAILABLE', error: history.error };

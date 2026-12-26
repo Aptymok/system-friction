@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { readAdaptiveUniversalLearningContext } from '@/core/cognitive-twin/adaptiveLearningContext';
+import { readAdaptiveUniversalLearningContext, SFI_CT_ADAPTIVE_LEARNING_CONTEXT } from '@/core/cognitive-twin/adaptiveLearningContext';
 import { RUNTIME_GENERAL_CONTEXT_PROFILE } from '@/core/cognitive-spine/profiles/runtimeGeneral';
 import { buildRuntimeCognitiveSpineProjection } from '@/core/cognitive-spine/runtime/kernelProjection';
 import { materializeInstitutionalCognitiveSpineProfile } from './cognitiveSpineProfileMaterializer';
@@ -22,6 +22,7 @@ export async function materializeInstitutionalRuntimeCognitiveSpine(input: {
   executionId: string;
   createdAt: string;
   consume: boolean;
+  adaptiveScope?:{tenantId:string;actorId:string};
 }) {
   const materialized = await materializeInstitutionalCognitiveSpineProfile({
     sourceCutoff: input.sourceCutoff,
@@ -37,9 +38,9 @@ export async function materializeInstitutionalRuntimeCognitiveSpine(input: {
     sourcePlane: materialized.sourcePlane,
   });
   const adaptiveLearning = input.consume
-    ? await readAdaptiveUniversalLearningContext(24, input.sourceCutoff)
+    ? await readAdaptiveUniversalLearningContext(6, input.sourceCutoff,input.adaptiveScope)
     : {
-        contract: 'SFI-CT-ADAPTIVE-LEARNING-1.1',
+        contract: SFI_CT_ADAPTIVE_LEARNING_CONTEXT,
         sourceCutoff: input.sourceCutoff,
         adaptiveCandidates: [],
         promotedCandidateIds: [],

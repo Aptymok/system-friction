@@ -323,7 +323,7 @@ export async function readUniversalCycleHistory(cycleId: string): Promise<Univer
   const events: RecordValue[] = [];
   for (let from = 0; from < UNIVERSAL_EVENT_RECONSTRUCTION_LIMIT; from += UNIVERSAL_EVENT_PAGE_SIZE) {
     const result = await db.from('epistemic_events')
-      .select('sequence,event_id,event_name,epistemic_class,confidence,payload,lineage,occurred_at,hash_prev,hash_self,logbook_id')
+      .select('sequence,event_id,event_name,epistemic_class,confidence,payload,lineage,occurred_at,created_at,hash_prev,hash_self,logbook_id')
       .or(`logbook_id.eq.universal-cycle:${cycleId},logbook_id.eq.structured-result:${cycleId}`)
       .order('sequence', { ascending: true })
       .range(from, from + UNIVERSAL_EVENT_PAGE_SIZE - 1);

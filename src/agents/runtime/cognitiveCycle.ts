@@ -84,6 +84,7 @@ async function ensureCognitiveSpineContext(context: KernelContext, source: strin
       executionId: context.cycleId,
       createdAt,
       consume: true,
+      adaptiveScope:text(metadata.tenantId)&&text(metadata.actorId)?{tenantId:text(metadata.tenantId)!,actorId:text(metadata.actorId)!}:undefined,
     });
     return {
       ...context,

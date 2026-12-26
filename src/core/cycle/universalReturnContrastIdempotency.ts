@@ -89,6 +89,7 @@ export type ReturnContrastInputs = {
   evidenceValidationWarning: string | null;
   evidenceValidationSucceeded: boolean;
   returnTraceability: 'VERIFIED_EVIDENCE_LINKED' | 'DECLARED_BUT_UNVERIFIED' | 'UNLINKED_OBSERVATION';
+  independentInterval?:unknown;
 };
 
 const COMPARABLE_FIELDS = [
@@ -143,3 +144,54 @@ export function reusableReturnContrast(
     Object.prototype.hasOwnProperty.call(payload, key)
       && same(comparableValue(key, payload[key]), comparableValue(key, input[key])));
 }
+
+export const SFI_INDEPENDENT_INTERVAL_RETURN='SFI-INDEPENDENT-INTERVAL-RETURN-1.0' as const;
+const finite=(v:unknown):v is number=>typeof v==='number'&&Number.isFinite(v);
+const nonempty=(v:unknown):v is string=>typeof v==='string'&&!!v.trim();
+const utc=(v:unknown)=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}T.*Z$/.test(v)?Date.parse(v):NaN;
+
+/**
+ * Deterministic interval contrast for an explicitly frozen operational target.
+ * Only original, separately sourced observed records can enter this narrow
+ * zero-model lane. Source separation is a recorded provenance check, not
+ * metrological certification or causal proof. Other data require review.
+ */
+export function evaluateIndependentIntervalReturn(input:{
+ prediction:unknown;preregisteredAt:string;preregisteredSequence:number;returnAt:string;returnSequence:number;
+ tenantId:string;cycleId:string;baselineEvents:unknown[];returnEvents:unknown[];
+}){
+ const p=record(input.prediction),t0=utc(input.preregisteredAt),t1=utc(input.returnAt),from=utc(p.windowStart),until=utc(p.windowEnd);
+ const abstain=(reason:string)=>({contract:SFI_INDEPENDENT_INTERVAL_RETURN,classification:'INCONCLUSIVE' as const,reason,receipt:null});
+ if(p.contract!==SFI_INDEPENDENT_INTERVAL_RETURN||!nonempty(p.quantity)||!nonempty(p.unit)||!nonempty(p.scope)||!finite(p.expectedLow)||!finite(p.expectedHigh)||p.expectedLow>p.expectedHigh||
+ !Array.isArray(p.baselineRefs)||!p.baselineRefs.length||p.baselineRefs.length>20||p.baselineRefs.some(x=>!nonempty(x))||new Set(p.baselineRefs).size!==p.baselineRefs.length||
+ ![t0,t1,from,until].every(Number.isFinite)||from<=t0||until<from||t1<from||!wasRecordedBeforeReturn(input.preregisteredSequence,input.returnSequence))return abstain('FROZEN_INTERVAL_DESIGN_MISSING_OR_INVALID');
+ const qualify=(value:unknown,baseline:boolean)=>{
+  const e=record(value),q=record(e.payload),m=record(q.measurement),s=record(e.source),event=utc(e.occurred_at),recorded=utc(e.created_at),observed=utc(m.observedAt);
+  if(e.epistemic_class!=='observed'||!nonempty(e.event_id)||!nonempty(e.hash_self)||!/^[a-f0-9]{64}$/.test(e.hash_self)||!nonempty(s.sourceId)||!nonempty(s.sourceType)||
+    !Array.isArray(e.lineage)||e.lineage.length!==0||q.tenantId!==input.tenantId||q.cycleId!==input.cycleId||
+    m.quantity!==p.quantity||m.unit!==p.unit||m.scope!==p.scope||q.synthetic===true||q.test===true||q.fixture===true||['SIMULATED','TEST_SYNTHETIC','FAILED_EXPERIMENT'].includes(String(q.classification))||!finite(m.value)||!finite(m.uncertainty)||m.uncertainty<0||
+    ![event,recorded,observed].every(Number.isFinite)||observed>event||event>recorded||
+    !Number.isSafeInteger(e.sequence)||(!baseline&&!(Number(e.sequence)>input.preregisteredSequence&&Number(e.sequence)<input.returnSequence))||
+    (baseline&&!(Number(e.sequence)<input.preregisteredSequence&&recorded<=t0))||
+    (!baseline&&!(observed>=from&&observed<=until&&recorded<=t1))||
+    !finite(m.value-m.uncertainty)||!finite(m.value+m.uncertainty))return null;
+  return {eventId:e.event_id,hash:e.hash_self,sourceId:s.sourceId,sourceType:s.sourceType,observedAt:m.observedAt,value:m.value,uncertainty:m.uncertainty};
+ };
+ const baseline=input.baselineEvents.map(v=>qualify(v,true)),returns=input.returnEvents.map(v=>qualify(v,false));
+ if(baseline.length!==p.baselineRefs.length||baseline.some(x=>!x)||!returns.length||returns.some(x=>!x)||returns.length>50)return abstain('OBSERVED_RECORD_OR_SCOPE_NOT_VERIFIED');
+ const b=baseline.filter((x):x is NonNullable<typeof x>=>x!==null).sort((a,b)=>a.eventId.localeCompare(b.eventId)),r=returns.filter((x):x is NonNullable<typeof x>=>x!==null).sort((a,b)=>a.eventId.localeCompare(b.eventId));
+ if(!p.baselineRefs.every(x=>b.some(y=>y.eventId===x))||new Set(r.map(x=>x.eventId)).size!==r.length||new Set(r.map(x=>x.hash)).size!==r.length||r.some(x=>b.some(y=>y.eventId===x.eventId||y.hash===x.hash||y.sourceId===x.sourceId)))return abstain('REUSED_OR_SHARED_SOURCE_IDENTITY');
+ const decisions=r.map(x=>x.value-x.uncertainty>=Number(p.expectedLow)&&x.value+x.uncertainty<=Number(p.expectedHigh)?'CONFIRMED':x.value+x.uncertainty<Number(p.expectedLow)||x.value-x.uncertainty>Number(p.expectedHigh)?'CONTRADICTED':'INCONCLUSIVE');
+ if(decisions.includes('INCONCLUSIVE')||new Set(decisions).size!==1)return abstain('UNCERTAINTY_OR_MIXED_RETURN');
+ const classification=decisions[0] as 'CONFIRMED'|'CONTRADICTED';
+ return {contract:SFI_INDEPENDENT_INTERVAL_RETURN,classification,reason:'OBSERVED_INTERVAL_'+classification,receipt:{quantity:p.quantity,unit:p.unit,scope:p.scope,expectedLow:p.expectedLow,expectedHigh:p.expectedHigh,windowStart:p.windowStart,windowEnd:p.windowEnd,baseline:b,observations:r,sourceBoundary:'DISTINCT_REGISTERED_ORIGINAL_SOURCE_IDENTITIES_NOT_METROLOGICAL_PROOF',canonicalMutation:false}};
+}
+
+
+/** UUID with deterministic semantic identity, scoped to the existing ledger. */
+export function returnAdaptiveEventId(kind:string,tenantId:string,cycleId:string,revision:string){
+ const h=createHash('sha256').update(JSON.stringify([SFI_INDEPENDENT_INTERVAL_RETURN,kind,tenantId,cycleId,revision])).digest('hex');
+ return h.slice(0,8)+'-'+h.slice(8,12)+'-5'+h.slice(13,16)+'-8'+h.slice(17,20)+'-'+h.slice(20,32);
+}
+
+export const independentIntervalReceiptsMatch=(left:unknown,right:unknown)=>same(left,right);

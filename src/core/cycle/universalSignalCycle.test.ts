@@ -145,6 +145,7 @@ test('O05: shared gateway and autonomous RETURN, closure, learning and preregist
         const query: any = {
           select: () => query,
           eq: (key: string,value: unknown) => { filters.push(column(key)+'='+parameter(value)); return query; },
+          lte: (key:string,value:unknown)=>{filters.push(column(key)+'<='+parameter(value));return query;},
           in: (key: string,values: unknown[]) => { filters.push(column(key)+' in ('+values.map(parameter).join(',')+')'); return query; },
           or: (value: string) => { filters.push('('+value.split(',').map(entry=>{const [key,...rest]=entry.split('.eq.'); return column(key)+'='+parameter(rest.join('.eq.'));}).join(' or ')+')'); return query; },
           order: (_key: string,options: {ascending: boolean}) => { ascending=options.ascending; return query; },
@@ -153,7 +154,7 @@ test('O05: shared gateway and autonomous RETURN, closure, learning and preregist
           maybeSingle: () => { single=true;return query; },
           then: (done: (value: unknown)=>unknown, fail: (error: unknown)=>unknown) =>
             db.query('select * from epistemic_events'+(filters.length?' where '+filters.join(' and '):'')+' order by sequence '+(ascending?'asc':'desc')+' limit '+max+' offset '+offset,params)
-              .then(r=>({data:single?r.rows[0]??null:r.rows,error:null}), e=>({data:null,error:{message:String(e)}})).then(done,fail),
+              .then(r=>{const rows=r.rows.map(v=>Object.fromEntries(Object.entries(v as Record<string,unknown>).map(([k,x])=>[k,x instanceof Date?x.toISOString():x])));return {data:single?rows[0]??null:rows,error:null};}, e=>({data:null,error:{message:String(e)}})).then(done,fail),
         };
         return query;
       },
@@ -170,7 +171,7 @@ test('O05: shared gateway and autonomous RETURN, closure, learning and preregist
       'src/core/cycle/universalClosure.ts','src/core/cycle/universalCalibrationState.ts',
       'src/core/cycle/universalReturnContrastIdempotency.ts','src/memory/amv/universalLearningQuarantine.ts',
       'src/memory/events/eventStore.ts','src/memory/events/atomicAppend.ts','packages/events/src/schema.ts',
-      'src/app/api/external/v1/signal/route.ts','src/integrations/mcp/authenticatedGatewayProjection.ts',
+      'src/app/api/external/v1/signal/route.ts','src/integrations/mcp/authenticatedGatewayProjection.ts','src/core/cognitive-twin/adaptiveLearningContext.ts',
     ].map(p=>resolve(p)));
     const cache = new Map<string,any>();
     function load(file: string): any {
@@ -253,5 +254,53 @@ test('O05: shared gateway and autonomous RETURN, closure, learning and preregist
     assert.equal((await inferred.submit([inferred.evidenceRef],null)).body.calibrated,true);
     await continueCycle({cycleId:inferred.cycleId});
     assert.equal(modelCalls,1,'unchanged RETURN reuses the persisted AI contrast');
+    // Isolated test-only measurements use actual append RPC and a frozen
+    // interval. No provider invocation and no production evidence.
+    const adaptiveCycle=randomUUID();const actor='test-only-adaptive-owner';
+    await record(adaptiveCycle,'SFI_UNIVERSAL_CYCLE_OPENED',{objectKey:'isolated-test',actorId:actor});
+    const measure=async(sourceId:string,value:number)=>{
+      const observedAt=new Date().toISOString();
+      const x=await append({eventName:'TEST_FIXTURE_INDEPENDENT_MEASUREMENT',epistemicClass:'observed',
+        confidence:0.6,logbookId:'universal-cycle:'+adaptiveCycle,source:{sourceId,sourceType:'TEST_ONLY_INSTRUMENT'},
+        payload:{tenantId:tenant,cycleId:adaptiveCycle,measurement:{quantity:'test-volume',unit:'m3',scope:'isolated-scope',value,uncertainty:.2,observedAt}},
+        occurredAt:observedAt,lineage:[]});
+      assert.equal(x.ok,true,JSON.stringify(x));return x.data.event_id;
+    };
+    const baselineRef=await measure('test-only-baseline',9);
+    const windowStart=new Date(Date.now()+100).toISOString(),windowEnd=new Date(Date.now()+30000).toISOString();
+    await record(adaptiveCycle,'SFI_UNIVERSAL_COGNITIVE_CYCLE_EXECUTED',{hypotheses:[{statement:'test-only H',confidence:.6},{statement:'test-only rival H',confidence:.4}],
+      predictions:[{statement:'test-only P',expectedSignals:['inside'],contradictionSignals:['outside'],observationWindow:'frozen test',operationalContrast:{contract:'SFI-INDEPENDENT-INTERVAL-RETURN-1.0',quantity:'test-volume',unit:'m3',scope:'isolated-scope',expectedLow:10,expectedHigh:12,baselineRefs:[baselineRef],windowStart,windowEnd}}],discriminatingObservations:['test measurement']});
+    await new Promise(resolve=>setTimeout(resolve,150));
+    const observed=await measure('test-only-independent-return',15);
+    // Append RETURN without invoking the explicit external API/model classifier.
+    await record(adaptiveCycle,'SFI_UNIVERSAL_RETURN_RECORDED',{actorId:actor,outcome:{result:'test-only'},evidenceRefs:[observed]},'observed');
+    const priorCalls=modelCalls;
+    const adaptiveResult=await continueCycle({cycleId:adaptiveCycle});
+    assert.equal(adaptiveResult.results[0].state,'CLOSED_AUTONOMOUSLY',JSON.stringify(adaptiveResult));
+    const updated=await history(adaptiveCycle);
+    const adaptiveContrast=updated.returnContrasts.at(-1).payload;
+    assert.equal(adaptiveContrast.classification,'CONTRADICTED');assert.equal(adaptiveContrast.classificationSource,'DETERMINISTIC_INTERVAL');
+    assert.equal(modelCalls,priorCalls);assert.equal(adaptiveContrast.additionalModelCalls,0);assert.equal(adaptiveContrast.updatedConfidence,.6,'no fabricated probability update');
+    await continueCycle({cycleId:adaptiveCycle});
+    assert.equal((await history(adaptiveCycle)).returnContrasts.length,1);
+    const {readAdaptiveUniversalLearningContext:readAdaptive}=load('src/core/cognitive-twin/adaptiveLearningContext.ts');
+    const cutoff=new Date(Date.now()+1000).toISOString();
+    const scoped=await readAdaptive(6,cutoff,{tenantId:tenant,actorId:actor});
+    assert.equal(scoped.adaptiveCandidates.length,1,JSON.stringify(scoped));
+    assert.equal(scoped.adaptiveCandidates[0].revision.classification,'CONTRADICTED');
+    assert.ok(!('primaryHypothesis' in scoped.adaptiveCandidates[0]));
+    assert.equal((await readAdaptive(6,cutoff,{tenantId:tenant,actorId:'other'})).adaptiveCandidates.length,0);
+    assert.equal((await readAdaptive(6,cutoff,{tenantId:'other',actorId:actor})).adaptiveCandidates.length,0);
+    const noPlan=await open();
+    await record(noPlan.cycleId,'SFI_UNIVERSAL_RETURN_RECORDED',{actorId:actor,outcome:{result:'untyped observation'},evidenceRefs:[noPlan.evidenceRef]},'observed');
+    const held=await continueCycle({cycleId:noPlan.cycleId});assert.equal(held.results[0].state,'CONTRAST_NOT_CALIBRATED');
+    const beforeRetry=await history(noPlan.cycleId);assert.equal(beforeRetry.returnContrasts.length,1);
+    assert.equal(beforeRetry.returnContrasts[0].payload.classification,'INCONCLUSIVE');
+    assert.equal(beforeRetry.returnContrasts[0].payload.additionalModelCalls,0);
+    await continueCycle({cycleId:noPlan.cycleId});
+    assert.equal((await history(noPlan.cycleId)).returnContrasts.length,1);
+    assert.equal(modelCalls,priorCalls,'scheduled untyped RETURN must abstain without model');
+
+
   } finally { await db.close(); }
 });

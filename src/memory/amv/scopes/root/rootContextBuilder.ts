@@ -1,8 +1,5 @@
-import { buildAMVQuestion, finalizeAMV } from '@/agents/amv'
 import { CognitiveTwin } from '@/agents/cognitive-twin'
-import { LongitudinalEngine } from '@/core/analysis/longitudinalEngine'
 import { MOPH_QUESTIONS } from '@/agents/moph'
-import { MetricsEngine } from '@/agents/metrics'
 import { executeAudit } from '@/agents/auditor'
 import { WorldSpectrum } from '@/agents/world-spectrum'
 import { runMonteCarlo } from '@/agents/stochastic-engine'
@@ -119,7 +116,7 @@ const ROOT_AGENTS: AmvAgentDescriptor[] = [
   { id: 'longitudinal', label: 'Longitudinal Engine', source: 'src/core/analysis/longitudinalEngine.ts', status: 'available', trust: 'derived' },
   { id: 'cognitive-twin', label: 'Cognitive Twin', source: 'src/agents/cognitive-twin.ts', status: 'adapter', trust: 'derived' },
   { id: 'moph', label: 'MOP-H baseline', source: 'src/agents/moph.ts', status: 'available', trust: 'derived' },
-  { id: 'metrics', label: 'Metrics Engine', source: 'src/agents/metrics.ts', status: 'available', trust: 'derived' },
+  { id: 'metrics', label: 'Metrics Engine', source: 'src/agents/metrics.ts', status: 'deferred', trust: 'degraded' },
   { id: 'auditor', label: 'Auditor', source: 'src/agents/auditor.ts', status: 'available', trust: 'derived' },
   { id: 'world-spectrum', label: 'World Spectrum', source: 'src/agents/world-spectrum.ts', status: 'deferred', trust: 'degraded' },
   { id: 'stochastic-engine', label: 'Stochastic Engine', source: 'src/agents/stochastic-engine.ts', status: 'deferred', trust: 'degraded' },
@@ -135,33 +132,13 @@ export async function buildRootScopeContext(request: AmvRuntimeRequest): Promise
   const governance = rootGovernanceTranslator(request.message)
   const logbook = rootLogbookTranslator(selected)
   const twinProposal = rootTwinProposalTranslator(selected)
-  const metrics = MetricsEngine.calculateAll({ narrative: request.message })
-  const audit = await executeAudit({ source: 'web', narrative: request.message })
-  const rootAudit = { ...audit, id: 'amv-root-audit', node_id: mihm.node, source: 'web' as const, narrative: request.message, created_at: new Date().toISOString() }
+  // Supplied prose is not an independently calibrated observation. Preserve
+  // the native ROOT matrix above; do not derive invented scalar proxies.
+  const audit = await executeAudit({ source:'web',narrative:request.message })
   const cognitiveSeed = await CognitiveTwin.extractSeed(request.message)
-  const longitudinal = LongitudinalEngine.evaluate({
-    currentNarrative: request.message,
-    currentMetrics: metrics,
-    audits: [rootAudit],
-    actions: [],
-    memoryFacts: [],
-  })
-  const amvQuestion = buildAMVQuestion({
-    nodeId: mihm.node,
-    objective: request.message,
-    audits: [rootAudit],
-    actions: [],
-    memoryFacts: [],
-    metrics,
-  }, 0, request.message)
-  const amvFinal = finalizeAMV({
-    nodeId: mihm.node,
-    objective: request.message,
-    audits: [rootAudit],
-    actions: [],
-    memoryFacts: [],
-    metrics,
-  }, request.message)
+  const metrics={ihg:null,nti:null,ldi:null,loop_score:null,divergence:null,assessment:'UNASSESSED'}
+  const longitudinal={assessment:'UNASSESSED',verificationCriterion:'Independent dated operational evidence and contrasted baseline required.'}
+  const amvQuestion=null,amvFinal=null
 
   const sources: AmvSourceSignal[] = [
     { id: 'rootFieldState', label: 'ROOT field state', trust: fieldState.sourceState === 'observed' ? 'observed' : 'degraded', reason: fieldState.sourceState },

@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { getVerifiedLatestUniversalReturnContrast, isVerifiedUniversalContrastPayload } from '@/core/cycle/universalCalibrationState';
+import { returnAdaptiveEventId } from '@/core/cycle/universalReturnContrastIdempotency';
 import { appendEpistemicEvent } from '@/memory/events/eventStore';
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 import { readUniversalCycleHistory } from '@/core/cycle/universalSignalCycle';
@@ -202,7 +203,10 @@ export async function recordUniversalLearningCandidate(input: {
   });
   if (!candidate.cycleId) return { ok: false as const, error: 'LEARNING_CANDIDATE_CYCLE_ID_MISSING', candidate };
   const lineage = Object.values(candidate.lineage).filter((value): value is string => typeof value === 'string' && value.length > 0);
+  const adaptive=row(candidate.learning.contrast).classificationSource==='DETERMINISTIC_INTERVAL'&&candidate.lineage.contrastEventId;
+  const eventId=adaptive?returnAdaptiveEventId('learning-candidate',input.tenantId,candidate.cycleId,adaptive):undefined;
   const event = await appendEpistemicEvent({
+    ...(eventId?{eventId}:{}),
     eventName: 'SFI_UNIVERSAL_LEARNING_CANDIDATE_RECORDED',
     epistemicClass: 'derived',
     confidence: candidate.classification === 'CALIBRATED_RETURN' ? 0.9 : 0.65,
@@ -216,6 +220,11 @@ export async function recordUniversalLearningCandidate(input: {
     logbookId: `universal-cycle:${candidate.cycleId}`,
     lineage,
   });
+  if(!event.ok&&eventId){
+    const prior=await readUniversalCycleHistory(candidate.cycleId);
+    const existing=prior.ok?prior.events.find(e=>e.event_id===eventId&&e.event_name==='SFI_UNIVERSAL_LEARNING_CANDIDATE_RECORDED'&&row(e.payload).tenantId===input.tenantId):null;
+    if(existing)return {ok:true as const,eventId,event:existing,candidate};
+  }
   return event.ok
     ? { ok: true as const, eventId: String(event.data.event_id ?? ''), event: event.data, candidate }
     : { ok: false as const, error: event.error, candidate };
