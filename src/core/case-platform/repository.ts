@@ -590,6 +590,7 @@ export async function readOperationalRealityChain(
       readyForAnalysis: Boolean(profile) && sourceProtocolReadiness.readyForAnalysis,
     },
     sourceProtocolReadiness,
+    evidenceAssessmentActors:audits.filter(a=>a.action==='CASE_OBJECT_RECORDED'&&record(a.after_state).kind==='EPISTEMIC_ASSESSMENT').map(a=>({actorId:a.actor_id,objectId:record(a.after_state).objectId??null,canonicalRef:record(a.after_state).canonicalRef??null})),
     revision: startingRow.closure_revision ?? null,
     consistencyBoundary: 'Cross-provider parity and live closure authority are not certified by this read.',
   };

@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { requireAuthenticatedUser } from '@/root/system/access/server';
 import { readOperationalCase, readOperationalRealityChain, transitionOperationalCase } from '@/core/case-platform/repository';
 import { sfiCaseApiFailure } from '@/core/case-platform/http';
+import {readCaseEvidenceSearchReceipts} from '@/core/case-platform/caseEvidenceSeeking';
+import {projectRequirementCoverage} from '@/core/case-platform/caseEvidenceReview';
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 
 export const dynamic = 'force-dynamic';
@@ -87,13 +89,16 @@ export async function GET(request: Request, context: RouteContext) {
     const horizonOffset = Number(new URL(request.url).searchParams.get('horizonOffset') ?? 0);
     const horizonAt=new URL(request.url).searchParams.get('horizonAt');
     const projection = await readOperationalRealityChain(caseId, user.id, {horizonOffset,horizonAt});
+    const sourceReview=await readCaseEvidenceSearchReceipts(caseId,projection.caseRecord.tenantId);
+    const requirementCoverage=projectRequirementCoverage({caseRecord:projection.caseRecord,objects:projection.objects,chain:projection.realityChain,searchReceipts:sourceReview.receipts,assessmentActors:projection.evidenceAssessmentActors,verification:projection.reconstructionHorizon.sources.flatMap(s=>s.checks.map(check=>({...check,sourceRef:s.ref}))),asOf:new Date().toISOString()});
     return NextResponse.json({
       ok: true, ...base,
+      sourceReview,requirementCoverage,
       caseRecord: { ...projection.caseRecord, projectId: base.caseRecord.projectId },
       objects: projection.objects,
       readiness: projection.readiness,
       realityChain: projection.realityChain,
-      inactivity: projection.inactivity,
+      inactivity: {...projection.inactivity,sourceReviewReceiptCount:sourceReview.receipts.length},
       temporalProvenance: projection.temporalProvenance,
       reconstructionHorizon: projection.reconstructionHorizon,
       authorityEvidence: projection.authorityEvidence,

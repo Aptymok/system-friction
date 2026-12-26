@@ -11,6 +11,8 @@ type CaseRead=RealityChainAuditRead&{
  caseRecord:{id:string;subject:string;createdAt:string;updatedAt?:string;temporalWindow?:{cutoff:string}};
  realityChain:SfiRealityChain;
  readiness?:{missingSources:string[]};
+ sourceReview?:{receipts?:Row[];warning?:string|null};
+ requirementCoverage?:{coverage:number|null;coveredCount:number;requirementCount:number|null;threshold:number;mandatorySatisfied:boolean;readyForReview:boolean;status:string;next:string;states:Row[]};
 };
 type LabRead={ownerScope:string;cases:Row[];preregistrations:Row[];runs:Row[];warnings:string[]};
 type ReadState='loading'|'unavailable'|'ready';
@@ -73,6 +75,16 @@ export function CaseRepresentationContent({read,lab,labState,observerFocus,hypot
   {hypothesesVisible&&hypotheses.length>20&&<small>20/{hypotheses.length} branches shown; consult case for all.</small>}
   </section>
   <section><h3>Calibration · contrast and limits</h3><p>{missing===undefined?'Source requirements unavailable.':missing.length?'Missing required source types: '+missing.join(' · '):'No missing required source types in the current readiness read; fitness and calibration are not thereby validated.'}</p>
+  <div className="sfiCaseResult"><strong>Evidence seeking · documentary coverage</strong>
+   {read.requirementCoverage?<><p>{read.requirementCoverage.coverage===null?'Not scored — expected outputs are not frozen':Math.round(read.requirementCoverage.coverage*100)+'% ('+read.requirementCoverage.coveredCount+'/'+read.requirementCoverage.requirementCount+')'}. Minimum 79%; every mandatory criterion must pass. No closure authority.</p>
+   <small>{human(read.requirementCoverage.status)} · {read.requirementCoverage.readyForReview?'Review candidate only':label(read.requirementCoverage.next)}</small>
+   {read.requirementCoverage.states.length>0&&<details><summary>Expected outputs ({read.requirementCoverage.states.length})</summary><ul>{read.requirementCoverage.states.map((r,i)=><li key={i}>{label(r.id)} · {r.mandatory===true?'mandatory · ':''}{human(r.state)}</li>)}</ul></details>}</>:<p>Requirement coverage unavailable. URL counts do not measure it.</p>}
+   {read.sourceReview?.warning?<p>Source-review read unavailable. Absence is not established.</p>:read.sourceReview?.receipts?.length?<details open><summary>Latest source review · {human(read.sourceReview.receipts[0].state)}</summary>
+   <small>{label(read.sourceReview.receipts[0].recordedAt)} · {label(read.sourceReview.receipts[0].reviewEventHash)}</small><p>{label(read.sourceReview.receipts[0].next)}</p>
+   {rows(read.sourceReview.receipts[0].retrievals).map((r,i)=><div key={i}><small>{human(r.status)} · {label(r.requestedUrl)}</small><p>{label(r.reason)} · {r.sha256?label(r.sha256):'No full byte hash'}</p></div>)}
+   {rows(read.sourceReview.receipts[0].skipped).map((r,i)=><p key={i}>{label(r.sourceRef)} · {human(r.reason)}</p>)}
+   <small>{label(read.sourceReview.receipts[0].discoveryBoundary)}. Search failure is not proof no evidence exists.</small></details>:<p>No source review receipt has been recorded in the current case read.</p>}
+  </div>
   {!!chain.gaps.length&&<details open><summary>{chain.gaps.length} reconstruction gaps</summary><ul>{chain.gaps.slice(0,20).map((g,i)=><li key={g}>{chain.gapExplanations?.[i]??human(g)}</li>)}</ul>{chain.gaps.length>20&&<small>Bounded preview; see original Chain for every gap.</small>}</details>}
   <RealityChainAuditPanel audit={read} section="trajectory"/><RealityChainAuditPanel audit={read} section="return"/>
   {labState==='loading'?<p>Reading own Method Lab records…</p>:!lab?<p>Owner-scoped Method Lab read unavailable; no experiment outcome is inferred.</p>:<>

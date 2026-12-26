@@ -14,7 +14,7 @@ type CaseObject={id:string;kind:string;epistemicRole:string;canonicalRef:Ref;sou
 type CaseRecord={id:string;subject:string;scope:string;status:string;projectId?:string|null;createdAt:string;updatedAt:string;tenantId:string;serviceProfileId:string;temporalWindow:{cutoff:string;timezone:string;basis:string}};
 type Project={id:string;name:string;caseCount:number;tenantId:string;description:string;attractorRef?:Ref|null;trajectoryRef?:Ref|null};
 type CaseEnvelope={caseRecord:CaseRecord;objects:CaseObject[];readiness?:{missingSources:string[];readyForAnalysis:boolean}};
-type CaseInactivity={inactiveCycles:number;threshold:number;verifiedReviewCount:number;action:string};
+type CaseInactivity={inactiveCycles:number;threshold:number;verifiedReviewCount:number;sourceReviewReceiptCount?:number;action:string};
 type RealityReadReview={caseId:string;inactivity?:CaseInactivity;inputHash:string;closure:{certified:boolean;disposition:string;documentedInconclusive?:boolean};temporal:{t0:{cutoff:string|null};t1:{cutoff:string|null}};gaps:string[];gapExplanations:string[];nextObservation:string};
 type Fragment={paragraph:number;page:number|null;pageBasis:string;text:string;start:number|null;end:number|null};
 type Extraction={source:{filename:string;mime:string;size:number;sha256:string;modifiedAt:string|null};extraction:{parser:string;pageCount:number|null;fragmentCount:number;returnedFragments:number;complete:boolean;warnings:string[];fragments:Fragment[]}};
@@ -575,7 +575,7 @@ export function RealityChainWorkbench(){
               
               <p><strong>Suggested next check:</strong> {chainReview.nextObservation}</p>
               {chainReview.inactivity?<p>Reviews without progress: {chainReview.inactivity.inactiveCycles}/{chainReview.inactivity.threshold} ciclos efectivos.
-                {chainReview.inactivity.verifiedReviewCount===0?' No source reviews are recorded for this case yet.':''}
+                {chainReview.inactivity.verifiedReviewCount===0?' No case-audit reviews recorded.':''}{chainReview.inactivity.sourceReviewReceiptCount? ' Separate continuity source-review receipts: '+chainReview.inactivity.sourceReviewReceiptCount+' (bounded read; not evidence admission).':''}
               </p>:null}
 
             </div>:null}

@@ -1,3 +1,5 @@
+import {createHash} from 'node:crypto';
+import {publicOfficialUrl} from './caseEvidenceReview';
 import { lookup } from 'node:dns/promises';
 import { request as httpRequest, type IncomingMessage } from 'node:http';
 import { request as httpsRequest } from 'node:https';
@@ -146,31 +148,24 @@ function safePublicUrl(value: string) {
   }
 }
 
-async function resolvePublicAddresses(value: string, deadlineAt?: number) {
-  if (!safePublicUrl(value)) return [] as string[];
-  const parsed = new URL(value);
-  const hostname = transportHostname(parsed.hostname);
-  if (isIP(hostname)) return isNonPublicNetworkAddress(hostname) ? [] : [hostname];
-  try {
-    const lookupPromise = lookup(hostname, { all: true, verbatim: true });
-    if (deadlineAt !== undefined && deadlineAt - Date.now() <= 0) return [] as string[];
-    const addresses = deadlineAt === undefined
-      ? await lookupPromise
-      : await Promise.race([
-          lookupPromise,
-          new Promise<never>((_, reject) => {
-            setTimeout(
-              () => reject(new Error('DNS_RESOLUTION_TOTAL_DEADLINE')),
-              Math.max(1, deadlineAt - Date.now()),
-            );
-          }),
-        ]);
-    if (!addresses.length || addresses.some((entry) => isNonPublicNetworkAddress(entry.address))) return [];
-    return [...new Set(addresses.map((entry) => transportHostname(entry.address)))];
-  } catch {
-    return [] as string[];
-  }
+async function resolvePublicAddressesDetailed(value:string,deadlineAt?:number):Promise<{addresses:string[];reason:string|null}>{
+ if(!safePublicUrl(value))return {addresses:[],reason:'UNSAFE_PUBLIC_URL'};
+ const parsed=new URL(value),hostname=transportHostname(parsed.hostname);
+ if(isIP(hostname))return isNonPublicNetworkAddress(hostname)?{addresses:[],reason:'NONPUBLIC_NETWORK_ADDRESS'}:{addresses:[hostname],reason:null};
+ try{
+  if(deadlineAt!==undefined&&deadlineAt-Date.now()<=0)return {addresses:[],reason:'DNS_RESOLUTION_TOTAL_DEADLINE'};
+  const lookupPromise=lookup(hostname,{all:true,verbatim:true});
+  let timer:ReturnType<typeof setTimeout>|undefined;
+  const addresses=await (deadlineAt===undefined?lookupPromise:Promise.race([lookupPromise,new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(new Error('DNS_RESOLUTION_TOTAL_DEADLINE')),Math.max(1,deadlineAt-Date.now()));})])).finally(()=>{if(timer)clearTimeout(timer);});
+  if(!addresses.length)return {addresses:[],reason:'DNS_NO_ADDRESS_RETURNED'};
+  if(addresses.some(e=>isNonPublicNetworkAddress(e.address)))return {addresses:[],reason:'DNS_RETURNED_NONPUBLIC_ADDRESS'};
+  return {addresses:[...new Set(addresses.map(e=>transportHostname(e.address)))],reason:null};
+ }catch(error){
+  const code=row(error).code;
+  return {addresses:[],reason:error instanceof Error&&error.message==='DNS_RESOLUTION_TOTAL_DEADLINE'?'DNS_RESOLUTION_TOTAL_DEADLINE':typeof code==='string'&&/^[A-Z_]{1,30}$/.test(code)?'DNS_RESOLUTION_FAILED_'+code:'DNS_RESOLUTION_FAILED_UNDETERMINED'};
+ }
 }
+async function resolvePublicAddresses(value:string,deadlineAt?:number){return (await resolvePublicAddressesDetailed(value,deadlineAt)).addresses;}
 
 function isRegulatorHostname(hostname: string) {
   const h = normalizeHostname(hostname);
@@ -480,10 +475,10 @@ function coverageFor(content: string, terms: string[]) {
   return matched / terms.length;
 }
 
-function readIncomingMessageBounded(response: IncomingMessage) {
-  return new Promise<{ text: string; bytesRead: number; truncated: boolean }>((resolve, reject) => {
+function readIncomingMessageBounded(response: IncomingMessage,maxBytes=MAX_DIRECT_SOURCE_BYTES) {
+  return new Promise<{ text: string; bytesRead: number; truncated: boolean;sha256:string|null }>((resolve, reject) => {
     const declaredLength = Number(response.headers['content-length'] ?? Number.NaN);
-    let truncated = Number.isFinite(declaredLength) && declaredLength > MAX_DIRECT_SOURCE_BYTES;
+    let truncated = Number.isFinite(declaredLength) && declaredLength > maxBytes;
     let bytesRead = 0;
     const chunks: Buffer[] = [];
     let settled = false;
@@ -491,13 +486,15 @@ function readIncomingMessageBounded(response: IncomingMessage) {
     const finish = () => {
       if (settled) return;
       settled = true;
-      resolve({ text: Buffer.concat(chunks).toString('utf8'), bytesRead, truncated });
+      const bytes=Buffer.concat(chunks);
+      const incomplete=truncated||!response.complete||(Number.isFinite(declaredLength)&&declaredLength!==bytesRead);
+      resolve({ text: bytes.toString('utf8'), bytesRead, truncated:incomplete,sha256:!incomplete&&bytesRead>0?createHash('sha256').update(bytes).digest('hex'):null });
     };
 
     response.on('data', (value: Buffer | string) => {
       if (settled) return;
       const chunk = Buffer.isBuffer(value) ? value : Buffer.from(value);
-      const remaining = MAX_DIRECT_SOURCE_BYTES - bytesRead;
+      const remaining = maxBytes - bytesRead;
       if (remaining <= 0) {
         truncated = true;
         response.destroy();
@@ -528,9 +525,14 @@ type PinnedResponse = {
   location: string | null;
   bodyText: string;
   truncated: boolean;
+  bytesRead:number;
+  sha256:string|null;
+  contentEncoding:string|null;
+  lastModified:string|null;
+  etag:string|null;
 };
 
-function requestPinnedAddress(urlValue: string, address: string, deadlineAt: number): Promise<PinnedResponse> {
+function requestPinnedAddress(urlValue: string, address: string, deadlineAt: number,caseReview=false): Promise<PinnedResponse> {
   const remainingMs = deadlineAt - Date.now();
   if (remainingMs <= 0) return Promise.reject(new Error('DIRECT_FETCH_TOTAL_DEADLINE'));
   const parsed = new URL(urlValue);
@@ -541,7 +543,8 @@ function requestPinnedAddress(urlValue: string, address: string, deadlineAt: num
     method: 'GET',
     path: `${parsed.pathname}${parsed.search}`,
     headers: {
-      Accept: 'text/html,text/plain,application/xhtml+xml',
+      Accept: caseReview?'text/html,text/plain,application/xhtml+xml,application/json,application/geo+json,application/pdf':'text/html,text/plain,application/xhtml+xml',
+      'Accept-Encoding':'identity',
       Host: parsed.host,
       'User-Agent': 'SystemFrictionInstitute/1.1 source-corroboration',
     },
@@ -559,13 +562,14 @@ function requestPinnedAddress(urlValue: string, address: string, deadlineAt: num
     };
     const onResponse = async (response: IncomingMessage) => {
       try {
-        const body = await readIncomingMessageBounded(response);
+        const body = await readIncomingMessageBounded(response,caseReview?2_000_000:MAX_DIRECT_SOURCE_BYTES);
         finishResolve({
           status: response.statusCode ?? 0,
           contentType: text(response.headers['content-type']),
           location: text(response.headers.location),
           bodyText: body.text,
           truncated: body.truncated,
+          bytesRead:body.bytesRead,sha256:body.sha256,contentEncoding:text(response.headers['content-encoding']),lastModified:text(response.headers['last-modified']),etag:text(response.headers.etag),
         });
       } catch (error) {
         finishReject(error);
@@ -596,12 +600,12 @@ function requestPinnedAddress(urlValue: string, address: string, deadlineAt: num
   });
 }
 
-async function requestPinnedSource(urlValue: string, addresses: string[], deadlineAt: number) {
+async function requestPinnedSource(urlValue: string, addresses: string[], deadlineAt: number,caseReview=false) {
   let lastError: unknown = null;
   for (const address of addresses.slice(0, 4)) {
     if (Date.now() >= deadlineAt) throw new Error('DIRECT_FETCH_TOTAL_DEADLINE');
     try {
-      return await requestPinnedAddress(urlValue, address, deadlineAt);
+      return await requestPinnedAddress(urlValue, address, deadlineAt,caseReview);
     } catch (error) {
       lastError = error;
     }
@@ -795,4 +799,51 @@ export async function acquireUniversalWebEvidence(inputValue: unknown, actorId: 
     queries: requirement.queries,
     eventId: event.ok ? String(event.data.event_id ?? '') : null,
   };
+}
+
+
+/** A case source review retrieves only the already authorized official URL
+ * over existing DNS-pinned TLS transport. No raw body, authenticity claim,
+ * authority finding, evidence promotion or temporal validity is inferred. */
+export async function retrieveAuthorizedCasePublicSource(urlValue:string,authorizedHost:string){
+ const retrievedAt=()=>new Date().toISOString(),redirects:string[]=[];
+ let current=urlValue;
+ const deadline=Date.now()+DIRECT_SOURCE_TOTAL_DEADLINE_MS;
+ const blocked=(reason:string)=>({status:'BLOCKED_RETRIEVAL' as const,reason,requestedUrl:urlValue,finalUrl:redirects.at(-1)??null,redirects,retrievedAt:retrievedAt(),sha256:null});
+ for(let hop=0;hop<3;hop++){
+  const approved=publicOfficialUrl(current);
+  if(!approved||approved.hostname!==authorizedHost)return blocked('REDIRECT_OR_URL_OUTSIDE_AUTHORIZED_OFFICIAL_HOST');
+  const network=await resolvePublicAddressesDetailed(current,deadline);
+  if(!network.addresses.length)return blocked(network.reason??'DNS_RESOLUTION_FAILED_UNDETERMINED');
+  try{
+   const response=await requestPinnedSource(current,network.addresses,deadline,true);
+   if(response.status>=300&&response.status<400){
+    if(!response.location)return blocked('REDIRECT_WITHOUT_LOCATION');
+    current=new URL(response.location,current).toString();
+    // Store only an authorized candidate redirect, never a secret-bearing URL.
+    if(publicOfficialUrl(current)?.hostname!==authorizedHost)return blocked('REDIRECT_OUTSIDE_AUTHORIZED_OFFICIAL_HOST');
+    redirects.push(current);continue;
+   }
+   const valid=response.status===200&&response.sha256&&!response.truncated&&(!response.contentEncoding||response.contentEncoding==='identity')&&
+      response.contentType&&/^(text\/(html|plain)|application\/(json|geo\+json|pdf|xhtml\+xml))(;|$)/i.test(response.contentType);
+   if(!valid)return {...blocked(response.truncated?'SOURCE_RESPONSE_EXCEEDS_BOUND_OR_INCOMPLETE':'HTTP_ENCODING_CONTENT_UNUSABLE'),httpStatus:response.status,byteCount:response.bytesRead,contentType:response.contentType};
+   return {status:'FETCHED_COMPLETE' as const,reason:'TLS_HOST_AND_EXACT_RESPONSE_BYTES_OBSERVED_ONLY',requestedUrl:urlValue,finalUrl:current,redirects,retrievedAt:retrievedAt(),
+    verifiedTransportHost:approved.hostname,httpStatus:response.status,byteCount:response.bytesRead,sha256:response.sha256,contentType:response.contentType,
+    providerLastModified:response.lastModified,providerEtag:response.etag,publicationAt:null,eventAt:null,availableAt:null,
+    authenticity:'TRANSPORT_HOST_VERIFIED_NOT_DOCUMENT_OR_PROPOSITION_AUTHENTICITY',epistemicClass:'SOURCE_CAPTURE_ONLY'};
+  }catch{return blocked('DIRECT_FETCH_UNAVAILABLE');}
+ }
+ return blocked('REDIRECT_LIMIT');
+}
+
+/** Only explicitly declared public/non-sensitive search plans may use this
+ * existing public discovery service; it returns candidate URLs, not evidence. */
+export async function discoverAuthorizedCasePublicSources(plan:{query:string;host:string;lookbackDays:number}){
+ if(!publicOfficialUrl('https://'+plan.host+'/')||!/^[\p{L}\p{N} .,_-]{1,180}$/u.test(plan.query))return {status:'BLOCKED' as const,reason:'QUERY_OR_HOST_INVALID',candidates:[],retrievedAt:new Date().toISOString()};
+ try{
+  const queriedAt=new Date().toISOString(),lookbackFrom=new Date(Date.parse(queriedAt)-plan.lookbackDays*86400000).toISOString();
+  const result=await gdeltQuery(plan.query+' domain:'+plan.host,plan.lookbackDays);
+  return {queryWindow:{from:lookbackFrom,to:queriedAt,basis:'INDEX_LOOKBACK_NOT_PUBLICATION_VERIFICATION'},status:'DISCOVERY_CANDIDATES_ONLY' as const,reason:'PUBLIC_INDEX_NOT_EXHAUSTIVE_NOT_OFFICIAL_ATTESTATION',retrievedAt:new Date().toISOString(),
+   candidateCount:result.length,candidates:result.filter(x=>publicOfficialUrl(x.url)?.hostname===plan.host).slice(0,6).map(x=>({url:x.url,indexedAt:x.publishedAt}))};
+ }catch{return {status:'DISCOVERY_UNAVAILABLE' as const,reason:'PUBLIC_INDEX_READ_FAILED',candidates:[],retrievedAt:new Date().toISOString()};}
 }

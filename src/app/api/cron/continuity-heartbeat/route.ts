@@ -16,6 +16,7 @@ import {
 import { runUniversalEmpiricalContinuation } from '@/core/cycle/universalEmpiricalContinuation';
 import { runUniversalReturnPlanUpgrade } from '@/core/cycle/universalReturnPlanUpgrade';
 import { readUniversalCycleHistory } from '@/core/cycle/universalSignalCycle';
+import {runCaseEvidenceSeeking} from '@/core/case-platform/caseEvidenceSeeking';
 import { runBoundedC07QueuedMission } from '@/agents/runtime/queuedMissionWorker';
 
 export const runtime = 'nodejs';
@@ -423,7 +424,11 @@ export async function GET(request: NextRequest) {
           }))
       : null;
 
+    const caseEvidenceSeeking=emergencyHalt||neonCoreOnly||requestedCycleId||!scheduledEgressEnabled()
+      ? {ok:true as const,state:'CASE_EVIDENCE_REVIEW_DEFERRED',processed:0,results:[]}
+      : await runCaseEvidenceSeeking({limit:1}).catch(()=>({ok:false as const,state:'CASE_EVIDENCE_REVIEW_FAILED',processed:0,results:[]}));
     const laneFailure = transitionWatchdog.ok === false
+      || caseEvidenceSeeking.ok === false
       || operationalAutoAdvance.ok === false
       || governedExecution.ok === false
       || universalCycleContinuation.ok === false
@@ -456,6 +461,7 @@ export async function GET(request: NextRequest) {
       governedExecution: isDeferred(governedExecution) ? 'GOVERNED_EXECUTION_DEFERRED_PRIMARY_WRITE_REQUIRED' : governedExecution.ok === false ? 'GOVERNED_EXECUTION_FAIL' : 'GOVERNED_EXECUTION_PASS',
       studioAutonomy: isDeferred(studioAutonomy) ? 'STUDIO_AUTONOMY_DEFERRED_PRIMARY_WRITE_REQUIRED' : studioAutonomy.status === 'DEGRADED' ? 'STUDIO_AUTONOMY_FAIL' : 'STUDIO_AUTONOMY_PASS',
       c07QueuedMission: c07QueuedMission.state,
+      caseEvidenceSeeking:caseEvidenceSeeking.state,
       historicalReconstruction: historicalReconstruction.status,
       targetCycleState: isDeferred(targetCycleState) ? 'TARGET_CYCLE_PROOF_DEFERRED_PRIMARY_WRITE_REQUIRED' : targetCycleState?.ok === false ? 'TARGET_CYCLE_PROOF_FAIL' : 'TARGET_CYCLE_PROOF_PASS',
     };
@@ -480,6 +486,7 @@ export async function GET(request: NextRequest) {
       returnPlanUpgradeAfter,
       universalEmpiricalContinuation,
       c07QueuedMission,
+      caseEvidenceSeeking,
       historicalReconstruction,
       targetCycleState,
       executionRule: emergencyHalt

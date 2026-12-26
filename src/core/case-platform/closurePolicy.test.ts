@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { evaluateCaseInactivity } from './closurePolicy';
 
-test('alerts after two distinct reviews and closes after three', () => {
+test('alerts after two distinct reviews and never closes for missing evidence', () => {
   const review = (cycleId: string) => ({ cycleId, result: 'unchanged' as const });
   assert.equal(evaluateCaseInactivity([review('a'), review('a'), review('b')]).action, 'alert');
-  assert.equal(evaluateCaseInactivity([review('a'), review('b'), review('c')]).action, 'close');
+  assert.equal(evaluateCaseInactivity([review('a'), review('b'), review('c')]).action, 'alert');
 });
 
 test('failed review cannot advance the counter and new work resets it', () => {

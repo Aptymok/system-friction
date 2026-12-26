@@ -20,7 +20,7 @@ export function evaluateCaseInactivity(reviews: readonly CaseReviewCycle[], conf
   }
 
   const action = blocked ? 'blocked'
-    : inactiveCycles >= threshold ? 'close'
+    : inactiveCycles >= threshold ? 'alert'
     : inactiveCycles === threshold - 1 ? 'alert'
     : 'wait';
   return { inactiveCycles, threshold, action };
