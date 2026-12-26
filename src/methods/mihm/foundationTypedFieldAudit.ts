@@ -1,3 +1,4 @@
+import {auditMihmExchangeAccounting,type MihmExchangeAccountingInput} from './foundationExchangeAccounting';
 import { assessMihmInstrumentCompatibility, type MihmInstrumentState, type MihmInstrumentLink } from './instrumentContract';
 import { calculateMihmNodeState, simulateMihmRedistribution, projectMihmDynamics, compareMihmForecasts, sampleMihmUncertainty, screenMihmPathologies } from '../../../packages/mihm-core/src';
 /**
@@ -82,6 +83,7 @@ export type MihmTypedFieldAuditInput = {
   relations: MihmFieldRelation[];
   resources: MihmResourceReading[];
   requestedProjectionHorizonMs: number | null;
+  exchangeAccounting?:MihmExchangeAccountingInput;
 };
 
 function validIso(x: unknown): x is string {
@@ -146,6 +148,7 @@ export type MihmTypedFieldAudit = {
   observedReturnCreated: false;
   externalActionAuthorized: false;
   resourceCostsIndependentlyVerified: false;
+  exchangeAccounting?:ReturnType<typeof auditMihmExchangeAccounting>;
 };
 
 export function auditMihmTypedField(input: MihmTypedFieldAuditInput): MihmTypedFieldAudit {
@@ -330,6 +333,7 @@ export function auditMihmTypedField(input: MihmTypedFieldAuditInput): MihmTypedF
     canonicalPhiCalculated:false,homeostasisEstablished:false,
     causalPropagationEstablished:false,observedReturnCreated:false,
     externalActionAuthorized:false,resourceCostsIndependentlyVerified:false,
+    ...(input.exchangeAccounting?{exchangeAccounting:auditMihmExchangeAccounting(input.exchangeAccounting,frame,reasons.length?{...parent,readiness:'BLOCKED'}:parent)}:{}),
   };
 }
 
@@ -391,7 +395,7 @@ export function executeMihmTypedFieldForNode(node: {
     });
     const contradicted=instrumentCompatibility.readiness==='CONTRADICTED';
     return {...base,status:audit.readiness==='BLOCKED'?'ABSTAINED' as const:'EXECUTED' as const,
-      result:{caseRef:envelope.caseRef,cycleRef:envelope.cycleRef,audit,mechanisms,instrumentCompatibility,decisionUseBlocked:instrumentCompatibility.readiness!=='COMPATIBLE_FOR_REVIEW',
+      result:{caseRef:envelope.caseRef,cycleRef:envelope.cycleRef,audit,mechanisms,instrumentCompatibility,decisionUseBlocked:instrumentCompatibility.readiness!=='COMPATIBLE_FOR_REVIEW'||Boolean(audit.exchangeAccounting),exchangeReviewOnly:Boolean(audit.exchangeAccounting),
         calibration:{status:'NOT_CALIBRATED'},sourceValuesIndependentlyVerified:false},
       missing:audit.readiness==='BLOCKED'?audit.reasons:contradicted?instrumentCompatibility.contradictions:[]};
   } catch {
