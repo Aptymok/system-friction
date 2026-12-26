@@ -11,8 +11,8 @@ type CaseRead=RealityChainAuditRead&{
  caseRecord:{id:string;subject:string;createdAt:string;updatedAt?:string;temporalWindow?:{cutoff:string}};
  realityChain:SfiRealityChain;
  readiness?:{missingSources:string[]};
- sourceReview?:{receipts?:Row[];warning?:string|null};
- requirementCoverage?:{coverage:number|null;coveredCount:number;requirementCount:number|null;threshold:number;mandatorySatisfied:boolean;readyForReview:boolean;status:string;next:string;states:Row[]};
+ sourceReview?:{receipts?:Row[];pendingClaims?:Row[];warning?:string|null};
+ requirementCoverage?:{coverage:number|null;coveredCount:number;requirementCount:number|null;threshold:number;mandatorySatisfied:boolean;readyForReview:boolean;status:string;next:string;states:Row[];draft?:{state:string;requirements:Row[]}};
 };
 type LabRead={ownerScope:string;cases:Row[];preregistrations:Row[];runs:Row[];warnings:string[]};
 type ReadState='loading'|'unavailable'|'ready';
@@ -78,7 +78,9 @@ export function CaseRepresentationContent({read,lab,labState,observerFocus,hypot
   <div className="sfiCaseResult"><strong>Evidence seeking · documentary coverage</strong>
    {read.requirementCoverage?<><p>{read.requirementCoverage.coverage===null?'Not scored — expected outputs are not frozen':Math.round(read.requirementCoverage.coverage*100)+'% ('+read.requirementCoverage.coveredCount+'/'+read.requirementCoverage.requirementCount+')'}. Minimum 79%; every mandatory criterion must pass. No closure authority.</p>
    <small>{human(read.requirementCoverage.status)} · {read.requirementCoverage.readyForReview?'Review candidate only':label(read.requirementCoverage.next)}</small>
+   {read.requirementCoverage.coverage===null&&read.requirementCoverage.draft?.requirements.length?<details open><summary>Proposed requirements · not frozen</summary><ul>{read.requirementCoverage.draft.requirements.map((r,i)=><li key={i}>{label(r.statement)} · {human(r.kind)} · {label(row(r.recordRef).id??r.recordRef)}</li>)}</ul><small>Requires authorized review; no historical backdating.</small></details>:null}
    {read.requirementCoverage.states.length>0&&<details><summary>Expected outputs ({read.requirementCoverage.states.length})</summary><ul>{read.requirementCoverage.states.map((r,i)=><li key={i}>{label(r.id)} · {r.mandatory===true?'mandatory · ':''}{human(r.state)}</li>)}</ul></details>}</>:<p>Requirement coverage unavailable. URL counts do not measure it.</p>}
+   {!!read.sourceReview?.pendingClaims?.length&&<p>Source review claimed but not completed. No repeated egress for that claim today; no absence inferred.</p>}
    {read.sourceReview?.warning?<p>Source-review read unavailable. Absence is not established.</p>:read.sourceReview?.receipts?.length?<details open><summary>Latest source review · {human(read.sourceReview.receipts[0].state)}</summary>
    <small>{label(read.sourceReview.receipts[0].recordedAt)} · {label(read.sourceReview.receipts[0].reviewEventHash)}</small><p>{label(read.sourceReview.receipts[0].next)}</p>
    {rows(read.sourceReview.receipts[0].retrievals).map((r,i)=><div key={i}><small>{human(r.status)} · {label(r.requestedUrl)}</small><p>{label(r.reason)} · {r.sha256?label(r.sha256):'No full byte hash'}</p></div>)}

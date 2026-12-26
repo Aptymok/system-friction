@@ -7,6 +7,7 @@ import { useAuthState } from '@/app/_ui/auth/AuthProvider';
 import { WORLDSPECT_DOMAINS, type WorldSpectVector, type WorldSpectVectorSnapshot, type WorldTemporalScreen } from '@/world/spect/vector-contract';
 import { projectNativeSourceTopography, sampleNativeSourceCoverage, type PublicNativeSourceContext } from '@/world/spect/source-registry';
 import './SfiGenerativeDay.css';
+import {SfiAgentComponentsReading} from './SfiAgentComponentsReading';
 import {CaseRepresentationReading} from './CaseRepresentationReading';
 import {SFT_VISUAL_GRAMMAR,type SftVisualStatus} from './SftVisualMark';
 export {SFT_VISUAL_GRAMMAR,type SftVisualStatus} from './SftVisualMark';
@@ -610,10 +611,11 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
   const [indexError,setIndexError]=useState(false);
   const [fieldProject,setFieldProject]=useState<string|null>(null);
   const [workSelected,setWorkSelected]=useState<string|null>(null);
-  const [outside,setOutside]=useState<'world'|'work'|'records'|null>(null);
+  const [outside,setOutside]=useState<'world'|'work'|'records'|'agents'|null>(null);
   const [projectsCollapsed,setProjectsCollapsed]=useState(false);
 
   const owner=signedIn?auth.identity?.userId??null:null;
+  useEffect(()=>setOutside(v=>v==='agents'?null:v),[owner,sovereign,home]);
   const visibleIndex=owner&&index?.owner===owner?index:null;
   const [ownerView,setOwnerView]=useState<{owner:string;view:ObserverView;stored:boolean}|null>(null);
   const ownerViewRef=useRef<typeof ownerView>(null);
@@ -791,9 +793,9 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
       </div>}
     </aside>}
     {!identityGate&&<div className="sfiWorldOutside">
-      <div className="sfiOutsideIcons"><button type="button" title="World conditions" aria-label="World conditions" aria-expanded={outside==='world'} onClick={()=>setOutside(v=>v==='world'?null:'world')}>◎</button>{signedIn&&<button type="button" title="Projects and agents" aria-label="Projects and agents" aria-expanded={outside==='work'} onClick={()=>setOutside(v=>v==='work'?null:'work')}>⌘</button>}{sovereign&&<button type="button" title="Reports and activity" aria-label="Reports and activity" aria-expanded={outside==='records'} onClick={()=>setOutside(v=>v==='records'?null:'records')}>≡</button>}</div>
-      {outside&&<div className="sfiWorldOutsideMenu">
-        {outside==='world'?<><SftGrammarLegend/><Link href="/observatory">World conditions</Link><Link href="/observatory/reports">Published observations</Link>{nativeTopography.domains.map(domain=><button key={domain.domain} onClick={()=>{setSignalOpen(false);setProbePoint(null);setProbe(null);select(domain.domain);setOutside(null)}}>{domainLabel(domain.domain)} · {active.some(v=>v.domain===domain.domain)?'admitted snapshot':domain.sourceCount?`${domain.sourceCount} sources`:domain.registeredSourceCount?'awaiting source':'unobserved'}</button>)}</>:outside==='work'?<><Link href="/reality-chain">Projects, tasks and evidence</Link><Link href="/method-lab">Investigations and hypotheses</Link><Link href="/governance">Agents and their work</Link>{sovereign&&<Link href="/root">Institutional connections</Link>}</>:<><Link href="/root?view=reports">Reports and client research</Link><Link href="/root?view=activity">SFI and agent activity</Link><Link href="/twin/learning">Learning and returns</Link><Link href="/root/evidence-review">Evidence and reconstruction</Link><Link href="/root/discovery">External discovery</Link></>}
+      <div className="sfiOutsideIcons"><button type="button" title="World conditions" aria-label="World conditions" aria-expanded={outside==='world'} onClick={()=>setOutside(v=>v==='world'?null:'world')}>◎</button>{signedIn&&<button type="button" title="Projects and agents" aria-label="Projects and agents" aria-expanded={outside==='work'} onClick={()=>setOutside(v=>v==='work'?null:'work')}>⌘</button>}{sovereign&&<button type="button" title="Reports and activity" aria-label="Reports and activity" aria-expanded={outside==='records'} onClick={()=>setOutside(v=>v==='records'?null:'records')}>≡</button>}{sovereign&&home&&<button type="button" title="Agents & Components" aria-label="Agents & Components" aria-expanded={outside==='agents'} onClick={()=>setOutside(v=>v==='agents'?null:'agents')}>◇</button>}</div>
+      {outside&&(outside!=='agents'||(sovereign&&home&&owner))&&<div className="sfiWorldOutsideMenu" data-view={outside}>
+        {outside==='agents'&&owner?<SfiAgentComponentsReading key={owner} owner={owner}/>:outside==='world'?<><SftGrammarLegend/><Link href="/observatory">World conditions</Link><Link href="/observatory/reports">Published observations</Link>{nativeTopography.domains.map(domain=><button key={domain.domain} onClick={()=>{setSignalOpen(false);setProbePoint(null);setProbe(null);select(domain.domain);setOutside(null)}}>{domainLabel(domain.domain)} · {active.some(v=>v.domain===domain.domain)?'admitted snapshot':domain.sourceCount?`${domain.sourceCount} sources`:domain.registeredSourceCount?'awaiting source':'unobserved'}</button>)}</>:outside==='work'?<><Link href="/reality-chain">Projects, tasks and evidence</Link><Link href="/method-lab">Investigations and hypotheses</Link><Link href="/governance">Agents and their work</Link>{sovereign&&<Link href="/root">Institutional connections</Link>}</>:<><Link href="/root?view=reports">Reports and client research</Link><Link href="/root?view=activity">SFI and agent activity</Link><Link href="/twin/learning">Learning and returns</Link><Link href="/root/evidence-review">Evidence and reconstruction</Link><Link href="/root/discovery">External discovery</Link></>}
       </div>}
     </div>}
     {signedIn&&home&&<section className="sfiFieldProjects" data-collapsed={projectsCollapsed} aria-label="Your recorded projects and tasks">

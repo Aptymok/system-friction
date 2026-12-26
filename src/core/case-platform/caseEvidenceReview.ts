@@ -48,7 +48,7 @@ export function planCaseEvidenceReview(input:{caseRecord:CaseRow;objects:readonl
  if(policy==='PUBLIC_KNOWN_LINKS_ONLY'){
   for(const source of objects.filter(o=>o.kind==='SOURCE')){
    const p=source.payload,m=row(p.metadata),url=publicOfficialUrl(p.externalRef),type=text(p.sourceType);
-   if(!type?.startsWith('OFFICIAL_PUBLIC_')&&!explicit)continue;
+   if(!type?.startsWith('OFFICIAL_PUBLIC_')&&!explicit&&!['PUBLIC_BENCHMARK_SCHEMA','PUBLIC_BENCHMARK_PORTAL','PUBLIC_PORTAL','PUBLIC_DOCUMENT','PUBLIC_BENCHMARK'].includes(type??''))continue;
    if(!url||!text(source.canonicalRef?.id)){skipped.push({sourceRef:source.canonicalRef?.id??null,reason:'PUBLIC_OFFICIAL_HOST_OR_SAFE_URL_NOT_BOUND'});continue;}
    if(!explicit&&!(text(m.sourceStatus)?.startsWith('PUBLIC_URL_VERIFIED')||m.snapshotStatus==='OBSERVED_TOOL_FETCH'||m.publicRetrievalAuthorized===true)){
     skipped.push({sourceRef:source.canonicalRef?.id??null,reason:'PUBLIC_LINK_AUTHORIZATION_NOT_RECORDED'});continue;
@@ -79,10 +79,25 @@ export function planCaseEvidenceReview(input:{caseRecord:CaseRow;objects:readonl
   closureAuthorized:false};
 }
 
-export function projectRequirementCoverage(input:{caseRecord:CaseRow;objects:readonly ObjectRow[];chain:unknown;searchReceipts:readonly Row[];verification:readonly Row[];assessmentActors?:readonly Row[];asOf:string}){
+/** Drafts are reconstructed from recorded questions and protocol, not a new
+ * historical freeze, numeric coverage or invented required outputs. */
+export function proposeCaseEvidenceRequirements(input:{caseRecord:CaseRow;objects:readonly ObjectRow[];readiness?:unknown;asOf:string}){
+ const {caseRecord,objects,asOf}=input,requirements:Row[]=[];
+ const add=(kind:string,value:unknown,ref:unknown)=>{const statement=text(value);if(!statement||requirements.some(r=>r.kind===kind&&r.statement===statement)||requirements.length>=30)return;requirements.push({id:caseReviewId([caseRecord.id,kind,statement,ref]),kind,statement,recordRef:ref??null,status:'PROPOSED_REVIEW_REQUIRED',mandatory:null,authorityHost:null,sourceType:kind==='REQUIRED_SOURCE_TYPE'?statement:null,windowStart:caseRecord.temporalWindow.start??null,windowEnd:caseRecord.temporalWindow.end??null});};
+ for(const object of objects){const p=object.payload;
+  if(object.kind==='UNRESOLVED_QUESTION')add('UNRESOLVED_QUESTION',p.question??p.description??p.text,object.canonicalRef);
+  if(object.kind==='RECORD'&&p.contract==='SFI-CASE-SOURCE-PROTOCOL-1.0'&&p.caseCutoff===caseRecord.temporalWindow.cutoff){add('PROTOCOL_QUESTION',p.question,object.canonicalRef);if(Array.isArray(p.requiredSourceTypes))for(const type of p.requiredSourceTypes)add('REQUIRED_SOURCE_TYPE',type,object.canonicalRef);}
+  if(object.kind==='RECORD'&&Array.isArray(p.expectedOutputs))for(const output of p.expectedOutputs)add('RECORDED_EXPECTED_OUTPUT',typeof output==='string'?output:row(output).expectedOutput,object.canonicalRef);
+ }
+ for(const type of (Array.isArray(row(input.readiness).requiredSources)?row(input.readiness).requiredSources as unknown[]:[]))if(typeof type==='string'&&!['DECLARED_BY_PROTOCOL','SOURCE_PROTOCOL_INVALID','SOURCE_PROTOCOL_UNAVAILABLE'].includes(type))add('REQUIRED_SOURCE_TYPE',type,'existing-case-source-readiness');
+ if(!requirements.length)add('RECORDED_CASE_SCOPE',caseRecord.scope,caseRecord.id);
+ return {state:'PROPOSED_NOT_FROZEN',proposedAt:asOf,caseCutoff:caseRecord.temporalWindow.cutoff,requirements,coverage:null,requiresAuthorizedFreeze:true,prospectiveBackdatingForbidden:true};
+}
+export type VerifiedCaseSourceCustody={sourceRef:Ref;retainedSourceRef:Ref;observedHash:string;verifiedAt:string;byteCount:number;state:'PRIVATE_STORAGE_BYTES_MATCHED'};
+export function projectRequirementCoverage(input:{caseRecord:CaseRow;objects:readonly ObjectRow[];chain:unknown;searchReceipts:readonly Row[];verification:readonly Row[];assessmentActors?:readonly Row[];verifiedCustody?:readonly VerifiedCaseSourceCustody[];readiness?:unknown;asOf:string}){
  const {caseRecord,objects,asOf}=input;
  const declarations=objects.filter(o=>o.kind==='RECORD'&&o.payload.contract===CASE_EVIDENCE_REQUIREMENTS);
- const unavailable={coverage:null as number|null,coveredCount:0,requirementCount:null as number|null,threshold:REQUIREMENT_COVERAGE_MINIMUM,mandatorySatisfied:false,readyForReview:false,closureAuthorized:false,states:[] as Row[]};
+ const unavailable={coverage:null as number|null,coveredCount:0,requirementCount:null as number|null,threshold:REQUIREMENT_COVERAGE_MINIMUM,mandatorySatisfied:false,readyForReview:false,closureAuthorized:false,states:[] as Row[],draft:proposeCaseEvidenceRequirements({caseRecord,objects,readiness:input.readiness,asOf})};
  if(declarations.length!==1)return {...unavailable,status:declarations.length?'FROZEN_REQUIREMENTS_CONFLICT':'FROZEN_EXPECTED_OUTPUTS_NOT_DECLARED',next:'Define expected output, exact proposition, time window, authority scope and mandatory criteria before scoring.'};
  const declaration=declarations[0],p=declaration.payload;
  const requirements=Array.isArray(p.expectedOutputs)?p.expectedOutputs.map(row):[];
@@ -111,7 +126,8 @@ export function projectRequirementCoverage(input:{caseRecord:CaseRow;objects:rea
    const match=input.verification.some(v=>v.result==='MATCH'&&text(v.auditorId)!==null&&v.auditorId!==assessor&&exact(v.sourceRef,source.canonicalRef)&&beforeOrAt(v.checkedAt,asOf));
    const direct=input.searchReceipts.some(s=>Array.isArray(s.retrievals)&&s.retrievals.some(value=>{const r=row(value);return exact(r.sourceRef,source.canonicalRef)&&r.sha256===source.canonicalRef?.hash&&r.status==='FETCHED_COMPLETE'&&r.finalUrl===source.payload.externalRef&&beforeOrAt(r.retrievedAt,asOf);}));
    const sourceMetadata=row(source.payload.metadata);
-   return match&&direct&&sourceMetadata.sha256Basis==='EXACT_SOURCE_RESPONSE_BYTES'&&sourceMetadata.sourcePublishedAt===review.publicationAt&&sourceMetadata.sourceAvailableAt===review.availableAt&&beforeOrAt(review.publicationAt,observationLimit)&&beforeOrAt(review.availableAt,observationLimit);
+   const retained=input.verifiedCustody?.some(c=>c.state==='PRIVATE_STORAGE_BYTES_MATCHED'&&exact(c.sourceRef,source.canonicalRef)&&c.retainedSourceRef.hash===source.canonicalRef?.hash&&c.observedHash===source.canonicalRef?.hash&&Number.isSafeInteger(c.byteCount)&&c.byteCount>0&&beforeOrAt(c.verifiedAt,asOf));
+   return match&&direct&&retained&&sourceMetadata.sha256Basis==='EXACT_SOURCE_RESPONSE_BYTES'&&sourceMetadata.sourcePublishedAt===review.publicationAt&&sourceMetadata.sourceAvailableAt===review.availableAt&&beforeOrAt(review.publicationAt,observationLimit)&&beforeOrAt(review.availableAt,observationLimit);
   });
   return {id:requirement.id,mandatory:requirement.mandatory,state:accepted?'DOCUMENTED_REVIEWED':'MISSING_OR_UNVERIFIED',assessmentRef:accepted?.canonicalRef??null};
  });

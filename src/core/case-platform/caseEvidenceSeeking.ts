@@ -3,25 +3,56 @@ import {createServiceSupabaseClient} from '@/integrations/supabase/server';
 import {appendEpistemicEvent} from '@/memory/events/eventStore';
 import {readOperationalCase} from './repository';
 import {retrieveAuthorizedCasePublicSource,discoverAuthorizedCasePublicSources} from './evidenceRequirementResolver';
-import {CASE_EVIDENCE_REVIEW,caseReviewHash,caseReviewId,planCaseEvidenceReview} from './caseEvidenceReview';
+import {CASE_EVIDENCE_REVIEW,caseReviewHash,caseReviewId,planCaseEvidenceReview,proposeCaseEvidenceRequirements,type VerifiedCaseSourceCustody} from './caseEvidenceReview';
+
+import {createHash} from 'node:crypto';
+import {verifyContinuityEvent} from '@/agents/runtime/agentContinuity';
+import {assertCaseSourceStoragePath,SFI_CASE_SOURCE_BUCKET} from './directUpload';
 
 type Row=Record<string,unknown>;
 const row=(v:unknown):Row=>v&&typeof v==='object'&&!Array.isArray(v)?v as Row:{};
 const text=(v:unknown)=>typeof v==='string'&&v.trim()?v.trim():null;
 const ACTIVE=['OPEN','OBSERVING','ANALYZING','AWAITING_GOVERNANCE','AWAITING_RETURN','AWAITING_USER_CLOSE'];
-const EVENT='SFI_CASE_SOURCE_REVIEW_RECORDED',sourceId='sfi_case_evidence_seeking';
+const EVENT='SFI_CASE_SOURCE_REVIEW_RECORDED',CLAIM='SFI_CASE_SOURCE_REVIEW_CLAIMED',sourceId='sfi_case_evidence_seeking';
 const logbook=(caseId:string)=>'case-source-review:'+caseId;
+export function verifyCaseSearchEvent(v:Row,caseId:string,tenantId:string){
+ const p=row(v.payload);
+ if(v.event_name!==EVENT&&v.event_name!==CLAIM)return false;
+ if(v.epistemic_class!=='derived'||row(v.source).sourceId!==sourceId||p.caseId!==caseId||p.tenantId!==tenantId||p.contract!==CASE_EVIDENCE_REVIEW||v.logbook_id!==logbook(caseId)||v.actor_id!==null||!text(v.hash_self))return false;
+ return verifyContinuityEvent(v);
+}
+/** Current byte custody is verified only by downloading a matching private, case-scoped retained source. No raw bytes are returned. */
+export async function verifyRetainedCaseSourceBytes(input:{caseId:string;tenantId:string;objects:Awaited<ReturnType<typeof readOperationalCase>>['objects'];receipts:Row[]},db=createServiceSupabaseClient()):Promise<VerifiedCaseSourceCustody[]>{
+ const verified:VerifiedCaseSourceCustody[]=[];let checked=0;
+ const hashes=new Set(input.receipts.flatMap(r=>Array.isArray(r.retrievals)?r.retrievals.map(v=>row(v).sha256):[]));
+ for(const original of input.objects.filter(o=>o.kind==='SOURCE'&&typeof o.payload.externalRef==='string'&&o.payload.externalRef.startsWith('https://')&&typeof o.canonicalRef.hash==='string'&&hashes.has(o.canonicalRef.hash))){
+  const copy=input.objects.find(o=>o.kind==='SOURCE'&&o.canonicalRef.id!==original.canonicalRef.id&&o.canonicalRef.hash===original.canonicalRef.hash&&typeof o.payload.externalRef==='string'&&o.payload.externalRef.startsWith('storage://'+SFI_CASE_SOURCE_BUCKET+'/'));
+  if(!copy||checked>=2)continue;
+  const m=row(copy.payload.metadata),path=String(m.storagePath??''),size=Number(m.size);
+  if(m.caseId!==input.caseId||m.tenantId!==input.tenantId||m.visibility!=='private'||copy.payload.externalRef!=='storage://'+SFI_CASE_SOURCE_BUCKET+'/'+path||!Number.isSafeInteger(size)||size<1||size>2*1024*1024)continue;
+  try{assertCaseSourceStoragePath({caseId:input.caseId,tenantId:input.tenantId,storagePath:path});checked++;
+   const storage=db.storage.from(SFI_CASE_SOURCE_BUCKET),parts=path.split('/'),name=parts.pop();
+   const listing=await storage.list(parts.join('/'),{limit:10,search:name});const entry=listing.data?.find(v=>v.name===name);
+   if(listing.error||!entry||Number(row(entry.metadata).size)!==size)continue;
+   const {data,error}=await storage.download(path);if(error||!data||data.size!==size)continue;
+   const digest=createHash('sha256').update(Buffer.from(await data.arrayBuffer())).digest('hex');
+   if(digest===original.canonicalRef.hash)verified.push({sourceRef:original.canonicalRef,retainedSourceRef:copy.canonicalRef,observedHash:digest,verifiedAt:new Date().toISOString(),byteCount:size,state:'PRIVATE_STORAGE_BYTES_MATCHED'});
+  }catch{/* No retained byte proof: fail closed. */}
+ }
+ return verified;
+}
 export async function readCaseEvidenceSearchReceipts(caseId:string,tenantId:string){
  const result=await createServiceSupabaseClient().from('epistemic_events')
- .select('event_id,event_name,epistemic_class,source,payload,hash_self,occurred_at,created_at')
- .eq('logbook_id',logbook(caseId)).eq('event_name',EVENT).order('sequence',{ascending:false}).limit(16);
- if(result.error)return {receipts:[] as Row[],warning:'CASE_SOURCE_REVIEW_READ_FAILED'};
- const receipts=(result.data??[]).flatMap(value=>{
+ .select('event_id,event_name,logbook_id,epistemic_class,schema_version,source,actor_id,confidence,payload,checksum,lineage,uncertainty,hash_prev,hash_self,occurred_at,created_at')
+ .eq('logbook_id',logbook(caseId)).in('event_name',[EVENT,CLAIM]).order('sequence',{ascending:false}).limit(32);
+ if(result.error)return {receipts:[] as Row[],pendingClaims:[] as Row[],warning:'CASE_SOURCE_REVIEW_READ_FAILED'};
+ const valid=(result.data??[]).flatMap(value=>{
   const v=row(value),p=row(v.payload);
-  if(v.event_name!==EVENT||v.epistemic_class!=='derived'||row(v.source).sourceId!==sourceId||p.caseId!==caseId||p.tenantId!==tenantId||p.contract!==CASE_EVIDENCE_REVIEW||!text(v.hash_self))return [];
-  return [{...p,reviewEventId:v.event_id,reviewEventHash:v.hash_self,recordedAt:v.created_at}];
+  if(!verifyCaseSearchEvent(v,caseId,tenantId))return [];
+  return [{...p,reviewEventId:v.event_id,reviewEventHash:v.hash_self,recordedAt:v.created_at,reviewEventName:v.event_name} as Row];
  });
- return {receipts,warning:null};
+ const receipts=valid.filter(v=>v.reviewEventName===EVENT),pendingClaims=valid.filter(v=>v.reviewEventName===CLAIM&&!receipts.some(r=>r.fingerprint===v.fingerprint));
+ return {receipts,pendingClaims,warning:valid.length!==(result.data??[]).length?'CASE_SOURCE_REVIEW_HASH_VERIFICATION_FAILED':null};
 }
 
 /** Existing continuity heartbeat invokes this bounded no-model lane. An owner
@@ -61,6 +92,14 @@ export async function runCaseEvidenceSeeking(input:{limit?:number;now?:string}={
    const exact=await db.from('epistemic_events').select('event_id,payload').eq('event_id',eventId).maybeSingle();
    if(exact.error){results.push({caseId,state:'REVIEW_IDENTITY_UNAVAILABLE'});continue;}
    if(exact.data)continue;
+   // The existing ledger's unique event_id makes this claim single-winner
+   // across concurrent heartbeats. Crash after claim defers retry until next
+   // UTC day; no duplicate egress retry on uncertain outcome.
+   if(plan.targets.length||plan.discovery){
+    const claimId=caseReviewId([CASE_EVIDENCE_REVIEW,'EGRESS_CLAIM',caseId,tenantId,day,item.updated_at]);
+    const claim=await (deps.append??appendEpistemicEvent)({eventId:claimId,eventName:CLAIM,epistemicClass:'derived',confidence:0,occurredAt:new Date().toISOString(),payload:{contract:CASE_EVIDENCE_REVIEW,caseId,tenantId,day,caseUpdatedAt:item.updated_at,state:'EGRESS_CLAIMED_NOT_COMPLETED',fingerprint},source:{sourceId,sourceType:'bounded_public_case_source_review'},logbookId:logbook(caseId)});
+    if(!claim.ok){results.push({caseId,state:'EGRESS_CLAIM_NOT_ACQUIRED_NO_RETRY_TODAY'});continue;}
+   }
    const retrievals=[];
    const offset=plan.targets.length&&Number.isSafeInteger(previous.nextTargetOffset)?Math.max(0,Number(previous.nextTargetOffset))%plan.targets.length:0;
    const selected=plan.targets.length?[...plan.targets.slice(offset),...plan.targets.slice(0,offset)].slice(0,2):[];
@@ -71,10 +110,10 @@ export async function runCaseEvidenceSeeking(input:{limit?:number;now?:string}={
       asOfBoundary:'FETCH_TIME_IS_NOT_EVENT_PUBLICATION_OR_HISTORICAL_AVAILABILITY; SOURCE_NOT_ADMITTED'});
    }
    const discovery=plan.discovery?await (deps.discover??discoverAuthorizedCasePublicSources)(plan.discovery):null;
-   const state=plan.policy==='PACKET_ONLY'?'PACKET_ONLY_NO_EGRESS':!retrievals.length&&!discovery?'BLOCKED_NO_AUTHORIZED_SOURCE_OR_QUERY':retrievals.some(r=>r.status==='FETCHED_COMPLETE')?'SOURCE_CAPTURE_AVAILABLE_REVIEW_REQUIRED':discovery?.status==='DISCOVERY_CANDIDATES_ONLY'?'DISCOVERY_CANDIDATES_REVIEW_REQUIRED':'BLOCKED_RETRIEVAL_OR_DISCOVERY';
+   const state=plan.policy==='PACKET_ONLY'?'PACKET_ONLY_NO_EGRESS':!retrievals.length&&!discovery?'BLOCKED_NO_AUTHORIZED_SOURCE_OR_QUERY':retrievals.some(r=>r.status==='FETCHED_COMPLETE')?'SOURCE_BYTES_HASH_OBSERVED_NOT_RETAINED':discovery?.status==='DISCOVERY_CANDIDATES_ONLY'?'DISCOVERY_CANDIDATES_REVIEW_REQUIRED':'BLOCKED_RETRIEVAL_OR_DISCOVERY';
    const payload={contract:CASE_EVIDENCE_REVIEW,caseId,tenantId,day,caseUpdatedAt:item.updated_at,fingerprint,state,
     actor:'SFI_EXISTING_CONTINUITY_PUBLIC_SOURCE_REVIEW',authority:'READ_ONLY_SOURCE_REVIEW_NOT_OWNER_OR_APPROVER',policy:plan.policy,
-    sourceReadiness:envelope.readiness,declaredTargetCount:plan.targets.length,attemptedTargetCount:retrievals.length,nextTargetOffset:plan.targets.length?(offset+selected.length)%plan.targets.length:0,skipped:plan.skipped,retrievals,discoveryPlan:plan.discovery,discovery,
+    sourceReadiness:envelope.readiness,proposedRequirements:proposeCaseEvidenceRequirements({caseRecord:envelope.caseRecord,objects:envelope.objects,readiness:envelope.readiness,asOf:now}),declaredTargetCount:plan.targets.length,attemptedTargetCount:retrievals.length,nextTargetOffset:plan.targets.length?(offset+selected.length)%plan.targets.length:0,skipped:plan.skipped,retrievals,discoveryPlan:plan.discovery,discovery,
     discoveryBoundary:plan.discoveryBoundary,next:plan.next,missingness:'NO_RETRIEVAL_OR_NO_MATCH_DOES_NOT_PROVE_ABSENCE',confidenceAssessment:'UNASSESSED',closureAuthorized:false,statusChanged:false,evidenceAdmitted:false};
    // Recheck active case status and tenant/owner identity before receipt write.
    const current=await db.from('sfi_cases').select('id,tenant_id,owner_id,status,updated_at').eq('id',caseId).is('deleted_at',null).maybeSingle();

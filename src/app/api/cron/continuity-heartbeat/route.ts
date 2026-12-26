@@ -16,6 +16,7 @@ import {
 import { runUniversalEmpiricalContinuation } from '@/core/cycle/universalEmpiricalContinuation';
 import { runUniversalReturnPlanUpgrade } from '@/core/cycle/universalReturnPlanUpgrade';
 import { readUniversalCycleHistory } from '@/core/cycle/universalSignalCycle';
+import {runDailyAgentCoverage} from '@/agents/runtime/dailyAgentCoverage';
 import {runCaseEvidenceSeeking} from '@/core/case-platform/caseEvidenceSeeking';
 import { runBoundedC07QueuedMission } from '@/agents/runtime/queuedMissionWorker';
 
@@ -216,6 +217,7 @@ export async function GET(request: NextRequest) {
   if (egressGuard) return egressGuard;
 
   const requestedCycleId = request.nextUrl.searchParams.get('cycleId')?.trim() || undefined;
+  const dailyAgentCoverage=requestedCycleId?{ok:true,state:'TARGETED_CYCLE_NO_DAILY_CHECK',recorded:false}:await runDailyAgentCoverage().catch(()=>({ok:false,state:'DAILY_CHECK_RUNTIME_UNAVAILABLE',recorded:false}));
 
   // C08 direct-Supabase lane, independent of legacy Neon continuity state.
   // This is an existing authenticated heartbeat, not another scheduler. It
@@ -248,12 +250,12 @@ export async function GET(request: NextRequest) {
         'c08-primary-'+Date.now().toString(36)
       ).catch(()=>({ok:false as const,state:'WORKER_RUNTIME_ERROR',processed:0}));
       return NextResponse.json({
-        ok:c07QueuedMission.ok,trigger:authorization.trigger,status:c07QueuedMission.ok?'C07_PRIMARY_STEP_COMPLETE':'C07_PRIMARY_STEP_FAILED',
-        continuityScope:'C07_SUPABASE_PRIMARY_ONLY',c07QueuedMission,
-        laneStatus:{c07QueuedMission:c07QueuedMission.state},
-        writesPerformed:c07QueuedMission.processed>0,
+        ok:c07QueuedMission.ok&&dailyAgentCoverage.ok,trigger:authorization.trigger,status:c07QueuedMission.ok?'C07_PRIMARY_STEP_COMPLETE':'C07_PRIMARY_STEP_FAILED',
+        continuityScope:'C07_SUPABASE_PRIMARY_ONLY',c07QueuedMission,dailyAgentCoverage,
+        laneStatus:{c07QueuedMission:c07QueuedMission.state,dailyAgentCoverage:dailyAgentCoverage.state},
+        writesPerformed:c07QueuedMission.processed>0||dailyAgentCoverage.recorded,
         executionRule:'One previously authorized case mission per heartbeat. Queue fencing, actor WRITE, exact canary, SHA receipt and external RETURN boundaries remain mandatory.',
-      },{status:c07QueuedMission.ok?200:503,headers:{'Cache-Control':'no-store'}});
+      },{status:c07QueuedMission.ok&&dailyAgentCoverage.ok?200:503,headers:{'Cache-Control':'no-store'}});
     }
   }
 
@@ -261,15 +263,16 @@ export async function GET(request: NextRequest) {
 
   if (!actionableGate.shouldRun) {
     return NextResponse.json({
-      ok: true,
+      ok: dailyAgentCoverage.ok,
       trigger: authorization.trigger,
       requestedCycleId: requestedCycleId ?? null,
       mode: actionableGate.state?.continuityMode ?? 'NORMAL',
       status: 'IDLE',
+      dailyAgentCoverage,
       reason: actionableGate.reason,
       actionableGate,
-      writesPerformed: false,
-      executionRule: 'Idle heartbeat exits before continuity probes or governed continuation lanes. No continuity run, health check, evidence, memory, RETURN, learning, canon or external action is created.',
+      writesPerformed: dailyAgentCoverage.recorded,
+      executionRule: 'Idle heartbeat exits before continuity probes or governed continuation lanes. The daily registry check, if due, is assessment only; no evidence, RETURN, learning, canon or external action is created.',
     }, { headers: { 'Cache-Control': 'no-store' } });
   }
 
@@ -280,7 +283,7 @@ export async function GET(request: NextRequest) {
       !work.activeProposal&&!work.activeCase&&!work.openUniversalCycle&&!work.activeStudioExperiment&&!work.mirrorMaintenanceRequired&&!work.c08MissionWork?.required){
     const historicalReconstruction=await advanceHistoricalReconstruction().catch(()=>({ok:false,status:'RUNTIME_UNAVAILABLE',processed:0}));
     return NextResponse.json({ok:historicalReconstruction.ok,trigger:authorization.trigger,status:historicalReconstruction.status,
-      continuityScope:'HISTORICAL_RECONSTRUCTION_PRIMARY_ONLY',historicalReconstruction,
+      continuityScope:'HISTORICAL_RECONSTRUCTION_PRIMARY_ONLY',historicalReconstruction,dailyAgentCoverage,
       laneStatus:{historicalReconstruction:historicalReconstruction.status},writesPerformed:historicalReconstruction.processed>0?true:historicalReconstruction.status==='NO_PENDING_RECORDS_OBSERVED'?false:null},
       {status:historicalReconstruction.ok?200:503,headers:{'Cache-Control':'no-store'}});
   }
@@ -427,7 +430,7 @@ export async function GET(request: NextRequest) {
     const caseEvidenceSeeking=emergencyHalt||neonCoreOnly||requestedCycleId||!scheduledEgressEnabled()
       ? {ok:true as const,state:'CASE_EVIDENCE_REVIEW_DEFERRED',processed:0,results:[]}
       : await runCaseEvidenceSeeking({limit:1}).catch(()=>({ok:false as const,state:'CASE_EVIDENCE_REVIEW_FAILED',processed:0,results:[]}));
-    const laneFailure = transitionWatchdog.ok === false
+    const laneFailure = dailyAgentCoverage.ok === false || transitionWatchdog.ok === false
       || caseEvidenceSeeking.ok === false
       || operationalAutoAdvance.ok === false
       || governedExecution.ok === false
@@ -461,7 +464,7 @@ export async function GET(request: NextRequest) {
       governedExecution: isDeferred(governedExecution) ? 'GOVERNED_EXECUTION_DEFERRED_PRIMARY_WRITE_REQUIRED' : governedExecution.ok === false ? 'GOVERNED_EXECUTION_FAIL' : 'GOVERNED_EXECUTION_PASS',
       studioAutonomy: isDeferred(studioAutonomy) ? 'STUDIO_AUTONOMY_DEFERRED_PRIMARY_WRITE_REQUIRED' : studioAutonomy.status === 'DEGRADED' ? 'STUDIO_AUTONOMY_FAIL' : 'STUDIO_AUTONOMY_PASS',
       c07QueuedMission: c07QueuedMission.state,
-      caseEvidenceSeeking:caseEvidenceSeeking.state,
+      caseEvidenceSeeking:caseEvidenceSeeking.state,dailyAgentCoverage:dailyAgentCoverage.state,
       historicalReconstruction: historicalReconstruction.status,
       targetCycleState: isDeferred(targetCycleState) ? 'TARGET_CYCLE_PROOF_DEFERRED_PRIMARY_WRITE_REQUIRED' : targetCycleState?.ok === false ? 'TARGET_CYCLE_PROOF_FAIL' : 'TARGET_CYCLE_PROOF_PASS',
     };
@@ -486,7 +489,7 @@ export async function GET(request: NextRequest) {
       returnPlanUpgradeAfter,
       universalEmpiricalContinuation,
       c07QueuedMission,
-      caseEvidenceSeeking,
+      caseEvidenceSeeking,dailyAgentCoverage,
       historicalReconstruction,
       targetCycleState,
       executionRule: emergencyHalt

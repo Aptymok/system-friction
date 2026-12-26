@@ -10,6 +10,7 @@ import {
 import { executeManualCognitiveAgent } from '@/agents/runtime/manualExecution';
 import { enqueueAuthorizedC07Mission, readOwnedC07Mission, readOwnedC07MissionSummary } from '@/agents/runtime/queuedMissionIntake';
 import { runBoundedC07QueuedMission } from '@/agents/runtime/queuedMissionWorker';
+import {readDailyAgentCoverage} from '@/agents/runtime/dailyAgentCoverage';
 import { readObservedSfiCognitiveRuntime } from '@/agents/runtime/observedRuntime';
 import { planCognitiveQuestion } from '@/agents/runtime/planning';
 
@@ -50,6 +51,7 @@ export async function GET(request: Request) {
   return NextResponse.json({
     ok: true,
     runtime: await readObservedSfiCognitiveRuntime(),
+    dailyAgentCoverage: await readDailyAgentCoverage(),
     agents: SFI_CONVERGED_COGNITIVE_AGENT_REGISTRY.map(compactAgent),
     executionContracts: listExecutionContracts().map(compactExecutionContract),
     missionDefinitions: listBoundedCognitiveMissions(),

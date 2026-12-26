@@ -56,7 +56,7 @@ function probeEvidence(item: TableProbe) {
   return `${item.table}:${item.available ? item.count : 'unavailable'}:${item.countMode}`;
 }
 
-export async function readInstitutionalReadiness() {
+export async function readInstitutionalReadiness(registeredAgents?: Awaited<ReturnType<typeof readAgentPassports>>) {
   const fieldTables = ['field_cases','field_case_evidence','field_moph_runs','field_mihm_readings','field_hypotheses','field_interventions','field_returns','field_outcomes'];
   const studioTables = ['studio_sessions','studio_objects','studio_uploads'];
   const evidenceTables = ['root_evidence_entries','epistemic_events','sfi_evidence_ledger'];
@@ -64,7 +64,7 @@ export async function readInstitutionalReadiness() {
 
   const [governance,agents,reports,lab,twin,mutations,worldspect,graph,kernel,fieldProbes,studioProbes,evidenceProbes,graphProbes] = await Promise.all([
     readGovernanceHealth(),
-    readAgentPassports(),
+    registeredAgents ?? readAgentPassports(),
     readRootReportHealth(),
     readMethodLabState(),
     readCognitiveTwinLineageHealth(),

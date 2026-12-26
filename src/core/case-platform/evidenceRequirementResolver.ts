@@ -830,7 +830,7 @@ export async function retrieveAuthorizedCasePublicSource(urlValue:string,authori
    return {status:'FETCHED_COMPLETE' as const,reason:'TLS_HOST_AND_EXACT_RESPONSE_BYTES_OBSERVED_ONLY',requestedUrl:urlValue,finalUrl:current,redirects,retrievedAt:retrievedAt(),
     verifiedTransportHost:approved.hostname,httpStatus:response.status,byteCount:response.bytesRead,sha256:response.sha256,contentType:response.contentType,
     providerLastModified:response.lastModified,providerEtag:response.etag,publicationAt:null,eventAt:null,availableAt:null,
-    authenticity:'TRANSPORT_HOST_VERIFIED_NOT_DOCUMENT_OR_PROPOSITION_AUTHENTICITY',epistemicClass:'SOURCE_CAPTURE_ONLY'};
+    authenticity:'TRANSPORT_HOST_VERIFIED_NOT_DOCUMENT_OR_PROPOSITION_AUTHENTICITY',epistemicClass:'SOURCE_HASH_OBSERVED_ONLY',rawBytesRetained:false,custody:'NOT_RETAINED_BY_REVIEW_WORKER'};
   }catch{return blocked('DIRECT_FETCH_UNAVAILABLE');}
  }
  return blocked('REDIRECT_LIMIT');
