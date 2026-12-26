@@ -349,3 +349,37 @@ test('native node result exposes exchange audit but explicitly blocks decision u
 test('world context-labelled measured input is not admitted from an unrelated source or missing scale/location',()=>{const input=exchangeFixture() as any;const v=input.exchangeAccounting.alternatives[0].design.affectedVectors[0];v.worldDomain='CLIMATE';v.contextState='DOCUMENTARY_MEASURED';v.worldContext={scale:'GLOBAL',location:'world',observedAt:'2026-10-25T00:00:00Z',uncertaintyBasis:'TEST declared',nativeUnit:'°C',sourceScope:'wrong unrelated scope'};const out=typedField.auditMihmTypedField(input) as any;assert.equal(out.exchangeAccounting.alternatives[0].state,'ABSTAIN_MISSING_OR_UNVERIFIED');assert.equal(out.exchangeAccounting.alternatives[1].state,'CONDITIONAL_FEASIBLE_FOR_REVIEW');});
 
 test('blocked existing typed-field audit suppresses all conditional exchange comparisons',()=>{const input=exchangeFixture() as any;input.samples[0].unit='seconds';const out=typedField.auditMihmTypedField(input) as any;assert.equal(out.readiness,'BLOCKED');assert.equal(out.exchangeAccounting.status,'ABSTAIN_MISSING_OR_UNVERIFIED');assert.deepEqual(out.exchangeAccounting.nonDominatedIds,[]);});
+
+test('documentary point pairs with unknown uncertainty stay visible without a prescriptive experiment',()=> {
+ const i=exchangeFixture() as any, a=i.exchangeAccounting;
+ const f=a.flows[0];
+ f.sourceReading={state:'REPORTED_POINT',estimate:null,reportedPoint:10,provenance:f.sourceReading.provenance};
+ f.recipientReading={state:'REPORTED_POINT',estimate:null,reportedPoint:8,provenance:f.recipientReading.provenance};
+ a.criteria=[];a.baseline=[];a.alternatives=[];
+ const out=typedField.auditMihmTypedField(i) as any, r=out.exchangeAccounting;
+ assert.equal(r.flows[0].state,'DOCUMENTARY_REPORTED_PAIR');
+ assert.equal(r.flows[0].reportedEndpointPointDifference,2);
+ assert.equal(r.flows[0].reportedEndpointDifference,null);
+ assert.equal(r.flows[0].lossEstablished,false);
+ assert.equal(r.status,'ABSTAIN_MISSING_OR_UNVERIFIED');
+ assert.equal(r.selection,null);assert.equal(r.externalActionAuthorized,false);
+});
+test('documentary point cannot masquerade as known interval or justify an intervention',()=>{
+ const i=exchangeFixture() as any, f=i.exchangeAccounting.flows[0];
+ f.sourceReading={state:'REPORTED_POINT',estimate:null,reportedPoint:10,provenance:f.sourceReading.provenance};
+ const r=(typedField.auditMihmTypedField(i) as any).exchangeAccounting;
+ assert.equal(r.flows[0].state,'DOCUMENTARY_REPORTED_PAIR');
+ assert.equal(r.flows[0].reportedEndpointDifference,null);
+ assert.equal(r.alternatives[0].state,'ABSTAIN_MISSING_OR_UNVERIFIED');
+ assert.deepEqual(r.nonDominatedIds,[]);
+});
+test('a point without admitted vintage or an invented interval cannot become a documentary pair',()=>{
+ const i=exchangeFixture() as any, f=i.exchangeAccounting.flows[0];
+ f.sourceReading={state:'REPORTED_POINT',estimate:null,reportedPoint:10,provenance:{sourceRef:ref('source:missing'),availableAt:'2026-10-28T01:00:00Z'}};
+ let r=(typedField.auditMihmTypedField(i) as any).exchangeAccounting;
+ assert.equal(r.flows[0].reportedEndpointPointDifference,null);
+ const j=exchangeFixture() as any,g=j.exchangeAccounting.flows[0];
+ g.sourceReading={state:'REPORTED_POINT',estimate:g.sourceReading.estimate,reportedPoint:10,provenance:g.sourceReading.provenance};
+ r=(typedField.auditMihmTypedField(j) as any).exchangeAccounting;
+ assert.equal(r.flows[0].reportedEndpointPointDifference,null);
+});
