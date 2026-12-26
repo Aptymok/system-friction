@@ -59,10 +59,12 @@ function errorResponse(error: unknown) {
   return NextResponse.json({ ok: false, error: message }, { status: statusForError(error) });
 }
 
-export async function GET() {
+export async function GET(request:Request) {
   try {
     const context = await requireUserProfile();
-    const projection = await readMethodLabUiProjection(context.user.id);
+    const caseId=new URL(request.url).searchParams.get('caseId');
+    if(caseId!==null&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(caseId))return NextResponse.json({ok:false,error:'INVALID_CASE_ID'},{status:400});
+    const projection = await readMethodLabUiProjection(context.user.id,caseId??undefined);
     return NextResponse.json({
       ok: projection.warnings.length === 0,
       principal: {
@@ -70,7 +72,7 @@ export async function GET() {
         ownerScoped: true,
       },
       projection,
-    }, { status: projection.warnings.length === 0 ? 200 : 207 });
+    }, { status: projection.warnings.length === 0 ? 200 : 207, headers:{'Cache-Control':'private, no-store'} });
   } catch (error) {
     return errorResponse(error);
   }

@@ -149,31 +149,17 @@ function projectExperimentAnalysis(item: Row) {
   };
 }
 
-export async function readMethodLabUiProjection(ownerId: string) {
+export async function readMethodLabUiProjection(ownerId: string, caseId?:string) {
   const db = createServiceSupabaseClient();
-  const [cases, evidence, twinStates, analyses] = await Promise.all([
-    db.from('field_cases')
-      .select('id,title,domain,status,created_at,updated_at')
-      .eq('owner_id', ownerId)
-      .is('deleted_at', null)
-      .order('updated_at', { ascending: false })
-      .limit(60),
-    db.from('field_case_evidence')
-      .select('id,case_id,evidence_type,label,source,reliability,observed_at,created_at')
-      .eq('owner_id', ownerId)
-      .order('created_at', { ascending: false })
-      .limit(120),
-    db.from('sfi_cognitive_twin_runs')
-      .select('id,case_id,task_id,status,objective,provider,model,evidence_refs,started_at,finished_at,created_at')
-      .eq('owner_id', ownerId)
-      .order('created_at', { ascending: false })
-      .limit(60),
-    db.from('sfi_lab_analyses')
-      .select('id,case_id,mode,data_mode,limitations,raw_analysis,created_at')
-      .eq('owner_id', ownerId)
-      .or('mode.eq.experiment_preregistration,mode.like.experiment_run:%,mode.eq.experiment_return_contrast')
-      .order('created_at', { ascending: false })
-      .limit(100),
+  const caseQuery=db.from('field_cases').select('id,title,domain,status,created_at,updated_at').eq('owner_id',ownerId).is('deleted_at',null);
+  const evidenceQuery=db.from('field_case_evidence').select('id,case_id,evidence_type,label,source,reliability,observed_at,created_at').eq('owner_id',ownerId);
+  const twinQuery=db.from('sfi_cognitive_twin_runs').select('id,case_id,task_id,status,objective,provider,model,evidence_refs,started_at,finished_at,created_at').eq('owner_id',ownerId);
+  const analysesQuery=db.from('sfi_lab_analyses').select('id,case_id,mode,data_mode,limitations,raw_analysis,created_at').eq('owner_id',ownerId).or('mode.eq.experiment_preregistration,mode.like.experiment_run:%,mode.eq.experiment_return_contrast');
+  const [cases,evidence,twinStates,analyses]=await Promise.all([
+    (caseId?caseQuery.eq('id',caseId):caseQuery).order('updated_at',{ascending:false}).limit(60),
+    (caseId?evidenceQuery.eq('case_id',caseId):evidenceQuery).order('created_at',{ascending:false}).limit(120),
+    (caseId?twinQuery.eq('case_id',caseId):twinQuery).order('created_at',{ascending:false}).limit(60),
+    (caseId?analysesQuery.eq('case_id',caseId):analysesQuery).order('created_at',{ascending:false}).limit(100),
   ]);
 
   const warnings = [

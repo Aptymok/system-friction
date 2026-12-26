@@ -7,6 +7,9 @@ import { useAuthState } from '@/app/_ui/auth/AuthProvider';
 import { WORLDSPECT_DOMAINS, type WorldSpectVector, type WorldSpectVectorSnapshot, type WorldTemporalScreen } from '@/world/spect/vector-contract';
 import { projectNativeSourceTopography, sampleNativeSourceCoverage, type PublicNativeSourceContext } from '@/world/spect/source-registry';
 import './SfiGenerativeDay.css';
+import {CaseRepresentationReading} from './CaseRepresentationReading';
+import {SFT_VISUAL_GRAMMAR,type SftVisualStatus} from './SftVisualMark';
+export {SFT_VISUAL_GRAMMAR,type SftVisualStatus} from './SftVisualMark';
 
 type FunctionLink={label:string;href:string;access?:'signed-in'|'root'|'guest'};
 type FunctionGroup={label:string;links:FunctionLink[]};
@@ -149,24 +152,6 @@ export const DOMAIN_POSITION:Record<WorldSpectVector['domain'],readonly[number,n
   BIO:[.765,.59],CLIMATE:[.605,.755],INSTITUTIONAL:[.445,.68],MEMETIC:[.185,.455],
   TECH:[.695,.425],AFFECTIVE:[.385,.39],
 };
-// System Friction Theory SFT-0.3 expanded, 10 Dec 2026, S00 p.3;
-// exact PDF SHA-256 77e4ff96f6aedeec283d906a6e732d069921238b9e1d200a88fb8d13593e425f.
-// RGB, dash lengths and relative stroke widths extracted from the vector PDF,
-// not inferred from color names. Observed ink is inverted to ivory on dark UI;
-// the paper-backed legend preserves the original dark stroke.
-export const SFT_VISUAL_GRAMMAR={
-  OBSERVED:{color:'#1b1713',darkColor:'#e8ddc3',dash:[],width:1.29515,threads:1},
-  DECLARED:{color:'#4a6f8f',darkColor:'#4a6f8f',dash:[5.97766,1.59404],width:.69739,threads:1},
-  DERIVED:{color:'#5f7f67',darkColor:'#5f7f67',dash:[2.98883,1.99255],width:.79701,threads:1},
-  INFERRED:{color:'#7c6b9b',darkColor:'#7c6b9b',dash:[.49814,2.98883],width:.99628,threads:1},
-  HYPOTHESIZED:{color:'#b8703a',darkColor:'#b8703a',dash:[8.96649,2.98883,.99628,2.98883],width:.79701,threads:1},
-  SIMULATED:{color:'#3a7d80',darkColor:'#3a7d80',dash:[],width:.59776,threads:2},
-  UNKNOWN:{color:'#b09a74',darkColor:'#b09a74',dash:[],width:.29887,threads:5},
-  NOT_OBSERVED:{color:'#5d6b80',darkColor:'#5d6b80',dash:[1.49442,9.96277],width:.79701,threads:1},
-  BLOCKED:{color:'#a5483f',darkColor:'#a5483f',dash:[],width:.99628,threads:1,bar:true},
-  CONTRADICTED:{color:'#a9526c',darkColor:'#a9526c',dash:[],width:.69739,threads:2,crossed:true},
-} as const;
-export type SftVisualStatus=keyof typeof SFT_VISUAL_GRAMMAR;
 const SFT_STATUS_LABELS:Record<SftVisualStatus,string>={OBSERVED:'Observed',DECLARED:'Declared',DERIVED:'Derived',INFERRED:'Inferred',HYPOTHESIZED:'Hypothesized',SIMULATED:'Simulated',UNKNOWN:'Unknown',NOT_OBSERVED:'Not observed',BLOCKED:'Blocked',CONTRADICTED:'Contradicted'};
 // Annex A1/P5 p.44: six source-defined family swatches. WorldSpect's ten
 // categories are a different schema; no equivalence is asserted. Until a
@@ -829,7 +814,7 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
       <small>{topology.nodes.length}/{topology.base.nodes.length} records in view · {topology.links.length} recorded connections visible. Positions follow documented world contexts when present, otherwise declared membership; visibility cannot move them. World pressure effects require independently validated case-domain measurements.</small>
       {visibleIndex.warnings.map(w=><p key={w} role="status">{w}</p>)}
       {workNode&&<div className="sfiWorkSelection"><strong>{workNode.label}</strong><small>{workNode.kind} · {workNode.status.toLowerCase().replaceAll('_',' ')}</small>{workNode.description&&<p>{workNode.description}</p>}{workNode.kind==='case'&&observerReady&&<label className="sfiObserverLens">O₀ observation focus<select aria-label="Case domain observation focus" value={observerFocus??''} onChange={event=>chooseObserverDomain(workNode.id,event.target.value)}><option value="">All recorded contexts</option>{WORLDSPECT_DOMAINS.map(domain=><option key={domain} value={domain}>{domainLabel(domain)}{domainSelection.includes(domain)?'':' (hidden)'}</option>)}</select><small>Declared inspection preference only; cannot create a world relation or move the case.{observerFocus&&!relatedContext.some(edge=>edge.domain===observerFocus)?' No recorded relation to this domain.':observerFocus&&!domainSelection.includes(observerFocus)?' Context links to this domain are hidden by your boundary.':''}</small></label>}{workNode.id===principalWork?.id&&<p>SFI · declared institutional reference; not measured attainment.</p>}<small>{workDomains.length?`Structural layout from documented context domains: ${workDomains.map(domainLabel).join(' · ')}. No measured displacement or pressure.`:'No documented World context · recorded membership/reference placement.'}</small><p>{related.length?related.map(linkName).join(' · '):'No visible connection in this view.'}</p>{relatedContext.length>0&&<small>{relatedContext.filter(edge=>edge.kind==='case-reference'||edge.kind==='world-context').length} recorded cross-case/world-context references · {relatedContext.filter(edge=>edge.kind==='hypothesis').length} recorded hypothesis branches. No measured tension or alternate trajectory is inferred.</small>}{workNode.href&&<Link href={workNode.href}>{workNode.kind==='case'||workNode.kind==='hypothesis'?'Inspect I₀ / Reality Chain · Passport · Horizon ↗':'Open record ↗'}</Link>}{(workNode.kind==='case'||workNode.kind==='hypothesis')&&<Link href="/method-lab">Inspect hypotheses and test conditions ↗</Link>}<button onClick={()=>setWorkSelected(null)}>Close</button></div>}
-      <RepresentationLenses caseHref={workNode?.kind==='case'||workNode?.kind==='hypothesis'?workNode.href:undefined}/><div className="sfiProjectTopology">
+      {owner&&workNode?.href?.startsWith('/reality-chain?case=')?<CaseRepresentationReading key={owner+':'+workNode.href} owner={owner} caseId={decodeURIComponent(workNode.href.slice('/reality-chain?case='.length))} observerFocus={observerFocus?domainLabel(observerFocus):'All recorded contexts'} hypothesesVisible={observerView.groups.hypotheses} evidenceVisible={observerView.groups.evidence}/>:<RepresentationLenses/>}<div className="sfiProjectTopology">
       {[...new Map([...visibleIndex.institutional,...visibleIndex.personal].map(a=>[a.id,a])).values()].filter(a=>nodeVisible('attractor:'+a.id)).map(a=><button className="sfiStandaloneTask" key={a.id} type="button" onClick={()=>chooseWork('attractor:'+a.id)}><i/> {a.attractor_key==='SFI-INSTITUTIONAL-ATTRACTOR-001'?'SFI':a.label} · declared attractor</button>)}
 {visibleIndex.projects.filter(p=>nodeVisible('project:'+p.id)||nodeVisible('attractor:'+p.attractorRef?.id)).map(p=><section key={p.id} className="sfiProjectBranch" data-selected={fieldProject===p.id}>
         <button type="button" onClick={()=>{setFieldProject(v=>v===p.id?null:p.id);chooseWork(topology.nodes.some(n=>n.id==='project:'+p.id)?'project:'+p.id:'attractor:'+p.attractorRef?.id)}} aria-expanded={fieldProject===p.id}><i/>{p.name}</button>

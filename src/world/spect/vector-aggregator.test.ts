@@ -387,9 +387,13 @@ test('WHO TB estimates preserve reference year and bounds without inferring obse
 test('SFT-0.3 S00 field keeps all ten visual epistemic classes and explicit non-measurement boundaries',async()=>{
  const {readFileSync}=await import('node:fs');
  const field=readFileSync('src/app/_ui/sfi/SfiGenerativeDay.tsx','utf8');
- assert(field.includes('77e4ff96f6aedeec283d906a6e732d069921238b9e1d200a88fb8d13593e425f'));
+ const grammar=readFileSync('src/app/_ui/sfi/SftVisualMark.tsx','utf8');
+ const caseReading=readFileSync('src/app/_ui/sfi/CaseRepresentationReading.tsx','utf8');
+ assert(grammar.includes('77e4ff96f6aedeec283d906a6e732d069921238b9e1d200a88fb8d13593e425f'));
+ assert(field.includes("from './SftVisualMark'"));
+ assert(caseReading.includes("from './SftVisualMark'"));
  const styles={OBSERVED:'#1b1713',DECLARED:'#4a6f8f',DERIVED:'#5f7f67',INFERRED:'#7c6b9b',HYPOTHESIZED:'#b8703a',SIMULATED:'#3a7d80',UNKNOWN:'#b09a74',NOT_OBSERVED:'#5d6b80',BLOCKED:'#a5483f',CONTRADICTED:'#a9526c'};
- for(const [status,color] of Object.entries(styles))assert(field.includes(`${status}:{color:'${color}'`),`Missing S00 class ${status}`);
+ for(const [status,color] of Object.entries(styles))assert(grammar.includes(`${status}:{color:'${color}'`),`Missing S00 class ${status}`);
  assert(field.includes('no canonical equivalence to these ten WorldSpect categories'));
  assert(field.includes('steady gold coordinate reference encodes no relief or movement'));
  assert(field.includes('declared institutional reference, not measured attainment'));
