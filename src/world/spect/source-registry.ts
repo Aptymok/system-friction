@@ -22,6 +22,9 @@ export type WorldSpectSourceDefinition = {
   forbiddenInterpretation: string;
   documentation: string;
   admission: 'CONTEXT_ONLY';
+  nativeKind?: 'REPORTED_ANNUAL_STOCK'|'VERSIONED_CATALOG_COUNT'|'ESTIMATED_ANNUAL_RATE';
+  attribution?: string;
+  license?: string;
 };
 
 const docs = {
@@ -54,6 +57,21 @@ export const WORLDSPECT_SOURCE_REGISTRY: readonly WorldSpectSourceDefinition[] =
   source('climate_noaa_global_monthly_public','CLIMATE','PHYSICAL','Global land-ocean monthly surface temperature departure','°C',
     'NOAA Climate at a Glance product; provider-reported baseline','Reported reference month and provider baseline, separate from retrieval time',
     'Not local weather, damage or a calibrated pressure score; shares some underlying stations/ocean data with NASA',docs.noaa),
+  {...source('geopolitical_unhcr_refugee_stock_public','GEOPOLITICAL','GOVERNANCE','UNHCR-reported refugee population at year end','persons',
+    'Worldwide aggregate under UNHCR mandate, including refugee-like situations; excluding UNRWA and other displacement categories',
+    'Latest populated completed reference year in the two-year query window; retrieval is not the stock date',
+    'Not conflict events, displacement flows, total forced displacement, geopolitical risk or pressure','https://www.unhcr.org/refugee-statistics/methodology/data-content/'),
+    nativeKind:'REPORTED_ANNUAL_STOCK',attribution:'UNHCR Refugee Population Statistics Database',license:'https://www.unhcr.org/terms-and-conditions-data.html'},
+  {...source('tech_cisa_kev_catalog_public','TECH','DIGITAL_ACTIVITY','CISA Known Exploited Vulnerabilities catalog entries','catalogued CVE records',
+    'CISA KEV official GitHub mirror; known exploitation and catalog inclusion, not current activity',
+    'Catalog version and provider release timestamp, distinct from retrieval',
+    'Not exploitation incidents, affected systems, attack frequency, technological capability or pressure','https://github.com/cisagov/kev-data'),
+    nativeKind:'VERSIONED_CATALOG_COUNT',attribution:'Cybersecurity and Infrastructure Security Agency (CISA)',license:'https://github.com/cisagov/kev-data/blob/develop/LICENSE'},
+  {...source('bio_who_tb_incidence_public','BIO','BIO_HEALTH','WHO estimated tuberculosis incidence','estimated cases per 100,000 persons',
+    'Global annual estimated new and relapse tuberculosis cases per 100,000 population, not directly observed case count',
+    'Latest populated completed reference year in the two-year window; provider date and uncertainty retained',
+    'Not all disease, global health condition, epidemic risk or pressure','https://data.who.int/indicators/i/13B4226/C288D13'),
+    nativeKind:'ESTIMATED_ANNUAL_RATE',attribution:'World Health Organization, Global Health Observatory, MDG_0000000020',license:'https://data.who.int/about/data/terms-and-conditions'},
 ];
 
 // Historical identities are needed to reject old composites at read time.
@@ -115,6 +133,19 @@ export function isWorldPressureWithheld(sources:readonly {key?:unknown;sourceId?
     || sources.some(source=>RETIRED_PUBLIC_SOURCE_IDS.has(String(source.key??source.sourceId))||WORLDSPECT_SOURCE_REGISTRY.some(definition=>definition.sourceId===(source.key??source.sourceId)));
 }
 
+function nativeMetadata(definition:WorldSpectSourceDefinition,data:Record<string,unknown>,center:unknown) {
+  const u=data.nativeUncertainty&&typeof data.nativeUncertainty==='object'&&!Array.isArray(data.nativeUncertainty)?data.nativeUncertainty as Record<string,unknown>:{};
+  const low=u.low,high=u.high;
+  const uncertainty=definition.nativeKind==='ESTIMATED_ANNUAL_RATE'&&typeof center==='number'&&Number.isFinite(center)
+    &&typeof low==='number'&&Number.isFinite(low)&&low>=0&&typeof high==='number'&&Number.isFinite(high)&&low<=center&&center<=high
+    ?{low,high,label:'Provider-reported uncertainty bounds'}:null;
+  return {nativeKind:definition.nativeKind??null,attribution:definition.attribution??null,license:definition.license??null,
+    sourcePublishedAt:typeof data.sourcePublishedAt==='string'&&Number.isFinite(Date.parse(data.sourcePublishedAt))?data.sourcePublishedAt:null,
+    sourceUpdatedAt:typeof data.sourceUpdatedAt==='string'&&Number.isFinite(Date.parse(data.sourceUpdatedAt))?data.sourceUpdatedAt:null,
+    sourceVersion:definition.nativeKind==='VERSIONED_CATALOG_COUNT'&&typeof data.sourceVersion==='string'&&/^\d{4}\.\d{2}\.\d{2}$/.test(data.sourceVersion)?data.sourceVersion:null,
+    nativeUncertainty:uncertainty};
+}
+
 /** Public, source-specific native quantities only; do not expose arbitrary raw
  * payloads, user evidence or unverified historic heuristic values. */
 export function readPublicSourceContext(payload:unknown) {
@@ -131,6 +162,7 @@ export function readPublicSourceContext(payload:unknown) {
       timeBasis:definition.timeBasis,documentation:definition.documentation,
       nativeValue:observation.normalization.nativeValue,nativeUnit:definition.unit,referencePeriod,referenceBaseline:data.referenceBaseline??null,
       retrievedAt:observation.observedAt,pressureAdmission:'WITHHELD_PENDING_VALIDATION' as const,
+      ...nativeMetadata(definition,data,observation.normalization.nativeValue),
 
     }];
   });
@@ -152,7 +184,7 @@ export function projectNativeSourceTopography(context:unknown) {
     if(typeof source.retrievedAt!=='string'||!Number.isFinite(Date.parse(source.retrievedAt))||!(source.nativeValue===null||(typeof source.nativeValue==='number'&&Number.isFinite(source.nativeValue))))continue;
     const previous=observed.get(definition.sourceId);
     if(previous&&Date.parse(previous.retrievedAt)>=Date.parse(source.retrievedAt))continue;
-    observed.set(definition.sourceId,{sourceId:definition.sourceId,domain:definition.domain,metric:definition.metric,scope:definition.scope,timeBasis:definition.timeBasis,documentation:definition.documentation,nativeValue:source.nativeValue,nativeUnit:definition.unit,referencePeriod:source.referencePeriod??null,referenceBaseline:source.referenceBaseline??null,retrievedAt:source.retrievedAt,pressureAdmission:'WITHHELD_PENDING_VALIDATION'});
+    observed.set(definition.sourceId,{sourceId:definition.sourceId,domain:definition.domain,metric:definition.metric,scope:definition.scope,timeBasis:definition.timeBasis,documentation:definition.documentation,nativeValue:source.nativeValue,nativeUnit:definition.unit,referencePeriod:source.referencePeriod??null,referenceBaseline:source.referenceBaseline??null,retrievedAt:source.retrievedAt,pressureAdmission:'WITHHELD_PENDING_VALIDATION',...nativeMetadata(definition,source as Record<string,unknown>,source.nativeValue)});
   }
   const projected=domains.map(domain=>{
     const registeredSourceCount=WORLDSPECT_SOURCE_REGISTRY.filter(def=>def.domain===domain).length;

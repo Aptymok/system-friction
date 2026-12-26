@@ -25,3 +25,25 @@ test('case membership requires an active project with an explicit attractor in t
  assert.throws(()=>resolveCaseProjectAssignment('tenant','project',{...project,attractorRefId:null}),/ATTRACTOR_REQUIRED/);
  assert.throws(()=>requireCaseAttractorProject({...project,status:'CLOSED'},'tenant'),/ATTRACTOR_PROJECT_REQUIRED/);
 });
+
+test('database membership guard rejects orphan, cross-tenant and client-side silent reassignment',async()=>{
+ const {PGlite}=await import('@electric-sql/pglite');
+ const {readFileSync}=await import('node:fs');
+ const db=new PGlite();
+ try{
+  const t1='11111111-1111-4111-8111-111111111111',t2='22222222-2222-4222-8222-222222222222',p='33333333-3333-4333-8333-333333333333',c='44444444-4444-4444-8444-444444444444',p2='55555555-5555-4555-8555-555555555555',next='66666666-6666-4666-8666-666666666666';
+  await db.exec(`create table sfi_projects(id uuid primary key,tenant_id uuid not null,project_key text not null,status text not null,attractor_ref jsonb);create table sfi_cases(id uuid primary key,tenant_id uuid not null,project_id uuid references sfi_projects(id),deleted_at timestamptz);create role authenticated;grant usage on schema public to authenticated;grant all on sfi_projects,sfi_cases to authenticated;insert into sfi_projects values ('${p}','${t1}','sfi','ACTIVE','{"id":"SFI-INSTITUTIONAL-ATTRACTOR-001"}'),('${p2}','${t1}','other','ACTIVE','{"id":"ATTRACTOR:other"}');insert into sfi_cases values ('${c}','${t1}','${p}',null);`);
+  await db.exec(readFileSync('supabase/migrations/20261226012200_case_attractor_membership_guard.sql','utf8'));
+  for(const sql of [
+   `insert into sfi_cases values ('${next}','${t1}',null,null)`,
+   `insert into sfi_cases values ('${next}','${t2}','${p}',null)`,
+   `insert into sfi_projects values ('${next}','${t1}','bad','ACTIVE',null)`,
+   `update sfi_projects set attractor_ref='{"id":"replacement"}' where id='${p}'`,
+  ])await assert.rejects(()=>db.exec(sql));
+  await db.exec('set role authenticated');
+  await assert.rejects(()=>db.exec(`update sfi_cases set project_id='${p2}' where id='${c}'`),/REASSIGNMENT_REQUIRES_GOVERNED_HISTORY/);
+  await assert.rejects(()=>db.exec(`insert into sfi_projects values ('${next}','${t1}','fake','ACTIVE','{"id":"SFI-INSTITUTIONAL-ATTRACTOR-001"}')`),/DECLARATION_REQUIRED/);
+  await db.exec(`insert into sfi_projects values ('${next}','${t1}','valid','ACTIVE','{"id":"ATTRACTOR:valid"}');insert into sfi_cases values ('77777777-7777-4777-8777-777777777777','${t1}','${next}',null)`);
+  assert.equal((await db.query<{n:number}>('select count(*)::int n from sfi_cases')).rows[0].n,2);
+ }finally{await db.close()}
+});

@@ -179,18 +179,16 @@
 .sfiProjectBranch>button i{background:#bfa15a;box-shadow:none;border:1px solid #e8ddc3}
 .sfiTaskBranches{border-left:1px dashed #779ac0}.sfiTaskBranches i:before{border-top:1px dashed #779ac0}
 .sfiTaskBranches i{background:#e8ddc3}
-.sfiEpistemicLegend{padding:9px 0;font:11px/1.4 monospace;letter-spacing:0}
-.sfiEpistemicLegend span{display:flex;align-items:center;gap:9px;margin:7px 0;color:#e8ddc3}
-.sfiEpistemicLegend i{width:34px;border-top:1px solid #e8ddc3;display:block}
-.sfiEpistemicLegend [data-status=DECLARED] i{border-top:1px dashed #77a5d0}
-.sfiEpistemicLegend [data-status=DERIVED] i{border-top:1px dashed #b99b61}
-.sfiEpistemicLegend [data-status=INFERRED] i{border-top:2px dotted #b7a3d4}
-.sfiEpistemicLegend [data-status=HYPOTHESIZED] i{border:0;height:1px;background:repeating-linear-gradient(90deg,#de9b60 0 10px,transparent 10px 14px,#de9b60 14px 16px,transparent 16px 20px)}
-.sfiEpistemicLegend [data-status=SIMULATED] i{height:3px;border-block:1px solid #c29546}
-.sfiEpistemicLegend [data-status=UNKNOWN] i{height:5px;border-block:1px solid #998c73;box-shadow:inset 0 1px 0 #594f3b}
-.sfiEpistemicLegend [data-status=NOT_OBSERVED] i{border-top:1px dotted #779ac0}
-.sfiEpistemicLegend [data-status=BLOCKED] i{border-top:1px solid #d16f61;border-right:2px solid #d16f61;height:6px}
-.sfiEpistemicLegend [data-status=CONTRADICTED] i{height:7px;border:0;background:linear-gradient(11deg,transparent 44%,#c36c8e 46% 54%,transparent 56%),linear-gradient(-11deg,transparent 44%,#c36c8e 46% 54%,transparent 56%)}
+/* SFT-0.3 / S00, p3. SVG samples use exact manuscript RGB, dash lengths and
+   thread patterns on manuscript-paper background. The status is written too. */
+.sfiEpistemicLegend{padding:9px 0;font:11px/1.45 var(--sfi-trace,monospace);letter-spacing:0;color:#e8ddc3}
+.sfiEpistemicLegend summary{cursor:pointer;color:#d9ba75;font-weight:600}
+.sfiEpistemicLegend p{font:normal 11px/1.5 system-ui,sans-serif!important;margin:8px 0}
+.sfiGrammarSamples,.sfiGrammarFamilies{display:grid;gap:5px;margin:8px 0}
+.sfiGrammarSamples>div,.sfiGrammarFamilies>div{display:flex;align-items:center;gap:8px;min-width:0}
+.sfiGrammarSamples svg{flex-shrink:0;border:1px solid #b8902f45}
+.sfiGrammarFamilies i{height:8px;width:22px;flex-shrink:0;opacity:.7}
+.sfiEpistemicLegend small{font:10px/1.6 system-ui,sans-serif;color:#c7b99e}
 @media(min-width:851px){.sfiInstitutionField{--field-side:var(--sfi-editorial-left);--field-top:calc(var(--sfi-editorial-top) + 63px);--field-bottom:calc(var(--sfi-editorial-top) + 66px)}.sfiWorkspacePanel{right:var(--sfi-editorial-right)}.sfiWorldOutside{right:2px}.sfiFieldReading{right:calc(var(--sfi-editorial-right) + 12px)}.sfiInstitutionField[data-mode=workspace] .sfiFieldReading{right:6px}}
 @media(max-width:850px){:root{--sfi-editorial-left:24px;--sfi-editorial-right:16px;--sfi-editorial-top:20px}.sfiFieldProjects{right:var(--sfi-editorial-right);left:var(--sfi-editorial-left)}.sfiDayFrame:before{width:5px}}
 
@@ -205,16 +203,16 @@
 .sfiSignalDetail{border-top:1px dashed #b99b61;padding:10px 0;overflow-wrap:anywhere;letter-spacing:0}
 @media(max-width:850px){.sfiFieldTop{gap:7px}.sfiFieldTop>a img{width:30px;height:30px}.sfiFieldTop>span:not(.sfiFieldState){display:none}.sfiFieldState{font-size:7px}.sfiSignalControl{font-size:8px;padding:5px}.sfiSignalReading{max-height:40svh}.sfiFieldTop>a{gap:4px}}
 
-.sfiFieldProjects[data-collapsed=true]{width:max-content;max-width:calc(100vw - var(--sfi-field-margin)*2);left:auto;padding:8px}.sfiFieldProjects[data-collapsed=true] header{border:0;padding:0}.sfiFieldProjects[data-collapsed=true] header strong{font-size:16px;margin-right:10px}.sfiFieldProjects header button{background:none;cursor:pointer;font:inherit}.sfiFieldProjects [hidden]{display:none!important}.sfiEpistemicLegend [data-status=RECONSTRUCTED] i{border:1px dashed #d8b96f;background:transparent}
+.sfiFieldProjects[data-collapsed=true]{width:max-content;max-width:calc(100vw - var(--sfi-field-margin)*2);left:auto;padding:8px}.sfiFieldProjects[data-collapsed=true] header{border:0;padding:0}.sfiFieldProjects[data-collapsed=true] header strong{font-size:16px;margin-right:10px}.sfiFieldProjects header button{background:none;cursor:pointer;font:inherit}.sfiFieldProjects [hidden]{display:none!important}
 /* Recorded work overlays the observed field without modifying its mathematical inputs. */
 .sfiWorkOverlay{position:absolute;inset:0;pointer-events:none;z-index:2}
 .sfiWorkOverlay svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
-.sfiWorkOverlay path{fill:none;stroke:#d4ae59;stroke-opacity:.52;stroke-width:1.2;vector-effect:non-scaling-stroke}
-.sfiWorkOverlay path[data-focused=true]{stroke:#ffe2a0;stroke-width:2.4;stroke-opacity:.95}
+.sfiWorkOverlay path{fill:none;stroke-opacity:.85;vector-effect:non-scaling-stroke}
+.sfiWorkOverlay path[data-focused=true]{stroke-opacity:1}
 .sfiWorkNode{position:absolute;left:var(--node-x);top:var(--node-y);transform:translate(-50%,-50%);height:32px;width:32px;display:grid;place-items:center;background:transparent;border:none;color:#e8ddc3;cursor:pointer;pointer-events:auto;padding:0}
-.sfiWorkNode i{display:block;width:8px;height:8px;border-radius:50%;border:1px solid #efd29b;background:#14120b;box-shadow:0 0 9px #d7ad5d88}
-.sfiWorkNode[data-kind=project] i,.sfiWorkNode[data-kind=attractor] i{width:17px;height:17px;background:#e0b65c;border:2px solid #ffdf95;box-shadow:0 0 18px #d7ad5dbb}
-.sfiWorkNode[data-kind=evidence] i{width:5px;height:5px;background:#c5d6df;border-color:#c5d6df}
+.sfiWorkNode i{display:block;width:8px;height:8px;border:1px solid #4a6f8f;background:#14120b;transform:rotate(0deg)}
+.sfiWorkNode[data-kind=project] i{width:13px;height:13px;border:1px solid #4a6f8f;background:#14120b}.sfiWorkNode[data-kind=attractor] i{width:17px;height:17px;border-radius:50%;border:1px dashed #4a6f8f;background:#14120b}
+.sfiWorkNode[data-kind=evidence] i{width:5px;height:5px;border-radius:50%;background:#e8ddc3;border-color:#e8ddc3}
 .sfiWorkNode span{position:absolute;left:calc(50% + 11px);top:calc(50% + 4px);max-width:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:10px/1.2 system-ui,sans-serif;text-shadow:0 1px 5px #000,0 0 4px #000}
 .sfiWorkNode[aria-pressed=true]{outline:1px solid #ffda8b;border-radius:50%}
 .sfiWorkNode[aria-pressed=true] span{max-width:240px;color:#ffe1a1}
@@ -232,17 +230,27 @@
 .sfiPageContent :where(input:not([type=radio]):not([type=checkbox]),select,textarea,button:not([class*=Node]):not([class*=node]),fieldset,article,section,dialog,details,[class*=Panel],[class*=Card],[class*=panel],[class*=card]){border-radius:0!important;}
 /* Category anchors show the declared schema, even when source qualification
    withholds the world-pressure field. Open outlines are NOT measured nodes. */
-.sfiFieldDomains button[data-observation-state=NO_REGISTERED_SOURCE] i{border:1px dashed #867b685e;background:transparent}
-.sfiFieldDomains button[data-observation-state=AWAITING_CONTEXT] i{border:1px dashed #b4a56f99;background:transparent}
-.sfiFieldDomains button[data-observation-state=NATIVE_CONTEXT_AVAILABLE] i{border:2px solid #8badc0;background:#8badc01c;box-shadow:0 0 10px #8badc034}
+.sfiFieldDomains button[data-observation-state=NO_REGISTERED_SOURCE] i{border:0;background:transparent}
+.sfiFieldDomains button[data-observation-state=AWAITING_CONTEXT] i{border:0;background:transparent}
+.sfiFieldDomains button[data-observation-state=NATIVE_CONTEXT_AVAILABLE] i,.sfiFieldDomains button[data-observation-state=ADMITTED_SNAPSHOT] i{border:0;background:transparent;box-shadow:none}.sfiFieldDomains button i svg{display:block;width:100%;height:100%;overflow:visible}
 .sfiFieldDomains button[data-observation-state=NO_REGISTERED_SOURCE] span,.sfiFieldDomains button[data-observation-state=AWAITING_CONTEXT] span{color:#a79d8c}
-.sfiFieldDomains button[data-observation-state=NATIVE_CONTEXT_AVAILABLE] span{color:#a9ccd9}
+.sfiFieldDomains button[data-observation-state=NATIVE_CONTEXT_AVAILABLE] span{color:#e8ddc3}
 .sfiFieldDomains button span small{display:block;font-size:8px;font-weight:400;letter-spacing:.025em;color:inherit;text-transform:lowercase}
 .sfiFieldDomains button[aria-pressed=true] span{color:#ffe2a4}
 .sfiNativeDomainReading{max-height:58vh;overflow:auto;overflow-wrap:anywhere;letter-spacing:0}
 .sfiNativeDomainReading details{border-top:1px solid var(--sfi-field-rule);padding:8px 0}
-@media(max-width:850px){.sfiFieldDomains button span small{font-size:7px}.sfiFieldDomains button[data-observation-state=NO_REGISTERED_SOURCE] i,.sfiFieldDomains button[data-observation-state=AWAITING_CONTEXT] i,.sfiFieldDomains button[data-observation-state=NATIVE_CONTEXT_AVAILABLE] i{width:7px;height:7px}.sfiFieldDomains button[data-observation-state=NATIVE_CONTEXT_AVAILABLE] i{border-width:1px}}
+@media(max-width:850px){.sfiFieldDomains button span small{font-size:7px}.sfiFieldDomains button[data-observation-state=NO_REGISTERED_SOURCE] i,.sfiFieldDomains button[data-observation-state=AWAITING_CONTEXT] i,.sfiFieldDomains button[data-observation-state=NATIVE_CONTEXT_AVAILABLE] i{width:7px;height:7px}}
 
-.sfiWorkNode[data-principal=true] i{width:26px;height:26px;border:2px solid #f4d68d;background:#171309;box-shadow:0 0 20px #e8bc6da6,inset 0 0 10px #e8bc6d80}.sfiWorkNode[data-principal=true] span{display:block;font:600 13px/1.15 ui-monospace,monospace;letter-spacing:.15em;color:#ffe2a0}
+.sfiWorkNode[data-principal=true] i{position:relative;width:12px;height:12px;border-radius:50%;border:1px solid #b8902f;background:#b8902f;box-shadow:none}.sfiWorkNode[data-principal=true] i:before,.sfiWorkNode[data-principal=true] i:after{content:"";position:absolute;border-radius:50%;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none}.sfiWorkNode[data-principal=true] i:before{width:26px;height:26px;border:1px solid #b8902f}.sfiWorkNode[data-principal=true] i:after{width:38px;height:38px;border:1px dashed #7a5b34}.sfiWorkNode[data-principal=true] span{display:block;font:600 13px/1.15 ui-monospace,monospace;letter-spacing:.15em;color:#ffe2a0}
 
-.sfiWorkOverlay path[data-world-context=true]{stroke:#97aec7;stroke-dasharray:4 6;stroke-opacity:.65;stroke-width:1.2}
+.sfiWorkOverlay path[data-world-context=true]{stroke-opacity:.78}
+/* On narrow home viewports the source legend remains readable and its
+   inspector is independently scrollable above the persistent navigation. */
+@media(max-width:480px){
+  .sfiInstitutionField[data-mode=field] .sfiFieldDomains{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .sfiInstitutionField[data-mode=field] .sfiFieldDomains button span{white-space:normal;overflow-wrap:anywhere}
+}
+@media(max-width:850px){
+  .sfiInstitutionField[data-mode=field] .sfiNativeDomainReading{position:fixed;top:155px;left:var(--sfi-editorial-left,24px);right:var(--sfi-editorial-right,16px);width:auto;max-width:none;max-height:min(50svh,calc(100svh - 280px));overflow:auto;z-index:96}
+}
+.sfiWorkNode[data-public-reference=true] span small{display:block;font:9px/1.2 var(--sfi-trace,monospace);letter-spacing:.03em;color:#b8a580;margin-top:3px}

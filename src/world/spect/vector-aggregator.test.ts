@@ -339,3 +339,59 @@ test('native source coverage elevation depends on receipts and never raw magnitu
   assert.equal(registry.sampleNativeSourceCoverage(changed,positions,{x:.5,y:.5},1),1);
   assert(registry.sampleNativeSourceCoverage(terrain,positions,{x:.9,y:.9},1)<1);
 });
+
+// Explicit synthetic parser QA: these values are not observations or receipts.
+test('UNHCR aggregate parser selects latest complete annual stock; rejects duplicates, scope and unavailable data',async()=>{
+  const {extractUnhcrRefugeeStock}=await import('./adapters/publicAdapters');
+  const now=new Date('2026-12-26T01:00:00Z'),old={year:2024,coo:'-',coa:'-',refugees:100},latest={...old,year:2025,refugees:120};
+  const payload={page:1,maxPages:1,items:[old,latest]};
+  assert.equal(extractUnhcrRefugeeStock(payload,now).raw_value,120);
+  assert.equal(extractUnhcrRefugeeStock({...payload,items:[old,{...latest,refugees:null}]},now).referenceYear,'2024');
+  assert.deepEqual(extractUnhcrRefugeeStock({...payload,items:[old]},now).unavailableReferenceYears,[2025]);
+  for(const invalid of [{...payload,maxPages:2},{...payload,items:[latest,latest]},{...payload,items:[{...latest,coa:'MEX'}]},{...payload,items:[{...latest,year:2022}]},{...payload,items:[{...latest,refugees:null}]}])
+    assert.throws(()=>extractUnhcrRefugeeStock(invalid,now));
+});
+
+test('CISA KEV parser verifies unique records and catalog release, not attack count',async()=>{
+  const {extractCisaKev}=await import('./adapters/publicAdapters');
+  const now=new Date('2026-12-26T01:00:00Z'),row={cveID:'CVE-2026-0001',privateTestDetail:'do not retain'};
+  const catalog={title:'CISA Catalog of Known Exploited Vulnerabilities',catalogVersion:'2026.12.23',dateReleased:'2026-12-23T00:00:00Z',count:1,vulnerabilities:[row]};
+  const result=extractCisaKev(catalog,now);
+  assert.equal(result.raw_value,1);
+  assert.equal(result.sourceVersion,'2026.12.23');
+  assert(!JSON.stringify(result).includes('privateTestDetail'));
+  for(const invalid of [{...catalog,count:2},{...catalog,count:2,vulnerabilities:[row,row]},{...catalog,dateReleased:'2023-01-01T00:00:00Z'},{...catalog,dateReleased:'2027-01-01T00:00:00Z'}])
+    assert.throws(()=>extractCisaKev(invalid,now));
+});
+
+test('WHO TB estimates preserve reference year and bounds without inferring observed case counts',async()=>{
+  const {extractWhoTbIncidence}=await import('./adapters/publicAdapters');
+  const {qualifyPublicSourceObservation,readPublicSourceContext,projectNativeSourceTopography}=await import('./source-registry');
+  const now=new Date('2026-12-26T01:00:00Z');
+  const good={IndicatorCode:'MDG_0000000020',SpatialDimType:'GLOBAL',SpatialDim:'GLOBAL',TimeDimType:'YEAR',TimeDim:2025,Dim1:null,Dim2:null,Dim3:null,
+    NumericValue:123,Low:100,High:150,Date:'2026-11-11T12:00:00Z',TimeDimensionBegin:'2025-01-01T00:00:00Z',TimeDimensionEnd:'2025-12-31T00:00:00Z'};
+  const result=extractWhoTbIncidence({value:[good]},now);
+  assert.equal(result.referenceYear,'2025');assert.equal(result.raw_value,123);
+  const q=qualifyPublicSourceObservation(observation({sourceId:'bio_who_tb_incidence_public',domain:'BIO',raw:result}));
+  assert.equal(q.value,null);assert.equal(q.status,'CONTEXT_ONLY');
+  const c=readPublicSourceContext({observations:[q]});
+  assert.equal(c[0].nativeKind,'ESTIMATED_ANNUAL_RATE');assert.equal(c[0].sourcePublishedAt,null);assert.equal(c[0].sourceUpdatedAt,good.Date);
+  assert.deepEqual(c[0].nativeUncertainty,{low:100,high:150,label:'Provider-reported uncertainty bounds'});
+  const t=projectNativeSourceTopography(c);
+  assert.equal(t.pressure,null);assert.equal(t.domains.find(d=>d.domain==='BIO')?.sources[0].nativeUncertainty?.low,100);
+  for(const bad of [{...good,SpatialDim:'MEX'},{...good,IndicatorCode:'MDG_0000000026'},{...good,Low:125},{...good,NumericValue:null},{...good,High:null},{...good,TimeDim:2022}])
+    assert.throws(()=>extractWhoTbIncidence({value:[bad]},now));
+  assert.throws(()=>extractWhoTbIncidence({value:[good,good]},now));
+});
+
+test('SFT-0.3 S00 field keeps all ten visual epistemic classes and explicit non-measurement boundaries',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const field=readFileSync('src/app/_ui/sfi/SfiGenerativeDay.tsx','utf8');
+ assert(field.includes('77e4ff96f6aedeec283d906a6e732d069921238b9e1d200a88fb8d13593e425f'));
+ const styles={OBSERVED:'#1b1713',DECLARED:'#4a6f8f',DERIVED:'#5f7f67',INFERRED:'#7c6b9b',HYPOTHESIZED:'#b8703a',SIMULATED:'#3a7d80',UNKNOWN:'#b09a74',NOT_OBSERVED:'#5d6b80',BLOCKED:'#a5483f',CONTRADICTED:'#a9526c'};
+ for(const [status,color] of Object.entries(styles))assert(field.includes(`${status}:{color:'${color}'`),`Missing S00 class ${status}`);
+ assert(field.includes('no canonical equivalence to these ten WorldSpect categories'));
+ assert(field.includes('flat declared reference lines encode no relief or movement'));
+ assert(field.includes('declared institutional reference, not measured attainment'));
+ assert(field.includes('Line thickness is not load unless a calibrated transfer or residual supports it.'));
+});

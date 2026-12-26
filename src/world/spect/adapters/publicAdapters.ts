@@ -137,6 +137,63 @@ function noaaClimate() {
   });
 }
 
+function completeYears(now:Date) {return {first:now.getUTCFullYear()-2,last:now.getUTCFullYear()-1};}
+function completeYear(value:unknown,now:Date) {
+  const {first,last}=completeYears(now);
+  return typeof value==='number'&&Number.isInteger(value)&&value>=first&&value<=last;
+}
+function providerTimestamp(value:unknown,now:Date) {
+  if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}T/.test(value)||!Number.isFinite(Date.parse(value))||Date.parse(value)>now.getTime()) throw new Error('invalid_provider_timestamp');
+  return value;
+}
+export function extractUnhcrRefugeeStock(payload:unknown,now=new Date()):JsonRecord {
+  const json=record(payload),rows=array(json.items).map(record);
+  if(json.page!==1||json.maxPages!==1)throw new Error('unhcr_query_not_complete');
+  if(!rows.length||rows.some(row=>row.coo!=='-'||row.coa!=='-'||!completeYear(row.year,now)))throw new Error('unhcr_world_annual_scope_missing');
+  if(new Set(rows.map(row=>row.year)).size!==rows.length)throw new Error('unhcr_duplicate_annual_aggregate');
+  const valid=rows.filter(row=>row.refugees!==null&&row.refugees!==undefined).sort((a,b)=>Number(b.year)-Number(a.year));
+  if(!valid.length)throw new Error('unhcr_refugee_stock_unavailable');
+  const latest=valid[0];
+  return {provider:'unhcr_refugee_population_statistics',raw_value:count(latest.refugees),referenceYear:String(latest.year),returned_records:rows.length,
+    nativeKind:'REPORTED_ANNUAL_STOCK',publicationTime:'NOT_PROVIDED_BY_ENDPOINT',
+    unavailableReferenceYears:Array.from({length:2},(_,i)=>completeYears(now).first+i).filter(year=>!valid.some(row=>row.year===year))};
+}
+function unhcrRefugeeStock() {
+ return candidateAdapter('geopolitical_unhcr_refugee_stock_public',()=>{
+   const {first,last}=completeYears(new Date());
+   return 'https://api.unhcr.org/population/v1/population/?yearFrom='+first+'&yearTo='+last+'&limit=5';
+ },extractUnhcrRefugeeStock);
+}
+export function extractCisaKev(payload:unknown,now=new Date()):JsonRecord {
+  const json=record(payload),rows=array(json.vulnerabilities).map(record),catalogCount=count(json.count);
+  if(json.title!=='CISA Catalog of Known Exploited Vulnerabilities'||typeof json.catalogVersion!=='string'||!/^\d{4}\.\d{2}\.\d{2}$/.test(json.catalogVersion)||!catalogCount||catalogCount!==rows.length
+    ||rows.some(row=>typeof row.cveID!=='string'||!/^CVE-\d{4}-\d{4,19}$/.test(row.cveID))||new Set(rows.map(row=>row.cveID)).size!==catalogCount)throw new Error('invalid_cisa_kev_catalog');
+  const published=providerTimestamp(json.dateReleased,now);
+  if(now.getTime()-Date.parse(published)>366*86400000)throw new Error('stale_cisa_kev_catalog');
+  return {provider:'cisa_kev_catalog',raw_value:catalogCount,referencePeriod:published,sourcePublishedAt:published,sourceVersion:json.catalogVersion,
+    returned_records:catalogCount,nativeKind:'VERSIONED_CATALOG_COUNT'};
+}
+function cisaKev() {
+ return candidateAdapter('tech_cisa_kev_catalog_public',()=> 'https://raw.githubusercontent.com/cisagov/kev-data/develop/known_exploited_vulnerabilities.json',extractCisaKev);
+}
+export function extractWhoTbIncidence(payload:unknown,now=new Date()):JsonRecord {
+  const rows=array(record(payload).value).map(record).filter(row=>completeYear(row.TimeDim,now));
+  if(!rows.length||rows.some(row=>row.IndicatorCode!=='MDG_0000000020'||row.SpatialDim!=='GLOBAL'||row.SpatialDimType!=='GLOBAL'||row.TimeDimType!=='YEAR'||row.Dim1!==null||row.Dim2!==null||row.Dim3!==null))
+    throw new Error('who_tb_global_annual_scope_missing');
+  if(new Set(rows.map(row=>row.TimeDim)).size!==rows.length)throw new Error('who_tb_duplicate_annual_aggregate');
+  const valid=rows.filter(row=>row.NumericValue!==null&&row.NumericValue!==undefined).sort((a,b)=>Number(b.TimeDim)-Number(a.TimeDim));
+  if(!valid.length)throw new Error('who_tb_incidence_unavailable');
+  const latest=valid[0],center=validNumber(latest.NumericValue),low=validNumber(latest.Low),high=validNumber(latest.High);
+  if(center===null||low===null||high===null||low<0||low>center||center>high)throw new Error('who_tb_native_uncertainty_invalid');
+  const start=latest.TimeDimensionBegin,end=latest.TimeDimensionEnd,year=String(latest.TimeDim);
+  if(typeof start!=='string'||typeof end!=='string'||!start.startsWith(year+'-01-01T')||!end.startsWith(year+'-12-31T')||!Number.isFinite(Date.parse(start))||!Number.isFinite(Date.parse(end)))throw new Error('who_tb_reference_period_invalid');
+  return {provider:'who_global_health_observatory',indicator:'MDG_0000000020',raw_value:center,referenceYear:year,referencePeriod:year,referenceStart:start,referenceEnd:end,
+    sourceUpdatedAt:providerTimestamp(latest.Date,now),nativeUncertainty:{low,high},nativeKind:'ESTIMATED_ANNUAL_RATE',returned_records:rows.length,
+    unavailableReferenceYears:Array.from({length:2},(_,i)=>completeYears(now).first+i).filter(year=>!valid.some(row=>row.TimeDim===year))};
+}
+function whoTbIncidence() {
+ return candidateAdapter('bio_who_tb_incidence_public',()=> 'https://ghoapi.azureedge.net/api/MDG_0000000020?$filter=SpatialDim%20eq%20%27GLOBAL%27&$orderby=TimeDim%20desc&$top=3',extractWhoTbIncidence);
+}
 export function getWorldSpectPublicAdapters(): WorldSpectAdapter[] {
   return [
     pageviews('cultural_wikimedia_pageviews_public','Culture'),
@@ -144,5 +201,8 @@ export function getWorldSpectPublicAdapters(): WorldSpectAdapter[] {
     pageviews('memetic_wikimedia_pageviews_public','Internet meme'),
     nasaClimate(),
     noaaClimate(),
+    unhcrRefugeeStock(),
+    cisaKev(),
+    whoTbIncidence(),
   ];
 }

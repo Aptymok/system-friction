@@ -149,18 +149,58 @@ export const DOMAIN_POSITION:Record<WorldSpectVector['domain'],readonly[number,n
   BIO:[.765,.59],CLIMATE:[.605,.755],INSTITUTIONAL:[.445,.68],MEMETIC:[.185,.455],
   TECH:[.695,.425],AFFECTIVE:[.385,.39],
 };
-const WARM='246,182,89',COOL='115,185,247';
+// System Friction Theory SFT-0.3 expanded, 10 Dec 2026, S00 p.3;
+// exact PDF SHA-256 77e4ff96f6aedeec283d906a6e732d069921238b9e1d200a88fb8d13593e425f.
+// RGB, dash lengths and relative stroke widths extracted from the vector PDF,
+// not inferred from color names. Observed ink is inverted to ivory on dark UI;
+// the paper-backed legend preserves the original dark stroke.
+export const SFT_VISUAL_GRAMMAR={
+  OBSERVED:{color:'#1b1713',darkColor:'#e8ddc3',dash:[],width:1.29515,threads:1},
+  DECLARED:{color:'#4a6f8f',darkColor:'#4a6f8f',dash:[5.97766,1.59404],width:.69739,threads:1},
+  DERIVED:{color:'#5f7f67',darkColor:'#5f7f67',dash:[2.98883,1.99255],width:.79701,threads:1},
+  INFERRED:{color:'#7c6b9b',darkColor:'#7c6b9b',dash:[.49814,2.98883],width:.99628,threads:1},
+  HYPOTHESIZED:{color:'#b8703a',darkColor:'#b8703a',dash:[8.96649,2.98883,.99628,2.98883],width:.79701,threads:1},
+  SIMULATED:{color:'#3a7d80',darkColor:'#3a7d80',dash:[],width:.59776,threads:2},
+  UNKNOWN:{color:'#b09a74',darkColor:'#b09a74',dash:[],width:.29887,threads:5},
+  NOT_OBSERVED:{color:'#5d6b80',darkColor:'#5d6b80',dash:[1.49442,9.96277],width:.79701,threads:1},
+  BLOCKED:{color:'#a5483f',darkColor:'#a5483f',dash:[],width:.99628,threads:1,bar:true},
+  CONTRADICTED:{color:'#a9526c',darkColor:'#a9526c',dash:[],width:.69739,threads:2,crossed:true},
+} as const;
+export type SftVisualStatus=keyof typeof SFT_VISUAL_GRAMMAR;
+const SFT_STATUS_LABELS:Record<SftVisualStatus,string>={OBSERVED:'Observed',DECLARED:'Declared',DERIVED:'Derived',INFERRED:'Inferred',HYPOTHESIZED:'Hypothesized',SIMULATED:'Simulated',UNKNOWN:'Unknown',NOT_OBSERVED:'Not observed',BLOCKED:'Blocked',CONTRADICTED:'Contradicted'};
+// Annex A1/P5 p.44: six source-defined family swatches. WorldSpect's ten
+// categories are a different schema; no equivalence is asserted. Until a
+// typed institutional mapping exists, domain anchors use status color only.
+const SFT_ANNEX_DOMAIN_PALETTE=[
+  {label:'Climate and exogenous',color:'#3a7d80'},{label:'Biology and health',color:'#5f7f67'},{label:'Economy and finance',color:'#b8902f'},
+  {label:'Energy and logistics',color:'#b8703a'},{label:'Geopolitics',color:'#a5483f'},{label:'Culture and information',color:'#7c6b9b'},
+] as const;
+function sftSvgLine(status:SftVisualStatus){const s=SFT_VISUAL_GRAMMAR[status];return {stroke:s.darkColor,strokeWidth:s.width*1.333,strokeDasharray:s.dash.length?s.dash.join(' '):undefined,fill:'none'};}
+function hexRgb(hex:string){return `${parseInt(hex.slice(1,3),16)},${parseInt(hex.slice(3,5),16)},${parseInt(hex.slice(5,7),16)}`;}
+function SftGrammarLegend(){return <details className="sfiEpistemicLegend"><summary>Visual grammar · SFT-0.3 / S00</summary><p>Line style denotes epistemic status; domain hue is separate. Line thickness is not load unless a calibrated transfer or residual supports it.</p>
+  <div className="sfiGrammarSamples">{(Object.keys(SFT_VISUAL_GRAMMAR) as SftVisualStatus[]).map(status=>{const s=SFT_VISUAL_GRAMMAR[status];const d='M2 10 C14 4 22 16 34 10 S54 4 66 10';return <div key={status} data-status={status}><svg aria-hidden="true" width="76" height="24" viewBox="0 0 68 24" style={{background:'#f4eddf'}}>
+    {status==='BLOCKED'?<><path d="M2 10 C15 3 24 17 40 10" fill="none" stroke={s.color} strokeWidth={s.width}/><path d="M40 2 V18" stroke={s.color} strokeWidth="1.7933"/><path d="M46 10 H66" stroke={s.color} strokeWidth=".29887" strokeDasharray=".29887 1.99255"/></>:status==='CONTRADICTED'?<><path d={d} fill="none" stroke={s.color} strokeWidth={s.width}/><path d="M2 10 C14 16 22 4 34 10 S54 16 66 10" fill="none" stroke={s.color} strokeWidth={s.width}/></>:Array.from({length:s.threads},(_,i)=><path key={i} d={d} transform={`translate(0 ${(i-(s.threads-1)/2)*(status==='UNKNOWN'?1.25:3.1)})`} fill="none" stroke={s.color} strokeWidth={s.width} strokeDasharray={s.dash.length?s.dash.join(' '):undefined}/>)}</svg><span>{SFT_STATUS_LABELS[status]}</span></div>})}</div>
+  <small>Documented memberships are declared edges; coverage contours derived; modeled flow simulated; sparse marks mean measurement not obtained. With no source context, flat declared reference lines encode no relief or movement. The central SFI node is a stable declared reference, not measured attainment.</small><p>Annex A1/P5 domain palette (six families; no canonical equivalence to these ten WorldSpect categories has been established):</p><div className="sfiGrammarFamilies">{SFT_ANNEX_DOMAIN_PALETTE.map(family=><div key={family.label}><i style={{background:family.color}}/><span>{family.label}</span></div>)}</div></details>;}
+function NativeSourceDetails({source}:{source:PublicNativeSourceContext}){return <><p>{source.nativeValue===null?'Native scalar unavailable':`${source.nativeValue.toLocaleString('en-US')} ${source.nativeUnit}`}</p><small>{source.scope} · {source.timeBasis}</small>
+  {source.nativeKind&&<p>Native quantity: {source.nativeKind.toLowerCase().replaceAll('_',' ')}</p>}
+  {source.referencePeriod!==null&&<p>Reference period: {typeof source.referencePeriod==='object'?JSON.stringify(source.referencePeriod):String(source.referencePeriod)}</p>}
+  {source.referenceBaseline!==null&&<p>Reference baseline: {String(source.referenceBaseline)}</p>}
+  {source.nativeUncertainty&&<p>{source.nativeUncertainty.label}: {source.nativeUncertainty.low.toLocaleString('en-US')}–{source.nativeUncertainty.high.toLocaleString('en-US')} {source.nativeUnit}</p>}
+  {source.sourcePublishedAt&&<p>Source published: {source.sourcePublishedAt}</p>}{source.sourceUpdatedAt&&<p>Source updated: {source.sourceUpdatedAt}</p>}{source.sourceVersion&&<p>Source version: {source.sourceVersion}</p>}
+  <p>Retrieved {source.retrievedAt}</p>{source.attribution&&<p>{source.attribution}</p>}{source.license&&<a href={source.license} target="_blank" rel="noreferrer">Source terms / license ↗</a>}
+  <a href={source.documentation} target="_blank" rel="noreferrer">Source definition ↗</a></>;}
+
 type FieldPoint={x:number;y:number};
 type FieldProbe={point:FieldPoint;potential:number;diffusivity:number;volatility:number;domains:{domain:string;contribution:number}[]};
 type ProbeReader=(point:FieldPoint)=>FieldProbe|null;
-type FieldNode={vector:WorldSpectVector;x:number;y:number;strength:number;persistence:number;volatility:number;rgb:string};
-type Filament={points:FieldPoint[];rgb:string;strength:number;speed:number};
+type FieldNode={vector:WorldSpectVector;x:number;y:number;strength:number;persistence:number;volatility:number};
+type Filament={points:FieldPoint[];rgb:string;speed:number};
 function fieldNodes(vectors:WorldSpectVector[]):FieldNode[]{
   return WORLDSPECT_DOMAINS.flatMap(domain=>{
     const vector=vectors.find(v=>v.domain===domain&&usable(v));if(!vector)return [];
     const [x,y]=DOMAIN_POSITION[domain],persistence=clamp(vector.persistence),volatility=clamp(vector.volatility);
     const strength=clamp(vector.value)*clamp(vector.trust)*(1-clamp(vector.degradation));
-    return [{vector,x,y,strength,persistence,volatility,rgb:persistence>=volatility?WARM:COOL}];
+    return [{vector,x,y,strength,persistence,volatility}];
   });
 }
 
@@ -235,14 +275,13 @@ export function drawWorldField(canvas:HTMLCanvasElement,vectors:WorldSpectVector
   const seeds=Math.max(22,Math.min(78,Math.round(height/13)));
   if(nodes.length)for(let i=0;i<seeds;i++){
     let p={x:.006,y:(i+.5)/seeds};const points:FieldPoint[]=[p];
-    let maximum=0;
     for(let step=0;step<230;step++){
       const v=flow(p),m=flow({x:p.x+v.x/2,y:p.y+v.y/2});
       p={x:p.x+m.x,y:p.y+m.y};
       if(p.x>.994||p.y<.008||p.y>.992)break;
-      maximum=Math.max(maximum,sample(field,p.x,p.y));points.push(p);
+      points.push(p);
     }
-    if(points.length>6)filaments.push({points,rgb:'194,149,70',strength:clamp(maximum),speed:.65});
+    if(points.length>6)filaments.push({points,rgb:hexRgb(SFT_VISUAL_GRAMMAR.SIMULATED.darkColor),speed:.65});
   }
   // Cache the generated base in memory; no assets, external requests, GPU
   // shader dependency, timers or writes. Only the small tracer overlay animates.
@@ -254,6 +293,15 @@ export function drawWorldField(canvas:HTMLCanvasElement,vectors:WorldSpectVector
   c.fillStyle=background;c.fillRect(0,0,width,height);
   const opacity=current||!nodes.length?1:.47;
   const rgba=(rgb:string,alpha:number)=>`rgba(${rgb},${Math.max(0,Math.min(1,opacity*alpha))})`;
+  // SFT cover (SFT-0.3 p.1) supplies the graphic field vocabulary only.
+  // Without admitted data use a flat DECLARED reference plane. Horizontal
+  // spacing is constant, not simulated motion, pressure, or measured relief.
+  if(!nodes.length&&nativeTopography.sourceCount===0){
+    const declared=SFT_VISUAL_GRAMMAR.DECLARED;
+    c.strokeStyle=rgba(hexRgb(declared.darkColor),.23);c.lineWidth=declared.width;c.setLineDash([...declared.dash]);
+    const rows=Math.max(14,Math.min(44,Math.floor(height/24)));
+    c.beginPath();for(let row=1;row<rows;row++){const y=height*row/rows;c.moveTo(0,y);c.lineTo(width,y);}c.stroke();c.setLineDash([]);
+  }
   // Subtle equipotential contours: numerical field topology, no decorative
   // stars or false points. Marching squares uses actual potential samples.
   // Separate coverage terrain: each distinct qualified source receipt adds one
@@ -270,9 +318,9 @@ export function drawWorldField(canvas:HTMLCanvasElement,vectors:WorldSpectVector
   }
   const maximum=contourField.reduce((m,v)=>Math.max(m,v),0);
   if(maximum>0){
-    c.lineWidth=coverageTerrain?.8:.5;c.setLineDash(coverageTerrain?[2,3]:[3,4]);
+    const derived=SFT_VISUAL_GRAMMAR.DERIVED;c.lineWidth=derived.width;c.setLineDash([...derived.dash]);
     for(let l=1;l<=8;l++){
-      const level=maximum*l/9;c.strokeStyle=coverageTerrain?rgba('139,173,192',.48+(l%3===0?.18:0)):rgba('181,146,82',.12+(l%3===0?.18:0));c.beginPath();
+      const level=maximum*l/9;c.strokeStyle=rgba(hexRgb(derived.darkColor),coverageTerrain?.80:.58);c.beginPath();
       for(let y=0;y<NY-1;y++)for(let x=0;x<NX-1;x++){
         const corners=[{x,y,v:contourField[idx(x,y)]},{x:x+1,y,v:contourField[idx(x+1,y)]},{x:x+1,y:y+1,v:contourField[idx(x+1,y+1)]},{x,y:y+1,v:contourField[idx(x,y+1)]}];
         const hits:FieldPoint[]=[];
@@ -294,10 +342,11 @@ export function drawWorldField(canvas:HTMLCanvasElement,vectors:WorldSpectVector
     for(const domain of nativeTopography.domains){
       const [px,py]=DOMAIN_POSITION[domain.domain],x=px*width,y=py*height;
       const observed=domain.sourceCount>0;
-      c.strokeStyle=rgba(observed?'139,173,192':'155,143,116',observed?.9:.38);
-      c.lineWidth=observed?1.2:.7;c.setLineDash(observed?[]:[2,3]);
+      const status=SFT_VISUAL_GRAMMAR[observed?'OBSERVED':'NOT_OBSERVED'];
+      c.strokeStyle=rgba(hexRgb(status.darkColor),observed?.95:.85);
+      c.lineWidth=status.width;c.setLineDash([...status.dash]);
       c.beginPath();c.arc(x,y,observed?5:4,0,Math.PI*2);c.stroke();
-      if(width<540){c.setLineDash([]);c.font='8px ui-monospace,monospace';c.fillStyle=rgba(observed?'170,206,220':'181,169,145',.8);c.fillText(domain.domain==='GEOPOLITICAL'?'GEO-POL':domain.domain==='GEO_DIGITAL'?'GEO-DIG':domain.domain==='INSTITUTIONAL'?'INST':domain.domain,x+7,y+2);}
+      if(width<540){c.setLineDash([]);c.font='8px ui-monospace,monospace';c.fillStyle=rgba(hexRgb(status.darkColor),.9);c.fillText(domain.domain==='GEOPOLITICAL'?'GEO-POL':domain.domain==='GEO_DIGITAL'?'GEO-DIG':domain.domain==='INSTITUTIONAL'?'INST':domain.domain,x+7,y+2);}
     }
     c.setLineDash([]);
   }
@@ -307,8 +356,8 @@ export function drawWorldField(canvas:HTMLCanvasElement,vectors:WorldSpectVector
   };
   c.lineJoin='round';c.lineCap='round';c.globalCompositeOperation='screen';
   for(let k=0;k<filaments.length;k++){
-    const f=filaments[k],primary=k%7===0;
-    c.lineWidth=primary?.9:.55;c.strokeStyle=rgba(f.rgb,(primary?.58:.26)*(.65+f.strength));
+    const f=filaments[k];
+    c.lineWidth=SFT_VISUAL_GRAMMAR.SIMULATED.width;c.strokeStyle=rgba(f.rgb,.68);
     path(f.points,-.85);c.stroke();path(f.points,.85);c.stroke();
   }
   // Derived simultaneous deviations: connect observed domain positions only.
@@ -316,27 +365,24 @@ export function drawWorldField(canvas:HTMLCanvasElement,vectors:WorldSpectVector
   for(const configuration of screen?.configurations??[]){
     const related=configuration.domains.map(domain=>nodes.find(n=>n.vector.domain===domain)).filter(n=>n!==undefined);
     if(related.length<2)continue;
-    const hub=related[0];c.setLineDash([7,5]);c.strokeStyle=rgba('247,210,128',.85);c.lineWidth=1.3;
+    const hub=related[0];c.setLineDash([...SFT_VISUAL_GRAMMAR.DERIVED.dash]);c.strokeStyle=rgba(hexRgb(SFT_VISUAL_GRAMMAR.DERIVED.darkColor),.95);c.lineWidth=SFT_VISUAL_GRAMMAR.DERIVED.width;
     for(const node of related.slice(1)){
       c.beginPath();c.moveTo(hub.x*width,hub.y*height);c.lineTo(node.x*width,node.y*height);c.stroke();
     }
     c.setLineDash([]);
   }
-  // Exactly one luminous node for each active observed domain. Its radius,
-  // halo and color are a visual encoding, not an estimate of physical size.
+  // Exactly one fixed-size derived composite marker for each admitted domain.
+  // Domain hue follows the source palette where directly applicable; no load width.
   for(const n of nodes){
-    const x=n.x*width,y=n.y*height,core=2.5+3*Math.sqrt(n.strength),radius=core*4;
-    const halo=c.createRadialGradient(x,y,0,x,y,radius);
-    halo.addColorStop(0,rgba(n.rgb,.30));halo.addColorStop(.23,rgba(n.rgb,.10));halo.addColorStop(1,rgba(n.rgb,0));
-    c.fillStyle=halo;c.fillRect(x-radius,y-radius,radius*2,radius*2);
-    c.beginPath();c.arc(x,y,core+5,0,Math.PI*2);c.lineWidth=.7;c.strokeStyle=rgba('196,169,91',.78);c.stroke();
-    c.beginPath();c.arc(x,y,core,0,Math.PI*2);c.fillStyle=rgba(n.rgb,.81);c.fill();
-    c.beginPath();c.arc(x,y,core*.47,0,Math.PI*2);c.fillStyle=rgba('255,244,212',.93);c.fill();
+    const x=n.x*width,y=n.y*height,core=4;
+    // Constant marker size: no residual or transferred load is encoded here.
+    const derived=SFT_VISUAL_GRAMMAR.DERIVED;
+    c.beginPath();c.arc(x,y,core+5,0,Math.PI*2);c.lineWidth=derived.width;c.strokeStyle=rgba(hexRgb(derived.darkColor),.95);c.setLineDash([...derived.dash]);c.stroke();c.setLineDash([]);
+    c.beginPath();c.arc(x,y,core,0,Math.PI*2);c.fillStyle=rgba(hexRgb(derived.darkColor),.9);c.fill();
     const signal=screen?.signals.find(s=>s.domain===n.vector.domain);
     if(signal){
-      const r=core+10+Math.min(16,Math.abs(signal.delta)*35);
-      c.setLineDash([5,3]);c.strokeStyle=rgba('247,210,128',.98);c.lineWidth=1.8;
-      c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.stroke();c.setLineDash([]);
+      c.setLineDash([...derived.dash]);c.strokeStyle=rgba(hexRgb(derived.darkColor),.95);c.lineWidth=derived.width;
+      c.beginPath();c.arc(x,y,core+10,0,Math.PI*2);c.stroke();c.setLineDash([]);
     }
   }
   c.globalCompositeOperation='source-over';
@@ -360,7 +406,7 @@ export function drawWorldField(canvas:HTMLCanvasElement,vectors:WorldSpectVector
         const f=filaments[i],t=((time*.00008*f.speed+i*.137)%1+1)%1;
         const j=t*(f.points.length-1),lo=Math.floor(j),hi=Math.min(f.points.length-1,lo+1),p=f.points[lo],q=f.points[hi];
         const x=lerp(p.x,q.x,j-lo)*width,y=lerp(p.y,q.y,j-lo)*height;
-        context.beginPath();context.arc(x,y,1.1+f.strength,0,Math.PI*2);
+        context.beginPath();context.arc(x,y,1.1,0,Math.PI*2);
         context.fillStyle=rgba(f.rgb,.58);context.fill();
       }
       context.globalCompositeOperation='source-over';
@@ -587,24 +633,27 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
         const [x,y]=DOMAIN_POSITION[domain.domain];
         const measured=active.some(v=>v.domain===domain.domain);
         const state=measured?'ADMITTED_SNAPSHOT':domain.status;
+        const visualStatus:SftVisualStatus=measured?'DERIVED':domain.sourceCount?'OBSERVED':'NOT_OBSERVED';
+        const style=SFT_VISUAL_GRAMMAR[visualStatus];
         const label=measured?'admitted snapshot':domain.sourceCount?`${domain.sourceCount} native source ${domain.sourceCount===1?'record':'records'} · pressure withheld`:domain.registeredSourceCount?'awaiting native source context':'no registered source';
-        return <button type="button" key={domain.domain} data-observation-state={state} style={{'--node-x':`${x*100}%`,'--node-y':`${y*100}%`} as CSSProperties}
+        return <button type="button" key={domain.domain} data-observation-state={state} data-epistemic={visualStatus} style={{'--node-x':`${x*100}%`,'--node-y':`${y*100}%`,'--sft-status-color':style.darkColor} as CSSProperties}
           title={`${domainLabel(domain.domain)}: ${label}`} aria-label={`Inspect ${domainLabel(domain.domain)} · ${label}`} aria-pressed={selected===domain.domain}
-          onClick={()=>{setSignalOpen(false);setProbePoint(null);setProbe(null);select(selected===domain.domain?null:domain.domain)}}><i/><span>{domainLabel(domain.domain)}{!measured&&<small>{domain.sourceCount?`${domain.sourceCount} source${domain.sourceCount===1?'':'s'}`:domain.registeredSourceCount?'awaiting':'unobserved'}</small>}</span></button>;
+          onClick={()=>{setSignalOpen(false);setProbePoint(null);setProbe(null);select(selected===domain.domain?null:domain.domain)}}><i><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke={style.darkColor} strokeWidth={style.width*1.333} strokeDasharray={style.dash.length?style.dash.join(' '):undefined} fill="none"/></svg></i><span>{domainLabel(domain.domain)}{!measured&&<small>{domain.sourceCount?`${domain.sourceCount} source${domain.sourceCount===1?'':'s'}`:domain.registeredSourceCount?'awaiting':'unobserved'}</small>}</span></button>;
       })}</div>
+      {home&&!principalWork&&<div className="sfiWorkOverlay" aria-label="Declared public institutional reference"><Link href="/institution" className="sfiWorkNode" data-kind="attractor" data-epistemic="DECLARED" data-principal="true" data-public-reference="true" aria-label="SFI · declared institutional reference, not measured attainment" title="SFI · declared institutional reference" style={{'--node-x':'56%','--node-y':'39%'} as CSSProperties}><i/><span>SFI<small>declared reference</small></span></Link></div>}
       {home&&signedIn&&visibleIndex&&<div className="sfiWorkOverlay" aria-label="Your projects, cases and recorded connections">
-        <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">{principalWork&&<path data-world-context="true" d={`M ${principalWork.x*1000} ${principalWork.y*1000} L ${DOMAIN_POSITION.INSTITUTIONAL[0]*1000} ${DOMAIN_POSITION.INSTITUTIONAL[1]*1000}`}><title>Declared institutional context · not a measured effect</title></path>}{topology.links.map((l,i)=>{const a=topology.nodes.find(n=>n.id===l.source),b=topology.nodes.find(n=>n.id===l.target);if(!a||!b)return null;return <path key={i} d={`M ${a.x*1000} ${a.y*1000} Q ${(a.x+b.x)*500+22} ${(a.y+b.y)*500-18} ${b.x*1000} ${b.y*1000}`} data-focused={workSelected===l.source||workSelected===l.target}><title>{l.label}</title></path>})}</svg>
-        {topology.nodes.map(n=><button className="sfiWorkNode" key={n.id} type="button" data-kind={n.kind} data-principal={n.kind==='attractor'&&n.label==='SFI'} aria-pressed={workSelected===n.id} aria-label={n.label+' · '+n.kind+' · '+n.status} title={n.label} style={{'--node-x':n.x*100+'%','--node-y':n.y*100+'%'} as CSSProperties} onClick={()=>chooseWork(n.id)}><i/>{(n.kind==='project'||n.kind==='attractor'||workSelected===n.id)&&<span>{n.label}</span>}</button>)}
+        <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">{principalWork&&<path data-world-context="true" data-epistemic="DECLARED" {...sftSvgLine('DECLARED')} d={`M ${principalWork.x*1000} ${principalWork.y*1000} L ${DOMAIN_POSITION.INSTITUTIONAL[0]*1000} ${DOMAIN_POSITION.INSTITUTIONAL[1]*1000}`}><title>Declared institutional context · not a measured effect</title></path>}{topology.links.map((l,i)=>{const a=topology.nodes.find(n=>n.id===l.source),b=topology.nodes.find(n=>n.id===l.target);if(!a||!b)return null;return <path key={i} data-epistemic="DECLARED" {...sftSvgLine('DECLARED')} d={`M ${a.x*1000} ${a.y*1000} L ${b.x*1000} ${b.y*1000}`} data-focused={workSelected===l.source||workSelected===l.target}><title>{l.label} · declared relation, not measured causal transmission</title></path>})}</svg>
+        {topology.nodes.map(n=><button className="sfiWorkNode" key={n.id} type="button" data-kind={n.kind} data-epistemic={n.kind==='evidence'?'OBSERVED':'DECLARED'} data-principal={n.kind==='attractor'&&n.label==='SFI'} aria-pressed={workSelected===n.id} aria-label={n.label+' · '+n.kind+' · '+n.status} title={n.label} style={{'--node-x':n.x*100+'%','--node-y':n.y*100+'%'} as CSSProperties} onClick={()=>chooseWork(n.id)}><i/>{(n.kind==='project'||n.kind==='attractor'||workSelected===n.id)&&<span>{n.label}</span>}</button>)}
       </div>}
       {signalOpen&&<div className="sfiFieldReading sfiSignalReading">
         <h2>{pressureWithheld?'Source context and measurement limits':'Changes worth investigating'}</h2>
         {pressureWithheld?<><p>Source quantities are retained in their native units. Global pressure, dynamics and regime are withheld until independently validated.</p>
-          {nativeTopography.sourceCount===0?<p>Awaiting the next qualified source acquisition; earlier composite values are not current evidence.</p>:<details open><summary>{nativeTopography.sourceCount} native source readings</summary>{nativeTopography.domains.flatMap(domain=>domain.sources).map(source=><details key={source.sourceId}><summary>{domainLabel(source.domain)} · {source.metric}</summary><p>{source.nativeValue===null?'Native scalar unavailable':source.nativeValue.toLocaleString('en-US')} {source.nativeUnit}</p>{source.referenceBaseline&&<p>Reference baseline: {String(source.referenceBaseline)}</p>}<small>{source.scope} · {source.timeBasis}</small><p>Retrieved {source.retrievedAt}</p><a href={source.documentation} target="_blank" rel="noreferrer">Source definition ↗</a></details>)}</details>}</>:matchedScreen?<><p>{matchedScreen.comparableDomains.length}/{WORLDSPECT_DOMAINS.length} world domains can be compared · {matchedScreen.inspectedSnapshots} archived measurements.</p>
+          {nativeTopography.sourceCount===0?<p>Awaiting the next qualified source acquisition; earlier composite values are not current evidence.</p>:<details open><summary>{nativeTopography.sourceCount} native source readings</summary>{nativeTopography.domains.flatMap(domain=>domain.sources).map(source=><details key={source.sourceId}><summary>{domainLabel(source.domain)} · {source.metric}</summary><NativeSourceDetails source={source}/></details>)}</details>}</>:matchedScreen?<><p>{matchedScreen.comparableDomains.length}/{WORLDSPECT_DOMAINS.length} world domains can be compared · {matchedScreen.inspectedSnapshots} archived measurements.</p>
         <small>Snapshot: {matchedScreen.observedAt ? new Date(matchedScreen.observedAt).toISOString() : 'Unavailable'}</small>{matchedScreen.insufficientDomains.length>0&&<p>Not enough comparable measurements for {matchedScreen.insufficientDomains.map(domainLabel).join(' · ')}. No trend can be established.</p>}{active.some(v=>v.value===0||v.value===1)&&<p>Measurement scale limit: {active.filter(v=>v.value===0||v.value===1).map(v=>domainLabel(v.domain)).join(' · ')}. These readings are at the end of the scale; changes beyond it cannot be distinguished.</p>}
         {matchedScreen.signals.length===0?<p>{matchedScreen.comparableDomains.length?'No deviation detected by this screen.':'Insufficient comparable history. No conclusion.'}</p>:<div className="sfiSignalList">{matchedScreen.signals.map(signal=><button type="button" key={signal.domain} onClick={()=>{setSignalOpen(false);select(signal.domain)}}><span>{domainLabel(signal.domain)}</span><strong>{signal.delta>0?'Above recent baseline':'Below recent baseline'}</strong><small>{signal.state==='REPEATED_DEVIATION'?'Repeated change':'Change from recent baseline'} · {signal.sampleCount} samples</small></button>)}</div>}
         {matchedScreen.configurations.map(configuration=><p key={configuration.direction}><b>Derived co-occurrence:</b> {configuration.domains.map(domainLabel).join(' · ')}. Not a causal relation.</p>)}
-        <details><summary>How this change was detected</summary><p>{matchedScreen.criterion}</p><p>Gold streamlines: modeled flow. Gold nodes: persistence; blue nodes: volatility. Dashed bright-gold rings and links: derived temporal candidates, not causal effects.</p></details></>:<p>{screenStatus==='loading'&&availability!=='unavailable'?'Reading archived observations…':'Matching archived history unavailable. No conclusion.'}</p>}
-        <Link href="/observatory">Inspect world observations ↗</Link>{signedIn&&<Link href="/timeline#conditional-projection">Explore conditional trajectories ↗</Link>}<button type="button" onClick={()=>setSignalOpen(false)}>Close reading</button>
+        <details><summary>How this change was detected</summary><p>{matchedScreen.criterion}</p><p>Double teal lines: simulated flow. Short-dash green lines and rings: derived potential and temporal candidates, not causal effects. Domain hue is separate from epistemic status.</p></details></>:<p>{screenStatus==='loading'&&availability!=='unavailable'?'Reading archived observations…':'Matching archived history unavailable. No conclusion.'}</p>}
+        <SftGrammarLegend/><Link href="/observatory">Inspect world observations ↗</Link>{signedIn&&<Link href="/timeline#conditional-projection">Explore conditional trajectories ↗</Link>}<button type="button" onClick={()=>setSignalOpen(false)}>Close reading</button>
       </div>}
       {signedIn&&probePoint&&<div className="sfiFieldReading sfiPointReading">
         <h2>Local field reading</h2>
@@ -616,9 +665,9 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
       {!selectedVector&&selectedNativeDomain&&<div className="sfiFieldReading sfiNativeDomainReading">
         <h2>{domainLabel(selectedNativeDomain.domain)}</h2>
         <p>{selectedNativeDomain.sourceCount?'Native source context available. Contours represent distinct retrieved source records, not pressure or the measured magnitude of this domain.':selectedNativeDomain.registeredSourceCount?'A source is registered, but no qualified native context was returned by the current read.':'No source is registered for this domain in the current public panel. Its conditions remain unobserved.'}</p>
-        <p>{selectedNativeDomain.sourceCount}/{selectedNativeDomain.registeredSourceCount} registered sources represented · Pressure and dynamics not admitted.</p>
-        {selectedNativeDomain.sources.map(source=><details key={source.sourceId}><summary>{source.metric}</summary><p>{source.nativeValue===null?'Native scalar unavailable':`${source.nativeValue.toLocaleString('en-US')} ${source.nativeUnit}`}</p><small>{source.scope} · {source.timeBasis}</small>{source.referencePeriod!==null&&<p>Reference period: {typeof source.referencePeriod==='object'?JSON.stringify(source.referencePeriod):String(source.referencePeriod)}</p>}<p>Retrieved {source.retrievedAt}</p><a href={source.documentation} target="_blank" rel="noreferrer">Source definition ↗</a></details>)}
-        <Link href="/observatory">Inspect world observations ↗</Link><button type="button" onClick={()=>select(null)}>Close reading</button>
+        <p>{selectedNativeDomain.sourceCount}/{selectedNativeDomain.registeredSourceCount} registered sources represented · Pressure and dynamics not admitted.</p><small>Domain hue is withheld: WorldSpect’s ten categories are not canonically mapped to the six SFT Annex A1 families.</small>
+        {selectedNativeDomain.sources.map(source=><details key={source.sourceId}><summary>{source.metric}</summary><NativeSourceDetails source={source}/></details>)}
+        <SftGrammarLegend/><Link href="/observatory">Inspect world observations ↗</Link><button type="button" onClick={()=>select(null)}>Close reading</button>
       </div>}
       {selectedVector&&<div className="sfiFieldReading">
         <h2>{domainLabel(selectedVector.domain)}</h2>
@@ -631,7 +680,7 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
     {!identityGate&&<div className="sfiWorldOutside">
       <div className="sfiOutsideIcons"><button type="button" title="World conditions" aria-label="World conditions" aria-expanded={outside==='world'} onClick={()=>setOutside(v=>v==='world'?null:'world')}>◎</button>{signedIn&&<button type="button" title="Projects and agents" aria-label="Projects and agents" aria-expanded={outside==='work'} onClick={()=>setOutside(v=>v==='work'?null:'work')}>⌘</button>}{sovereign&&<button type="button" title="Reports and activity" aria-label="Reports and activity" aria-expanded={outside==='records'} onClick={()=>setOutside(v=>v==='records'?null:'records')}>≡</button>}</div>
       {outside&&<div className="sfiWorldOutsideMenu">
-        {outside==='world'?<><Link href="/observatory">World conditions</Link><Link href="/observatory/reports">Published observations</Link>{nativeTopography.domains.map(domain=><button key={domain.domain} onClick={()=>{setSignalOpen(false);setProbePoint(null);setProbe(null);select(domain.domain);setOutside(null)}}>{domainLabel(domain.domain)} · {active.some(v=>v.domain===domain.domain)?'admitted snapshot':domain.sourceCount?`${domain.sourceCount} sources`:domain.registeredSourceCount?'awaiting source':'unobserved'}</button>)}</>:outside==='work'?<><Link href="/reality-chain">Projects, tasks and evidence</Link><Link href="/method-lab">Investigations and hypotheses</Link><Link href="/governance">Agents and their work</Link>{sovereign&&<Link href="/root">Institutional connections</Link>}</>:<><Link href="/root?view=reports">Reports and client research</Link><Link href="/root?view=activity">SFI and agent activity</Link><Link href="/twin/learning">Learning and returns</Link><Link href="/root/evidence-review">Evidence and reconstruction</Link><Link href="/root/discovery">External discovery</Link></>}
+        {outside==='world'?<><SftGrammarLegend/><Link href="/observatory">World conditions</Link><Link href="/observatory/reports">Published observations</Link>{nativeTopography.domains.map(domain=><button key={domain.domain} onClick={()=>{setSignalOpen(false);setProbePoint(null);setProbe(null);select(domain.domain);setOutside(null)}}>{domainLabel(domain.domain)} · {active.some(v=>v.domain===domain.domain)?'admitted snapshot':domain.sourceCount?`${domain.sourceCount} sources`:domain.registeredSourceCount?'awaiting source':'unobserved'}</button>)}</>:outside==='work'?<><Link href="/reality-chain">Projects, tasks and evidence</Link><Link href="/method-lab">Investigations and hypotheses</Link><Link href="/governance">Agents and their work</Link>{sovereign&&<Link href="/root">Institutional connections</Link>}</>:<><Link href="/root?view=reports">Reports and client research</Link><Link href="/root?view=activity">SFI and agent activity</Link><Link href="/twin/learning">Learning and returns</Link><Link href="/root/evidence-review">Evidence and reconstruction</Link><Link href="/root/discovery">External discovery</Link></>}
       </div>}
     </div>}
     {signedIn&&home&&<section className="sfiFieldProjects" data-collapsed={projectsCollapsed} aria-label="Your recorded projects and tasks">
@@ -662,7 +711,7 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
     <footer className="sfiDayHud">
       <span>{clock}</span>
       {snapshot&&<span>OBS {new Date(snapshot.observed_at).toISOString().slice(0,16).replace('T',' ')} UTC · {active.length}/{WORLDSPECT_DOMAINS.length} DOMAINS</span>}
-      <span>{active.length?'SIMULATED FLOW · DERIVED POTENTIAL · ADMITTED INPUTS':domainCoverageCount?`${domainCoverageCount}/${WORLDSPECT_DOMAINS.length} DOMAINS · NATIVE SOURCE COVERAGE · PRESSURE WITHHELD`:'0 OBSERVED DOMAINS · SCHEMA ONLY · NO PRESSURE'}</span>
+      <span>{active.length?'SFT S00 · SIMULATED FLOW · DERIVED POTENTIAL':domainCoverageCount?`${domainCoverageCount}/${WORLDSPECT_DOMAINS.length} DOMAINS · NATIVE SOURCE COVERAGE · PRESSURE WITHHELD`:'0 OBSERVED DOMAINS · DECLARED COORDINATE PLANE · NO MEASURED RELIEF OR PRESSURE'}</span>
       {home&&motionAllowed&&active.length>0&&<button type="button" onClick={()=>setPaused(p=>!p)} aria-pressed={paused}>{paused?'RESUME':'PAUSE'}</button>}
     </footer>
     {home||identityGate?<div className="sfiPageContent">{children}</div>:<section className="sfiWorkspacePanel" aria-label={currentFunction?.label??'Institutional workspace'}>
