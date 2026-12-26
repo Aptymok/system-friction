@@ -1,5 +1,6 @@
 import 'server-only';
 import { executeMihmTypedFieldForNode } from './foundationTypedFieldAudit';
+import { hasMihmExchangeDeclaration } from './foundationExchangeAccounting';
 
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
@@ -255,8 +256,13 @@ export function executeScientificMethodsForNode(input:{
     else if(family==='NETWORK_SCIENCE')executions.push(executeNetwork(input.node,input.edges,input.history));
     else if(family==='ACTIVE_LEARNING')executions.push(executeActiveLearning(input.reading,input.history));
   }
-  const typed=executeMihmTypedFieldForNode(input.node,new Date().toISOString());
-  if(typed)executions.push(typed);
+  if(hasMihmExchangeDeclaration(input.node)){
+    const boundary='Runtime exchange declarations require owner-scoped case/cycle, independently verified endpoint source custody and a governed Method Lab design. Documentary scenario screening alone does not establish these prerequisites.';
+    executions.push({family:'MIHM_TYPED_FIELD',status:'ABSTAINED',executionLevel:'INSUFFICIENT',result:{audit:null,decisionUseBlocked:true,sourceValuesIndependentlyVerified:false,externalActionAuthorized:false,observedReturnCreated:false},missing:['EXCHANGE_ENDPOINT_SOURCE_UNVERIFIED'],limitations:[boundary],evidenceRefs:[],historyEventIds:[],boundary});
+  } else {
+    const typed=executeMihmTypedFieldForNode(input.node,new Date().toISOString());
+    if(typed)executions.push(typed);
+  }
   return executions;
 }
 

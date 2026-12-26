@@ -1,0 +1,16 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import * as store from './snapshotStore';
+import {WORLDSPECT_SOURCE_REGISTRY} from './source-registry';
+const ts='2026-12-26T21:28:34.157Z', created='2026-12-26T21:28:34.601924+00:00', cutoff='2026-12-26T21:28:35Z';
+const def=WORLDSPECT_SOURCE_REGISTRY[0];
+function fixture(){
+ const input={sourceState:'degraded',evidenceLevel:'direct',confidence:0,wsi:null,nti:null,ts,sources:[],degraded_sources:[],sourceHealth:[],rawPayload:{ts,observations:[{sourceId:def.sourceId,domain:def.domain,status:'CONTEXT_ONLY',observedAt:ts,normalization:{nativeUnit:def.unit,nativeValue:17},raw:{referencePeriod:'2026-12-25',measurementQualification:{...def},responseSha256:'a'.repeat(64)}}]},fieldStateSignal:null,adapterStatus:'degraded',adapterError:null,ingestMode:'daily_cron'} as store.WorldSpectSnapshotInput;
+ const hash=(store as any).hashSnapshot(input);
+ return {id:'00000000-0000-4000-8000-000000000001',observed_at:'2026-12-26T21:28:34.157+00:00',created_at:created,source_state:input.sourceState,evidence_level:input.evidenceLevel,confidence:input.confidence,wsi:input.wsi,nti:input.nti,sources:input.sources,degraded_sources:input.degraded_sources,source_health:input.sourceHealth,raw_payload:input.rawPayload,adapter_status:input.adapterStatus,adapter_error:input.adapterError,ingest_mode:input.ingestMode,snapshot_hash:hash};
+}
+const verify=(r:unknown,c=cutoff)=>(store as any).verifyPrimaryWorldSpectSnapshot(r,c);
+test('exact snapshot hash, lexical timestamp and native context are bound without claiming transfer',()=>{const r=fixture(),result=verify(r);assert.equal(result.status,'RECORDED_NATIVE_CONTEXT_ONLY');assert.equal(result.snapshotHash,r.snapshot_hash);assert.equal(result.sources.length,1);assert.equal(result.sources[0].nativeValue,17);assert.equal(result.pressure,null);assert.equal(result.transfer,null);assert.equal(result.providerBytesIndependentlyVerified,false);});
+test('changed content, lexical timestamp and post-cutoff persistence cannot be admitted',()=>{const r=fixture();(r.raw_payload as any).observations[0].normalization.nativeValue=18;assert.equal(verify(r).status,'INTEGRITY_UNVERIFIED');const s=fixture();assert.equal(verify(s,'2026-12-26T21:28:34.601923Z').status,'UNAVAILABLE_AT_CUTOFF');const t=fixture();delete (t.raw_payload as any).ts;assert.equal(verify(t).status,'INTEGRITY_UNVERIFIED');});
+test('untrusted normalized values or missing observation cannot be elevated',()=>{const r=fixture();(r.raw_payload as any).observations[0].normalization.nativeUnit='invented';r.snapshot_hash=(store as any).hashSnapshot({sourceState:r.source_state,evidenceLevel:r.evidence_level,confidence:r.confidence,wsi:r.wsi,nti:r.nti,ts,sources:r.sources,degraded_sources:r.degraded_sources,sourceHealth:r.source_health,rawPayload:r.raw_payload,adapterStatus:r.adapter_status,adapterError:r.adapter_error,ingestMode:r.ingest_mode});assert.equal(verify(r).sources.length,0);assert.equal(verify(null).status,'UNAVAILABLE');});
+test('current upserted row hash is not proof of historical version availability',()=>{const v=verify(fixture());assert.equal(v.versionAvailabilityIndependentlyVerified,false);assert.equal(v.snapshotContentVersionAsOfCutoff,'NOT_ESTABLISHED');});

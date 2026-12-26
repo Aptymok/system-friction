@@ -107,3 +107,22 @@ export function auditMihmExchangeAccounting(input:MihmExchangeAccountingInput,fr
  const nonDominatedIds=[...maps].filter(([id,m])=>!alternativeResults.find(a=>a.id===id)?.dominatedByStatusQuo&&![...maps].some(([other,n])=>other!==id&&robustDominates(n,m,input.criteria))).map(([id])=>id);
  return {...base,status:reasons.length||!maps.size?'ABSTAIN_MISSING_OR_UNVERIFIED':'CONDITIONAL_COMPARISON_ONLY',reasons:[...new Set(reasons)],flows,criteria:input.criteria,baseline:input.baseline,baselineConditionallyFeasible,alternatives:alternativeResults,nonDominatedIds,authorityIndependentlyVerified:false,tradeoffBoundary:'Non-dominated alternatives are not a winner. Preserve uncertainty, functional minimum, affected costs and scope; no aggregate scalar, no claim beyond declared criteria and no execution.'};
 }
+
+/** Institutional runtime admission, distinct from the pure declared-model audit.
+ * A graph or case declaration alone cannot authenticate measurement custody. */
+export function hasMihmExchangeDeclaration(node:{attributes?:Record<string,unknown>}, includeCasePayload=true){
+ const record=(v:unknown):Record<string,unknown>=>v&&typeof v==='object'&&!Array.isArray(v)?v as Record<string,unknown>:{};
+ const a=record(node.attributes), payload=record(a.payload);
+ const envelope=(v:unknown)=>{const i=record(record(v).input);return Object.hasOwn(i,'exchangeAccounting');};
+ return envelope(a.mihmTypedFieldAudit)||(includeCasePayload&&envelope(payload.mihmTypedFieldAudit));
+}
+export function inspectMihmExchangeReadiness(nodes:Array<{nodeId:string;attributes?:Record<string,unknown>}>,graphState:string,context:ReturnType<typeof import('../../world/spect/snapshotStore').verifyPrimaryWorldSpectSnapshot>){
+ const declarations=nodes.filter(node=>hasMihmExchangeDeclaration(node));
+ const available=graphState==='observed';
+ return {contract:'SFI-MIHM-EXCHANGE-RUNTIME-ADMISSION-1.0',scope:'BOUNDED_CANONICAL_GRAPH_READ_NOT_EXHAUSTIVE_INVENTORY',status:!available?'GRAPH_COVERAGE_UNVERIFIED':declarations.length?'DECLARATIONS_REQUIRE_EVIDENCE_REVIEW':'NO_EXCHANGE_DECLARATION',
+   checkedGraphNodeCount:available?nodes.length:null,declarationsObserved:available?declarations.length:null,seenDeclarationCount:declarations.length,
+   runtimeEligibleCount:available?0:null,selection:null,materialInterventionAuthorized:false,observedReturnCreated:false,methodLabStatus:'NOT_CREATED',
+   context:{status:context.status,snapshotId:context.snapshotId,snapshotHash:context.snapshotHash,observedAt:context.observedAt,createdAt:context.createdAt,cutoff:context.cutoff,reason:context.reason,sourceCount:context.sources.length,domains:[...new Set(context.sources.map(s=>s.domain))],sources:context.sources,pressure:null,transfer:null,providerBytesIndependentlyVerified:false,versionAvailabilityIndependentlyVerified:false,snapshotContentVersionAsOfCutoff:'NOT_ESTABLISHED'},
+   missing:declarations.length?['OWNER_SCOPED_CASE_CYCLE_AND_SOURCE_CUSTODY_REQUIRED','INDEPENDENT_SOURCE_RECIPIENT_MEASUREMENTS_REQUIRED','GOVERNED_METHOD_LAB_PREREG_AND_RETURN_REQUIRED']:['EXPLICIT_TYPED_EXCHANGE_DECLARATION_REQUIRED'],
+   boundary:'Verified snapshot hash supports recorded native context only. A declaration, source registration or public context cannot authenticate paired flow measurements or authorize a Method Lab run, perturbation, transfer or RETURN.'};
+}

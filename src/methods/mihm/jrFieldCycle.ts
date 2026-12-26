@@ -15,6 +15,8 @@ import { persistActiveObservationRequest } from './activeObservationQueue';
 import { reconcileJrMethodLabReturns } from './jrReturnReconciliation';
 import { persistPerturbationReviewCandidate } from './perturbationReviewQueue';
 import { SFI_SUPABASE_READ_BUDGET } from '@/integrations/supabase/readBudget';
+import { readWorldSpectContextAtCutoff } from '@/world/spect/snapshotStore';
+import { hasMihmExchangeDeclaration, inspectMihmExchangeReadiness } from './foundationExchangeAccounting';
 
 export const SFI_JR_FIELD_CYCLE_CONTRACT = 'SFI-JR-FIELD-CYCLE-1.0' as const;
 
@@ -97,6 +99,7 @@ export async function runJrFieldCycle(input: JrCycleInput) {
 
   const canonical = await readCanonicalGraphState('sfi', { allowContinuity: true });
   const graph = projectCognitiveGraph(canonical);
+  const minimumFieldPerturbation = inspectMihmExchangeReadiness(graph.nodes,graph.sourceState==='observed'&&graph.readPlane==='SUPABASE'?'observed':'unverified',await readWorldSpectContextAtCutoff(startedAt));
   const maxMethodRuns = Math.max(0, Math.min(SFI_SUPABASE_READ_BUDGET.jrMethodRuns, input.maxMethodRuns ?? SFI_SUPABASE_READ_BUDGET.jrMethodRuns));
   const maxEpochWrites = Math.max(1, Math.min(SFI_SUPABASE_READ_BUDGET.jrEpochWrites, input.maxEpochWrites ?? SFI_SUPABASE_READ_BUDGET.jrEpochWrites));
   const maxPhenomenonWrites = Math.max(1, Math.min(SFI_SUPABASE_READ_BUDGET.jrPhenomenonWrites, input.maxPhenomenonWrites ?? SFI_SUPABASE_READ_BUDGET.jrPhenomenonWrites));
@@ -126,11 +129,11 @@ export async function runJrFieldCycle(input: JrCycleInput) {
 
   const phenomena = deriveDistributedPhenomena(graph.nodes, graph.edges);
   const scientificTargets = nodeReadings
-    .filter((item) => item.reading.methodCompetition.state !== 'NO_CANDIDATE' || item.node.attributes.mihmTypedFieldAudit !== undefined)
+    .filter((item) => item.reading.methodCompetition.state !== 'NO_CANDIDATE' || item.node.attributes.mihmTypedFieldAudit !== undefined || hasMihmExchangeDeclaration(item.node))
     .slice(0, SFI_SUPABASE_READ_BUDGET.jrScientificTargets);
   const nextObservations = uniqueStrings(nodeReadings.map((item) => item.reading.methodCompetition.nextObservation));
   const perturbationReviewCandidates = nodeReadings
-    .filter((item) => item.reading.nextAction.decision === 'REVIEW_PERTURBATION_CANDIDATE')
+    .filter((item) => item.reading.nextAction.decision === 'REVIEW_PERTURBATION_CANDIDATE' && !hasMihmExchangeDeclaration(item.node))
     .map((item) => ({
       nodeId: item.node.nodeId,
       candidateRefs: item.reading.nextAction.candidateRefs,
@@ -158,6 +161,7 @@ export async function runJrFieldCycle(input: JrCycleInput) {
       epochs: [],
       phenomena: [],
       methodDispatches: [],
+      minimumFieldPerturbation,
       writesPerformed: false,
       boundary: 'Jr remains read-only unless the canonical cognitive field is served from observed Supabase primary state. Continuity/projection reads may inform diagnosis but cannot cause Method Lab runs, learning, intervention or canonical mutation.',
     };
@@ -256,7 +260,7 @@ export async function runJrFieldCycle(input: JrCycleInput) {
   }
 
   const perturbationReviewRequests: unknown[] = [];
-  for (const item of nodeReadings.filter((entry)=>entry.reading.nextAction.decision === 'REVIEW_PERTURBATION_CANDIDATE' && Boolean(entry.reading.capacity)).slice(0,SFI_SUPABASE_READ_BUDGET.jrPhenomenonWrites)) {
+  for (const item of nodeReadings.filter((entry)=>entry.reading.nextAction.decision === 'REVIEW_PERTURBATION_CANDIDATE' && Boolean(entry.reading.capacity) && !hasMihmExchangeDeclaration(entry.node)).slice(0,SFI_SUPABASE_READ_BUDGET.jrPhenomenonWrites)) {
     if (!item.reading.capacity) continue;
     try {
       const magnitude=item.reading.capacity.perturbationMagnitude;
@@ -287,6 +291,7 @@ export async function runJrFieldCycle(input: JrCycleInput) {
   let executedRuns = 0;
   for (const item of nodeReadings) {
     if (executedRuns >= maxMethodRuns) break;
+    if (hasMihmExchangeDeclaration(item.node)) continue;
     if (item.reading.methodCompetition.state === 'NO_CANDIDATE') continue;
     if (!item.proposal.protocolId) continue;
     try {
@@ -359,7 +364,7 @@ export async function runJrFieldCycle(input: JrCycleInput) {
       graphState:{sourceState:graph.sourceState,readPlane:graph.readPlane ?? 'UNAVAILABLE'},
       observed:{nodes:graph.nodes.length,edges:graph.edges.length,distributedPhenomenonCandidates:phenomena.length},
       persistence:{epochTargets:epochTargets.length,persistedEpochs,phenomenonCandidates:phenomena.length,persistedPhenomena},
-      methods:{maxMethodRuns,methodRuns,scientificMethodExecutions,dispatches:methodDispatches},
+      methods:{maxMethodRuns,methodRuns,scientificMethodExecutions,dispatches:methodDispatches,minimumFieldPerturbation},
       activeObservationRequests,
       perturbationReviewRequests,
       returnReconciliation,
@@ -400,6 +405,7 @@ export async function runJrFieldCycle(input: JrCycleInput) {
     epochs:epochReceipts,
     phenomena:phenomenonReceipts,
     scientificMethodExecutions,
+    minimumFieldPerturbation,
     activeObservationRequests,
     perturbationReviewRequests,
     methodDispatches,

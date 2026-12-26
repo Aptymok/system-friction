@@ -20,6 +20,8 @@ import type {
 } from '../../../packages/api-contracts/src';
 import type { WorldSpectCanonicalPayload } from './contract';
 import { deriveWorldSpectSourceHealth } from './contract';
+import { readPublicSourceContext, WORLDSPECT_SOURCE_REGISTRY } from './source-registry';
+import { parseExplicitUtcInstant } from '../../core/cycle/universalReturnContrastIdempotency';
 
 type PersistedWorldSpectSourceState = Exclude<WorldSpectSourceState, 'missing'>;
 type RecentWorldSpectIngestMode = WorldSpectIngestMode | 'all';
@@ -92,7 +94,7 @@ function canonicalize(value: unknown): unknown {
     return acc;
   }, {});
 }
-function hashSnapshot(input: WorldSpectSnapshotInput) {
+export function hashSnapshot(input: WorldSpectSnapshotInput) {
   return createHash('sha256').update(JSON.stringify(canonicalize({
     sourceState: input.sourceState,
     evidenceLevel: input.evidenceLevel,
@@ -109,6 +111,48 @@ function hashSnapshot(input: WorldSpectSnapshotInput) {
     ingestMode: input.ingestMode,
   }))).digest('hex');
 }
+/** Verify primary persisted snapshot identity only; not the provider's raw bytes. */
+export function verifyPrimaryWorldSpectSnapshot(value: unknown, cutoff: string) {
+  const base = { cutoff, snapshotId:null as string|null, snapshotHash:null as string|null, observedAt:null as string|null, createdAt:null as string|null,
+    sources: [] as ReturnType<typeof readPublicSourceContext>, pressure:null, transfer:null, providerBytesIndependentlyVerified:false as const,versionAvailabilityIndependentlyVerified:false as const,snapshotContentVersionAsOfCutoff:'NOT_ESTABLISHED' as const };
+  const unknown=(status:'UNAVAILABLE'|'INTEGRITY_UNVERIFIED'|'UNAVAILABLE_AT_CUTOFF',reason:string)=>({...base,status,reason});
+  const row = value && typeof value==='object' && !Array.isArray(value) ? value as Record<string,unknown> : null;
+  if(!row) return unknown('UNAVAILABLE','PRIMARY_SNAPSHOT_NOT_AVAILABLE');
+  const original = row.raw_payload && typeof row.raw_payload==='object' && !Array.isArray(row.raw_payload) ? row.raw_payload as Record<string,unknown> : null;
+  const observed = parseExplicitUtcInstant(row.observed_at)?.microseconds;
+  const created = parseExplicitUtcInstant(row.created_at)?.microseconds;
+  const cut = parseExplicitUtcInstant(cutoff)?.microseconds;
+  if(observed===undefined||created===undefined||cut===undefined||observed>created) return unknown('INTEGRITY_UNVERIFIED','SNAPSHOT_TIMESTAMP_INVALID');
+  if(observed>cut||created>cut) return unknown('UNAVAILABLE_AT_CUTOFF','SNAPSHOT_NOT_YET_PERSISTED');
+  if(!original||typeof original.ts!=='string'||parseExplicitUtcInstant(original.ts)?.microseconds!==observed||typeof row.id!=='string'||!row.id.trim()||typeof row.snapshot_hash!=='string'||!/^([a-f0-9]{64})$/.test(row.snapshot_hash)||
+     !isWorldSpectSourceState(row.source_state)||row.evidence_level!=='direct'||!isWorldSpectIngestMode(row.ingest_mode)||typeof row.confidence!=='number'||!Number.isFinite(row.confidence)||row.confidence<0||row.confidence>1||
+     ![row.wsi,row.nti].every(v=>v===null||typeof v==='number'&&Number.isFinite(v))||![row.sources,row.degraded_sources,row.source_health].every(Array.isArray)||
+     !['observed','degraded','failed'].includes(String(row.adapter_status))||!(row.adapter_error===null||typeof row.adapter_error==='string'))
+    return unknown('INTEGRITY_UNVERIFIED','SNAPSHOT_HASH_INPUT_INCOMPLETE');
+  const input={sourceState:row.source_state,evidenceLevel:row.evidence_level,confidence:row.confidence,wsi:row.wsi,nti:row.nti,ts:original.ts,sources:row.sources,degraded_sources:row.degraded_sources,sourceHealth:row.source_health,rawPayload:original,adapterStatus:row.adapter_status,adapterError:row.adapter_error,ingestMode:row.ingest_mode,fieldStateSignal:null} as WorldSpectSnapshotInput;
+  if(hashSnapshot(input)!==row.snapshot_hash) return unknown('INTEGRITY_UNVERIFIED','SNAPSHOT_HASH_MISMATCH');
+  const rawObservations=Array.isArray(original.observations)?original.observations:[];
+  const boundedPeriod=(p:unknown):boolean=>typeof p==='string'&&p.length>0&&p.length<=64&&/^[0-9TQZ:+.\-]+$/.test(p)||typeof p==='number'&&Number.isSafeInteger(p)||!!p&&typeof p==='object'&&!Array.isArray(p)&&Object.keys(p).length===2&&['start','end'].every(k=>typeof (p as Record<string,unknown>)[k]==='string'&&String((p as Record<string,unknown>)[k]).length<=64&&/^[0-9TQZ:+.\-]+$/.test(String((p as Record<string,unknown>)[k])));
+  const safeObservations=rawObservations.filter(item=>item&&typeof item==='object'&&!Array.isArray(item)&&item.normalization&&typeof item.normalization==='object'&&!Array.isArray(item.normalization));
+  let sources:ReturnType<typeof readPublicSourceContext>;
+  try {sources=readPublicSourceContext({...original,observations:safeObservations}).filter(context=>{
+    const matches=rawObservations.filter(o=>o&&typeof o==='object'&&o.sourceId===context.sourceId);
+    const def=WORLDSPECT_SOURCE_REGISTRY.find(s=>s.sourceId===context.sourceId);
+    const instant=parseExplicitUtcInstant(context.retrievedAt)?.microseconds;
+    return matches.length===1&&!!def&&matches[0].domain===def.domain&&matches[0].normalization?.nativeUnit===def.unit&&typeof context.nativeValue==='number'&&Number.isFinite(context.nativeValue)&&boundedPeriod(context.referencePeriod)&&instant!==undefined&&instant<=observed;
+  });}catch{return unknown('INTEGRITY_UNVERIFIED','SNAPSHOT_NATIVE_CONTEXT_MALFORMED');}
+  return {...base,status:'RECORDED_NATIVE_CONTEXT_ONLY' as const,reason:'SNAPSHOT_HASH_RECOMPUTED_NOT_PROVIDER_AUTHENTICITY',snapshotId:row.id,snapshotHash:row.snapshot_hash,observedAt:String(row.observed_at),createdAt:String(row.created_at),sources};
+}
+/** No fallback or cache: read the current primary row with recorded timestamps at or before cutoff; an upserted row does not prove historical availability of its current content version. */
+export async function readWorldSpectContextAtCutoff(cutoff:string){
+  if(!parseExplicitUtcInstant(cutoff))return verifyPrimaryWorldSpectSnapshot(null,cutoff);
+  try{
+    const db=createServiceSupabaseClient();
+    const {data,error}=await executeAbortableQuery(db.from('worldspect_snapshots').select('id,observed_at,created_at,source_state,evidence_level,confidence,wsi,nti,degraded_sources,sources,source_health,raw_payload,adapter_status,adapter_error,ingest_mode,snapshot_hash').lte('observed_at',cutoff).lte('created_at',cutoff).order('observed_at',{ascending:false}).order('created_at',{ascending:false}).limit(1).maybeSingle());
+    return verifyPrimaryWorldSpectSnapshot(error?null:data,cutoff);
+  }catch{return verifyPrimaryWorldSpectSnapshot(null,cutoff);}
+}
+
 function clamp01(value: number) { return Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0)); }
 function numberOrNull(value: unknown) {
   if (value === null || typeof value === 'undefined') return null;
