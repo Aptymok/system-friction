@@ -47,3 +47,26 @@ test('database membership guard rejects orphan, cross-tenant and client-side sil
   assert.equal((await db.query<{n:number}>('select count(*)::int n from sfi_cases')).rows[0].n,2);
  }finally{await db.close()}
 });
+
+test('field relations require both authorized cases or exact typed world context refs',async()=>{
+ const {projectRecordedCaseFieldRelations}=await import('./caseProjectAssignment');
+ const rows=[
+  {case_id:'c1',object_kind:'RECORD',canonical_ref:{id:'cross'},contract:'SFI-CROSS-CASE-SOURCE-REFERENCE-1.0',referencedCaseId:'c2'},
+  {case_id:'c1',object_kind:'RECORD',canonical_ref:{id:'private'},contract:'SFI-CROSS-CASE-SOURCE-REFERENCE-1.0',referencedCaseId:'hidden'},
+  {case_id:'c2',object_kind:'SOURCE',canonical_ref:{id:'source'},worldDomain:'BIO',source_refs:[{id:'canonical_who'}]},
+  {case_id:'c1',object_kind:'SOURCE',canonical_ref:{id:'UNKNOWN'},worldDomain:'fake'},
+  {case_id:'hidden',object_kind:'OBSERVATION',canonical_ref:{id:'hidden'},worldDomain:'BIO'},
+  {case_id:'c1',object_kind:'HYPOTHESIS',canonical_ref:{id:'hyp'},worldDomain:'BIO'},
+ ];
+ const result=projectRecordedCaseFieldRelations(rows,['c1','c2'],['BIO','TECH'] as const,[{sourceId:'canonical_who',domain:'BIO'}]);
+ assert.equal(result.caseConnections.length,1);assert.equal(result.caseConnections[0].targetCaseId,'c2');
+ assert.equal(result.caseWorldContexts.length,2);assert(result.caseWorldContexts.every(x=>x.caseId==='c2'&&x.domain==='BIO'&&x.label.includes('not case effect')));
+ assert.equal(projectRecordedCaseFieldRelations([],['c1'],['BIO'] as const,[]).caseWorldContexts.length,0);
+});
+
+test('scope-domain placement accepts only admin-declared current case-bound records and never measured impact',async()=>{
+ const {projectDeclaredScopeContexts}=await import('./caseProjectAssignment');
+ const good={id:'audit',case_id:'c1',actor_id:null,action:'CASE_WORLD_CONTEXT_DECLARED',context:{contract:'SFI-CASE-WORLD-CONTEXT-DECLARATION-1.0',epistemicClass:'DECLARED'},after_state:{boundaryId:'b1',worldContexts:[{basis:'DECLARED_SCOPE',domain:'TECH',reason:'Documented software scope'}]}};
+ const out=projectDeclaredScopeContexts([good,{...good,id:'forged',actor_id:'user'},{...good,id:'wrong',after_state:{...good.after_state,boundaryId:'wrong'}},{...good,id:'hidden',case_id:'c2'}],new Map([['c1','b1']]),['TECH','BIO'] as const);
+ assert.equal(out.length,1);assert.equal(out[0].domain,'TECH');assert.equal(out[0].basis,'DECLARED_SCOPE');assert(out[0].label.includes('no measured effect'));assert.equal(out[0].recordRef,'case-audit:audit');
+});

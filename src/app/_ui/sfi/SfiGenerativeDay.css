@@ -212,7 +212,7 @@
 .sfiWorkNode{position:absolute;left:var(--node-x);top:var(--node-y);transform:translate(-50%,-50%);height:32px;width:32px;display:grid;place-items:center;background:transparent;border:none;color:#e8ddc3;cursor:pointer;pointer-events:auto;padding:0}
 .sfiWorkNode i{display:block;width:8px;height:8px;border:1px solid #4a6f8f;background:#14120b;transform:rotate(0deg)}
 .sfiWorkNode[data-kind=project] i{width:13px;height:13px;border:1px solid #4a6f8f;background:#14120b}.sfiWorkNode[data-kind=attractor] i{width:17px;height:17px;border-radius:50%;border:1px dashed #4a6f8f;background:#14120b}
-.sfiWorkNode[data-kind=evidence] i{width:5px;height:5px;border-radius:50%;background:#e8ddc3;border-color:#e8ddc3}
+.sfiWorkNode[data-kind=evidence] i{width:7px;height:7px;border-radius:50%;background:transparent;border:1px dashed #4a6f8f;box-shadow:none}
 .sfiWorkNode span{position:absolute;left:calc(50% + 11px);top:calc(50% + 4px);max-width:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:10px/1.2 system-ui,sans-serif;text-shadow:0 1px 5px #000,0 0 4px #000}
 .sfiWorkNode[aria-pressed=true]{outline:1px solid #ffda8b;border-radius:50%}
 .sfiWorkNode[aria-pressed=true] span{max-width:240px;color:#ffe1a1}
@@ -254,3 +254,38 @@
   .sfiInstitutionField[data-mode=field] .sfiNativeDomainReading{position:fixed;top:155px;left:var(--sfi-editorial-left,24px);right:var(--sfi-editorial-right,16px);width:auto;max-width:none;max-height:min(50svh,calc(100svh - 280px));overflow:auto;z-index:96}
 }
 .sfiWorkNode[data-public-reference=true] span small{display:block;font:9px/1.2 var(--sfi-trace,monospace);letter-spacing:.03em;color:#b8a580;margin-top:3px}
+/* O₀ observer boundary uses the existing record pane, not a second dashboard.
+   Controls change only owner-scoped display preferences. */
+.sfiObserverControl{margin:10px 0;padding:8px 0;border-block:1px solid #bfa15a55;color:#e8ddc3;font:12px/1.45 system-ui,sans-serif}
+.sfiObserverControl summary{cursor:pointer;color:#d9ba75;font:600 11px/1.45 var(--sfi-trace,monospace)}
+.sfiObserverControl p{margin:7px 0;color:#c8bfab;font:12px/1.45 system-ui,sans-serif}
+.sfiObserverControl small,.sfiObserverLens small{display:block;color:#b5ab98;font:11px/1.4 system-ui,sans-serif}
+.sfiObserverControl fieldset{border:0;padding:6px 0;margin:0;min-width:0}.sfiObserverControl legend{padding:0;color:#bfa15a;font:11px var(--sfi-trace,monospace)}
+.sfiObserverChecks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 8px;margin:5px 0}
+.sfiObserverChecks label,.sfiObserverRecords label{display:flex;align-items:flex-start;gap:7px;min-width:0;overflow-wrap:anywhere;font:12px/1.4 system-ui,sans-serif}
+.sfiObserverControl input{flex:none;accent-color:#b8902f;margin:2px 0 0;min-width:13px;min-height:13px}
+.sfiObserverRecords{display:grid;gap:6px;padding:6px 0}.sfiObserverRecords label span{min-width:0}
+.sfiObserverControl>details{border-top:1px solid #bfa15a30;padding:6px 0}
+.sfiObserverReset{background:#14120b;color:#e8ddc3;border:1px solid #b8902f;padding:5px 8px;cursor:pointer;font:11px var(--sfi-trace,monospace)}
+.sfiObserverLens{display:grid;gap:5px;color:#e4c78e;font:11px var(--sfi-trace,monospace);max-width:100%;min-width:0}.sfiObserverLens select{min-width:0;max-width:100%;width:100%;background:#14120b;color:#e8ddc3;border:1px solid #b8902f;padding:6px;font:12px/1.4 system-ui,sans-serif}
+/* All contextual, membership and observer-display edges remain S00 DECLARED.
+   Focus alters opacity, never stroke width, which would imply load. */
+.sfiWorkOverlay path[data-link-kind=case-reference],.sfiWorkOverlay path[data-link-kind=world-context]{stroke-opacity:1}
+/* Author-approved warm-black field; only analytical readings and the original
+   SFT legend use manuscript ivory, independently of observer preferences. */
+.sfiFieldReading{background:#f4eddf;color:#1b1713;border-color:#b8902f;box-shadow:0 15px 36px #0007}
+.sfiFieldReading h2{color:#1b1713}.sfiFieldReading p,.sfiFieldReading small,.sfiFieldReading dt,.sfiFieldReading dd{color:#30291d}
+.sfiFieldReading a,.sfiFieldReading button,.sfiFieldReading summary{color:#70521b}
+.sfiFieldReading button:hover,.sfiFieldReading a:hover{color:#3d2d0f}
+.sfiFieldReading .sfiEpistemicLegend,.sfiFieldReading .sfiEpistemicLegend small{color:#30291d}.sfiFieldReading .sfiEpistemicLegend summary{color:#70521b}
+.sfiFieldReading dl div,.sfiFieldReading details,.sfiFieldReading .sfiSignalDetail,.sfiFieldReading .sfiSignalList button{border-color:#b8902f55}
+.sfiFieldReading .sfiSignalList button strong{color:#355a41}.sfiFieldReading .sfiSignalList button small{color:#5b523f}
+/* SFT S10A p.15: stored hypothesis endpoints, not reconstructed material histories. */
+.sfiWorkNode[data-kind=hypothesis] i{width:9px;height:9px;border-radius:50%;border:1px solid #b8703a;background:transparent;box-shadow:none}.sfiWorkNode[data-kind=hypothesis] span{color:#e0b193}
+.sfiWorkOverlay path[data-link-kind=hypothesis]{stroke-opacity:.9}
+/* Ivory analytical surface; field stays warm black and declared gold. */
+.sfiRepresentationLenses{margin:9px 0 12px;padding:8px;border:1px solid #bfa15a65;background:#e8ddc3;color:#211a13;font:12px/1.4 system-ui,sans-serif}
+.sfiRepresentationLenses>summary{cursor:pointer;color:#352b1a;font:600 11px/1.45 var(--sfi-trace,monospace)}
+.sfiRepresentationLenses>section{display:grid;gap:3px;border-top:1px solid #b09a7455;padding:8px 0}
+.sfiRepresentationLenses p,.sfiRepresentationLenses small{color:#55483a;margin:3px 0;font:11px/1.4 system-ui,sans-serif}
+.sfiRepresentationLenses a{color:#4a5669!important;text-decoration:underline;text-underline-offset:3px}

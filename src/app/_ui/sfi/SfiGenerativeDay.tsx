@@ -180,7 +180,7 @@ function hexRgb(hex:string){return `${parseInt(hex.slice(1,3),16)},${parseInt(he
 function SftGrammarLegend(){return <details className="sfiEpistemicLegend"><summary>Visual grammar · SFT-0.3 / S00</summary><p>Line style denotes epistemic status; domain hue is separate. Line thickness is not load unless a calibrated transfer or residual supports it.</p>
   <div className="sfiGrammarSamples">{(Object.keys(SFT_VISUAL_GRAMMAR) as SftVisualStatus[]).map(status=>{const s=SFT_VISUAL_GRAMMAR[status];const d='M2 10 C14 4 22 16 34 10 S54 4 66 10';return <div key={status} data-status={status}><svg aria-hidden="true" width="76" height="24" viewBox="0 0 68 24" style={{background:'#f4eddf'}}>
     {status==='BLOCKED'?<><path d="M2 10 C15 3 24 17 40 10" fill="none" stroke={s.color} strokeWidth={s.width}/><path d="M40 2 V18" stroke={s.color} strokeWidth="1.7933"/><path d="M46 10 H66" stroke={s.color} strokeWidth=".29887" strokeDasharray=".29887 1.99255"/></>:status==='CONTRADICTED'?<><path d={d} fill="none" stroke={s.color} strokeWidth={s.width}/><path d="M2 10 C14 16 22 4 34 10 S54 16 66 10" fill="none" stroke={s.color} strokeWidth={s.width}/></>:Array.from({length:s.threads},(_,i)=><path key={i} d={d} transform={`translate(0 ${(i-(s.threads-1)/2)*(status==='UNKNOWN'?1.25:3.1)})`} fill="none" stroke={s.color} strokeWidth={s.width} strokeDasharray={s.dash.length?s.dash.join(' '):undefined}/>)}</svg><span>{SFT_STATUS_LABELS[status]}</span></div>})}</div>
-  <small>Documented memberships are declared edges; coverage contours derived; modeled flow simulated; sparse marks mean measurement not obtained. With no source context, flat declared reference lines encode no relief or movement. The central SFI node is a stable declared reference, not measured attainment.</small><p>Annex A1/P5 domain palette (six families; no canonical equivalence to these ten WorldSpect categories has been established):</p><div className="sfiGrammarFamilies">{SFT_ANNEX_DOMAIN_PALETTE.map(family=><div key={family.label}><i style={{background:family.color}}/><span>{family.label}</span></div>)}</div></details>;}
+  <small>Documented memberships are declared edges; coverage contours derived; modeled flow simulated; sparse marks mean measurement not obtained. The steady gold coordinate reference encodes no relief or movement. Open a world reading to reveal the unchanged derived overlay in green. The central SFI node is a stable declared reference, not measured attainment.</small><p>Annex A1/P5 domain palette (six families; no canonical equivalence to these ten WorldSpect categories has been established):</p><div className="sfiGrammarFamilies">{SFT_ANNEX_DOMAIN_PALETTE.map(family=><div key={family.label}><i style={{background:family.color}}/><span>{family.label}</span></div>)}</div></details>;}
 function NativeSourceDetails({source}:{source:PublicNativeSourceContext}){return <><p>{source.nativeValue===null?'Native scalar unavailable':`${source.nativeValue.toLocaleString('en-US')} ${source.nativeUnit}`}</p><small>{source.scope} · {source.timeBasis}</small>
   {source.nativeKind&&<p>Native quantity: {source.nativeKind.toLowerCase().replaceAll('_',' ')}</p>}
   {source.referencePeriod!==null&&<p>Reference period: {typeof source.referencePeriod==='object'?JSON.stringify(source.referencePeriod):String(source.referencePeriod)}</p>}
@@ -208,7 +208,7 @@ function fieldNodes(vectors:WorldSpectVector[]):FieldNode[]{
  * The only inputs are measured-domain records; the filaments are numerical
  * visualization, NOT evidence of physical flows, edges or future trajectories.
  * Raster sampling is bounded; rendering resolution is independent of the grid. */
-export function drawWorldField(canvas:HTMLCanvasElement,vectors:WorldSpectVector[],motion:boolean,current=true,onProbeReader?:(reader:ProbeReader)=>void,screen:WorldTemporalScreen|null=null,nativeTopography:ReturnType<typeof projectNativeSourceTopography>=projectNativeSourceTopography([])){
+export function drawWorldField(canvas:HTMLCanvasElement,vectors:WorldSpectVector[],motion:boolean,current=true,onProbeReader?:(reader:ProbeReader)=>void,screen:WorldTemporalScreen|null=null,nativeTopography:ReturnType<typeof projectNativeSourceTopography>=projectNativeSourceTopography([]),inspectDerived=false){
   const context=canvas.getContext('2d',{alpha:false});if(!context)return ()=>{};
   const width=Math.max(1,canvas.clientWidth||window.innerWidth),height=Math.max(1,canvas.clientHeight||window.innerHeight);
   const scale=Math.min(window.devicePixelRatio||1,1.7,Math.sqrt(2_200_000/(width*height)));
@@ -293,15 +293,12 @@ export function drawWorldField(canvas:HTMLCanvasElement,vectors:WorldSpectVector
   c.fillStyle=background;c.fillRect(0,0,width,height);
   const opacity=current||!nodes.length?1:.47;
   const rgba=(rgb:string,alpha:number)=>`rgba(${rgb},${Math.max(0,Math.min(1,opacity*alpha))})`;
-  // SFT cover (SFT-0.3 p.1) supplies the graphic field vocabulary only.
-  // Without admitted data use a flat DECLARED reference plane. Horizontal
-  // spacing is constant, not simulated motion, pressure, or measured relief.
-  if(!nodes.length&&nativeTopography.sourceCount===0){
-    const declared=SFT_VISUAL_GRAMMAR.DECLARED;
-    c.strokeStyle=rgba(hexRgb(declared.darkColor),.23);c.lineWidth=declared.width;c.setLineDash([...declared.dash]);
-    const rows=Math.max(14,Math.min(44,Math.floor(height/24)));
-    c.beginPath();for(let row=1;row<rows;row++){const y=height*row/rows;c.moveTo(0,y);c.lineTo(width,y);}c.stroke();c.setLineDash([]);
-  }
+  // SFT cover (SFT-0.3 p.1) and S03 graphic vocabulary: a stable warm-gold
+  // geometric reference plane, not an epistemic relation, data contour,
+  // simulated motion, pressure or measured relief. Same for all observers.
+  c.strokeStyle=rgba('184,144,47',.17);c.lineWidth=.45;c.setLineDash([]);
+  const referenceRows=Math.max(14,Math.min(44,Math.floor(height/24)));
+  c.beginPath();for(let row=1;row<referenceRows;row++){const y=height*row/referenceRows;c.moveTo(0,y);c.lineTo(width,y);}c.stroke();
   // Subtle equipotential contours: numerical field topology, no decorative
   // stars or false points. Marching squares uses actual potential samples.
   // Separate coverage terrain: each distinct qualified source receipt adds one
@@ -317,10 +314,10 @@ export function drawWorldField(canvas:HTMLCanvasElement,vectors:WorldSpectVector
     }
   }
   const maximum=contourField.reduce((m,v)=>Math.max(m,v),0);
-  if(maximum>0){
+  if(inspectDerived&&maximum>0){
     const derived=SFT_VISUAL_GRAMMAR.DERIVED;c.lineWidth=derived.width;c.setLineDash([...derived.dash]);
     for(let l=1;l<=8;l++){
-      const level=maximum*l/9;c.strokeStyle=rgba(hexRgb(derived.darkColor),coverageTerrain?.80:.58);c.beginPath();
+      const level=maximum*l/9;c.strokeStyle=rgba(hexRgb(derived.darkColor),coverageTerrain?.56:.48);c.beginPath();
       for(let y=0;y<NY-1;y++)for(let x=0;x<NX-1;x++){
         const corners=[{x,y,v:contourField[idx(x,y)]},{x:x+1,y,v:contourField[idx(x+1,y)]},{x:x+1,y:y+1,v:contourField[idx(x+1,y+1)]},{x,y:y+1,v:contourField[idx(x,y+1)]}];
         const hits:FieldPoint[]=[];
@@ -355,14 +352,14 @@ export function drawWorldField(canvas:HTMLCanvasElement,vectors:WorldSpectVector
     for(let i=1;i<points.length;i++)c.lineTo(points[i].x*width,points[i].y*height+offset);
   };
   c.lineJoin='round';c.lineCap='round';c.globalCompositeOperation='screen';
-  for(let k=0;k<filaments.length;k++){
+  for(let k=0;k<(inspectDerived||motion?filaments.length:0);k++){
     const f=filaments[k];
     c.lineWidth=SFT_VISUAL_GRAMMAR.SIMULATED.width;c.strokeStyle=rgba(f.rgb,.68);
     path(f.points,-.85);c.stroke();path(f.points,.85);c.stroke();
   }
   // Derived simultaneous deviations: connect observed domain positions only.
   // No direction of causation, geographic position or fabricated relationship.
-  for(const configuration of screen?.configurations??[]){
+  for(const configuration of inspectDerived?(screen?.configurations??[]):[]){
     const related=configuration.domains.map(domain=>nodes.find(n=>n.vector.domain===domain)).filter(n=>n!==undefined);
     if(related.length<2)continue;
     const hub=related[0];c.setLineDash([...SFT_VISUAL_GRAMMAR.DERIVED.dash]);c.strokeStyle=rgba(hexRgb(SFT_VISUAL_GRAMMAR.DERIVED.darkColor),.95);c.lineWidth=SFT_VISUAL_GRAMMAR.DERIVED.width;
@@ -373,7 +370,7 @@ export function drawWorldField(canvas:HTMLCanvasElement,vectors:WorldSpectVector
   }
   // Exactly one fixed-size derived composite marker for each admitted domain.
   // Domain hue follows the source palette where directly applicable; no load width.
-  for(const n of nodes){
+  for(const n of inspectDerived?nodes:[]){
     const x=n.x*width,y=n.y*height,core=4;
     // Constant marker size: no residual or transferred load is encoded here.
     const derived=SFT_VISUAL_GRAMMAR.DERIVED;
@@ -420,8 +417,23 @@ type FieldProject={id:string;name:string;status:string;tenantId:string;descripti
 type FieldTask={id:string;subject:string;scope:string;status:string;projectId?:string|null};
 type FieldAttractor={id:string;label:string;status:string;objective?:string;case_id?:string;attractor_key?:string};
 type FieldEvidenceLink={case_id:string;evidence_id:string;evidence_source:string;relation_type:string;label?:string};
-type FieldIndex={owner:string;projects:FieldProject[];tasks:FieldTask[];personal:FieldAttractor[];institutional:FieldAttractor[];direct:{case_id:string;canonical_ref?:{id:string}}[];evidence:FieldEvidenceLink[];warnings:string[]};
-type WorkNode={id:string;label:string;kind:'project'|'case'|'attractor'|'evidence';status:string;description?:string;href?:string;x:number;y:number};
+type FieldCaseConnection={sourceCaseId:string;targetCaseId:string;label:string;recordRef:string};
+type FieldHypothesis={caseId:string;recordRef:string;label:string};
+type FieldWorldContext={caseId:string;domain:WorldSpectVector['domain'];label:string;recordRef:string;sourceId?:string;basis?:'DECLARED_SCOPE'|'RECORDED_WORLD_SOURCE'};
+type FieldIndex={owner:string;projects:FieldProject[];tasks:FieldTask[];personal:FieldAttractor[];institutional:FieldAttractor[];direct:{case_id:string;canonical_ref?:{id:string}}[];evidence:FieldEvidenceLink[];warnings:string[];caseConnections?:FieldCaseConnection[];caseWorldContexts?:FieldWorldContext[];caseHypotheses?:FieldHypothesis[]};
+// Canonical representation families are reading routes, never generated measurements.
+const REPRESENTATION_LENSES = [
+ {title:'Field · typed relations and epistemic grammar',sections:'SFT X, N00, S00–S01, S03–S04, S20, S27; Annex A1/1–6, 9',href:'/world-vector',requirement:'Typed source, native unit, boundary, time and independent calibration. Domain positions are contextual; no measured transfer, drag or residual is projected here.'},
+ {title:'Identity · stable inscription and evolving observer',sections:'SFT S05b–S08b, S10b, PP1–PP2; Felt World pp. 62–72, 76–87',href:'/reality-chain',requirement:'I₀, O₀, source hashes, authorized links, known-at clocks, revisions, missing references. Passport, Chain and Horizon are read from the record, not inferred from the field.'},
+ {title:'History · trajectory, accumulated load and return',sections:'SFT S02, S05–S06, S07b, S19, S22; Annex A1/3, 8',href:'/timeline',requirement:'Ordered events, measured independent cost, duration, recovery and native units. A shared endpoint does not reconstruct the intervening path.'},
+ {title:'Possibility · conditional branches and feasible sets',sections:'SFT S08b–S11b, S12a–b, S15a–b, S18, S24–S26',href:'/method-lab',requirement:'Recorded hypotheses, constraints, rivals, contrasts and observed outcomes. Recorded hypotheses may be shown; an unobserved alternate route must not become a factual trajectory.'},
+ {title:'Calibration · ablation, identification, gates and failures',sections:'SFT S13–S18, S19–S23, AP; Annex A1/7–8',href:'/method-lab',requirement:'Matched baseline, preregistered threshold, held-out vintage, uncertainty and independent checks. Inspect actual runs and their negative results; no chart without matching records.'},
+ {title:'Experience · artistic field and empirical response',sections:'SFT S09b, S12a–b, S21; Felt World pp. 1–90',href:'/studio',requirement:'Original frame, source identity, consent, intervention, distinct respondent outcome. Creative imagery and WorldSpect context are not measurements of personal feeling.'},
+] as const;
+function RepresentationLenses({caseHref}:{caseHref?:string}){
+ return <details className="sfiRepresentationLenses"><summary>Representation lenses · SFT / The Felt World</summary><p>Canonical visual grammar, assigned to its native record surface. A lens is not evidence that its measurements exist. No unavailable plot is drawn in this field.</p>{REPRESENTATION_LENSES.map(lens=><section key={lens.title}><strong>{lens.title}</strong><small>{lens.sections}</small><p>{lens.requirement}</p><Link href={lens.href==='/reality-chain'&&caseHref?caseHref:lens.href}>Inspect native records ↗</Link></section>)}</details>
+}
+type WorkNode={id:string;label:string;kind:'project'|'case'|'attractor'|'evidence'|'hypothesis';status:string;description?:string;href?:string;x:number;y:number};
 type WorkLink={source:string;target:string;label:string};
 /** Recorded owner-scoped hierarchy. Position follows membership, never uncalibrated pressure. */
 export function workTopology(index:FieldIndex|null){
@@ -478,10 +490,93 @@ export function workTopology(index:FieldIndex|null){
     // Per-case node identity keeps shared evidence connected to each recorded case.
     const id='evidence:'+e.case_id+':'+e.evidence_source+':'+e.evidence_id;
     const angle=2*Math.PI*i/Math.max(1,siblings.length);
-    add({id,label:e.label??'Linked evidence',kind:'evidence',status:'Recorded link',href:'/reality-chain?case='+encodeURIComponent(e.case_id)},parent.x+.032*Math.cos(angle),parent.y+.032*Math.sin(angle));
+    add({id,label:e.label??'Evidence reference',kind:'evidence',status:'Declared reference · content class unknown',href:'/reality-chain?case='+encodeURIComponent(e.case_id)},parent.x+.032*Math.cos(angle),parent.y+.032*Math.sin(angle));
     addLink(parent.id,id,e.relation_type.replaceAll('_',' '));
   }
   return {nodes,links,unassigned};
+}
+
+// O₀: an observer chooses a display boundary, not the evidence or the world.
+// SFT-0.3 S05B p.10 (frozen relational record), S06 p.11 (origin/derivatives), S08B p.13 (U minus Pn);
+// The Felt World v0.11 pp62,64,69,72: sourced world context is not individual
+// feeling, and observer response/causal attribution requires actual contrast.
+// SHA-256 eecfc854d0aa79f4cae89c58d59ec50518225fc8e9d9ec7194e337403d89c331.
+const OBSERVER_GROUPS=['domains','attractors','cases','evidence','hypotheses','links'] as const;
+type ObserverGroup=typeof OBSERVER_GROUPS[number];
+type ObserverView={showAllContextLinks?:boolean;groups:Record<ObserverGroup,boolean>;hiddenDomains:WorldSpectVector['domain'][];hiddenNodes:string[];hiddenLinks:string[];caseDomainFocus:Record<string,WorldSpectVector['domain']>};
+const DEFAULT_OBSERVER_VIEW:ObserverView={groups:{domains:true,attractors:true,cases:true,evidence:true,hypotheses:true,links:true},hiddenDomains:[],hiddenNodes:[],hiddenLinks:[],caseDomainFocus:{}};
+const isDomain=(value:unknown):value is WorldSpectVector['domain']=>typeof value==='string'&&(WORLDSPECT_DOMAINS as readonly string[]).includes(value);
+export const observerViewStorageKey=(owner:string)=>'sfi-field-o0-v1:'+encodeURIComponent(owner);
+// Only locally chosen presentation switches and record identifiers, never source
+// contents, labels, token data, felt-state predictions or institutional writes.
+export function normalizeObserverView(raw:unknown):ObserverView {
+  const input=raw&&typeof raw==='object'&&!Array.isArray(raw)?raw as Record<string,unknown>:{};
+  const groups=input.groups&&typeof input.groups==='object'&&!Array.isArray(input.groups)?input.groups as Record<string,unknown>:{};
+  const strings=(value:unknown)=>[...new Set((Array.isArray(value)?value:[]).filter((id):id is string=>typeof id==='string'&&id.length>0&&id.length<=512))].slice(0,1000);
+  const hiddenDomains=strings(input.hiddenDomains).filter(isDomain);
+  const hiddenNodes=strings(input.hiddenNodes).filter(id=>/^(attractor|project|case|evidence|hypothesis):/.test(id));
+  const hiddenLinks=strings(input.hiddenLinks).filter(id=>/^(membership|case-reference|world-context|hypothesis):/.test(id));
+  const focus=input.caseDomainFocus&&typeof input.caseDomainFocus==='object'&&!Array.isArray(input.caseDomainFocus)?input.caseDomainFocus as Record<string,unknown>:{};
+  const caseDomainFocus=Object.fromEntries(Object.entries(focus).filter(([id,domain])=>id.startsWith('case:')&&id.length<=512&&isDomain(domain)).slice(0,1000)) as ObserverView['caseDomainFocus'];
+  return {showAllContextLinks:input.showAllContextLinks===true,groups:Object.fromEntries(OBSERVER_GROUPS.map(group=>[group,typeof groups[group]==='boolean'?groups[group]:true])) as ObserverView['groups'],hiddenDomains,hiddenNodes,hiddenLinks,caseDomainFocus};
+}
+export function observerVisibleDomains(view:ObserverView){return view.groups.domains?WORLDSPECT_DOMAINS.filter(domain=>!view.hiddenDomains.includes(domain)):[];}
+type ObserverConnection={id:string;source:string;target:string;label:string;kind:'membership'|'case-reference'|'world-context'|'hypothesis';recordRef?:string;domain?:WorldSpectVector['domain'];basis?:'DECLARED_SCOPE'|'RECORDED_WORLD_SOURCE';sourceId?:string};
+/** Structural placement follows documented world contexts before any observer
+ * filter is applied. The same authorized records always produce this same
+ * layout. Barycenters are unweighted domain coordinates, not pressure, causal
+ * force, degree of impairment or physical geography. Offsets are fixed UI
+ * spacing only. Unknown cases retain actual membership placement. */
+export function contextualWorkTopology(index:FieldIndex|null){
+  const original=workTopology(index),known=new Set(original.nodes.map(node=>node.id));
+  const references:ObserverConnection[]=[],world:ObserverConnection[]=[];
+  for(const edge of index?.caseConnections??[]){if(!edge||typeof edge.sourceCaseId!=='string'||typeof edge.targetCaseId!=='string'||typeof edge.recordRef!=='string'||!edge.recordRef||typeof edge.label!=='string')continue;const source='case:'+edge.sourceCaseId,target='case:'+edge.targetCaseId;if(source===target||!known.has(source)||!known.has(target))continue;references.push({id:'case-reference:'+source+'>'+target+':'+edge.recordRef,source,target,label:edge.label,recordRef:edge.recordRef,kind:'case-reference'});}
+  for(const edge of index?.caseWorldContexts??[]){if(!edge||typeof edge.caseId!=='string'||!isDomain(edge.domain)||typeof edge.recordRef!=='string'||!edge.recordRef||typeof edge.label!=='string')continue;const source='case:'+edge.caseId;if(!known.has(source))continue;world.push({id:'world-context:'+source+'>'+edge.domain+':'+edge.recordRef,source,target:'domain:'+edge.domain,domain:edge.domain,label:edge.label,recordRef:edge.recordRef,basis:edge.basis==='DECLARED_SCOPE'||edge.basis==='RECORDED_WORLD_SOURCE'?edge.basis:undefined,sourceId:typeof edge.sourceId==='string'?edge.sourceId:undefined,kind:'world-context'});}
+  const membership:ObserverConnection[]=original.links.map(edge=>({...edge,id:'membership:'+edge.source+'>'+edge.target,kind:'membership'}));
+  const contexts=new Map<string,Set<WorldSpectVector['domain']>>();
+  for(const edge of world){const set=contexts.get(edge.source)??new Set();set.add(edge.domain!);contexts.set(edge.source,set);}
+  // Propagate only through recorded hierarchy; case-to-case references do not
+  // create parents or transfer context. Use a finite, monotonic set union.
+  let changed=true;while(changed){changed=false;for(const edge of original.links){const child=contexts.get(edge.target);if(!child?.size)continue;const parent=contexts.get(edge.source)??new Set();const before=parent.size;for(const domain of child)parent.add(domain);if(parent.size!==before){contexts.set(edge.source,parent);changed=true;}}}
+  const nodes=original.nodes.map(node=>({...node}));const byId=new Map(nodes.map(node=>[node.id,node]));const oldById=new Map(original.nodes.map(node=>[node.id,node]));
+  const contextualGroups=new Map<string,WorkNode[]>();
+  for(const node of nodes){const domains=contexts.get(node.id);if(!domains?.size||node.kind==='evidence')continue;const key=node.kind+':'+[...domains].sort().join(',');const group=contextualGroups.get(key)??[];group.push(node);contextualGroups.set(key,group);}
+  const moved=new Set<string>();
+  for(const group of contextualGroups.values()){const sorted=[...group].sort((a,b)=>a.id.localeCompare(b.id));sorted.forEach((node,i)=>{const domains=[...(contexts.get(node.id)??[])];const cx=domains.reduce((sum,d)=>sum+DOMAIN_POSITION[d][0],0)/domains.length,cy=domains.reduce((sum,d)=>sum+DOMAIN_POSITION[d][1],0)/domains.length;
+    // Fixed kind-specific separation and small deterministic offsets avoid
+    // overlap while retaining the recorded domain barycenter. No weighting.
+    const kindOffset=node.kind==='attractor'?-.075:node.kind==='project'?-.038:0;
+    const ring=Math.floor(i/10),within=i%10,angle=2*Math.PI*within/Math.min(10,sorted.length)-Math.PI/2;const radius=sorted.length>1?.026+ring*.028:0;
+    node.x=Math.max(.035,Math.min(.965,cx+radius*Math.cos(angle)));node.y=Math.max(.075,Math.min(.86,cy+kindOffset+radius*.8*Math.sin(angle)));moved.add(node.id);
+  });}
+  // A child without documented world context follows the already declared
+  // membership parent. Preserve its original relative layout, not a new edge.
+  let propagated=true;while(propagated){propagated=false;for(const edge of original.links){if(!moved.has(edge.source)||moved.has(edge.target))continue;const parent=byId.get(edge.source),oldParent=oldById.get(edge.source),child=byId.get(edge.target),oldChild=oldById.get(edge.target);if(!parent||!oldParent||!child||!oldChild)continue;child.x=clamp(oldChild.x+parent.x-oldParent.x);child.y=clamp(oldChild.y+parent.y-oldParent.y);moved.add(child.id);propagated=true;}}
+  const hypotheses:ObserverConnection[]=[];
+  const distinct=new Map<string,FieldHypothesis>();
+  for(const record of index?.caseHypotheses??[]){if(!record||typeof record.caseId!=='string'||typeof record.recordRef!=='string'||!record.recordRef||typeof record.label!=='string'||!known.has('case:'+record.caseId))continue;distinct.set(record.caseId+':'+record.recordRef,record);}
+  const byCase=new Map<string,FieldHypothesis[]>();for(const record of distinct.values()){const group=byCase.get(record.caseId)??[];group.push(record);byCase.set(record.caseId,group);}
+  // SFT S10A p.15 branching: the endpoints are actual stored hypothesis references,
+  // not material alternate futures. Fixed display directions/widths only.
+  for(const [caseId,group] of byCase){const source='case:'+caseId,parent=byId.get(source);if(!parent)continue;const sorted=[...group].sort((a,b)=>a.recordRef.localeCompare(b.recordRef));sorted.forEach((record,i)=>{const target='hypothesis:'+caseId+':'+record.recordRef;const angle=-Math.PI/2+Math.PI*(i+.5)/Math.max(1,sorted.length),radius=.062;nodes.push({id:target,label:record.label,kind:'hypothesis',status:'Hypothesized · record exists; outcome not asserted',href:'/reality-chain?case='+encodeURIComponent(caseId),x:clamp(parent.x+radius*Math.cos(angle)),y:clamp(parent.y+radius*.82*Math.sin(angle))});hypotheses.push({id:'hypothesis:'+source+'>'+record.recordRef,source,target,label:record.label,kind:'hypothesis',recordRef:record.recordRef});});}
+  return {base:{...original,nodes},catalog:[...new Map([...membership,...references,...world,...hypotheses].map(edge=>[edge.id,edge])).values()],contexts};
+}
+/** Personal view filtering affects only rendered authorized record overlays.
+ * World anchors, measured context, relief and all structural positions are
+ * invariant. A focus selection never creates a relationship or moves a node. */
+export function projectObserverView(index:FieldIndex|null,view:ObserverView,selected:string|null=null){
+  const {base,catalog,contexts}=contextualWorkTopology(index),known=new Set(base.nodes.map(node=>node.id));
+  const domains=observerVisibleDomains(view),enabled=new Set(domains);
+  const omitted=new Set(view.hiddenNodes.filter(id=>known.has(id)));
+  const groupFor=(node:WorkNode):ObserverGroup=>node.kind==='attractor'||node.kind==='project'?'attractors':node.kind==='case'?'cases':node.kind==='hypothesis'?'hypotheses':'evidence';
+  for(const node of base.nodes)if(!view.groups[groupFor(node)])omitted.add(node.id);
+  let changed=true;while(changed){changed=false;for(const edge of base.links)if(omitted.has(edge.source)&&!omitted.has(edge.target)){omitted.add(edge.target);changed=true;}}
+  const focusedCase=selected?.startsWith('hypothesis:')?catalog.find(edge=>edge.kind==='hypothesis'&&edge.target===selected)?.source:selected;
+  for(const edge of catalog)if(edge.kind==='hypothesis'&&(omitted.has(edge.source)||edge.source!==focusedCase))omitted.add(edge.target);
+  const nodes=base.nodes.filter(node=>!omitted.has(node.id));const shown=new Set(nodes.map(node=>node.id));
+  const endpointsVisible=(edge:ObserverConnection)=>shown.has(edge.source)&&(edge.domain?enabled.has(edge.domain):shown.has(edge.target));
+  const links=view.groups.links?catalog.filter(edge=>!view.hiddenLinks.includes(edge.id)&&endpointsVisible(edge)&&(edge.kind==='membership'||(view.showAllContextLinks===true&&(edge.kind==='world-context'||edge.kind==='case-reference'))||edge.source===focusedCase||edge.target===focusedCase||edge.source===selected||edge.target===selected)):[];
+  return {nodes,links,catalog,base,omitted,domains,contexts};
 }
 
 type ProjectFocus={project:string;task:string|null;cutoff:string|null};
@@ -520,6 +615,7 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
   const pointRef=useRef<FieldPoint|null>(null);
   pointRef.current=probePoint;
   const [probe,setProbe]=useState<FieldProbe|null>(null);
+  const inspectDerived=signalOpen||selected!==null||probePoint!==null;
   const [index,setIndex]=useState<FieldIndex|null>(null);
   const [indexError,setIndexError]=useState(false);
   const [fieldProject,setFieldProject]=useState<string|null>(null);
@@ -529,6 +625,29 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
 
   const owner=signedIn?auth.identity?.userId??null:null;
   const visibleIndex=owner&&index?.owner===owner?index:null;
+  const [ownerView,setOwnerView]=useState<{owner:string;view:ObserverView;stored:boolean}|null>(null);
+  const ownerViewRef=useRef<typeof ownerView>(null);
+  const currentOwnerRef=useRef(owner);currentOwnerRef.current=owner;
+  const observerView=owner&&ownerView?.owner===owner?ownerView.view:DEFAULT_OBSERVER_VIEW;
+  const observerReady=!!owner&&ownerView?.owner===owner;
+  useEffect(()=>{
+    ownerViewRef.current=null;setOwnerView(null);if(!owner)return;
+    let view=DEFAULT_OBSERVER_VIEW,stored=true;
+    try{const saved=localStorage.getItem(observerViewStorageKey(owner));if(saved)view=normalizeObserverView(JSON.parse(saved));}catch{stored=false;}
+    const record={owner,view,stored};ownerViewRef.current=record;setOwnerView(record);
+  },[owner]);
+  const changeObserverView=(mutate:(view:ObserverView)=>ObserverView)=>{
+    const record=ownerViewRef.current;
+    if(!owner||currentOwnerRef.current!==owner||record?.owner!==owner)return;
+    const view=normalizeObserverView(mutate(record.view));let stored=true;
+    try{localStorage.setItem(observerViewStorageKey(owner),JSON.stringify(view));}catch{stored=false;}
+    const next={owner,view,stored};ownerViewRef.current=next;setOwnerView(next);
+  };
+  const toggleGroup=(group:ObserverGroup)=>changeObserverView(view=>({...view,groups:{...view.groups,[group]:!view.groups[group]}}));
+  const toggleObserverItem=(kind:'hiddenDomains'|'hiddenNodes'|'hiddenLinks',id:string)=>changeObserverView(view=>({...view,[kind]:(view[kind] as string[]).includes(id)?view[kind].filter(value=>value!==id):[...view[kind],id]}));
+  const chooseObserverDomain=(id:string,domain:string)=>changeObserverView(view=>{const focus={...view.caseDomainFocus};if(isDomain(domain))focus[id]=domain;else delete focus[id];return {...view,caseDomainFocus:focus};});
+  const domainSelection=useMemo(()=>observerVisibleDomains(observerView),[observerView]);
+
   useEffect(()=>{
     setIndex(null);setIndexError(false);setFieldProject(null);setWorkSelected(null);setProbePoint(null);setProbe(null);
     if(!home||!owner)return;
@@ -541,7 +660,7 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
       if(sovereign){
         try{const response=await fetch('/api/sfi/attractors',{cache:'no-store',signal:controller.signal});const a=await response.json();if(!response.ok||!a.ok||!Array.isArray(a.data))throw new Error('unavailable');institutional.push(...a.data.map((item:FieldAttractor & {vector?:{desiredFutureState?:string}})=>({id:item.id,label:item.label,status:item.status,attractor_key:item.attractor_key,objective:item.vector?.desiredFutureState})));}catch{warnings.push('Institutional attractors unavailable');}
       }
-      if(!controller.signal.aborted)setIndex({owner,projects:v.projects,tasks:v.cases,personal:Array.isArray(v.personalAttractors)?v.personalAttractors:[],institutional,direct:Array.isArray(v.caseAttractorRefs)?v.caseAttractorRefs:[],evidence:Array.isArray(v.evidenceLinks)?v.evidenceLinks:[],warnings});
+      if(!controller.signal.aborted)setIndex({owner,projects:v.projects,tasks:v.cases,personal:Array.isArray(v.personalAttractors)?v.personalAttractors:[],institutional,direct:Array.isArray(v.caseAttractorRefs)?v.caseAttractorRefs:[],evidence:Array.isArray(v.evidenceLinks)?v.evidenceLinks:[],caseConnections:Array.isArray(v.caseConnections)?v.caseConnections:[],caseWorldContexts:Array.isArray(v.caseWorldContexts)?v.caseWorldContexts:[],caseHypotheses:Array.isArray(v.caseHypotheses)?v.caseHypotheses:[],warnings});
     }).catch(()=>{if(!controller.signal.aborted)setIndexError(true)});
     return()=>controller.abort();
   },[home,owner,sovereign]);
@@ -599,13 +718,13 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
   },[]);
   useEffect(()=>{
     let dispose:()=>void=()=>{},scheduled=0;
-    const redraw=()=>{dispose();probeReader.current=null;if(canvas.current)dispose=drawWorldField(canvas.current,snapshot?.vectors??[],home&&motionAllowed&&!paused,availability==='active',reader=>{probeReader.current=reader;setProbe(pointRef.current?reader(pointRef.current):null)},matchedScreen,nativeTopography)};
+    const redraw=()=>{dispose();probeReader.current=null;if(canvas.current)dispose=drawWorldField(canvas.current,snapshot?.vectors??[],home&&motionAllowed&&!paused,availability==='active',reader=>{probeReader.current=reader;setProbe(pointRef.current?reader(pointRef.current):null)},matchedScreen,nativeTopography,inspectDerived)};
     const resize=()=>{cancelAnimationFrame(scheduled);scheduled=requestAnimationFrame(redraw)};
     redraw();window.addEventListener('resize',resize);
     const observer=new ResizeObserver(resize);if(canvas.current)observer.observe(canvas.current);
     const visibility=()=>{if(!document.hidden)resize()};document.addEventListener('visibilitychange',visibility);
     return()=>{dispose();cancelAnimationFrame(scheduled);observer.disconnect();window.removeEventListener('resize',resize);document.removeEventListener('visibilitychange',visibility)};
-  },[snapshot,home,motionAllowed,paused,availability,matchedScreen,nativeTopography]);
+  },[snapshot,home,motionAllowed,paused,availability,matchedScreen,nativeTopography,inspectDerived]);
   const active=snapshot?.vectors.filter(usable)??[];
   const selectedVector=active.find(v=>v.domain===selected);
   const selectedNativeDomain=nativeTopography.domains.find(domain=>domain.domain===selected);
@@ -614,17 +733,21 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
   const inspectPoint=(point:FieldPoint)=>{
     setSignalOpen(false);select(null);setProbePoint(point);setProbe(probeReader.current?.(point)??null);
   };
-  const topology=useMemo(()=>workTopology(visibleIndex),[visibleIndex]);
+  const topology=useMemo(()=>projectObserverView(visibleIndex,observerView,workSelected),[visibleIndex,observerView,workSelected]);
   const workNode=topology.nodes.find(n=>n.id===workSelected);
   const related=topology.links.filter(l=>l.source===workSelected||l.target===workSelected);
   const principalWork=topology.nodes.find(n=>n.kind==='attractor'&&n.label==='SFI');
-  const institutionDomain=nativeTopography.domains.find(d=>d.domain==='INSTITUTIONAL');
-  const workCoverage=workNode&&nativeTopography.sourceCount?sampleNativeSourceCoverage(nativeTopography,DOMAIN_POSITION,{x:workNode.x,y:workNode.y},1):null;
+  const canonicalPrincipal=topology.base.nodes.find(n=>n.kind==='attractor'&&n.label==='SFI');
+  const observerFocus=workNode?.kind==='case'?observerView.caseDomainFocus[workNode.id]:undefined;
+  const relatedContext=topology.catalog.filter(edge=>edge.kind!=='membership'&&(edge.source===workNode?.id||edge.target===workNode?.id));
+  const nodeVisible=(id:string)=>topology.nodes.some(node=>node.id===id);
+  const linkName=(edge:ObserverConnection)=>{const source=topology.base.nodes.find(n=>n.id===edge.source)?.label??'Record';const target=edge.domain?domainLabel(edge.domain):(topology.base.nodes.find(n=>n.id===edge.target)?.label??'Record');return `${source} — ${target} · ${edge.label}${edge.basis==='DECLARED_SCOPE'?' · declared scope':edge.basis==='RECORDED_WORLD_SOURCE'?' · recorded World source':''}`;};
+  const workDomains=workNode?[...(topology.contexts.get(workNode.id)??[])]:[];
   const chooseWork=(id:string)=>{setWorkSelected(id);setProjectsCollapsed(false);setSignalOpen(false);select(null);setProbePoint(null);setProbe(null);};
   const projectSelection=visibleIndex?.projects.find(p=>p.id===fieldProject);
   const nav=groups.find(item=>item.label===menu);
   return <WorldFieldContext.Provider value={{snapshot,availability,focusProject}}>
-    <div className="sfiInstitutionField" data-mode={home?'field':identityGate?'identity':'workspace'} data-function={viewGroup} data-authenticated={signedIn}>
+    <div className="sfiInstitutionField" data-mode={home?'field':identityGate?'identity':'workspace'} data-function={viewGroup} data-authenticated={signedIn} data-derived-inspection={inspectDerived}>
     <div className="sfiDayScene"><canvas ref={canvas} aria-hidden="true"/>{signedIn&&!identityGate&&<button type="button" className="sfiFieldProbe" aria-label="Inspect admitted model potential at a point in the world field" onClick={e=>{const rect=e.currentTarget.getBoundingClientRect();inspectPoint(e.detail===0?{x:.5,y:.5}:{x:clamp((e.clientX-rect.left)/rect.width),y:clamp((e.clientY-rect.top)/rect.height)})}}/>}</div>
     <div className="sfiDayFrame" aria-hidden="true"/>
     <div className="sfiFieldTop"><Link href="/" aria-label="System Friction Institute home"><img src="/icon.svg" alt="" width={42} height={42}/><span>SFI</span></Link><span>{home?'WORLD FIELD':currentFunction?.group??'Institute'}</span><span className="sfiFieldState">{pressureWithheld?(nativeTopography.sourceCount?'NATIVE CONTEXT · PRESSURE WITHHELD':'NO CONTEXT · PRESSURE WITHHELD'):availability==='active'?'OBSERVATION AVAILABLE':snapshot?'LAST OBSERVATION · READ UNAVAILABLE':availability==='loading'?'READING':'NO OBSERVATION'}</span>{!identityGate&&<button className="sfiSignalControl" type="button" aria-expanded={signalOpen} aria-label={pressureWithheld?"Inspect native source context":"Inspect temporal signal candidates"} onClick={()=>{setSignalOpen(v=>!v);select(null);setProbePoint(null);setProbe(null)}}>{pressureWithheld?`SOURCES · ${nativeTopography.sourceCount}`:matchedScreen?`SIGNALS · ${matchedScreen.signals.length}`:screenStatus==='loading'&&availability!=='unavailable'?'SCREENING':'HISTORY UNAVAILABLE'}</button>}</div>
@@ -633,17 +756,17 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
         const [x,y]=DOMAIN_POSITION[domain.domain];
         const measured=active.some(v=>v.domain===domain.domain);
         const state=measured?'ADMITTED_SNAPSHOT':domain.status;
-        const visualStatus:SftVisualStatus=measured?'DERIVED':domain.sourceCount?'OBSERVED':'NOT_OBSERVED';
+        const visualStatus:SftVisualStatus=measured?(inspectDerived?'DERIVED':'DECLARED'):domain.sourceCount?'OBSERVED':'NOT_OBSERVED';
         const style=SFT_VISUAL_GRAMMAR[visualStatus];
         const label=measured?'admitted snapshot':domain.sourceCount?`${domain.sourceCount} native source ${domain.sourceCount===1?'record':'records'} · pressure withheld`:domain.registeredSourceCount?'awaiting native source context':'no registered source';
         return <button type="button" key={domain.domain} data-observation-state={state} data-epistemic={visualStatus} style={{'--node-x':`${x*100}%`,'--node-y':`${y*100}%`,'--sft-status-color':style.darkColor} as CSSProperties}
           title={`${domainLabel(domain.domain)}: ${label}`} aria-label={`Inspect ${domainLabel(domain.domain)} · ${label}`} aria-pressed={selected===domain.domain}
           onClick={()=>{setSignalOpen(false);setProbePoint(null);setProbe(null);select(selected===domain.domain?null:domain.domain)}}><i><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke={style.darkColor} strokeWidth={style.width*1.333} strokeDasharray={style.dash.length?style.dash.join(' '):undefined} fill="none"/></svg></i><span>{domainLabel(domain.domain)}{!measured&&<small>{domain.sourceCount?`${domain.sourceCount} source${domain.sourceCount===1?'':'s'}`:domain.registeredSourceCount?'awaiting':'unobserved'}</small>}</span></button>;
       })}</div>
-      {home&&!principalWork&&<div className="sfiWorkOverlay" aria-label="Declared public institutional reference"><Link href="/institution" className="sfiWorkNode" data-kind="attractor" data-epistemic="DECLARED" data-principal="true" data-public-reference="true" aria-label="SFI · declared institutional reference, not measured attainment" title="SFI · declared institutional reference" style={{'--node-x':'56%','--node-y':'39%'} as CSSProperties}><i/><span>SFI<small>declared reference</small></span></Link></div>}
+      {home&&!canonicalPrincipal&&observerView.groups.attractors&&<div className="sfiWorkOverlay" aria-label="Declared public institutional reference"><Link href="/institution" className="sfiWorkNode" data-kind="attractor" data-epistemic="DECLARED" data-principal="true" data-public-reference="true" aria-label="SFI · declared institutional reference, not measured attainment" title="SFI · declared institutional reference" style={{'--node-x':'56%','--node-y':'39%'} as CSSProperties}><i/><span>SFI<small>declared reference</small></span></Link></div>}
       {home&&signedIn&&visibleIndex&&<div className="sfiWorkOverlay" aria-label="Your projects, cases and recorded connections">
-        <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">{principalWork&&<path data-world-context="true" data-epistemic="DECLARED" {...sftSvgLine('DECLARED')} d={`M ${principalWork.x*1000} ${principalWork.y*1000} L ${DOMAIN_POSITION.INSTITUTIONAL[0]*1000} ${DOMAIN_POSITION.INSTITUTIONAL[1]*1000}`}><title>Declared institutional context · not a measured effect</title></path>}{topology.links.map((l,i)=>{const a=topology.nodes.find(n=>n.id===l.source),b=topology.nodes.find(n=>n.id===l.target);if(!a||!b)return null;return <path key={i} data-epistemic="DECLARED" {...sftSvgLine('DECLARED')} d={`M ${a.x*1000} ${a.y*1000} L ${b.x*1000} ${b.y*1000}`} data-focused={workSelected===l.source||workSelected===l.target}><title>{l.label} · declared relation, not measured causal transmission</title></path>})}</svg>
-        {topology.nodes.map(n=><button className="sfiWorkNode" key={n.id} type="button" data-kind={n.kind} data-epistemic={n.kind==='evidence'?'OBSERVED':'DECLARED'} data-principal={n.kind==='attractor'&&n.label==='SFI'} aria-pressed={workSelected===n.id} aria-label={n.label+' · '+n.kind+' · '+n.status} title={n.label} style={{'--node-x':n.x*100+'%','--node-y':n.y*100+'%'} as CSSProperties} onClick={()=>chooseWork(n.id)}><i/>{(n.kind==='project'||n.kind==='attractor'||workSelected===n.id)&&<span>{n.label}</span>}</button>)}
+        <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">{topology.links.map(edge=>{const a=topology.nodes.find(n=>n.id===edge.source),b=edge.domain?{x:DOMAIN_POSITION[edge.domain][0],y:DOMAIN_POSITION[edge.domain][1]}:topology.nodes.find(n=>n.id===edge.target);if(!a||!b)return null;return <path key={edge.id} data-link-kind={edge.kind} data-epistemic={edge.kind==='hypothesis'?'HYPOTHESIZED':'DECLARED'} {...sftSvgLine(edge.kind==='hypothesis'?'HYPOTHESIZED':'DECLARED')} d={`M ${a.x*1000} ${a.y*1000} L ${b.x*1000} ${b.y*1000}`} data-focused={(workSelected===edge.source||workSelected===edge.target)&&(!edge.domain||!observerFocus||edge.domain===observerFocus)}><title>{linkName(edge)} · {edge.kind==='hypothesis'?'recorded hypothesis, not material trajectory':edge.kind==='membership'?'recorded membership, not measured transmission':'recorded source reference, not measured transmission'}</title></path>})}</svg>
+        {topology.nodes.map(n=><button className="sfiWorkNode" key={n.id} type="button" data-kind={n.kind} data-epistemic={n.kind==='hypothesis'?'HYPOTHESIZED':'DECLARED'} data-content-epistemic={n.kind==='hypothesis'?'HYPOTHESIZED':n.kind==='evidence'?'UNKNOWN':undefined} data-principal={n.kind==='attractor'&&n.label==='SFI'} aria-pressed={workSelected===n.id} aria-label={n.label+' · '+n.kind+' · '+n.status} title={n.label} style={{'--node-x':n.x*100+'%','--node-y':n.y*100+'%'} as CSSProperties} onClick={()=>chooseWork(n.id)}><i/>{(n.kind==='project'||n.kind==='attractor'||workSelected===n.id)&&<span>{n.label}</span>}</button>)}
       </div>}
       {signalOpen&&<div className="sfiFieldReading sfiSignalReading">
         <h2>{pressureWithheld?'Source context and measurement limits':'Changes worth investigating'}</h2>
@@ -686,19 +809,29 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
     {signedIn&&home&&<section className="sfiFieldProjects" data-collapsed={projectsCollapsed} aria-label="Your recorded projects and tasks">
       <header><strong>Your field</strong><button type="button" title={projectsCollapsed?"Expand your field":"Minimize your field"} aria-label={projectsCollapsed?"Expand your field":"Minimize your field"} aria-expanded={!projectsCollapsed} aria-controls="sfi-your-field-content" onClick={()=>setProjectsCollapsed(v=>!v)}>{projectsCollapsed?"▴":"−"}</button><Link href="/cases/new" aria-label="New project" title="New project">+</Link><Link href="/method-lab" title="Laboratory">L</Link><Link href={sovereign?'/root':'/governance'} title="Agent actions">A</Link><Link href={sovereign?'/root?view=activity':'/reality-chain'} title="Activity and records">B</Link></header>
       <div id="sfi-your-field-content" hidden={projectsCollapsed}>
+      {observerReady&&<details className="sfiObserverControl" aria-label="O₀ observer boundary and visibility"><summary>O₀ · observable boundary</summary>
+        <p>Choose which authorized overlays and connections this browser shows for your signed-in account. The WorldSpect field, source contours and structural positions stay invariant; nothing is deleted or reclassified. World context is not personal feeling.</p>
+        <small>{ownerView?.stored?'View preferences saved on this browser.':'Browser storage unavailable; view preferences are temporary.'}</small>
+        <fieldset><legend>Visible categories</legend><div className="sfiObserverChecks">{OBSERVER_GROUPS.map(group=><label key={group}><input type="checkbox" checked={observerView.groups[group]} onChange={()=>toggleGroup(group)}/>{group==='domains'?'World-domain links':group==='attractors'?'Attractors / projects':group==='cases'?'Cases':group==='evidence'?'Evidence refs':group==='hypotheses'?'Hypotheses':'Connections'}</label>)}</div></fieldset>
+        <label className="sfiObserverLens"><input type="checkbox" checked={observerView.showAllContextLinks===true} onChange={event=>changeObserverView(view=>({...view,showAllContextLinks:event.target.checked}))}/> Show all recorded case/domain connections<small>Off: inspect connections by selecting a case. Hypotheses remain case-specific.</small></label><details><summary>World-domain links ({domainSelection.length}/{WORLDSPECT_DOMAINS.length})</summary><div className="sfiObserverChecks">{WORLDSPECT_DOMAINS.map(domain=><label key={domain}><input type="checkbox" checked={!observerView.hiddenDomains.includes(domain)} onChange={()=>toggleObserverItem('hiddenDomains',domain)}/>{domainLabel(domain)}</label>)}</div></details>
+        {visibleIndex&&<><details><summary>Individual records ({topology.nodes.length}/{topology.base.nodes.length} visible)</summary><div className="sfiObserverRecords">{topology.base.nodes.map(node=><label key={node.id}><input type="checkbox" checked={!observerView.hiddenNodes.includes(node.id)} onChange={()=>toggleObserverItem('hiddenNodes',node.id)}/><span>{node.label}<small>{node.kind}{topology.omitted.has(node.id)&&!observerView.hiddenNodes.includes(node.id)?' · hidden by boundary/parent':''}</small></span></label>)}</div></details>
+        <details><summary>Individual connections ({topology.links.length}/{topology.catalog.length} in view)</summary><div className="sfiObserverRecords">{topology.catalog.length?topology.catalog.map(edge=><label key={edge.id}><input type="checkbox" checked={!observerView.hiddenLinks.includes(edge.id)} onChange={()=>toggleObserverItem('hiddenLinks',edge.id)}/><span>{linkName(edge)}<small>{edge.kind.replaceAll('-',' ')} · {edge.kind==='hypothesis'?'hypothesized':'declared'}</small></span></label>):<small>No recorded or selected connections are available.</small>}</div></details></>}
+        <button type="button" className="sfiObserverReset" onClick={()=>changeObserverView(()=>DEFAULT_OBSERVER_VIEW)}>Reset entire view</button>
+        <p>Read the recorded case for I₀ and evidence. Temporal trajectories, counterfactual branches, residuals, load and ablation belong to explicitly bounded tests, not this view.</p><Link href="/method-lab">Method Lab ↗</Link>
+      </details>}
       {indexError?<p>Projects could not be read. <Link href="/reality-chain">Open work area ↗</Link></p>:!visibleIndex?<p>Reading your projects…</p>:<>
       {!visibleIndex.projects.length&&!visibleIndex.tasks.length&&<p>No projects or tasks recorded. Create a project to begin.</p>}
-      <small>{topology.nodes.length} records · {topology.links.length} recorded links. Nested nodes follow declared membership. World pressure effects require independently validated case-domain measurements.</small>
+      <small>{topology.nodes.length}/{topology.base.nodes.length} records in view · {topology.links.length} recorded connections visible. Positions follow documented world contexts when present, otherwise declared membership; visibility cannot move them. World pressure effects require independently validated case-domain measurements.</small>
       {visibleIndex.warnings.map(w=><p key={w} role="status">{w}</p>)}
-      {workNode&&<div className="sfiWorkSelection"><strong>{workNode.label}</strong><small>{workNode.kind} · {workNode.status.toLowerCase().replaceAll('_',' ')}</small>{workNode.description&&<p>{workNode.description}</p>}{workNode.id===principalWork?.id&&<p>Institutional world domain · {institutionDomain?.sourceCount?institutionDomain.sourceCount+' native source receipts':'no admitted native context'}.</p>}{workCoverage!==null&&<small>Local modeled source coverage: {workCoverage.toFixed(3)} · not case pressure.</small>}<p>{related.length?related.map(l=>l.label+' → '+(topology.nodes.find(n=>n.id===(l.source===workSelected?l.target:l.source))?.label??'Linked record')).join(' · '):'No recorded connection in this view.'}</p>{workNode.href&&<Link href={workNode.href}>Open record ↗</Link>}<button onClick={()=>setWorkSelected(null)}>Close</button></div>}
-      <div className="sfiProjectTopology">
-      {[...new Map([...visibleIndex.institutional,...visibleIndex.personal].map(a=>[a.id,a])).values()].map(a=><button className="sfiStandaloneTask" key={a.id} type="button" onClick={()=>chooseWork('attractor:'+a.id)}><i/> {a.attractor_key==='SFI-INSTITUTIONAL-ATTRACTOR-001'?'SFI':a.label} · declared attractor</button>)}
-{visibleIndex.projects.map(p=><section key={p.id} className="sfiProjectBranch" data-selected={fieldProject===p.id}>
+      {workNode&&<div className="sfiWorkSelection"><strong>{workNode.label}</strong><small>{workNode.kind} · {workNode.status.toLowerCase().replaceAll('_',' ')}</small>{workNode.description&&<p>{workNode.description}</p>}{workNode.kind==='case'&&observerReady&&<label className="sfiObserverLens">O₀ observation focus<select aria-label="Case domain observation focus" value={observerFocus??''} onChange={event=>chooseObserverDomain(workNode.id,event.target.value)}><option value="">All recorded contexts</option>{WORLDSPECT_DOMAINS.map(domain=><option key={domain} value={domain}>{domainLabel(domain)}{domainSelection.includes(domain)?'':' (hidden)'}</option>)}</select><small>Declared inspection preference only; cannot create a world relation or move the case.{observerFocus&&!relatedContext.some(edge=>edge.domain===observerFocus)?' No recorded relation to this domain.':observerFocus&&!domainSelection.includes(observerFocus)?' Context links to this domain are hidden by your boundary.':''}</small></label>}{workNode.id===principalWork?.id&&<p>SFI · declared institutional reference; not measured attainment.</p>}<small>{workDomains.length?`Structural layout from documented context domains: ${workDomains.map(domainLabel).join(' · ')}. No measured displacement or pressure.`:'No documented World context · recorded membership/reference placement.'}</small><p>{related.length?related.map(linkName).join(' · '):'No visible connection in this view.'}</p>{relatedContext.length>0&&<small>{relatedContext.filter(edge=>edge.kind==='case-reference'||edge.kind==='world-context').length} recorded cross-case/world-context references · {relatedContext.filter(edge=>edge.kind==='hypothesis').length} recorded hypothesis branches. No measured tension or alternate trajectory is inferred.</small>}{workNode.href&&<Link href={workNode.href}>{workNode.kind==='case'||workNode.kind==='hypothesis'?'Inspect I₀ / Reality Chain · Passport · Horizon ↗':'Open record ↗'}</Link>}{(workNode.kind==='case'||workNode.kind==='hypothesis')&&<Link href="/method-lab">Inspect hypotheses and test conditions ↗</Link>}<button onClick={()=>setWorkSelected(null)}>Close</button></div>}
+      <RepresentationLenses caseHref={workNode?.kind==='case'||workNode?.kind==='hypothesis'?workNode.href:undefined}/><div className="sfiProjectTopology">
+      {[...new Map([...visibleIndex.institutional,...visibleIndex.personal].map(a=>[a.id,a])).values()].filter(a=>nodeVisible('attractor:'+a.id)).map(a=><button className="sfiStandaloneTask" key={a.id} type="button" onClick={()=>chooseWork('attractor:'+a.id)}><i/> {a.attractor_key==='SFI-INSTITUTIONAL-ATTRACTOR-001'?'SFI':a.label} · declared attractor</button>)}
+{visibleIndex.projects.filter(p=>nodeVisible('project:'+p.id)||nodeVisible('attractor:'+p.attractorRef?.id)).map(p=><section key={p.id} className="sfiProjectBranch" data-selected={fieldProject===p.id}>
         <button type="button" onClick={()=>{setFieldProject(v=>v===p.id?null:p.id);chooseWork(topology.nodes.some(n=>n.id==='project:'+p.id)?'project:'+p.id:'attractor:'+p.attractorRef?.id)}} aria-expanded={fieldProject===p.id}><i/>{p.name}</button>
         {fieldProject===p.id&&<div className="sfiProjectActions"><Link href={'/reality-chain?project='+encodeURIComponent(p.id)}>Open</Link>{p.status==='ACTIVE'&&<Link href={'/cases/new?project='+encodeURIComponent(p.id)}>+ Task</Link>}{sovereign&&<Link href={'/root?mission='+encodeURIComponent('PROJECT:'+p.id)} title="Inspect authorized agents and conditions">A</Link>}</div>}
-        <div className="sfiTaskBranches">{visibleIndex.tasks.filter(t=>t.projectId===p.id).map(t=><button className="sfiStandaloneTask" key={t.id} type="button" onClick={()=>chooseWork('case:'+t.id)} title={t.scope}><i/>{projectCaseLabel(t).title}<small>{t.status.toLowerCase().replaceAll('_',' ')}</small></button>)}</div>
+        <div className="sfiTaskBranches">{visibleIndex.tasks.filter(t=>t.projectId===p.id&&nodeVisible('case:'+t.id)).map(t=><button className="sfiStandaloneTask" key={t.id} type="button" onClick={()=>chooseWork('case:'+t.id)} title={t.scope}><i/>{projectCaseLabel(t).title}<small>{t.status.toLowerCase().replaceAll('_',' ')}</small></button>)}</div>
       </section>)}
-      {topology.unassigned.length>0&&<details><summary>{topology.unassigned.length} cases need an attractor assignment (not plotted)</summary>{topology.unassigned.map(t=><Link key={t.id} href={'/reality-chain?case='+encodeURIComponent(t.id)}>{projectCaseLabel(t).title}</Link>)}</details>}</div>
+      {observerView.groups.cases&&topology.base.unassigned.length>0&&<details><summary>{topology.base.unassigned.length} cases need an attractor assignment (not plotted)</summary>{topology.base.unassigned.filter(t=>!observerView.hiddenNodes.includes('case:'+t.id)).map(t=><Link key={t.id} href={'/reality-chain?case='+encodeURIComponent(t.id)}>{projectCaseLabel(t).title}</Link>)}</details>}</div>
       </>}
       {projectSelection&&<small>Recorded links only · project effect on the world is not inferred.</small>}
       </div>
@@ -711,7 +844,7 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
     <footer className="sfiDayHud">
       <span>{clock}</span>
       {snapshot&&<span>OBS {new Date(snapshot.observed_at).toISOString().slice(0,16).replace('T',' ')} UTC · {active.length}/{WORLDSPECT_DOMAINS.length} DOMAINS</span>}
-      <span>{active.length?'SFT S00 · SIMULATED FLOW · DERIVED POTENTIAL':domainCoverageCount?`${domainCoverageCount}/${WORLDSPECT_DOMAINS.length} DOMAINS · NATIVE SOURCE COVERAGE · PRESSURE WITHHELD`:'0 OBSERVED DOMAINS · DECLARED COORDINATE PLANE · NO MEASURED RELIEF OR PRESSURE'}</span>
+      <span>{active.length?(inspectDerived?'SFT S00 · SIMULATED FLOW · DERIVED POTENTIAL':'SFT S00 · REFERENCE PLANE · ADMITTED INPUTS AVAILABLE'):domainCoverageCount?`${domainCoverageCount}/${WORLDSPECT_DOMAINS.length} DOMAINS · ${inspectDerived?'DERIVED SOURCE COVERAGE':'REFERENCE PLANE · NATIVE SOURCES'} · PRESSURE WITHHELD`:'0 OBSERVED DOMAINS · DECLARED COORDINATE PLANE · NO MEASURED RELIEF OR PRESSURE'}</span>
       {home&&motionAllowed&&active.length>0&&<button type="button" onClick={()=>setPaused(p=>!p)} aria-pressed={paused}>{paused?'RESUME':'PAUSE'}</button>}
     </footer>
     {home||identityGate?<div className="sfiPageContent">{children}</div>:<section className="sfiWorkspacePanel" aria-label={currentFunction?.label??'Institutional workspace'}>

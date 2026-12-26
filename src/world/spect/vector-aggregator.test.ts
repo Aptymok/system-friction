@@ -391,7 +391,23 @@ test('SFT-0.3 S00 field keeps all ten visual epistemic classes and explicit non-
  const styles={OBSERVED:'#1b1713',DECLARED:'#4a6f8f',DERIVED:'#5f7f67',INFERRED:'#7c6b9b',HYPOTHESIZED:'#b8703a',SIMULATED:'#3a7d80',UNKNOWN:'#b09a74',NOT_OBSERVED:'#5d6b80',BLOCKED:'#a5483f',CONTRADICTED:'#a9526c'};
  for(const [status,color] of Object.entries(styles))assert(field.includes(`${status}:{color:'${color}'`),`Missing S00 class ${status}`);
  assert(field.includes('no canonical equivalence to these ten WorldSpect categories'));
- assert(field.includes('flat declared reference lines encode no relief or movement'));
+ assert(field.includes('steady gold coordinate reference encodes no relief or movement'));
  assert(field.includes('declared institutional reference, not measured attainment'));
  assert(field.includes('Line thickness is not load unless a calibrated transfer or residual supports it.'));
+});
+
+test('case evidence references cannot inherit an observed-content classification without a trusted content class',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const field=readFileSync('src/app/_ui/sfi/SfiGenerativeDay.tsx','utf8');
+ assert(field.includes("status:'Declared reference · content class unknown'"));
+ assert(field.includes(`data-epistemic={n.kind==='hypothesis'?'HYPOTHESIZED':'DECLARED'} data-content-epistemic={n.kind==='hypothesis'?'HYPOTHESIZED':n.kind==='evidence'?'UNKNOWN':undefined}`));
+ assert(!field.includes("n.kind==='evidence'?'OBSERVED'"));
+});
+
+test('canonical representation lens routes remain gated and do not depict unavailable quantities',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const field=readFileSync('src/app/_ui/sfi/SfiGenerativeDay.tsx','utf8');
+ for(const route of ['/world-vector','/reality-chain','/timeline','/method-lab','/studio'])assert(field.includes(`href:'${route}'`));
+ assert(field.includes('A lens is not evidence that its measurements exist. No unavailable plot is drawn in this field.'));
+ assert(field.includes('The WorldSpect field, source contours and structural positions stay invariant'));
 });
