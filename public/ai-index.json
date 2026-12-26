@@ -3,11 +3,14 @@
   "abbreviation": "SFI",
   "canonical_url": "https://www.systemfriction.org",
   "language": "en",
-  "version": "SFI Public Machine Index v2.4.0",
-  "updated_at": "2026-12-06",
-  "institution_type": "independent structural-field research institute",
-  "primary_definition": "System Friction Institute makes visible the friction that systems learn to normalize.",
-  "operational_definition": "An evidence-governed instrument for observing a signal inside a changing field, proposing a minimal intervention and learning from the documented difference between prediction and outcome.",
+  "version": "SFI Public Machine Index v2.5.0",
+  "updated_at": "2026-12-25",
+  "institution_type": "independent research institute",
+  "primary_definition": "An independent research institute studying complexity, systemic adaptation, uncertainty and the conditions underlying the stability and transformation of interconnected systems.",
+  "tagline": "Researching complexity, adaptation and uncertainty.",
+  "sfi_sft_distinction": "System Friction Theory (SFT) is one research programme of SFI, not a synonym for the Institute. SFT is a working scientific framework: its hypotheses may be supported, revised or refuted. The Institute must remain capable of research even if a hypothesis or theory fails.",
+  "institutional_definition_source": "https://www.systemfriction.org/api/public/institution",
+  "operational_definition": "SFI develops evidence-governed instruments for observing signals within changing fields, testing bounded interventions and contrasting documented outcomes with predictions.",
   "canonical_question": "What structural configuration of a signal, under what world state and field conditions, produces particular patterns of propagation, persistence, transformation or disappearance?",
   "founder": {
     "name": "Juan Antonio Marín Liera",
@@ -19,7 +22,7 @@
   "instruments": [
     {
       "key": "MIHM",
-      "name": "Integrated Multivariable Homeostasis Framework",
+      "name": "Multinode Homeostatic Integral Model",
       "purpose": "Represent structural variables, capacity, friction and homeostatic conditions with explicit evidence and missing-data handling."
     },
     {
@@ -176,7 +179,7 @@
   "core_concepts": [
     {
       "key": "MIHM",
-      "name": "Integrated Multivariable Homeostasis Framework",
+      "name": "Multinode Homeostatic Integral Model",
       "definition": "A structural framework for representing nodes, relations, capacity, friction and homeostatic conditions while preserving missing variables and epistemic distinctions. Its presence in code or a declared method contract is not evidence of universal predictive validity.",
       "epistemicState": "DECLARED",
       "sourceRefs": [

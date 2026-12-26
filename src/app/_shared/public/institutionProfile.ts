@@ -119,12 +119,12 @@ export const SFI_PUBLICATION_ARTICLE = Object.freeze({
 export const SFI_PUBLIC_CONCEPTS = Object.freeze([
   {
     "key": "MIHM",
-    "name": "Integrated Multivariable Homeostasis Framework",
-    "definition": "A structural framework for representing nodes, relations, capacity, friction and homeostatic conditions while preserving missing variables and epistemic distinctions. Its presence in code or a declared method contract is not evidence of universal predictive validity.",
+    "name": "Multinode Homeostatic Integral Model",
+    "definition": "MIHM is the Multinode Homeostatic Integral Model; the foundational programme names the parent in Spanish as Modelo Integral Homeostático Multinodo. It is a structural framework for representing bounded system state, relations, evidence, constraints and responses to perturbations. The separately versioned CIMPS 2026 submission is an application, not authority over the parent. Neither presence in code nor conference submission establishes universal predictive validity.",
     "epistemicState": "DECLARED",
     "sourceRefs": [
-      "public/ai-index.json",
-      "public/llms-full.txt",
+      "docs/research/SFI-MIHM-FOUNDATION-RESEARCH-PROGRAM-001.md",
+      "src/methods/mihm/methodologyRegistry.ts",
       "src/app/_shared/public/institutionProfile.ts"
     ]
   },
@@ -178,7 +178,7 @@ export const SFI_PUBLIC_PROFILE = {
     canonicalUrl: SFI_CANONICAL_IDENTITY_FINGERPRINT.canonicalUrl,
     entityId: SFI_CANONICAL_IDENTITY_FINGERPRINT.entityId,
     verifiedSameAs: VERIFIED_INSTITUTION_SAME_AS,
-    type: 'independent structural-field research institute',
+    type: 'independent research institute',
     slogan: 'Nothing acts alone. Reality answers back.',
     socialImage: '/og/sfi-editorial/reality-answers-back.jpg',
     socialImages: [
@@ -186,13 +186,189 @@ export const SFI_PUBLIC_PROFILE = {
       { url: '/og/sfi-editorial/world-we-see.jpg', title: 'The world we see', alt: 'SFI editorial illustration of an ordinary Manhattan avenue at dawn; artistic interpretation' },
       { url: '/og/sfi-editorial/what-remains-unseen.jpg', title: 'What remains unseen', alt: 'SFI editorial illustration of an urban intersection with conceptual relations; not measured data' },
     ],
-    primaryDefinition: 'System Friction Institute makes visible the friction that systems learn to normalize.',
-    operationalDefinition: 'An evidence-governed instrument for observing a signal inside a changing field, proposing a minimal intervention and learning from the documented difference between prediction and outcome.',
+    tagline: "Researching complexity, adaptation and uncertainty.",
+    primaryDefinition: "An independent research institute studying complexity, systemic adaptation, uncertainty and the conditions underlying the stability and transformation of interconnected systems.",
+    definition: [
+      "The System Friction Institute (SFI) is an independent research institute investigating how complex systems maintain stability, adapt and transform under conditions of uncertainty.",
+      "Through mathematical modelling, computational experimentation, empirical observation and formal verification, SFI examines how historical dependence, systemic constraints, environmental disturbances and information limitations shape the behaviour of interconnected systems across physical, social, technological and institutional contexts.",
+      "Its research develops theoretical frameworks, analytical methods and instruments for distinguishing what can be observed from what is inferred, predictive relationships from causal explanations, and mathematical consistency from empirical validity.",
+      "Rather than treating friction as a universal physical quantity, SFI investigates the conditions under which resistance, persistence and constraint sustain a system's function, limit its adaptation, or contribute to its transformation.",
+      "The Institute's mission is not merely to explain how systems change, but to establish the conditions under which those explanations can be measured, reconstructed, independently evaluated and, when necessary, refuted."
+    ],
+    sfiSftDistinction: "System Friction Theory (SFT) is one research programme of SFI, not a synonym for the Institute. SFT is a working scientific framework: its hypotheses may be supported, revised or refuted. The Institute must remain capable of research even if a hypothesis or theory fails.",
+    operationalDefinition: 'SFI develops evidence-governed instruments for observing signals within changing fields, testing bounded interventions and contrasting documented outcomes with predictions.',
     canonicalQuestion: 'What structural configuration of a signal, under what world state and field conditions, produces particular patterns of propagation, persistence, transformation or disappearance?',
+  },
+  /** Public documentary overview; not a registry of live runtime results. */
+  observableProgramme: {
+    "title": "An observable research and institutional work programme",
+    "authority": "SFI-00 · Control Room; existing workstream owners. SFI-08 is designated to provide independent assurance; no independent sign-off is inferred here.",
+    "asOf": "2026-12-25",
+    "sourceHead": "3c7b3d5478f100389d3b23190b1f83c402498927",
+    "programme": "https://github.com/Aptymok/system-friction/blob/3c7b3d5478f100389d3b23190b1f83c402498927/docs/program/SFI-MASTER-PROGRAM.md",
+    "queue": "https://github.com/Aptymok/system-friction/issues/899",
+    "statusRule": "Dated documentary source snapshot, not live operational telemetry. A declared instrument, implementation, executed test, production observation and independently reviewed empirical validation are distinct. None establishes the latter by itself.",
+    "entries": [
+      {
+        "title": "System Friction Theory and MIHM",
+        "owner": "Institutional science authority / Method Lab",
+        "question": "Can a bounded system's viability, loss and recovery under perturbation be measured better than competent conventional alternatives?",
+        "instruments": [
+          "MIHM",
+          "MIHM-T",
+          "PPOI",
+          "method-specific Phi family"
+        ],
+        "status": "Working scientific foundation; formal and software checks executed; not a validated universal law.",
+        "observableEvidence": "A historical Manhattan proxy comparison did not beat its strongest comparator on three indicators; the original outcome is retained.",
+        "nextTest": "Freeze estimand, independent reference, uncertainty, rivals, time-zero input availability and comparator before observing a new outcome.",
+        "stopOrAbstain": "No validated mechanism or predictive claim without independent reference, identification, out-of-sample contrast and review.",
+        "sources": [
+          "https://github.com/Aptymok/system-friction/blob/3c7b3d5478f100389d3b23190b1f83c402498927/docs/research/SFI-MIHM-FOUNDATION-RESEARCH-PROGRAM-001.md",
+          "https://github.com/Aptymok/system-friction/blob/a83d7e37700c5fe0fe31a232930a6657addcabc8/docs/research/evidence/MIHM-MANHATTAN-G2B-LAG2-RETROSPECTIVE-2026-10-28.json"
+        ]
+      },
+      {
+        "title": "Reality Grounding and formal validation",
+        "owner": "Method Lab / SFI-08",
+        "question": "Does the instrument measure the stated observable, distinguish alternatives, and support the proposed level of inference?",
+        "instruments": [
+          "Operational, convergent, discriminant, predictive and causal tests",
+          "Identification diagnostics",
+          "Lean"
+        ],
+        "status": "Source-level admission logic and selected formal obligations implemented; empirical validation not established.",
+        "observableEvidence": "The reviewed source requires identification diagnostics and applicable Grounding levels before independent review. Its isolated formal run passed 27 obligations and 6,301 bounded parity checks. These check scoped logic, not structural or causal identifiability or empirical calibration.",
+        "nextTest": "Acquire independent outcome and calibrated reference per method; predeclare identification strategy, support, uncertainty and discriminating criterion.",
+        "stopOrAbstain": "Missing or unverified measurement, unsupported common support, failed discrimination or missing independent review.",
+        "sources": [
+          "https://github.com/Aptymok/system-friction/commit/3c7b3d5478f100389d3b23190b1f83c402498927",
+          "https://github.com/Aptymok/system-friction/blob/3c7b3d5478f100389d3b23190b1f83c402498927/src/methods/mihm/methodologyRegistry.ts",
+          "https://github.com/Aptymok/system-friction/actions/runs/51869965146"
+        ]
+      },
+      {
+        "title": "World observation and source metrology",
+        "owner": "Observatory / World / canonical source intake",
+        "question": "What is actually observed in each independently bounded world domain, and what cannot be inferred from it?",
+        "instruments": [
+          "World Vector / WorldSpect",
+          "Source provenance and coverage",
+          "Native-unit observations"
+        ],
+        "status": "Historical source acquisition and newer source-admission controls; production not observed, aggregate pressure construct unvalidated.",
+        "observableEvidence": "An earlier read-only diagnostic retrieved source context without admitting any as pressure. The later source-admission revision retired 17 mappings and added two sources, leaving five corroborated native observations and no pressure score. The new source code was not deployed at this snapshot. Database or search counts alone do not establish population conditions.",
+        "nextTest": "Compare geophysical event to infrastructure disruption; temperature anomaly to exposure; NYC service records to recovery using independent time-matched references.",
+        "stopOrAbstain": "Unknown units, denominator, scope, lag, common source, functional effect or discriminating control; no global pressure score.",
+        "sources": [
+          "https://github.com/Aptymok/system-friction/commit/47bf21c2318b7d7e0bc7c7302d3e427b5e91b8ab",
+          "https://github.com/Aptymok/system-friction/issues/899#issuecomment-8078324366"
+        ]
+      },
+      {
+        "title": "Manhattan and public-system trajectories",
+        "owner": "Manhattan Workbench / Method Lab / case-platform",
+        "question": "Can time-bounded service records distinguish administrative closure, physical recovery, delayed response and competing explanations?",
+        "instruments": [
+          "MIHM-T",
+          "PPOI",
+          "Reality Chain",
+          "Prospective Contract 002-C"
+        ],
+        "status": "Retrospective proxy analysis and a declared prospective commitment receipt (the public DOI resolver was not independently retrieved in this check); no outcome is claimed from that commitment.",
+        "observableEvidence": "Historical NYC comparisons and a named prospective commitment receipt. The reference is retained as declared, not independently verified by this snapshot. Public evidence must remain time-stamped and source-vintage-aware.",
+        "nextTest": "Read the fixed source at its required cutoff, assess physical/reference recovery independently, compare to baseline and retain missed predictions; account for holiday effects.",
+        "stopOrAbstain": "Administrative complaint counts cannot alone establish physical heating failure or recovery; no historical data treated as prospectively available without proof.",
+        "sources": [
+          "https://doi.org/10.5281/zenodo.25615421",
+          "https://github.com/Aptymok/system-friction/blob/3c7b3d5478f100389d3b23190b1f83c402498927/docs/research/SFI-MIHM-FOUNDATION-P4-PROSPECTIVE-2026-10-30.md",
+          "https://data.cityofnewyork.us/"
+        ]
+      },
+      {
+        "title": "The Felt World: human experience and observable context",
+        "owner": "Research authority / Method Lab",
+        "question": "How do measured environmental or stimulus conditions relate to contemporaneous self-report and human variation?",
+        "instruments": [
+          "MOP-H",
+          "I²E candidate design",
+          "FAD acoustic descriptors",
+          "Bounded external context"
+        ],
+        "status": "External research reviewed; preliminary local contrasts are not independent calibration of a native SFI human-experience instrument.",
+        "observableEvidence": "The repository compatibility audit distinguishes acoustic features, context, participant reports and physiological observations. External paired indoor measurements and thermal reports are candidate comparators, not native SFI response measures or evidence of independent calibration.",
+        "nextTest": "Preregister session estimand, scale, consent, within-person controls, demand and order effects; hold out participants or study groups and report failures.",
+        "stopOrAbstain": "No direct inference of emotion or consciousness from audio, online attention or temperature; no participant data release without governance.",
+        "sources": [
+          "https://github.com/Aptymok/system-friction/blob/3c7b3d5478f100389d3b23190b1f83c402498927/docs/research/THE-FELT-WORLD-EVIDENCE-APPLICATION-001.md"
+        ]
+      },
+      {
+        "title": "Decision reconstruction and independent accountability",
+        "owner": "ROOT / case-platform / SFI-08",
+        "question": "Can a third party reconstruct who requested and independently authorized an exact action, what was known then, whether evidence is complete and what actually followed?",
+        "instruments": [
+          "Reality Chain",
+          "Reality Passport",
+          "Reconstruction Horizon",
+          "Evidence-removal tests"
+        ],
+        "status": "Contract and isolated database tests executed; live independent signature, external anchor and whole-record completeness boundary remain unverified.",
+        "observableEvidence": "Issue #899 documents signature/context/version protections and required real intervention/RETURN proof; public MyCity governance case motivates documentary reconstruction.",
+        "nextTest": "Use one actual authorized case with distinct approver, exact context, signed evidence-linked append-only record, independent completeness statement, external timestamp anchor and measured RETURN; test reconstructability across time and evidence loss.",
+        "stopOrAbstain": "No claim of independently verifiable full reconstruction when context, signer, completeness, external anchor, or outcome is missing.",
+        "sources": [
+          "https://github.com/Aptymok/system-friction/blob/3c7b3d5478f100389d3b23190b1f83c402498927/docs/engineering/reality-reconstruction-release.md",
+          "https://github.com/Aptymok/system-friction/blob/3c7b3d5478f100389d3b23190b1f83c402498927/docs/engineering/case-evidence-removal.md",
+          "https://github.com/Aptymok/system-friction/issues/899"
+        ]
+      },
+      {
+        "title": "Governed agent cognition and learning",
+        "owner": "WS-01 Cognitive Fabric / WS-02 Twin + Method Lab",
+        "question": "Can model substitution, correction and new information produce demonstrably different operational results without losing original records or expanding authority?",
+        "instruments": [
+          "Model broker",
+          "Cognitive Passport",
+          "Cognitive Twin",
+          "S21 learning contrasts",
+          "CHRONOS"
+        ],
+        "status": "Broker and append-only learning controls implemented and tested; real authorized model-route comparison, readback and confirmatory learning experiments outstanding.",
+        "observableEvidence": "Public issue records scoped broker and lineage tests. The reviewed source includes explicit retrospective archive/holiday contrasts and identification gates, with prospective, independent operational-change tests still outstanding.",
+        "nextTest": "Compare the same authorized operation under genuinely available models, hold input and authority fixed, retain cost, exact output and RETURN; preregister blinded placebo and operational-change contrasts for S21.",
+        "stopOrAbstain": "No autonomous or scientific learning claim from a proposal, a changed answer, a simulation or an internal acceptance flag.",
+        "sources": [
+          "https://github.com/Aptymok/system-friction/issues/899",
+          "https://github.com/Aptymok/system-friction/blob/3c7b3d5478f100389d3b23190b1f83c402498927/src/lab/registry.ts",
+          "https://github.com/Aptymok/system-friction/commit/3c7b3d5478f100389d3b23190b1f83c402498927"
+        ]
+      },
+      {
+        "title": "Institutional assurance and public research access",
+        "owner": "SFI-00 / SFI-08 / WS-03 Discovery Mesh / WS-04 Machine Interfaces / WS-05 Research Graph",
+        "question": "Can SFI expose the same canonical approved research object, its provenance and limitations while preserving private evidence and independent acceptance?",
+        "instruments": [
+          "SFI Institutional State",
+          "Research Graph",
+          "Governed MCP",
+          "Independent requirement receipts"
+        ],
+        "status": "Documented reconciliation: 26 historical partial criteria grouped into eight owner slices rather than 26 new features. Selected exact-source tests passed; production RETURN not verified at this snapshot.",
+        "observableEvidence": "Issue #899 documents 48 scoped tests passing on reviewed 60c5225 source, no receipt promotion; latest source head differs. The historical 205 items mix Master criteria, workstream fragments and directive records.",
+        "nextTest": "Reconcile exact head with independent SFI-08 receipts, first prove acquisition and intervention end-to-end, then approved public object through existing site and interfaces; measure indexing and external readback separately.",
+        "stopOrAbstain": "No completion label without requirement-level verification; published DOI, green CI, endpoint or deployment is not scientific validation or external adoption.",
+        "sources": [
+          "https://github.com/Aptymok/system-friction/blob/3c7b3d5478f100389d3b23190b1f83c402498927/docs/program/SFI-MASTER-PROGRAM.md",
+          "https://github.com/Aptymok/system-friction/issues/899",
+          "https://github.com/Aptymok/system-friction/issues/767"
+        ]
+      }
+    ]
   },
   operatingPrinciple: 'Observation, evidence, inference, authorization, execution, return and memory remain distinguishable and traceable.',
   instruments: [
-    { key: 'MIHM', name: 'Integrated Multivariable Homeostasis Framework', role: 'Structural measurement and friction/homeostasis conditions with explicit evidence and missing-data handling.' },
+    { key: 'MIHM', name: 'Multinode Homeostatic Integral Model', role: 'Structural measurement and friction/homeostasis conditions with explicit evidence and missing-data handling.' },
     { key: 'MOP-H', name: 'Minimal Observation and Perturbation Protocol', role: 'Governed minimal-intervention hypothesis, return preservation and later comparison against T0.' },
     { key: 'WorldSpect', name: 'World Spectrum Observation', role: 'Persist world-state snapshots, source health, confidence and longitudinal domain observations.' },
     { key: 'World Vector', name: 'World Vector', role: 'Represent current domain values, tensions, dominant signals and observed context.' },
@@ -227,6 +403,7 @@ export const SFI_PUBLIC_PROFILE = {
   ],
   publicSurfaces: [
     { path: '/', role: 'Institutional public threshold and entry membrane' },
+    { path: '/institution', role: 'Research mission, source-linked programme and reconstructed public history' },
     { path: '/observatory', role: 'Live field observation, sources, hypotheses, trajectory and contrast' },
     { path: '/repository', role: 'Unified institutional memory: canonical objects, publications, provenance, lineage and discovery state' },
     { path: '/privacy', role: 'Privacy and external-agent data policy' },

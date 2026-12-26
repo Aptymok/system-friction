@@ -2,7 +2,9 @@
 
 ## Live observability, evidence, falsification, governance and governed AI interaction
 
-System Friction Institute (SFI) is an experimental institutional observability environment for complex sociotechnical systems. The current frontend is not organized as a conventional dashboard. It is a set of live scenes where the observed object remains central and evidence, provenance, trajectories, authority, temporal state and agent activity are rendered around it.
+The System Friction Institute (SFI) is an independent research institute investigating how complex systems maintain stability, adapt and transform under conditions of uncertainty. System Friction Theory (SFT) is one research programme of SFI, not a synonym for the Institute. SFT is a working scientific framework: its hypotheses may be supported, revised or refuted. The Institute must remain capable of research even if a hypothesis or theory fails.
+
+This repository provides an experimental institutional observability environment. It is not identical to the Institute or its research programme. The current frontend is not organized as a conventional dashboard. It is a set of live scenes where the observed object remains central and evidence, provenance, trajectories, authority, temporal state and agent activity are rendered around it.
 
 Canonical host: `https://www.systemfriction.org`
 

@@ -3,11 +3,15 @@
 Canonical entity: System Friction Institute (SFI)
 Canonical site: https://www.systemfriction.org
 Canonical language: English (en)
-Institution type: independent structural-field research institute
+Institution type: independent research institute
 Founder: Juan Antonio Marín Liera — Founder
 Machine-readable entity record: https://www.systemfriction.org/api/public
 
-System Friction Institute makes visible the friction that systems learn to normalize. SFI observes signals, systems and fields longitudinally and separates observation, evidence, inference, proposal, authorization, execution, RETURN and canonical promotion.
+An independent research institute studying complexity, systemic adaptation, uncertainty and the conditions underlying the stability and transformation of interconnected systems. SFI observes signals, systems and fields longitudinally and separates observation, evidence, inference, proposal, authorization, execution, RETURN and canonical promotion.
+
+System Friction Theory (SFT) is one research programme of SFI, not a synonym for the Institute. SFT is a working scientific framework: its hypotheses may be supported, revised or refuted. The Institute must remain capable of research even if a hypothesis or theory fails.
+
+Full institutional definition, programme and public chronology: https://www.systemfriction.org/institution
 
 ## Entity disambiguation
 
@@ -27,7 +31,7 @@ SFI means System Friction Institute at https://www.systemfriction.org. It is not
 
 ## Canonical concepts
 
-- MIHM — Integrated Multivariable Homeostasis Framework: structural representation of nodes, relations, capacity, friction, homeostatic conditions and explicitly missing variables.
+- MIHM — Multinode Homeostatic Integral Model: structural representation of nodes, relations, capacity, friction, homeostatic conditions and explicitly missing variables.
 - Reality Chain: the reconstructable path from real world through signal, observation, evidence, inference, authority, execution and RETURN.
 - Discovery Mesh: evidence-bound discovery lifecycle for canonical objects; exposure, discovery, recognition, interaction, relation, propagation, PULL and RETURN are not inferred without evidence.
 - Reality Passport: case-level reconstruction of what was knowable at a historical cutoff, including source, provenance, authority, execution and RETURN; implementation does not imply complete empirical coverage.

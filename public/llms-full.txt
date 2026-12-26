@@ -2,8 +2,12 @@
 
 Canonical origin: https://www.systemfriction.org
 Canonical language: English
-Institution: independent structural-field research institute
-Public definition: System Friction Institute makes visible the friction that systems learn to normalize.
+Institution: independent research institute
+Public definition: An independent research institute studying complexity, systemic adaptation, uncertainty and the conditions underlying the stability and transformation of interconnected systems.
+
+System Friction Theory (SFT) is one research programme of SFI, not a synonym for the Institute. SFT is a working scientific framework: its hypotheses may be supported, revised or refuted. The Institute must remain capable of research even if a hypothesis or theory fails.
+
+Full institutional definition, programme and public chronology: https://www.systemfriction.org/institution
 
 ## 1. Operational purpose
 
@@ -13,7 +17,7 @@ SFI is an evidence-governed observation and experimentation architecture. It sep
 
 ## 2. Core methodological stack
 
-- MIHM — Integrated Multivariable Homeostasis Framework: structural representation of nodes, relations, capacity, friction, homeostatic conditions and explicitly missing variables.
+- MIHM — Multinode Homeostatic Integral Model: structural representation of nodes, relations, capacity, friction, homeostatic conditions and explicitly missing variables.
 - DIOL-SF: longitudinal reconstruction. Keep real, observed, reconstructed and projected trajectories separate.
 - SFI Inference Method: generate multiple plausible explanations and preserve rival hypotheses until discriminating evidence separates them.
 - MOP-H — Human Observation and Perturbation Method: use for human systems. It is not the universal method for every object.
@@ -139,7 +143,7 @@ Primary working paper: Institutional Reality as a Correctible Evidence Chain —
 
 ## Canonical concepts
 
-- MIHM — Integrated Multivariable Homeostasis Framework: structural representation of nodes, relations, capacity, friction, homeostatic conditions and explicitly missing variables.
+- MIHM — Multinode Homeostatic Integral Model: structural representation of nodes, relations, capacity, friction, homeostatic conditions and explicitly missing variables.
 - Reality Chain: the reconstructable path from real world through signal, observation, evidence, inference, authority, execution and RETURN.
 - Discovery Mesh: evidence-bound discovery lifecycle for canonical objects; exposure, discovery, recognition, interaction, relation, propagation, PULL and RETURN are not inferred without evidence.
 - Reality Passport: case-level reconstruction of what was knowable at a historical cutoff, including source, provenance, authority, execution and RETURN; implementation does not imply complete empirical coverage.

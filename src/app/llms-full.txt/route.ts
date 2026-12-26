@@ -6,7 +6,9 @@ export async function GET() {
   const content = `
 # SYSTEM FRICTION INSTITUTE — MACHINE-READABLE ARCHITECTURE
 
-System Friction Institute (SFI) is an institutional observability and governance environment for complex sociotechnical systems. Public human surfaces, machine-readable representations and governed operational interfaces are distinct layers; no route is treated as authority merely because it is reachable.
+${SFI_PUBLIC_PROFILE.institution.primaryDefinition}
+
+The Institute operates an institutional observability and governance environment. Public human surfaces, machine-readable representations and governed operational interfaces are distinct layers; no route is treated as authority merely because it is reachable.
 
 ## CANONICAL HOST
 ${baseUrl}

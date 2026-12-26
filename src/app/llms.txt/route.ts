@@ -10,7 +10,9 @@ Language: English (en)
 Canonical entity: ${baseUrl}/#sfi
 Founder: ${SFI_PUBLIC_FOUNDER.name} — ${SFI_PUBLIC_FOUNDER.role}
 
-SFI is a live observability and governance environment for complex sociotechnical systems. It separates observation, evidence, inference, proposal, authorization, adapter binding, execution, return, calibration, learning and canonical promotion instead of collapsing them into one model response.
+${SFI_PUBLIC_PROFILE.institution.primaryDefinition}
+
+The Institute operates an observability and governance environment. That environment separates observation, evidence, inference, proposal, authorization, adapter binding, execution, return, calibration, learning and canonical promotion instead of collapsing them into one model response.
 
 ## WHAT TO DO FIRST
 1. Read ${baseUrl}/ai-index.json for the public machine map.
