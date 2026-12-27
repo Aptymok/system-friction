@@ -1,4 +1,5 @@
 import 'server-only';
+import { parseExplicitUtcInstant } from '../core/validation/explicitUtcInstant';
 
 import { hash as cryptoHash } from 'node:crypto';
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
@@ -183,7 +184,7 @@ export async function persistMethodLabRealityReturn(input: {
         ...(input.contrastPayload.identifiabilityEvidence!==undefined?{
           identifiabilityEvidence:input.contrastPayload.identifiabilityEvidence as InstrumentIdentifiabilityEvidence,
         }:{}),
-        ...(Array.isArray(input.contrastPayload.realityGroundingEvidence)||input.contrastPayload.identifiabilityEvidence!==undefined||input.realityReturn.outcome?.domainObservations!==undefined?{
+        ...(prereg.preregistration.REALITY_GROUNDING?.domainResearch||Array.isArray(input.contrastPayload.realityGroundingEvidence)||input.contrastPayload.identifiabilityEvidence!==undefined||input.realityReturn.outcome?.domainObservations!==undefined?{
           groundingRecordedAt:new Date().toISOString(),
         }:{})},
     },
@@ -233,6 +234,18 @@ export async function persistInstitutionalMethodLabRealityReturn(input: {
     .maybeSingle();
   if (prior.error) throw new Error(`METHOD_LAB_INSTITUTIONAL_RETURN_READ_FAILED:${prior.error.message}`);
   if (prior.data) {
+    if(prereg.preregistration.REALITY_GROUNDING?.domainResearch){
+      // Existing immutable contrast may predate this clock gate. Do not
+      // silently qualify it as an observed, valid RETURN on an idempotent retry.
+      const raw=record(prior.data.raw_analysis);
+      const checked=assertMethodLabExperimentRun(prereg.preregistration,record(raw.run) as MethodLabExperimentRun);
+      const stamp=parseExplicitUtcInstant(checked.artifacts.CONTRAST.groundingRecordedAt)?.microseconds;
+      const recorded=parseExplicitUtcInstant(prior.data.created_at)?.microseconds;
+      const now=BigInt(Date.now())*1000n;
+      if(checked.artifacts.EXECUTED.runId!==input.runId||checked.artifacts.CONTRAST.status!=='AVAILABLE'||stamp===undefined||recorded===undefined||stamp>recorded||recorded>now||
+        hash(checked.artifacts.CONTRAST.realityReturn)!==hash(input.realityReturn))
+        throw new Error('METHOD_LAB_PORTABLE_CONTRAST_CLOCK_INVALID_OR_RETRY_MISMATCH');
+    }
     return { ok:true as const, analysisId:String(prior.data.id), runId:input.runId, sourceRunRef:runRef, alreadyPersisted:true as const, createdAt:String(prior.data.created_at ?? input.realityReturn.observedAt) };
   }
 
@@ -260,7 +273,7 @@ export async function persistInstitutionalMethodLabRealityReturn(input: {
         ...(input.contrastPayload.identifiabilityEvidence!==undefined?{
           identifiabilityEvidence:input.contrastPayload.identifiabilityEvidence as InstrumentIdentifiabilityEvidence,
         }:{}),
-        ...(Array.isArray(input.contrastPayload.realityGroundingEvidence)||input.contrastPayload.identifiabilityEvidence!==undefined||input.realityReturn.outcome?.domainObservations!==undefined?{
+        ...(prereg.preregistration.REALITY_GROUNDING?.domainResearch||Array.isArray(input.contrastPayload.realityGroundingEvidence)||input.contrastPayload.identifiabilityEvidence!==undefined||input.realityReturn.outcome?.domainObservations!==undefined?{
           groundingRecordedAt:new Date().toISOString(),
         }:{})},
     },
@@ -405,6 +418,11 @@ export async function persistMethodLabExperimentRun(input: {
 }) {
   const preregistration = assertMethodLabExperimentPreregistration(input.preregistration);
   const run = assertMethodLabExperimentRun(preregistration, input.run);
+  // The portable execution record is immutable and cannot introduce a RETURN
+  // with a caller-chosen observation clock. Only the dedicated server-stamped
+  // owner/institutional RETURN append paths admit its later contrast.
+  if(preregistration.REALITY_GROUNDING?.domainResearch&&run.artifacts.CONTRAST.status==='AVAILABLE')
+    throw new Error('METHOD_LAB_PORTABLE_RETURN_REQUIRES_SERVER_APPEND');
   const expectedHash = hashMethodLabPreregistration(preregistration);
   const preregistrationRef = methodLabPreregistrationId(preregistration.experimentId);
   if (run.artifacts.PREREGISTERED.preregistrationRef !== preregistrationRef) throw new Error('METHOD_LAB_PREREGISTRATION_REF_MISMATCH');

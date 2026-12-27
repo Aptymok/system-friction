@@ -1,4 +1,4 @@
-import { parseExplicitUtcInstant } from '../core/cycle/universalReturnContrastIdempotency.ts';
+import { parseExplicitUtcInstant } from '../core/validation/explicitUtcInstant.ts';
 import { parseSftContrastPlan, type SftContrastPlan } from './sftHypothesisContrast.ts';
 export const METHOD_LAB_EXPERIMENT_CONTRACT_VERSION = 'SFI-METHOD-LAB-EXPERIMENT-1.0' as const;
 
@@ -125,7 +125,8 @@ export function parseRealityGroundingPlan(value:unknown):RealityGroundingPlan|nu
 const identificationText=(v:unknown):v is string=>typeof v==='string'&&Boolean(v.trim());
 const identificationRefs=(v:unknown):v is string[]=>Array.isArray(v)&&v.length>0&&v.every(identificationText)&&new Set(v).size===v.length;
 const identificationDigest=(v:unknown):v is string=>typeof v==='string'&&/^[a-f0-9]{64}$/i.test(v);
-const identificationInstant=(v:unknown):v is string=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(v)&&Number.isFinite(Date.parse(v));
+const identificationInstant=(v:unknown):v is string=>parseExplicitUtcInstant(v)!==null;
+const instantMicros=(v:unknown)=>parseExplicitUtcInstant(v)?.microseconds??null;
 function validIdentificationPlan(value:unknown,claimType:RealityGroundingPlan['claimType']):value is InstrumentIdentifiabilityPlan {
   if(!value||typeof value!=='object'||Array.isArray(value))return false;
   const p=value as InstrumentIdentifiabilityPlan;
@@ -143,7 +144,7 @@ function validDomainResearchPlan(value:unknown,plan:RealityGroundingPlan):value 
   const boundedRefs=(v:unknown)=>identificationRefs(v)&&v.length<=100&&v.every(r=>boundedText(r)&&r===r.trim());
   if(p.contract!==SFI_DOMAIN_RESEARCH_CONTRACT||![p.domain,p.phenomenon,p.population].every(boundedText)||
     !identificationInstant(p.sampling?.startsAt)||!identificationInstant(p.sampling?.endsAt)||
-    Date.parse(p.sampling.startsAt)>Date.parse(p.sampling.endsAt)||
+    instantMicros(p.sampling.startsAt)!>instantMicros(p.sampling.endsAt)!||
     ![p.sampling.frequency,p.sampling.availabilityRule].every(boundedText)||
     !Array.isArray(p.variables)||p.variables.length===0||p.variables.length>100||
     p.variables.some(v=>!v||typeof v!=='object'||!['TARGET','COVARIATE','CONTROL'].includes(v.role)||
@@ -195,7 +196,7 @@ export function assessDomainResearchReturn(plan:RealityGroundingPlan|null|undefi
   if(!plan?.domainResearch)return status('NOT_DECLARED',['PORTABLE_DOMAIN_DESIGN_NOT_REGISTERED']);
   if(!parseRealityGroundingPlan(plan))return status('INVALID_DESIGN',['PORTABLE_DOMAIN_DESIGN_INVALID']);
   const d=plan.domainResearch;
-  if(!identificationInstant(context.cutoff)||!identificationInstant(context.asOf)||Date.parse(context.cutoff)>Date.parse(context.asOf)||
+  if(!identificationInstant(context.cutoff)||!identificationInstant(context.asOf)||instantMicros(context.cutoff)!>instantMicros(context.asOf)!||
     !Array.isArray(context.constructionRefs)||!Array.isArray(context.constructionHashes)||!Array.isArray(context.returnRefs))
     return status('INSUFFICIENT_RETURN',['INVALID_CONTRAST_CLOCK_OR_LINEAGE']);
   const minimum=d.minimumReturn;
@@ -228,10 +229,10 @@ export function assessDomainResearchReturn(plan:RealityGroundingPlan|null|undefi
     if(typeof e.value!=='number'||typeof e.uncertainty!=='number'||!Number.isFinite(e.value)||!Number.isFinite(e.uncertainty)||
       e.uncertainty<0||!Number.isFinite(e.value+e.uncertainty)||!Number.isFinite(e.value-e.uncertainty))invalid.push('UNKNOWN_OR_INVALID_MEASUREMENT_UNCERTAINTY');
     if(!identificationInstant(e.observedAt)||!identificationInstant(e.availableAt)||!identificationInstant(e.capturedAt)||
-      Date.parse(e.observedAt)<Date.parse(d.sampling.startsAt)||Date.parse(e.observedAt)>Date.parse(d.sampling.endsAt)||
-      Date.parse(e.observedAt)>Date.parse(e.availableAt)||Date.parse(e.availableAt)>Date.parse(e.capturedAt)||
-      Date.parse(e.capturedAt)>Date.parse(context.asOf)||
-      (plan.claimType!=='DESCRIPTIVE'&&Date.parse(e.observedAt)<=Date.parse(context.cutoff)))invalid.push('OUTSIDE_DECLARED_OR_AVAILABLE_OBSERVATION_WINDOW');
+      instantMicros(e.observedAt)!<instantMicros(d.sampling.startsAt)!||instantMicros(e.observedAt)!>instantMicros(d.sampling.endsAt)!||
+      instantMicros(e.observedAt)!>instantMicros(e.availableAt)!||instantMicros(e.availableAt)!>instantMicros(e.capturedAt)!||
+      instantMicros(e.capturedAt)!>instantMicros(context.asOf)!||
+      (plan.claimType!=='DESCRIPTIVE'&&instantMicros(e.observedAt)!<=instantMicros(context.cutoff)!))invalid.push('OUTSIDE_DECLARED_OR_AVAILABLE_OBSERVATION_WINDOW');
     if(identificationText(e.referenceRef))seenRefs.add(e.referenceRef);
     if(identificationDigest(e.referenceHash))seenHashes.add(e.referenceHash.toLowerCase());
     if(invalid.length)reasons.push(...invalid.map(r=>'OBSERVATION_'+index+':'+r));
@@ -281,9 +282,9 @@ function assessInstrumentIdentifiability(plan:RealityGroundingPlan|null|undefine
   const numeric=typeof e.value==='number'&&typeof e.uncertainty==='number'&&Number.isFinite(e.value)&&Number.isFinite(e.uncertainty)&&e.uncertainty>=0&&Number.isFinite(e.value+e.uncertainty)&&Number.isFinite(e.value-e.uncertainty);
   if(!numeric&&!(e.value===null&&e.uncertainty===null))reasons.push('IDENTIFICATION_UNCERTAINTY_INVALID');
   if(!identificationInstant(e.observedAt)||!identificationInstant(e.availableAt)||!identificationInstant(e.capturedAt)||
-     Date.parse(e.observedAt)>Date.parse(e.availableAt)||Date.parse(e.availableAt)>Date.parse(e.capturedAt)||
-     Date.parse(e.capturedAt)>Date.parse(context.asOf)||
-     (plan.claimType!=='DESCRIPTIVE'&&Date.parse(e.observedAt)<=Date.parse(context.cutoff)))reasons.push('INVALID_IDENTIFICATION_CLOCK');
+     instantMicros(e.observedAt)!>instantMicros(e.availableAt)!||instantMicros(e.availableAt)!>instantMicros(e.capturedAt)!||
+     instantMicros(e.capturedAt)!>instantMicros(context.asOf)!||
+     (plan.claimType!=='DESCRIPTIVE'&&instantMicros(e.observedAt)!<=instantMicros(context.cutoff)!))reasons.push('INVALID_IDENTIFICATION_CLOCK');
   const direct=p.strategy==='DIRECT_OBSERVATION';
   const observationRefs=Array.isArray(e.observations)?e.observations.map(x=>x?.referenceRef):[];
   // A valid negative support/structural receipt may lack actual discriminating observations.
@@ -328,7 +329,7 @@ export function assessRealityGrounding(
     sourceTraceabilityVerified:false as const,reviewerIndependenceVerified:false as const,canonicalMutation:false as const};
   const empty=(status:'UNASSESSED'|'NOT_VALIDATED',reason:string)=>({...boundary,status,levelContrastStatus:status,reason,requiredLevels:0,consecutiveSatisfiedLevels:0,levels:[],domainResearch:assessDomainResearchReturn(plan,domainObservations,context),identifiability:assessInstrumentIdentifiability(undefined,identificationEvidence,[],{cutoff:'',asOf:'',constructionRefs:[],constructionHashes:[],returnRefs:[]})});
   const nonempty=(v:unknown):v is string=>typeof v==='string'&&Boolean(v.trim());
-  const instant=(v:unknown)=>nonempty(v)&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(v)&&Number.isFinite(Date.parse(v));
+  const instant=identificationInstant;
   const digest=(v:unknown):v is string=>typeof v==='string'&&/^[a-f0-9]{64}$/i.test(v);
   const refs=(a:unknown):a is string[]=>Array.isArray(a)&&a.length>0&&a.every(nonempty)&&new Set(a).size===a.length;
   if(!plan)return empty('UNASSESSED','NO_GROUNDING_PLAN_REGISTERED');
@@ -336,7 +337,7 @@ export function assessRealityGrounding(
   if(!parseRealityGroundingPlan(plan)||!n||![plan.claim,plan.measurand,plan.unit,plan.scope].every(nonempty)||
     plan.reviewerSeparationRequired!==true||!refs(plan.independenceBoundary)||
     !Array.isArray(plan.criteria)||!Array.isArray(evidence)||!instant(context.cutoff)||!instant(context.asOf)||
-    Date.parse(context.cutoff)>Date.parse(context.asOf)||
+    instantMicros(context.cutoff)!>instantMicros(context.asOf)!||
     !Array.isArray(context.constructionRefs)||!context.constructionRefs.every(nonempty)||!Array.isArray(context.constructionHashes)||!context.constructionHashes.every(nonempty)||!Array.isArray(context.returnRefs)||!context.returnRefs.every(nonempty))
     return empty('NOT_VALIDATED','MALFORMED_OR_UNBOUNDED_GROUNDING_PLAN');
   const roots=new Set(plan.independenceBoundary);
@@ -372,9 +373,9 @@ export function assessRealityGrounding(
       if(!Number.isFinite(e.value)||!Number.isFinite(e.uncertainty)||e.uncertainty<0||
         !Number.isFinite(e.value+e.uncertainty)||!Number.isFinite(e.value-e.uncertainty))reasons.push('UNKNOWN_OR_INVALID_UNCERTAINTY');
       if(!instant(e.observedAt)||!instant(e.availableAt)||!instant(e.capturedAt)||
-        Date.parse(e.observedAt)>Date.parse(e.availableAt)||Date.parse(e.availableAt)>Date.parse(e.capturedAt)||
-        Date.parse(e.capturedAt)>Date.parse(context.asOf))reasons.push('REFERENCE_CLOCK_INVALID');
-      if(level>=4&&Date.parse(e.observedAt)<=Date.parse(context.cutoff))reasons.push('REFERENCE_NOT_AFTER_FROZEN_CUTOFF');
+        instantMicros(e.observedAt)!>instantMicros(e.availableAt)!||instantMicros(e.availableAt)!>instantMicros(e.capturedAt)!||
+        instantMicros(e.capturedAt)!>instantMicros(context.asOf)!)reasons.push('REFERENCE_CLOCK_INVALID');
+      if(level>=4&&instant(e.observedAt)&&instantMicros(e.observedAt)!<=instantMicros(context.cutoff)!)reasons.push('REFERENCE_NOT_AFTER_FROZEN_CUTOFF');
     }
     let decision:'SUPPORTS'|'REFUTES'|'INCONCLUSIVE'|'UNASSESSED'='UNASSESSED';
     if(!reasons.length&&c&&e){
@@ -520,8 +521,8 @@ export type MethodLabExperimentRun = {
   observationBoundary: 'SIMULATION_NEVER_INHERITS_OBSERVED';
 };
 
-function assertIso(value: string, field: string) {
-  if (!value || Number.isNaN(Date.parse(value))) throw new Error(`METHOD_LAB_EXPERIMENT_INVALID_${field.toUpperCase()}`);
+function assertIso(value: string, field: string, strictClock=false) {
+  if (!value || (strictClock?instantMicros(value)===null:Number.isNaN(Date.parse(value)))) throw new Error(`METHOD_LAB_EXPERIMENT_INVALID_${field.toUpperCase()}`);
 }
 
 function assertNonEmpty(value: string, field: string) {
@@ -593,10 +594,11 @@ export function assertMethodLabExperimentPreregistration(value: MethodLabExperim
   }
   const domain=value.REALITY_GROUNDING?.domainResearch;
   if(domain){
-    if(!value.RETURN_WINDOW.required||Date.parse(domain.sampling.startsAt)<Date.parse(value.RETURN_WINDOW.opensAt)||
-      value.RETURN_WINDOW.closesAt!==null&&Date.parse(domain.sampling.endsAt)>Date.parse(value.RETURN_WINDOW.closesAt)||
-      value.REALITY_GROUNDING!.claimType!=='DESCRIPTIVE'&&
-        Date.parse(domain.sampling.startsAt)<=Math.max(Date.parse(value.T0.cutoff),Date.parse(value.preregisteredAt)))
+    const starts=instantMicros(domain.sampling.startsAt),ends=instantMicros(domain.sampling.endsAt),opens=instantMicros(value.RETURN_WINDOW.opensAt),
+      closes=instantMicros(value.RETURN_WINDOW.closesAt),cutoff=instantMicros(value.T0.cutoff),registered=instantMicros(value.preregisteredAt);
+    if(!value.RETURN_WINDOW.required||starts===null||ends===null||opens===null||cutoff===null||registered===null||
+      cutoff>registered||starts<opens||value.RETURN_WINDOW.closesAt!==null&&(closes===null||ends>closes)||
+      value.REALITY_GROUNDING!.claimType!=='DESCRIPTIVE'&&(starts<=cutoff||starts<=registered))
       throw new Error('METHOD_LAB_DOMAIN_RESEARCH_RETURN_WINDOW_INVALID');
     if(!domain.minimumReturn.variableIds.every(id=>value.EXPECTED_SIGNAL.measures.includes(id)))
       throw new Error('METHOD_LAB_DOMAIN_RESEARCH_EXPECTED_MEASURE_MISMATCH');
@@ -615,15 +617,22 @@ export function assertMethodLabExperimentRun(
   if (value.observationBoundary !== 'SIMULATION_NEVER_INHERITS_OBSERVED') throw new Error('METHOD_LAB_EXPERIMENT_OBSERVATION_BOUNDARY_INVALID');
 
   const { PREREGISTERED, EXECUTED, RESULT, CONTRAST, LIMITATIONS, REPRODUCIBILITY_RECEIPT } = value.artifacts;
+  // Portable/SFT designs use exact clocks; retain the existing no-domain
+  // legacy simulation validation semantics rather than relabeling its run.
+  const portableClock=Boolean(preregistration.REALITY_GROUNDING?.domainResearch);
+  const runClock=(stamp:string)=>portableClock?instantMicros(stamp)!:Date.parse(stamp);
   assertNonEmpty(PREREGISTERED.preregistrationRef, 'preregistration_ref');
   assertNonEmpty(PREREGISTERED.preregistrationHash, 'preregistration_hash');
   assertNonEmpty(EXECUTED.runId, 'run_id');
   if (EXECUTED.experimentId !== preregistration.experimentId || EXECUTED.experimentType !== preregistration.experimentType) {
     throw new Error('METHOD_LAB_EXPERIMENT_RUN_PREREGISTRATION_MISMATCH');
   }
-  assertIso(EXECUTED.startedAt, 'run_started_at');
-  assertIso(EXECUTED.finishedAt, 'run_finished_at');
-  if (Date.parse(EXECUTED.finishedAt) < Date.parse(EXECUTED.startedAt)) throw new Error('METHOD_LAB_EXPERIMENT_RUN_TIME_INVALID');
+  assertIso(EXECUTED.startedAt, 'run_started_at',portableClock);
+  assertIso(EXECUTED.finishedAt, 'run_finished_at',portableClock);
+  if (runClock(EXECUTED.finishedAt) < runClock(EXECUTED.startedAt)) throw new Error('METHOD_LAB_EXPERIMENT_RUN_TIME_INVALID');
+  if(portableClock&&preregistration.REALITY_GROUNDING!.claimType!=='DESCRIPTIVE'&&
+    (runClock(EXECUTED.startedAt)<runClock(preregistration.preregisteredAt)||runClock(EXECUTED.startedAt)<runClock(preregistration.T0.cutoff)))
+    throw new Error('METHOD_LAB_PORTABLE_RUN_CLOCK_INVALID');
   assertUniqueRefs(RESULT.evidenceRefs, 'result_evidence_refs');
   assertNonEmpty(RESULT.resultHash, 'result_hash');
 
@@ -639,12 +648,12 @@ export function assertMethodLabExperimentRun(
   if (CONTRAST.status === 'AVAILABLE') {
     if (!CONTRAST.realityReturn) throw new Error('METHOD_LAB_EXPERIMENT_RETURN_REQUIRED_FOR_CONTRAST');
     if (CONTRAST.realityReturn.source !== 'REALITY') throw new Error('METHOD_LAB_EXPERIMENT_RETURN_MUST_COME_FROM_REALITY');
-    assertIso(CONTRAST.realityReturn.observedAt, 'return_observed_at');
+    assertIso(CONTRAST.realityReturn.observedAt, 'return_observed_at',portableClock);
     if (CONTRAST.realityReturn.evidenceRefs.length === 0) throw new Error('METHOD_LAB_EXPERIMENT_RETURN_EVIDENCE_REQUIRED');
     assertUniqueRefs(CONTRAST.realityReturn.evidenceRefs, 'return_evidence_refs');
-    const returnObservedAt = Date.parse(CONTRAST.realityReturn.observedAt);
-    const returnOpensAt = Date.parse(preregistration.RETURN_WINDOW.opensAt);
-    const returnClosesAt = preregistration.RETURN_WINDOW.closesAt === null ? null : Date.parse(preregistration.RETURN_WINDOW.closesAt);
+    const returnObservedAt = runClock(CONTRAST.realityReturn.observedAt);
+    const returnOpensAt = runClock(preregistration.RETURN_WINDOW.opensAt);
+    const returnClosesAt = preregistration.RETURN_WINDOW.closesAt === null ? null : runClock(preregistration.RETURN_WINDOW.closesAt);
     if (returnObservedAt < returnOpensAt || (returnClosesAt !== null && returnObservedAt > returnClosesAt)) {
       throw new Error('METHOD_LAB_EXPERIMENT_RETURN_OUTSIDE_PREREGISTERED_WINDOW');
     }
@@ -659,7 +668,20 @@ export function assertMethodLabExperimentRun(
   assertNonEmpty(REPRODUCIBILITY_RECEIPT.inputHash, 'reproducibility_input_hash');
   assertNonEmpty(REPRODUCIBILITY_RECEIPT.resultHash, 'reproducibility_result_hash');
   assertUniqueRefs(REPRODUCIBILITY_RECEIPT.executorRefs, 'reproducibility_executor_refs');
-  assertIso(REPRODUCIBILITY_RECEIPT.createdAt, 'reproducibility_created_at');
+  assertIso(REPRODUCIBILITY_RECEIPT.createdAt, 'reproducibility_created_at',portableClock);
+  if(portableClock){
+    // Receipt clocks are for the original execution; later independent RETURN
+    // is appended with its own server observation clock, not backdated to that receipt.
+    if(runClock(REPRODUCIBILITY_RECEIPT.createdAt)<runClock(EXECUTED.finishedAt))
+      throw new Error('METHOD_LAB_PORTABLE_RUN_CLOCK_INVALID');
+    if(CONTRAST.status==='AVAILABLE'){
+      const asOf=instantMicros(CONTRAST.groundingRecordedAt),observed=instantMicros(CONTRAST.realityReturn?.observedAt);
+      if(asOf===null||observed===null||asOf<instantMicros(REPRODUCIBILITY_RECEIPT.createdAt)!||observed>asOf||
+        (preregistration.REALITY_GROUNDING!.claimType!=='DESCRIPTIVE'&&
+          (observed<=instantMicros(preregistration.preregisteredAt)!||observed<=instantMicros(preregistration.T0.cutoff)!)))
+        throw new Error('METHOD_LAB_PORTABLE_CONTRAST_CLOCK_INVALID');
+    }
+  }
   if (REPRODUCIBILITY_RECEIPT.preregistrationHash !== PREREGISTERED.preregistrationHash) throw new Error('METHOD_LAB_EXPERIMENT_PREREGISTRATION_HASH_MISMATCH');
   if (REPRODUCIBILITY_RECEIPT.resultHash !== RESULT.resultHash) throw new Error('METHOD_LAB_EXPERIMENT_RESULT_HASH_MISMATCH');
   return value;

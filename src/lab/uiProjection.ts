@@ -1,4 +1,5 @@
 import 'server-only';
+import { parseExplicitUtcInstant } from '../core/validation/explicitUtcInstant';
 import { SFT_CANON_SHA256,SFT_HYPOTHESES,parseSftContrastPlan } from './sftHypothesisContrast';
 import { parseHypothesisTestContract } from '@/world/observatory/hypothesisTestContract';
 
@@ -66,8 +67,11 @@ function unique(values: string[]) {
 }
 
 function iso(value: string, field: string) {
-  if (!value || Number.isNaN(Date.parse(value))) throw new Error(`METHOD_LAB_UI_${field.toUpperCase()}_INVALID`);
-  return new Date(value).toISOString();
+  const stamp=parseExplicitUtcInstant(value);
+  // Existing UI persistence/legacy simulation clocks use millisecond ISO.
+  // Reject unsupported finer inputs rather than silently truncating a bound.
+  if(!stamp||stamp.microseconds%1000n!==0n)throw new Error(`METHOD_LAB_UI_${field.toUpperCase()}_INVALID`);
+  return new Date(Number(stamp.microseconds/1000n)).toISOString();
 }
 
 /** Portable designs freeze what the owner could access at T0, not a
@@ -75,16 +79,21 @@ function iso(value: string, field: string) {
 export function assertPortableDomainInputAvailability(input:{
   cutoff:string;asOf:string;caseRef:string;caseCreatedAt:unknown;evidence:Row[];twinState:Row|null;
 }){
-  const cutoff=Date.parse(input.cutoff),asOf=Date.parse(input.asOf);
-  const before=(v:unknown)=>typeof v==='string'&&Boolean(v.trim())&&Number.isFinite(Date.parse(v))&&Date.parse(v)<=cutoff;
+  const cutoff=parseExplicitUtcInstant(input.cutoff)?.microseconds??null,asOf=parseExplicitUtcInstant(input.asOf)?.microseconds??null;
+  const before=(v:unknown)=>{const stamp=parseExplicitUtcInstant(v)?.microseconds??null;return stamp!==null&&cutoff!==null&&stamp<=cutoff;};
   const error='METHOD_LAB_UI_DOMAIN_RESEARCH_FROZEN_INPUT';
-  if(!Number.isFinite(cutoff)||!Number.isFinite(asOf)||cutoff>asOf||!before(input.caseCreatedAt))throw new Error(error+'_CLOCK_INVALID');
+  if(cutoff===null||asOf===null||cutoff>asOf||!before(input.caseCreatedAt))throw new Error(error+'_CLOCK_INVALID');
   for(const evidence of input.evidence){
-    if(!before(evidence.created_at)||evidence.observed_at!==null&&evidence.observed_at!==undefined&&!before(evidence.observed_at))
+    const observed=evidence.observed_at,created=evidence.created_at;
+    if(!before(created)||observed!==null&&observed!==undefined&&
+      (!before(observed)||parseExplicitUtcInstant(observed)!.microseconds>parseExplicitUtcInstant(created)!.microseconds))
       throw new Error(error+'_UNAVAILABLE:'+String(evidence.id));
   }
+  // Some twin rows are created before their output is finalized; do not
+  // equate row creation with completion. The known run interval cannot reverse.
   if(input.twinState&&(input.twinState.case_id!==input.caseRef||
-    !before(input.twinState.started_at)||!before(input.twinState.finished_at)||!before(input.twinState.created_at)))
+    !before(input.twinState.started_at)||!before(input.twinState.finished_at)||!before(input.twinState.created_at)||
+    parseExplicitUtcInstant(input.twinState.started_at)!.microseconds>parseExplicitUtcInstant(input.twinState.finished_at)!.microseconds))
     throw new Error(error+'_TWIN_UNAVAILABLE_OR_CASE_MISMATCH');
 }
 
