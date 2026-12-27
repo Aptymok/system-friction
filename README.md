@@ -98,6 +98,10 @@ Important areas include:
 
 Legacy visual dashboards are not maintained as a second frontend. Historical route aliases may redirect into the current live-scene system, but the canonical public architecture is the scene set documented above.
 
+## Public research catalogue
+
+[Research objects, editorial portfolio and evidence records](docs/research/PUBLIC_RESEARCH_CATALOGUE.md) · [Machine-readable catalogue](docs/research/PUBLIC_RESEARCH_CATALOGUE.json). The Research Hub preserves an identical public catalogue, while Method Lab remains the authority for governed research state. Related exploratory evidence is not an automatic adjudication of a frozen hypothesis.
+
 ## Citation and research release metadata
 
 Repository-level citation metadata lives in `CITATION.cff`. Its software version is synchronized with `package.json`; cite the exact version or commit actually used rather than treating every commit as a scholarly release.

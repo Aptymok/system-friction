@@ -1,0 +1,1579 @@
+{
+  "schema": "SFI-PUBLIC-RESEARCH-CATALOGUE-1.0",
+  "catalogue_id": "SFI-PUBLIC-RESEARCH-CATALOGUE-2026-12-27",
+  "as_of": "2026-12-27",
+  "source_basis": {
+    "sfi_commit": "cc3eb4efd1b34695205fe3e030d8f1ec36836733",
+    "hub_commit": "53a6091e5a4a07cf1edf30aa1650a847c0f40876",
+    "scope": "Publicly attributable research records, editorial portfolio and bounded reproducibility results; not the private or complete live Method Lab ledger."
+  },
+  "governance": {
+    "method_lab_authority": "Method Lab event ledger; ROOT exact public package authorization",
+    "hub_role": "Versioned public derivative and scholarly catalogue",
+    "same_record_rule": "Identical catalogue bytes on both surfaces; never automatically upgrade epistemic/publication states or copy restricted raw data.",
+    "evidence_linkage": "Related source/results are not evidence-for or evidence-against adjudications in the frozen hypothesis ledger. A candidate must match hypothesis ID, version, estimand, admissibility and review before formal linkage.",
+    "review_boundary": "Independent human scholarly review, automated checks, internal reproducibility, external observations and publication authorization are distinct.",
+    "privacy_boundary": "Private and unknown-disclosure research is not enumerated or automatically exported.",
+    "portfolio_boundary": "Editorial IDs describe manuscript opportunities and future research, not new Method Lab objects or proof of completed articles."
+  },
+  "research_objects": [
+    {
+      "id": "SFI-A",
+      "title": "Individuation as a Measurement Problem",
+      "record_type": "research_program_or_object",
+      "scientific_state": "PROTOCOL_AND_SYNTHETIC_CHECKS",
+      "source_version": "Hub registry 0.1.0; living source versions separate",
+      "sources": [
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/SFI-RESEARCH-HUB",
+          "commit": "53a6091e5a4a07cf1edf30aa1650a847c0f40876",
+          "path": "01_INDIVIDUATION/README.md",
+          "sha256": "fecd34e646a876fba8d13a85615312e852127bcaa49a4d64af149e444070f197",
+          "url": "https://github.com/Aptymok/SFI-RESEARCH-HUB/blob/53a6091e5a4a07cf1edf30aa1650a847c0f40876/01_INDIVIDUATION/README.md"
+        },
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/SFI-RESEARCH-HUB",
+          "commit": "53a6091e5a4a07cf1edf30aa1650a847c0f40876",
+          "path": "REPORTING/CORRECTION_2026-08-20_SFI_A_SCOPE.md",
+          "sha256": "3f422d930842a59c7cd0284960932bf37dda4eb96726b466db44a9f3f03a5256",
+          "url": "https://github.com/Aptymok/SFI-RESEARCH-HUB/blob/53a6091e5a4a07cf1edf30aa1650a847c0f40876/REPORTING/CORRECTION_2026-08-20_SFI_A_SCOPE.md"
+        },
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/SFI-RESEARCH-HUB",
+          "commit": "53a6091e5a4a07cf1edf30aa1650a847c0f40876",
+          "path": "01_INDIVIDUATION/manuscript/EN/main.tex",
+          "sha256": "a46dc684b955baac9224490ca0fca087fd41ae53cbc52d101846820da4a2856d",
+          "url": "https://github.com/Aptymok/SFI-RESEARCH-HUB/blob/53a6091e5a4a07cf1edf30aa1650a847c0f40876/01_INDIVIDUATION/manuscript/EN/main.tex"
+        },
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/SFI-RESEARCH-HUB",
+          "commit": "53a6091e5a4a07cf1edf30aa1650a847c0f40876",
+          "path": "01_INDIVIDUATION/protocols/PROTOCOL-A-AI-PRIMARY-001.md",
+          "sha256": "e0ae6d93413e0204896f8346c73fc56002832d7df7d0a36006aad0f894fe1ba5",
+          "url": "https://github.com/Aptymok/SFI-RESEARCH-HUB/blob/53a6091e5a4a07cf1edf30aa1650a847c0f40876/01_INDIVIDUATION/protocols/PROTOCOL-A-AI-PRIMARY-001.md"
+        }
+      ],
+      "claim_boundary": "Working manuscripts and method source; empirical identity discrimination not established. Biological transfer remains distinct."
+    },
+    {
+      "id": "SFI-B",
+      "title": "From AI Governance to AI Observability",
+      "record_type": "research_program_or_object",
+      "scientific_state": "PROTOCOL_AND_SYNTHETIC_CHECKS",
+      "source_version": "Hub registry 0.1.0",
+      "sources": [
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/SFI-RESEARCH-HUB",
+          "commit": "53a6091e5a4a07cf1edf30aa1650a847c0f40876",
+          "path": "02_AI_OBSERVABILITY/README.md",
+          "sha256": "8b6feabda62886039c4449ba48c07f5f27b15880c92c9ca11fbb621c51048a88",
+          "url": "https://github.com/Aptymok/SFI-RESEARCH-HUB/blob/53a6091e5a4a07cf1edf30aa1650a847c0f40876/02_AI_OBSERVABILITY/README.md"
+        },
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/SFI-RESEARCH-HUB",
+          "commit": "53a6091e5a4a07cf1edf30aa1650a847c0f40876",
+          "path": "02_AI_OBSERVABILITY/manuscript/EN/main.tex",
+          "sha256": "fa7b1b251569ba1f084c83c2a7769f07c7d00f6d54bb87b7ce245b0c630433fe",
+          "url": "https://github.com/Aptymok/SFI-RESEARCH-HUB/blob/53a6091e5a4a07cf1edf30aa1650a847c0f40876/02_AI_OBSERVABILITY/manuscript/EN/main.tex"
+        },
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/SFI-RESEARCH-HUB",
+          "commit": "53a6091e5a4a07cf1edf30aa1650a847c0f40876",
+          "path": "02_AI_OBSERVABILITY/protocols/PROTOCOL-B-001.md",
+          "sha256": "dbb4c707fe5148a34fb2d0cbe7cfa58b74820ee00066a5ec7231cd216bf48fe6",
+          "url": "https://github.com/Aptymok/SFI-RESEARCH-HUB/blob/53a6091e5a4a07cf1edf30aa1650a847c0f40876/02_AI_OBSERVABILITY/protocols/PROTOCOL-B-001.md"
+        }
+      ],
+      "claim_boundary": "External benchmark candidate and two-stage protocol; matched human-AI empirical contrast remains pending."
+    },
+    {
+      "id": "SFI-C0",
+      "title": "System Friction Theory — Initial Falsifiable Specification",
+      "record_type": "research_program_or_object",
+      "scientific_state": "FROZEN_CANDIDATE",
+      "source_version": "SFT-0.1",
+      "sources": [
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/SFI-RESEARCH-HUB",
+          "commit": "53a6091e5a4a07cf1edf30aa1650a847c0f40876",
+          "path": "03_SYSTEM_FRICTION_THEORY/SFT-0.1-FROZEN/SPECIFICATION.md",
+          "sha256": "2bbd1b43c68402d7b6838f2332e57402b9334e5d8ac9ef4f523f04f0b587c413",
+          "url": "https://github.com/Aptymok/SFI-RESEARCH-HUB/blob/53a6091e5a4a07cf1edf30aa1650a847c0f40876/03_SYSTEM_FRICTION_THEORY/SFT-0.1-FROZEN/SPECIFICATION.md"
+        },
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/SFI-RESEARCH-HUB",
+          "commit": "53a6091e5a4a07cf1edf30aa1650a847c0f40876",
+          "path": "03_SYSTEM_FRICTION_THEORY/protocols/PROTOCOL-C0-001.md",
+          "sha256": "f71cb62d026ca9d7480f400dcd7d7d819a5f9ee395936547e7996230e8c1d41a",
+          "url": "https://github.com/Aptymok/SFI-RESEARCH-HUB/blob/53a6091e5a4a07cf1edf30aa1650a847c0f40876/03_SYSTEM_FRICTION_THEORY/protocols/PROTOCOL-C0-001.md"
+        }
+      ],
+      "claim_boundary": "Prospective hypothesis specification, not validated theory; preserve this version and its falsifiers."
+    },
+    {
+      "id": "SFI-C1",
+      "title": "System Friction Theory synthesis",
+      "record_type": "research_program_or_object",
+      "scientific_state": "WITHHELD",
+      "source_version": null,
+      "sources": [
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/SFI-RESEARCH-HUB",
+          "commit": "53a6091e5a4a07cf1edf30aa1650a847c0f40876",
+          "path": "00_REGISTRY/research_registry.yaml",
+          "sha256": "9fcefa04207ebf04a19b20c486ba75ccdf570778881dce78361d748d0a61219e",
+          "url": "https://github.com/Aptymok/SFI-RESEARCH-HUB/blob/53a6091e5a4a07cf1edf30aa1650a847c0f40876/00_REGISTRY/research_registry.yaml"
+        }
+      ],
+      "claim_boundary": "Theoretical synthesis depends on prospective and adversarial evidence; no release or validation claimed."
+    },
+    {
+      "id": "SFI-CHI27",
+      "title": "CHI 2027 review route",
+      "record_type": "research_program_or_object",
+      "scientific_state": "CANDIDATE",
+      "source_version": null,
+      "sources": [
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/SFI-RESEARCH-HUB",
+          "commit": "53a6091e5a4a07cf1edf30aa1650a847c0f40876",
+          "path": "04_CHI_2027/README.md",
+          "sha256": "1d664f82b282a425894836cd4efbf1fb8d53e5084a8157648131b3787350ab40",
+          "url": "https://github.com/Aptymok/SFI-RESEARCH-HUB/blob/53a6091e5a4a07cf1edf30aa1650a847c0f40876/04_CHI_2027/README.md"
+        }
+      ],
+      "claim_boundary": "Venue-specific method and empirical evidence derivative. Separate anonymous submission from public identity; no submission or acceptance asserted."
+    },
+    {
+      "id": "SFI-MIHM-FOUNDATION-001",
+      "title": "MIHM — Independent Foundational Scientific Research Program",
+      "record_type": "research_program_or_object",
+      "scientific_state": "WORKING_SCIENTIFIC_FOUNDATION",
+      "source_version": "SFI-MIHM-FOUNDATION-RESEARCH-0.1",
+      "sources": [
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/system-friction",
+          "commit": "cc3eb4efd1b34695205fe3e030d8f1ec36836733",
+          "path": "docs/research/SFI-MIHM-FOUNDATION-RESEARCH-PROGRAM-001.md",
+          "sha256": "f58574eb03ea0a2c3e97a61ced4aab16ecb58a34c088415fdd6e443729b78bef",
+          "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/docs/research/SFI-MIHM-FOUNDATION-RESEARCH-PROGRAM-001.md"
+        },
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/system-friction",
+          "commit": "cc3eb4efd1b34695205fe3e030d8f1ec36836733",
+          "path": "docs/research/SFI-MIHM-FOUNDATION-MEASUREMENT-001.md",
+          "sha256": "90eb03ee7d2956b0d56cef8702c065639aa9530e4b3431cc39bac4472bd5fca2",
+          "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/docs/research/SFI-MIHM-FOUNDATION-MEASUREMENT-001.md"
+        },
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/system-friction",
+          "commit": "cc3eb4efd1b34695205fe3e030d8f1ec36836733",
+          "path": "docs/canon/05_MIHM_METHOD_SELECTION.md",
+          "sha256": "cb1db1004e330a0b5dd27868693c709d49f531757a2373b6fbfebcd2947130c3",
+          "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/docs/canon/05_MIHM_METHOD_SELECTION.md"
+        }
+      ],
+      "claim_boundary": "Proposed representation and implemented methodological grammar; not independently validated universal model."
+    },
+    {
+      "id": "SFI-MIHM-T-EXP-001",
+      "title": "MIHM-T temporal friction and intervention comparison",
+      "record_type": "research_program_or_object",
+      "scientific_state": "DRAFT_UNFROZEN",
+      "source_version": null,
+      "sources": [
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/system-friction",
+          "commit": "cc3eb4efd1b34695205fe3e030d8f1ec36836733",
+          "path": "docs/research/SFI-MIHM-T-EXP-001-PREREGISTRATION.md",
+          "sha256": "4302eaa8aec2bb16bf47d8037f5021deb16d4d4d4b0d8374c0983a81045f145a",
+          "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/docs/research/SFI-MIHM-T-EXP-001-PREREGISTRATION.md"
+        }
+      ],
+      "claim_boundary": "No external preregistration, frozen confirmatory cohort or empirical execution claimed by this protocol."
+    },
+    {
+      "id": "SFI-MIHM-EXP001-SFI-G2-001",
+      "title": "MIHM-EXP-001 — SFI GitHub historical observation",
+      "record_type": "research_program_or_object",
+      "scientific_state": "DERIVED_FEASIBILITY",
+      "source_version": "0.1.0",
+      "sources": [
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/system-friction",
+          "commit": "cc3eb4efd1b34695205fe3e030d8f1ec36836733",
+          "path": "docs/research/SFI-MIHM-EXP001-SFI-GITHUB-FEASIBILITY.md",
+          "sha256": "4eb3f845d6dee6584467299578429d1de3a024933cce052b997a84c6138f1cb0",
+          "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/docs/research/SFI-MIHM-EXP001-SFI-GITHUB-FEASIBILITY.md"
+        },
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/system-friction",
+          "commit": "cc3eb4efd1b34695205fe3e030d8f1ec36836733",
+          "path": "scripts/research/mihm-exp001-sfi-feasibility.mjs",
+          "sha256": "5c45bd2586986b79dec51c61ef05af48e2ca6f1ce3bc1a2b9c8b7bb9b442c92c",
+          "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/scripts/research/mihm-exp001-sfi-feasibility.mjs"
+        }
+      ],
+      "claim_boundary": "Feasibility audit, not prospective prediction or model-fit outcome."
+    },
+    {
+      "id": "SFI-RESEARCH-CONVERGENCE-LCI-DT-MIHMT-001",
+      "title": "Three-Experiment Research Convergence — LCI, Decision Transfer, MIHM-T",
+      "record_type": "research_program_or_object",
+      "scientific_state": "DOCUMENTARY_TRACKING",
+      "source_version": "0.1.0",
+      "sources": [
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/system-friction",
+          "commit": "cc3eb4efd1b34695205fe3e030d8f1ec36836733",
+          "path": "docs/research/SFI-THREE-EXPERIMENTS-CONVERGENCE.md",
+          "sha256": "6eb300697b237ed377f0d423b8ea5f7d185a32d5333b1c5e453eb0ec03080d11",
+          "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/docs/research/SFI-THREE-EXPERIMENTS-CONVERGENCE.md"
+        }
+      ],
+      "claim_boundary": "Distinct experiments retain separate owners, units, endpoints and review gates; convergence is a tracking record not validation."
+    },
+    {
+      "id": "SFI-KNIGHT-2012-TRIPLE-RESEARCH-001",
+      "title": "Knight Capital 2012: Evidence-Bounded Retrolongitudinal Reconstruction",
+      "record_type": "research_program_or_object",
+      "scientific_state": "DOCUMENTARY_PACKAGE",
+      "source_version": "0.4.0 public package",
+      "sources": [
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/SFI-RESEARCH-HUB",
+          "commit": "53a6091e5a4a07cf1edf30aa1650a847c0f40876",
+          "path": "05_RESEARCH_OBJECTS/SFI-KNIGHT-2012-TRIPLE-RESEARCH-001/manifest.json",
+          "sha256": "e382c19b1d054f0a999e3be6b5934f9b3f741fe27459ea75d15d8226b0caf9e6",
+          "url": "https://github.com/Aptymok/SFI-RESEARCH-HUB/blob/53a6091e5a4a07cf1edf30aa1650a847c0f40876/05_RESEARCH_OBJECTS/SFI-KNIGHT-2012-TRIPLE-RESEARCH-001/manifest.json"
+        },
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/SFI-RESEARCH-HUB",
+          "commit": "53a6091e5a4a07cf1edf30aa1650a847c0f40876",
+          "path": "05_RESEARCH_OBJECTS/SFI-KNIGHT-2012-TRIPLE-RESEARCH-001/THREATS_TO_VALIDITY.md",
+          "sha256": "76ffea993c6d000171e8b20d161ac70dfc2feab6cc518eb2187105c2671e8aef",
+          "url": "https://github.com/Aptymok/SFI-RESEARCH-HUB/blob/53a6091e5a4a07cf1edf30aa1650a847c0f40876/05_RESEARCH_OBJECTS/SFI-KNIGHT-2012-TRIPLE-RESEARCH-001/THREATS_TO_VALIDITY.md"
+        },
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/system-friction",
+          "commit": "cc3eb4efd1b34695205fe3e030d8f1ec36836733",
+          "path": "docs/research/cases/SFI-MIHMT-KNIGHT-2012-OFFICIAL-CASE.md",
+          "sha256": "fdb5ee0d4585a878c47832ac929219ed6377ccd02215e17fdaa289e95b9777c6",
+          "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/docs/research/cases/SFI-MIHMT-KNIGHT-2012-OFFICIAL-CASE.md"
+        }
+      ],
+      "claim_boundary": "Hub package version 0.4.0 actually present. Later institutional versions require separate exact-package reconciliation; no prediction or independent confirmation."
+    },
+    {
+      "id": "SFI-RC-2026-METHOD-001",
+      "title": "Institutional Reality as a Correctible Evidence Chain",
+      "record_type": "research_program_or_object",
+      "scientific_state": "WORKING_PAPER_WITH_REGISTERED_DOI",
+      "source_version": "0.2.0 repository package",
+      "sources": [
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/SFI-RESEARCH-HUB",
+          "commit": "53a6091e5a4a07cf1edf30aa1650a847c0f40876",
+          "path": "05_RESEARCH_OBJECTS/SFI-RC-2026-METHOD-001/PUBLICATION_RECORD.md",
+          "sha256": "5ff108aea549e156306d55ccf3702047cd7f77e8b53a25de90c4fdfb51b29676",
+          "url": "https://github.com/Aptymok/SFI-RESEARCH-HUB/blob/53a6091e5a4a07cf1edf30aa1650a847c0f40876/05_RESEARCH_OBJECTS/SFI-RC-2026-METHOD-001/PUBLICATION_RECORD.md"
+        },
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/SFI-RESEARCH-HUB",
+          "commit": "53a6091e5a4a07cf1edf30aa1650a847c0f40876",
+          "path": "05_RESEARCH_OBJECTS/SFI-RC-2026-METHOD-001/manifest.json",
+          "sha256": "4a0c849c3c42d3a69ab1c51b6fc7c63a17d9e1a5a3a2597580ae94398907e700",
+          "url": "https://github.com/Aptymok/SFI-RESEARCH-HUB/blob/53a6091e5a4a07cf1edf30aa1650a847c0f40876/05_RESEARCH_OBJECTS/SFI-RC-2026-METHOD-001/manifest.json"
+        },
+        {
+          "source_kind": "external_reference",
+          "url": "https://doi.org/10.5281/zenodo.24298387",
+          "role": "DOI metadata confirmed with DataCite 2026-12-27"
+        },
+        {
+          "source_kind": "external_reference",
+          "url": "https://api.datacite.org/dois/10.5281/zenodo.24298387",
+          "role": "Registration metadata; deposited byte identity distinct"
+        }
+      ],
+      "claim_boundary": "Public repository article and DOI are distinct artifacts. Not peer reviewed; H1–H4 independent comparison pending."
+    },
+    {
+      "id": "SFI-RC-H1-001",
+      "title": "Reality Chain H1 — documentary vintage stress test",
+      "record_type": "research_program_or_object",
+      "scientific_state": "DERIVED_SELF_TEST",
+      "source_version": "0.1.0",
+      "sources": [
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/SFI-RESEARCH-HUB",
+          "commit": "53a6091e5a4a07cf1edf30aa1650a847c0f40876",
+          "path": "06_EVALUATIONS/SFI-RC-H1-001/README.md",
+          "sha256": "821812fed99ec03aa4ffdc7befc51a187a1425672e53607d3a7bcdcc8820321a",
+          "url": "https://github.com/Aptymok/SFI-RESEARCH-HUB/blob/53a6091e5a4a07cf1edf30aa1650a847c0f40876/06_EVALUATIONS/SFI-RC-H1-001/README.md"
+        },
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/SFI-RESEARCH-HUB",
+          "commit": "53a6091e5a4a07cf1edf30aa1650a847c0f40876",
+          "path": "06_EVALUATIONS/SFI-RC-H1-001/claim_registry.json",
+          "sha256": "b33000b35ba7fc8abfd0cf91148588a40226f649134b7c7dd8aae09039ce0c3e",
+          "url": "https://github.com/Aptymok/SFI-RESEARCH-HUB/blob/53a6091e5a4a07cf1edf30aa1650a847c0f40876/06_EVALUATIONS/SFI-RC-H1-001/claim_registry.json"
+        },
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/SFI-RESEARCH-HUB",
+          "commit": "53a6091e5a4a07cf1edf30aa1650a847c0f40876",
+          "path": "06_EVALUATIONS/SFI-RC-H1-001/results.json",
+          "sha256": "2dd9b3fd78a5e98bdc6a5ca529b5721fd2c099c01fa70a07066ee02cd68a983f",
+          "url": "https://github.com/Aptymok/SFI-RESEARCH-HUB/blob/53a6091e5a4a07cf1edf30aa1650a847c0f40876/06_EVALUATIONS/SFI-RC-H1-001/results.json"
+        },
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/SFI-RESEARCH-HUB",
+          "commit": "53a6091e5a4a07cf1edf30aa1650a847c0f40876",
+          "path": "06_EVALUATIONS/SFI-RC-H1-001/INDEPENDENT_TRIAL_PROTOCOL.md",
+          "sha256": "a73c5d6aa853b4695e13d15d48f67181dde1fbf2ba6d875f07638746daf85bc8",
+          "url": "https://github.com/Aptymok/SFI-RESEARCH-HUB/blob/53a6091e5a4a07cf1edf30aa1650a847c0f40876/06_EVALUATIONS/SFI-RC-H1-001/INDEPENDENT_TRIAL_PROTOCOL.md"
+        }
+      ],
+      "claim_boundary": "Deterministic retrospective source-eligibility test, not independent comparative H1 experiment."
+    },
+    {
+      "id": "WS-HORIZON",
+      "id_kind": "public_catalogue_workstream_not_new_method_lab_identifier",
+      "title": "Reality Chain, Reality Passport and Reconstruction Horizon",
+      "record_type": "public_source_workstream",
+      "scientific_state": "METHOD_AND_ENGINEERING_CANDIDATE",
+      "source_version": null,
+      "sources": [
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/system-friction",
+          "commit": "cc3eb4efd1b34695205fe3e030d8f1ec36836733",
+          "path": "docs/engineering/reality-reconstruction-release.md",
+          "sha256": "3adf09d8082b615c45b01921edce27fc2ca63b2c986936184358620910385883",
+          "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/docs/engineering/reality-reconstruction-release.md"
+        },
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/SFI-RESEARCH-HUB",
+          "commit": "53a6091e5a4a07cf1edf30aa1650a847c0f40876",
+          "path": "06_EVALUATIONS/SFI-RC-H1-001/INDEPENDENT_TRIAL_PROTOCOL.md",
+          "sha256": "a73c5d6aa853b4695e13d15d48f67181dde1fbf2ba6d875f07638746daf85bc8",
+          "url": "https://github.com/Aptymok/SFI-RESEARCH-HUB/blob/53a6091e5a4a07cf1edf30aa1650a847c0f40876/06_EVALUATIONS/SFI-RC-H1-001/INDEPENDENT_TRIAL_PROTOCOL.md"
+        }
+      ],
+      "claim_boundary": "Historical trace, optional custody and reconstruction; no universal guarantee or human peer review."
+    },
+    {
+      "id": "WS-PTE",
+      "id_kind": "public_catalogue_workstream_not_new_method_lab_identifier",
+      "title": "SFT PTE — paired compute trajectories",
+      "record_type": "public_source_workstream",
+      "scientific_state": "EXPLORATORY_PILOT",
+      "source_version": null,
+      "sources": [
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/system-friction",
+          "commit": "cc3eb4efd1b34695205fe3e030d8f1ec36836733",
+          "path": "lab/formal-return/PTE.md",
+          "sha256": "e242092066e2a0637b1c5bb499120a8094fe00f2ba4f72ae8793e70fb030ceee",
+          "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/lab/formal-return/PTE.md"
+        },
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/system-friction",
+          "commit": "cc3eb4efd1b34695205fe3e030d8f1ec36836733",
+          "path": "lab/formal-return/pte-g1.json",
+          "sha256": "f465e408f5c28f789208def19e3915da4824f711c77bd8a27703910e5d7e0099",
+          "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/lab/formal-return/pte-g1.json"
+        },
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/system-friction",
+          "commit": "cc3eb4efd1b34695205fe3e030d8f1ec36836733",
+          "path": "lab/formal-return/pte-pilot.py",
+          "sha256": "8139a75b5eec7fd1b7c68cdf680acb003702174813805cfc81033958888ada54",
+          "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/lab/formal-return/pte-pilot.py"
+        }
+      ],
+      "claim_boundary": "Pilot evidence distinct from H1/H2 confirmation; state/cache confounding remains."
+    },
+    {
+      "id": "WS-MANHATTAN",
+      "id_kind": "public_catalogue_workstream_not_new_method_lab_identifier",
+      "title": "MIHM Manhattan retrospective",
+      "record_type": "public_source_workstream",
+      "scientific_state": "EXPLORATORY_RETROSPECTIVE",
+      "source_version": null,
+      "sources": [
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/system-friction",
+          "commit": "cc3eb4efd1b34695205fe3e030d8f1ec36836733",
+          "path": "docs/research/evidence/MIHM-MANHATTAN-365D-MODEL-CONTRAST-2026-10-25.json",
+          "sha256": "938714fc5f97629278763c190a1b574e86a859d3ab8a770fe15bec130711ba13",
+          "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/docs/research/evidence/MIHM-MANHATTAN-365D-MODEL-CONTRAST-2026-10-25.json"
+        },
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/system-friction",
+          "commit": "cc3eb4efd1b34695205fe3e030d8f1ec36836733",
+          "path": "docs/research/evidence/MIHM-MANHATTAN-G2B-LAG2-RETROSPECTIVE-2026-10-28.json",
+          "sha256": "d36073531a9c535b246d6567443bc125826c050f5b2703bd3d595854c38cb2ca",
+          "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/docs/research/evidence/MIHM-MANHATTAN-G2B-LAG2-RETROSPECTIVE-2026-10-28.json"
+        }
+      ],
+      "claim_boundary": "Preserve failed comparators and historical availability boundary; no prospective prediction inferred."
+    },
+    {
+      "id": "WS-WORLDSPECT",
+      "id_kind": "public_catalogue_workstream_not_new_method_lab_identifier",
+      "title": "WorldSpect and MIHM — typed resource discordance and minimum perturbation",
+      "record_type": "public_source_workstream",
+      "scientific_state": "CONTRAST_AND_METHOD_CANDIDATE",
+      "source_version": null,
+      "sources": [
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/system-friction",
+          "commit": "cc3eb4efd1b34695205fe3e030d8f1ec36836733",
+          "path": "docs/research/WORLD-ATLAS-WORLDSPECT-FELT-WORLD-INTEGRATION-001.md",
+          "sha256": "f797896bdeccdf2cf5e55b96e1fc180b046eea83d1b8014d0f8541c7a31bae64",
+          "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/docs/research/WORLD-ATLAS-WORLDSPECT-FELT-WORLD-INTEGRATION-001.md"
+        },
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/system-friction",
+          "commit": "cc3eb4efd1b34695205fe3e030d8f1ec36836733",
+          "path": "docs/research/SFI-MIHM-TYPED-FIELD-CYCLE-ATTRACTION-2026-10-28.md",
+          "sha256": "2d651e501f8c9201796a9607a5835881bc072956ad3dac1be61ea51a0d0b7f81",
+          "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/docs/research/SFI-MIHM-TYPED-FIELD-CYCLE-ATTRACTION-2026-10-28.md"
+        }
+      ],
+      "claim_boundary": "Native dimensions and units remain distinct; improvement in one resource does not certify whole-system viability or causation."
+    },
+    {
+      "id": "WS-COGNITIVE-TWIN",
+      "id_kind": "public_catalogue_workstream_not_new_method_lab_identifier",
+      "title": "Cognitive Twin and governed agent authority",
+      "record_type": "public_source_workstream",
+      "scientific_state": "METHOD_AND_FROZEN_CANDIDATE",
+      "source_version": null,
+      "sources": [
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/system-friction",
+          "commit": "cc3eb4efd1b34695205fe3e030d8f1ec36836733",
+          "path": "docs/canon/13_COGNITIVE_TWIN_AND_AGENT_AUTHORITY.md",
+          "sha256": "7556a3b77f1130d22516d69dc0fd0eb2fdf6f0ce5872315a7d5605a850042922",
+          "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/docs/canon/13_COGNITIVE_TWIN_AND_AGENT_AUTHORITY.md"
+        },
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/system-friction",
+          "commit": "cc3eb4efd1b34695205fe3e030d8f1ec36836733",
+          "path": "contracts/cognitive-twin/SFI_COGNITIVE_CONTRACT_V1.json",
+          "sha256": "8d9a992168f7e57a47d0520d10bd051fb775f27f309add6c9439326a90b0999f",
+          "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/contracts/cognitive-twin/SFI_COGNITIVE_CONTRACT_V1.json"
+        },
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/system-friction",
+          "commit": "cc3eb4efd1b34695205fe3e030d8f1ec36836733",
+          "path": "docs/research/decision-transfer/SFI-DT-EXP-001-FREEZE-CURRENT.md",
+          "sha256": "b42f4b0b442ed0a64ec13c84419c95d252c3e50c5c8cded662294b8b732c93ca",
+          "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/docs/research/decision-transfer/SFI-DT-EXP-001-FREEZE-CURRENT.md"
+        }
+      ],
+      "claim_boundary": "Do not equate capability continuity or structural prediction with consciousness, human identity or authority."
+    },
+    {
+      "id": "WS-FELT-WORLD",
+      "id_kind": "public_catalogue_workstream_not_new_method_lab_identifier",
+      "title": "The Felt World — evidence application",
+      "record_type": "public_source_workstream",
+      "scientific_state": "EXISTING_WORK_AND_METHOD_RESEARCH",
+      "source_version": null,
+      "sources": [
+        {
+          "source_kind": "external_reference",
+          "url": "https://doi.org/10.5281/zenodo.25371366",
+          "role": "Existing work DOI; exact deposit and rights separate"
+        },
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/system-friction",
+          "commit": "cc3eb4efd1b34695205fe3e030d8f1ec36836733",
+          "path": "docs/research/THE-FELT-WORLD-EVIDENCE-APPLICATION-001.md",
+          "sha256": "dee002b432c8575bbb2f6bc49869c3750d9bc91898f792c326e38f106864f4c6",
+          "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/docs/research/THE-FELT-WORLD-EVIDENCE-APPLICATION-001.md"
+        }
+      ],
+      "claim_boundary": "Distinct artistic/methodological research, not validation of subjective experience. Preserve coauthor attribution and rights."
+    },
+    {
+      "id": "WS-LCI",
+      "id_kind": "public_catalogue_workstream_not_new_method_lab_identifier",
+      "title": "LCI — longitudinal operational individuation",
+      "record_type": "public_source_workstream",
+      "scientific_state": "EXPERIMENTAL_PREREGISTRATION_CANDIDATE",
+      "source_version": null,
+      "sources": [
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/system-friction",
+          "commit": "cc3eb4efd1b34695205fe3e030d8f1ec36836733",
+          "path": "experiments/lci/preregistration-v0.1.json",
+          "sha256": "e99017f6778ab70ac1c79e6c60f95101eddefa3072e9df4dc7d37feae4ecc7b2",
+          "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/experiments/lci/preregistration-v0.1.json"
+        },
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/system-friction",
+          "commit": "cc3eb4efd1b34695205fe3e030d8f1ec36836733",
+          "path": "docs/research/SFI-THREE-EXPERIMENTS-CONVERGENCE.md",
+          "sha256": "6eb300697b237ed377f0d423b8ea5f7d185a32d5333b1c5e453eb0ec03080d11",
+          "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/docs/research/SFI-THREE-EXPERIMENTS-CONVERGENCE.md"
+        }
+      ],
+      "claim_boundary": "Internally registered experimental controls; no externally validated identity relation."
+    },
+    {
+      "id": "WS-DT",
+      "id_kind": "public_catalogue_workstream_not_new_method_lab_identifier",
+      "title": "Decision Transfer EXP-001",
+      "record_type": "public_source_workstream",
+      "scientific_state": "EXPERIMENTALLY_FROZEN_AWAITING_NATURALISTIC_TARGET",
+      "source_version": null,
+      "sources": [
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/system-friction",
+          "commit": "cc3eb4efd1b34695205fe3e030d8f1ec36836733",
+          "path": "docs/research/decision-transfer/SFI-DT-EXP-001-FREEZE-CURRENT.md",
+          "sha256": "b42f4b0b442ed0a64ec13c84419c95d252c3e50c5c8cded662294b8b732c93ca",
+          "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/docs/research/decision-transfer/SFI-DT-EXP-001-FREEZE-CURRENT.md"
+        }
+      ],
+      "claim_boundary": "Only a truly future, registered, blinded naturalistic decision may support its specified endpoint. Never publish private participant records."
+    },
+    {
+      "id": "WS-FORMAL",
+      "id_kind": "public_catalogue_workstream_not_new_method_lab_identifier",
+      "title": "Formal RETURN verification and bounded logic",
+      "record_type": "public_source_workstream",
+      "scientific_state": "SCOPED_MACHINE_VERIFICATION",
+      "source_version": null,
+      "sources": [
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/system-friction",
+          "commit": "cc3eb4efd1b34695205fe3e030d8f1ec36836733",
+          "path": "lab/formal-return/README.md",
+          "sha256": "18a5123a5a3c8b97ec4f80cc4273707e181a1cb10c238f7c55956aecc96728c3",
+          "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/lab/formal-return/README.md"
+        },
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/system-friction",
+          "commit": "cc3eb4efd1b34695205fe3e030d8f1ec36836733",
+          "path": "lab/formal-return/SFIContract.lean",
+          "sha256": "885ee7644db606fd5c767e7cc82c20b8a6600c63a302b13577ec4a8edcd952c5",
+          "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/lab/formal-return/SFIContract.lean"
+        },
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/system-friction",
+          "commit": "cc3eb4efd1b34695205fe3e030d8f1ec36836733",
+          "path": "lab/formal-return/Challenge.lean",
+          "sha256": "7b30f8438b5f13b69a7f7bc291d5dece5df20370d444bde881c03aefed889ab3",
+          "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/lab/formal-return/Challenge.lean"
+        },
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/system-friction",
+          "commit": "cc3eb4efd1b34695205fe3e030d8f1ec36836733",
+          "path": "lab/formal-return/Solution.lean",
+          "sha256": "fdc043aeff6d08669843b21afd755980f5491efdbbc9b807779d9ecaa3e40f47",
+          "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/lab/formal-return/Solution.lean"
+        },
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/system-friction",
+          "commit": "cc3eb4efd1b34695205fe3e030d8f1ec36836733",
+          "path": "lab/formal-return/check-runtime.mjs",
+          "sha256": "621946cee1de82e175af450ad34e4752326774274a665a0f14333d88c0214fcb",
+          "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/lab/formal-return/check-runtime.mjs"
+        },
+        {
+          "source_kind": "external_reference",
+          "url": "https://github.com/Aptymok/system-friction/actions/runs/51788443858",
+          "role": "Successful isolated formal-obligation CI run"
+        }
+      ],
+      "claim_boundary": "Verifier checks scoped logical conditions; no proof of source truth, production execution, scientific validity or independent peer review."
+    }
+  ],
+  "editorial_outputs": [
+    {
+      "id": "SFI-PORTFOLIO-01",
+      "id_kind": "editorial_portfolio_identifier",
+      "topic": "Institutional Reality as a Correctible Evidence Chain",
+      "editorial_state": "EXISTING_WORKING_PAPER",
+      "depends_on_research_objects": [
+        "SFI-RC-2026-METHOD-001",
+        "SFI-RC-H1-001"
+      ],
+      "related_evidence_ids": [
+        "RC-DOC-001"
+      ],
+      "next_scientific_gate": "Cite the existing DOI; any new independent evaluation is a separate result.",
+      "doi": "10.5281/zenodo.24298387",
+      "credited_authors": [
+        "Juan Antonio Marín Liera"
+      ],
+      "evidence_relationship": "Contextual results for planning and inspection, not direct empirical support or refutation of this manuscript or future study."
+    },
+    {
+      "id": "SFI-PORTFOLIO-02",
+      "id_kind": "editorial_portfolio_identifier",
+      "topic": "MIHM — CIMPS 2026 contribution",
+      "editorial_state": "EXISTING_CONTRIBUTION_PROCEEDINGS_NOT_VERIFIED",
+      "depends_on_research_objects": [
+        "SFI-MIHM-FOUNDATION-001"
+      ],
+      "related_evidence_ids": [],
+      "next_scientific_gate": "Reconcile contribution title, authors, archival version and proceedings record before asserting a published article; MIHM 002-C DOI identifies a commitment receipt, not the contribution.",
+      "evidence_relationship": "Contextual results for planning and inspection, not direct empirical support or refutation of this manuscript or future study."
+    },
+    {
+      "id": "SFI-PORTFOLIO-03",
+      "id_kind": "editorial_portfolio_identifier",
+      "topic": "Reconstruction Horizon, Reality Passport and The Conjunction",
+      "editorial_state": "MANUSCRIPT_CANDIDATE",
+      "depends_on_research_objects": [
+        "WS-HORIZON",
+        "SFI-RC-2026-METHOD-001",
+        "SFI-RC-H1-001"
+      ],
+      "related_evidence_ids": [
+        "RC-DOC-001",
+        "FORMAL-RETURN-001",
+        "ENG-EPISODE-001",
+        "NYC-MANHATTAN-SOURCE-VINTAGE-20261226",
+        "MIAA-PERIODISTAS-DOCUMENTARY-20261227"
+      ],
+      "next_scientific_gate": "Separate contribution from existing working paper, freeze independent comparator, report incomplete evidence and negative comparisons.",
+      "evidence_relationship": "Contextual results for planning and inspection, not direct empirical support or refutation of this manuscript or future study."
+    },
+    {
+      "id": "SFI-PORTFOLIO-04",
+      "id_kind": "editorial_portfolio_identifier",
+      "topic": "System Friction Theory — falsifiable specification and limits",
+      "editorial_state": "MANUSCRIPT_CANDIDATE",
+      "depends_on_research_objects": [
+        "SFI-C0",
+        "SFI-C1",
+        "WS-PTE"
+      ],
+      "related_evidence_ids": [
+        "PTE-EXPLORATORY-001",
+        "FORMAL-RETURN-001",
+        "NYC-LOAD-THERMAL-HISTORY-20261226",
+        "UMASS-SMARTSTAR-TRANSFER-20261226"
+      ],
+      "next_scientific_gate": "Reconcile SFT-0.1 and later candidate versions; empirical gate and distinct frozen hypotheses required before theoretical promotion.",
+      "evidence_relationship": "Contextual results for planning and inspection, not direct empirical support or refutation of this manuscript or future study."
+    },
+    {
+      "id": "SFI-PORTFOLIO-05",
+      "id_kind": "editorial_portfolio_identifier",
+      "topic": "PTE — accumulated computational trajectory cost",
+      "editorial_state": "MANUSCRIPT_CANDIDATE",
+      "depends_on_research_objects": [
+        "WS-PTE",
+        "SFI-C0"
+      ],
+      "related_evidence_ids": [
+        "PTE-EXPLORATORY-001"
+      ],
+      "next_scientific_gate": "Measure matched present-state/cache and thermal covariates, independently preregister and run held-out estimator; preserve net versus local cost distinction.",
+      "evidence_relationship": "Contextual results for planning and inspection, not direct empirical support or refutation of this manuscript or future study."
+    },
+    {
+      "id": "SFI-PORTFOLIO-06",
+      "id_kind": "editorial_portfolio_identifier",
+      "topic": "Manhattan retrospective MIHM and comparator failure",
+      "editorial_state": "MANUSCRIPT_CANDIDATE",
+      "depends_on_research_objects": [
+        "WS-MANHATTAN",
+        "SFI-MIHM-FOUNDATION-001"
+      ],
+      "related_evidence_ids": [
+        "NYC311-365D-001",
+        "NYC-MANHATTAN-SOURCE-VINTAGE-20261226",
+        "NYC-MANHATTAN-HOLIDAY-SENSITIVITY-20261226",
+        "NYC-LOAD-THERMAL-HISTORY-20261226"
+      ],
+      "next_scientific_gate": "Retain all targets and stronger comparators; state retrospective and source-availability constraints.",
+      "evidence_relationship": "Contextual results for planning and inspection, not direct empirical support or refutation of this manuscript or future study."
+    },
+    {
+      "id": "SFI-PORTFOLIO-07",
+      "id_kind": "editorial_portfolio_identifier",
+      "topic": "WorldSpect / MIHM — resource discordance and minimum perturbation",
+      "editorial_state": "MANUSCRIPT_CANDIDATE",
+      "depends_on_research_objects": [
+        "WS-WORLDSPECT",
+        "SFI-MIHM-FOUNDATION-001"
+      ],
+      "related_evidence_ids": [
+        "LL84-RESOURCE-DISCORDANCE-20261226",
+        "EIA930-RECIPROCAL-20261226",
+        "MIAA-WATER-REPORT-CONTRAST-20261227",
+        "CONAGUA-METER-CONTRAST-20261227",
+        "MIAA-PERIODISTAS-DOCUMENTARY-20261227"
+      ],
+      "next_scientific_gate": "Preserve source-specific units, denominator, negative findings and independent resource outcomes; do not infer causal redistribution or optimal allocation.",
+      "evidence_relationship": "Contextual results for planning and inspection, not direct empirical support or refutation of this manuscript or future study."
+    },
+    {
+      "id": "SFI-PORTFOLIO-08",
+      "id_kind": "editorial_portfolio_identifier",
+      "topic": "Cognitive Twin — continuity, authority and evidence",
+      "editorial_state": "MANUSCRIPT_CANDIDATE",
+      "depends_on_research_objects": [
+        "WS-COGNITIVE-TWIN",
+        "SFI-A",
+        "SFI-B",
+        "WS-LCI",
+        "WS-DT"
+      ],
+      "related_evidence_ids": [],
+      "next_scientific_gate": "Define distinct contribution relative to SFI-A/B and independently evaluate; privacy/ethics where applicable.",
+      "evidence_relationship": "Contextual results for planning and inspection, not direct empirical support or refutation of this manuscript or future study."
+    },
+    {
+      "id": "SFI-PORTFOLIO-09",
+      "id_kind": "editorial_portfolio_identifier",
+      "topic": "Knight Capital 2012 — retrospective reconstruction",
+      "editorial_state": "MANUSCRIPT_CANDIDATE_PUBLIC_DERIVATIVE_EXISTS",
+      "depends_on_research_objects": [
+        "SFI-KNIGHT-2012-TRIPLE-RESEARCH-001",
+        "SFI-RC-H1-001",
+        "SFI-MIHM-T-EXP-001"
+      ],
+      "related_evidence_ids": [
+        "RC-DOC-001"
+      ],
+      "next_scientific_gate": "Build a distinct manuscript from the permitted documentary records; no blind prediction or human intent inference.",
+      "evidence_relationship": "Contextual results for planning and inspection, not direct empirical support or refutation of this manuscript or future study."
+    },
+    {
+      "id": "SFI-PORTFOLIO-10",
+      "id_kind": "editorial_portfolio_identifier",
+      "topic": "The Felt World — The Power of the Unseen",
+      "editorial_state": "EXISTING_WORK",
+      "depends_on_research_objects": [
+        "WS-FELT-WORLD"
+      ],
+      "related_evidence_ids": [
+        "ASHRAE-THERMAL-SENSATION-20261226",
+        "UMASS-SMARTSTAR-TRANSFER-20261226"
+      ],
+      "next_scientific_gate": "Preserve existing DOI and coauthor rights; any empirical extension requires distinct contribution and evidence.",
+      "doi": "10.5281/zenodo.25371366",
+      "credited_authors": [
+        "Juan Antonio Marín Liera",
+        "Edwing Peredo Guadarrama"
+      ],
+      "evidence_relationship": "Contextual results for planning and inspection, not direct empirical support or refutation of this manuscript or future study."
+    },
+    {
+      "id": "SFI-PORTFOLIO-11",
+      "id_kind": "editorial_portfolio_identifier",
+      "topic": "LCI — longitudinal agent identity",
+      "editorial_state": "FUTURE_CONDITIONAL",
+      "depends_on_research_objects": [
+        "WS-LCI",
+        "SFI-A"
+      ],
+      "related_evidence_ids": [],
+      "next_scientific_gate": "Independent preregistration, controlled perturbations and held-out reference identity.",
+      "evidence_relationship": "Contextual results for planning and inspection, not direct empirical support or refutation of this manuscript or future study."
+    },
+    {
+      "id": "SFI-PORTFOLIO-12",
+      "id_kind": "editorial_portfolio_identifier",
+      "topic": "Transfer of learning to new decisions",
+      "editorial_state": "FUTURE_CONDITIONAL",
+      "depends_on_research_objects": [
+        "WS-DT",
+        "WS-COGNITIVE-TWIN"
+      ],
+      "related_evidence_ids": [],
+      "next_scientific_gate": "A valid naturalistic prospective decision with frozen comparator, blind scoring and subject protections.",
+      "evidence_relationship": "Contextual results for planning and inspection, not direct empirical support or refutation of this manuscript or future study."
+    },
+    {
+      "id": "SFI-PORTFOLIO-13",
+      "id_kind": "editorial_portfolio_identifier",
+      "topic": "Prospective MIHM-T intervention comparison",
+      "editorial_state": "FUTURE_CONDITIONAL",
+      "depends_on_research_objects": [
+        "SFI-MIHM-T-EXP-001",
+        "SFI-MIHM-FOUNDATION-001"
+      ],
+      "related_evidence_ids": [
+        "NYC311-365D-001"
+      ],
+      "next_scientific_gate": "Freeze registered cases, independent outcomes, comparator, error cost and prospective cutoff.",
+      "evidence_relationship": "Contextual results for planning and inspection, not direct empirical support or refutation of this manuscript or future study."
+    },
+    {
+      "id": "SFI-PORTFOLIO-14",
+      "id_kind": "editorial_portfolio_identifier",
+      "topic": "S21 integration and reinterpretation versus placebo",
+      "editorial_state": "FUTURE_CONDITIONAL",
+      "depends_on_research_objects": [
+        "WS-FORMAL",
+        "WS-HORIZON"
+      ],
+      "related_evidence_ids": [
+        "FORMAL-RETURN-001",
+        "NYC-MANHATTAN-SOURCE-VINTAGE-20261226",
+        "NYC-MANHATTAN-HOLIDAY-SENSITIVITY-20261226"
+      ],
+      "next_scientific_gate": "Separate content-equivalence control from causal or cognitive claims; independently timed blinded test, matched documentation and negative controls.",
+      "evidence_relationship": "Contextual results for planning and inspection, not direct empirical support or refutation of this manuscript or future study."
+    },
+    {
+      "id": "SFI-PORTFOLIO-15",
+      "id_kind": "editorial_portfolio_identifier",
+      "topic": "Manhattan prospective independent physical observations",
+      "editorial_state": "FUTURE_CONDITIONAL",
+      "depends_on_research_objects": [
+        "WS-MANHATTAN",
+        "WS-WORLDSPECT"
+      ],
+      "related_evidence_ids": [
+        "NYC311-365D-001",
+        "NYC-LOAD-THERMAL-HISTORY-20261226",
+        "LL84-RESOURCE-DISCORDANCE-20261226"
+      ],
+      "next_scientific_gate": "Observe native system quantities independently, preregister source/vintage and outcome, report negative or missing outcomes.",
+      "evidence_relationship": "Contextual results for planning and inspection, not direct empirical support or refutation of this manuscript or future study."
+    },
+    {
+      "id": "SFI-PORTFOLIO-16",
+      "id_kind": "editorial_portfolio_identifier",
+      "topic": "The Felt World and human response to absent stimuli or events",
+      "editorial_state": "FUTURE_CONDITIONAL",
+      "depends_on_research_objects": [
+        "WS-FELT-WORLD"
+      ],
+      "related_evidence_ids": [
+        "ASHRAE-THERMAL-SENSATION-20261226"
+      ],
+      "next_scientific_gate": "Native human observations, lawful ethics/consent, operational definitions, preregistration and matched alternatives.",
+      "evidence_relationship": "Contextual results for planning and inspection, not direct empirical support or refutation of this manuscript or future study."
+    },
+    {
+      "id": "SFI-PORTFOLIO-17",
+      "id_kind": "editorial_portfolio_identifier",
+      "topic": "SFT quantum analogue",
+      "editorial_state": "FUTURE_CONDITIONAL",
+      "depends_on_research_objects": [
+        "SFI-C0",
+        "WS-PTE",
+        "WS-FORMAL"
+      ],
+      "related_evidence_ids": [
+        "PTE-EXPLORATORY-001"
+      ],
+      "next_scientific_gate": "Proceed only if classical/laboratory gates warrant it; independent backend calibration, matched controls and preregistration. No QPU run claimed.",
+      "evidence_relationship": "Contextual results for planning and inspection, not direct empirical support or refutation of this manuscript or future study."
+    }
+  ],
+  "related_evidence_records": [
+    {
+      "id": "RC-DOC-001",
+      "related_research_objects": [
+        "SFI-RC-H1-001",
+        "SFI-RC-2026-METHOD-001",
+        "SFI-KNIGHT-2012-TRIPLE-RESEARCH-001"
+      ],
+      "date": "Recorded in Hub by 2026-11-20",
+      "evidence_class": "DETERMINISTIC_RETROSPECTIVE_SELF_TEST",
+      "dataset_or_input": "Three public issuer/regulator documents, seven curated claims; source-publication cuts 2012-08-02 and 2013-10-16",
+      "method_and_comparator": "Documentary vintage eligibility; date-blind inclusion is intentionally defective negative control.",
+      "observed_or_derived_result": "At first cutoff 3 eligible, 4 withheld; later cutoff 7 eligible, 0 withheld.",
+      "claim_boundary": "No independent raters, matched conventional comparator, primary trading logs or historical prediction; not H1 confirmation.",
+      "sources": [
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/SFI-RESEARCH-HUB",
+          "commit": "53a6091e5a4a07cf1edf30aa1650a847c0f40876",
+          "path": "06_EVALUATIONS/SFI-RC-H1-001/claim_registry.json",
+          "sha256": "b33000b35ba7fc8abfd0cf91148588a40226f649134b7c7dd8aae09039ce0c3e",
+          "url": "https://github.com/Aptymok/SFI-RESEARCH-HUB/blob/53a6091e5a4a07cf1edf30aa1650a847c0f40876/06_EVALUATIONS/SFI-RC-H1-001/claim_registry.json"
+        },
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/SFI-RESEARCH-HUB",
+          "commit": "53a6091e5a4a07cf1edf30aa1650a847c0f40876",
+          "path": "06_EVALUATIONS/SFI-RC-H1-001/results.json",
+          "sha256": "2dd9b3fd78a5e98bdc6a5ca529b5721fd2c099c01fa70a07066ee02cd68a983f",
+          "url": "https://github.com/Aptymok/SFI-RESEARCH-HUB/blob/53a6091e5a4a07cf1edf30aa1650a847c0f40876/06_EVALUATIONS/SFI-RC-H1-001/results.json"
+        },
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/SFI-RESEARCH-HUB",
+          "commit": "53a6091e5a4a07cf1edf30aa1650a847c0f40876",
+          "path": "06_EVALUATIONS/SFI-RC-H1-001/evaluate.mjs",
+          "sha256": "9b5345fde716133eab1e2ef5413589ba8cdd52f4188c8cd89ca293bc152815d3",
+          "url": "https://github.com/Aptymok/SFI-RESEARCH-HUB/blob/53a6091e5a4a07cf1edf30aa1650a847c0f40876/06_EVALUATIONS/SFI-RC-H1-001/evaluate.mjs"
+        },
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/SFI-RESEARCH-HUB",
+          "commit": "53a6091e5a4a07cf1edf30aa1650a847c0f40876",
+          "path": "06_EVALUATIONS/SFI-RC-H1-001/INDEPENDENT_TRIAL_PROTOCOL.md",
+          "sha256": "a73c5d6aa853b4695e13d15d48f67181dde1fbf2ba6d875f07638746daf85bc8",
+          "url": "https://github.com/Aptymok/SFI-RESEARCH-HUB/blob/53a6091e5a4a07cf1edf30aa1650a847c0f40876/06_EVALUATIONS/SFI-RC-H1-001/INDEPENDENT_TRIAL_PROTOCOL.md"
+        }
+      ],
+      "review_status": "Independent empirical adjudication not established in this record."
+    },
+    {
+      "id": "NYC311-365D-001",
+      "related_research_objects": [
+        "WS-MANHATTAN",
+        "SFI-MIHM-FOUNDATION-001"
+      ],
+      "date": "2026-10-25",
+      "evidence_class": "EXPLORATORY_RETROSPECTIVE",
+      "dataset_or_input": "Manhattan 365-day official source fixture; 92 evaluation days (2026-07-01 to 2026-09-30), targets 311, FDNY and CBD counts.",
+      "method_and_comparator": "Log-count ridge with train-only scaling, independent validation alpha, fixed evaluation period; compared M0/M1/M2 and same-size older-shock placebo.",
+      "observed_or_derived_result": "311 held-out MAE M0=144.7875, M1=151.9393, M2=142.0070, placebo=136.9029. M2 gain versus placebo −5.1041, seven-day block interval [−11.7396,1.8864]. FDNY and CBD M0 lowest model MAE.",
+      "claim_boundary": "M2 did not beat stronger placebo; interval includes zero. Historic covariate availability unverified; no actual historical forecast or causal cross-source mechanism. Does not adjudicate frozen SFT H01.",
+      "sources": [
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/system-friction",
+          "commit": "cc3eb4efd1b34695205fe3e030d8f1ec36836733",
+          "path": "docs/research/evidence/MIHM-MANHATTAN-365D-MODEL-CONTRAST-2026-10-25.json",
+          "sha256": "938714fc5f97629278763c190a1b574e86a859d3ab8a770fe15bec130711ba13",
+          "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/docs/research/evidence/MIHM-MANHATTAN-365D-MODEL-CONTRAST-2026-10-25.json"
+        },
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/system-friction",
+          "commit": "cc3eb4efd1b34695205fe3e030d8f1ec36836733",
+          "path": "docs/research/evidence/MIHM-MANHATTAN-365D-2025-10-2026-09.json",
+          "sha256": "41e384e3199ca8d6878b39cdca51425b82e01a4d5fec6121d6494d53c5ceacc5",
+          "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/docs/research/evidence/MIHM-MANHATTAN-365D-2025-10-2026-09.json"
+        },
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/system-friction",
+          "commit": "cc3eb4efd1b34695205fe3e030d8f1ec36836733",
+          "path": "scripts/research/mihm-manhattan-365d-contrast.mjs",
+          "sha256": "3f5365b0c2a04fa6c7a6e95df58df8c4ec82edfb5a0254d41929808d6f6a935e",
+          "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/scripts/research/mihm-manhattan-365d-contrast.mjs"
+        },
+        {
+          "source_kind": "external_reference",
+          "url": "https://github.com/Aptymok/system-friction/actions/runs/40196827713",
+          "role": "Recorded CI run and reproducibility provenance"
+        }
+      ],
+      "review_status": "Independent empirical adjudication not established in this record."
+    },
+    {
+      "id": "PTE-EXPLORATORY-001",
+      "related_research_objects": [
+        "WS-PTE",
+        "SFI-C0"
+      ],
+      "date": "Exploratory receipt documented in PTE.md at source commit",
+      "evidence_class": "EXPLORATORY_PAIRED_COMPUTE",
+      "dataset_or_input": "Six paired bounded builds; final cold/incremental and precursor CPU times; receipt is institutional, not raw public deposit.",
+      "method_and_comparator": "Compare final CPU and complete measured path CPU; hashes and runtime intake checks, no independent hardware-energy estimate.",
+      "observed_or_derived_result": "Mean final cold CPU 2.342856 s vs incremental 0.60634 s; total measured build CPU cold 2.342856 s vs incremental 4.5605607 s including three precursors.",
+      "claim_boundary": "Final incremental gain is not net path savings. Cache reuse predicts route; matched cache support, temperature/frequency/page residency and independent preregistration missing. Receipt passed local hash/chronology intake and abstained; intentionally altered copy failed exit 2.",
+      "sources": [
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/system-friction",
+          "commit": "cc3eb4efd1b34695205fe3e030d8f1ec36836733",
+          "path": "lab/formal-return/PTE.md",
+          "sha256": "e242092066e2a0637b1c5bb499120a8094fe00f2ba4f72ae8793e70fb030ceee",
+          "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/lab/formal-return/PTE.md"
+        },
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/system-friction",
+          "commit": "cc3eb4efd1b34695205fe3e030d8f1ec36836733",
+          "path": "lab/formal-return/pte-g1.json",
+          "sha256": "f465e408f5c28f789208def19e3915da4824f711c77bd8a27703910e5d7e0099",
+          "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/lab/formal-return/pte-g1.json"
+        },
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/system-friction",
+          "commit": "cc3eb4efd1b34695205fe3e030d8f1ec36836733",
+          "path": "lab/formal-return/pte-pilot.py",
+          "sha256": "8139a75b5eec7fd1b7c68cdf680acb003702174813805cfc81033958888ada54",
+          "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/lab/formal-return/pte-pilot.py"
+        },
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/system-friction",
+          "commit": "cc3eb4efd1b34695205fe3e030d8f1ec36836733",
+          "path": "lab/formal-return/pte-intake.py",
+          "sha256": "3f9414a1daf0fae0fee560b2dea2e854f8d56e079c063e3da1e9f75e8f4986b7",
+          "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/lab/formal-return/pte-intake.py"
+        }
+      ],
+      "review_status": "Local receipt validation; not independent scientific review."
+    },
+    {
+      "id": "FORMAL-RETURN-001",
+      "related_research_objects": [
+        "WS-FORMAL",
+        "WS-HORIZON",
+        "SFI-C0"
+      ],
+      "date": "CI run 51788443858",
+      "evidence_class": "SCOPED_FORMAL_VERIFICATION",
+      "dataset_or_input": "Challenge and Solution modules in Lean 4.35.0, bounded prerequisite booleans and positive sequence conditions, TypeScript parity.",
+      "method_and_comparator": "lake comparator + lake check in pinned sandbox; separate runtime parity for 256 boolean combinations, 49-case sequence sample and later scoped obligations.",
+      "observed_or_derived_result": "GitHub workflow formal-return concluded success, including isolated formal obligations and runtime parity step.",
+      "claim_boundary": "Bounded logical properties only. No proof of data truth, full runtime, external outcome or empirical SFT. Newer clauses require their own exact-version output.",
+      "sources": [
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/system-friction",
+          "commit": "cc3eb4efd1b34695205fe3e030d8f1ec36836733",
+          "path": "lab/formal-return/README.md",
+          "sha256": "18a5123a5a3c8b97ec4f80cc4273707e181a1cb10c238f7c55956aecc96728c3",
+          "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/lab/formal-return/README.md"
+        },
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/system-friction",
+          "commit": "cc3eb4efd1b34695205fe3e030d8f1ec36836733",
+          "path": "lab/formal-return/SFIContract.lean",
+          "sha256": "885ee7644db606fd5c767e7cc82c20b8a6600c63a302b13577ec4a8edcd952c5",
+          "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/lab/formal-return/SFIContract.lean"
+        },
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/system-friction",
+          "commit": "cc3eb4efd1b34695205fe3e030d8f1ec36836733",
+          "path": "lab/formal-return/Challenge.lean",
+          "sha256": "7b30f8438b5f13b69a7f7bc291d5dece5df20370d444bde881c03aefed889ab3",
+          "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/lab/formal-return/Challenge.lean"
+        },
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/system-friction",
+          "commit": "cc3eb4efd1b34695205fe3e030d8f1ec36836733",
+          "path": "lab/formal-return/Solution.lean",
+          "sha256": "fdc043aeff6d08669843b21afd755980f5491efdbbc9b807779d9ecaa3e40f47",
+          "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/lab/formal-return/Solution.lean"
+        },
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/system-friction",
+          "commit": "cc3eb4efd1b34695205fe3e030d8f1ec36836733",
+          "path": "lab/formal-return/check-runtime.mjs",
+          "sha256": "621946cee1de82e175af450ad34e4752326774274a665a0f14333d88c0214fcb",
+          "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/lab/formal-return/check-runtime.mjs"
+        },
+        {
+          "source_kind": "external_reference",
+          "url": "https://github.com/Aptymok/system-friction/actions/runs/51788443858",
+          "role": "Successful formal CI run"
+        }
+      ],
+      "review_status": "Machine verification (Lean/CI), not human peer review."
+    },
+    {
+      "id": "ENG-EPISODE-001",
+      "related_research_objects": [
+        "WS-HORIZON"
+      ],
+      "date": "2026-12-27",
+      "evidence_class": "ENGINEERING_TEST_SUITE",
+      "dataset_or_input": "Exact source commit cc3eb4e, 1,078 server tests, focused 35 and real offline report byte checks.",
+      "method_and_comparator": "Full local server test suite, boundaries, typecheck, production build, independent AI code review; optional reconstruction, custody and replay paths.",
+      "observed_or_derived_result": "1,078/1,078 local server tests passed, build completed; exact commit integrated to main.",
+      "claim_boundary": "Engineering checks, not empirical research validation or authenticated production execution. Deployment intentionally retained; no external seal claimed.",
+      "sources": [
+        {
+          "source_kind": "external_reference",
+          "url": "https://github.com/Aptymok/system-friction/commit/cc3eb4efd1b34695205fe3e030d8f1ec36836733",
+          "role": "Exact code version; local receipt retained institutionally"
+        },
+        {
+          "source_kind": "repository_file",
+          "repository": "Aptymok/system-friction",
+          "commit": "cc3eb4efd1b34695205fe3e030d8f1ec36836733",
+          "path": "docs/engineering/reality-reconstruction-release.md",
+          "sha256": "3adf09d8082b615c45b01921edce27fc2ca63b2c986936184358620910385883",
+          "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/docs/engineering/reality-reconstruction-release.md"
+        }
+      ],
+      "review_status": "Independent AI code review and local tests, not scientific peer review."
+    },
+    {
+      "id": "EIA930-RECIPROCAL-20261226",
+      "related_research_objects": [
+        "WS-WORLDSPECT",
+        "SFI-MIHM-FOUNDATION-001"
+      ],
+      "date": "2026-12-26",
+      "evidence_class": "PUBLIC_SOURCE_RECIPROCAL_DOCUMENTARY_CONTRAST",
+      "dataset_or_input": "EIA-930 July–December 2025 interchange CSV; SHA-256 6e9a627d9266975a65cf6a14f39a532332288d06c0ec1c228200585beecf13be; 104,382,552 bytes, 1,325,063 rows. Fixed 24 AECI↔MISO hourly endpoints 1 Jul 2025 06Z to 2 Jul 05Z.",
+      "method_and_comparator": "Match reciprocal BA reports on exact UTC hour-ending endpoints. MW is the time-weighted hourly average; complete one-hour averages sum to MWh.",
+      "observed_or_derived_result": "24/24 reciprocal directions agree; exact magnitude agreement 1/24. AECI +20,573 MWh net outflow, MISO −20,487 MWh net inflow, +86 MWh signed reporting residual; mean absolute reciprocal difference 5.17 MW, max 20 MW.",
+      "claim_boundary": "Report discrepancy is not physical energy loss or social cost. Independent metrology not verified; common meter/correction/accounting effects possible. No whole raw archive retained or redistributed.",
+      "sources": [
+        {
+          "source_kind": "external_reference",
+          "url": "https://www.eia.gov/electricity/gridmonitor/sixMonthFiles/EIA930_INTERCHANGE_2025_Jul_Dec.csv",
+          "role": "Official EIA-930 six-month data"
+        },
+        {
+          "source_kind": "synchronized_analysis_artifact",
+          "relative_path": "public_evidence/2026-12-26/eia930/pair.py",
+          "sha256": "620488cd3e15caa270572da4740ecda25fa0ea056df4fb5b0cfeeba5e0e3794f",
+          "bytes": 4214,
+          "role": "Exact analysis source from executed institutional receipt; raw data not redistributed."
+        }
+      ],
+      "review_status": "Exploratory contrast; no independent external adjudication recorded.",
+      "receipt_integrity": {
+        "archive_sha256": "3a9359ffe934f1cab7be1e4f69b76a15f5915124aed79047a3cbc047700c3e66",
+        "result_receipt_sha256": "02f8d3c613d6f86468d4d1337eda2b5dce3cb522551a558eb2659a3425f65f6d",
+        "receipt_identity_scope": "Institutionally retained receipt bytes checked; public aggregate and source scripts are distinct from raw input data."
+      },
+      "execution": "Create /tmp/sfi-eia-paired; run exact pair.py with Python standard library. Reads full public stream (~104 MB); compare contemporary digest and preserve any source revision."
+    },
+    {
+      "id": "LL84-RESOURCE-DISCORDANCE-20261226",
+      "related_research_objects": [
+        "WS-WORLDSPECT",
+        "SFI-MIHM-FOUNDATION-001"
+      ],
+      "date": "2026-12-26",
+      "evidence_class": "CO_MEASURED_RETROSPECTIVE_CONTRAST",
+      "dataset_or_input": "NYC LL84 2023/24 Manhattan multifamily buildings; strict same-building cohort 318 unique BIN (secondary 2,174 pairs). Strict public source query 14,916 rows, 10,935,263 bytes, SHA-256 07777f6d7f44fb031b6f67be45d1f72142ca8392552c95c1f52a174d9082efc9 acquired 22:54:39Z.",
+      "method_and_comparator": "Non-estimated matched energy/water meter-quality screen; examine opposing changes ≥5%, keeping kBtu and kgal separate.",
+      "observed_or_derived_result": "61/318 reduced energy ≥5%; 20/61 (32.79%) increased water ≥5%. Cohort energy 1,945,110,420.8 → 1,955,076,529.7 kBtu; water 1,273,721.3 → 1,146,380.9 kgal.",
+      "claim_boundary": "Not causal transfer, identical service, optimal allocation or validated universal friction. NYC Open Data Terms apply; no CC0 assertion. No property-level records or IDs are distributed.",
+      "sources": [
+        {
+          "source_kind": "external_reference",
+          "url": "https://data.cityofnewyork.us/resource/5zyy-y8am",
+          "role": "Official LL84 disclosure dataset"
+        },
+        {
+          "source_kind": "external_reference",
+          "url": "https://data.cityofnewyork.us/api/views/5zyy-y8am",
+          "role": "Source schema"
+        },
+        {
+          "source_kind": "external_reference",
+          "url": "https://www.nyc.gov/site/buildings/codes/ll84-benchmarking-law.page",
+          "role": "Benchmarking law information"
+        },
+        {
+          "source_kind": "synchronized_analysis_artifact",
+          "relative_path": "public_evidence/2026-12-26/nyc-ll84/get.py",
+          "sha256": "102c2d33354738246982a2e233d813010dc5e29a4c3b502362a22d74fa19ea19",
+          "bytes": 1436,
+          "role": "Exact analysis source from executed institutional receipt; raw data not redistributed."
+        },
+        {
+          "source_kind": "synchronized_analysis_artifact",
+          "relative_path": "public_evidence/2026-12-26/nyc-ll84/analyze.py",
+          "sha256": "4b210fbf2c43125dad23296962172a7b61e5e1f0c7d52193888d6c196e63fed3",
+          "bytes": 3485,
+          "role": "Exact analysis source from executed institutional receipt; raw data not redistributed."
+        }
+      ],
+      "review_status": "Exploratory contrast; no independent external adjudication recorded.",
+      "receipt_integrity": {
+        "archive_sha256": "8264d54047d3810cad81d69b81ea54775e482371654c546f5c93d3069b26128b",
+        "result_receipt_sha256": "7920420ea946449a170908d1a5640db9d8149c6b8b070cbd9b0ffd2e6cc7721d",
+        "receipt_identity_scope": "Institutionally retained receipt bytes checked; public aggregate and source scripts are distinct from raw input data."
+      },
+      "execution": "Create /tmp/sfi-ll84-exchange; execute get.py then analyze.py. Exact query encoded in source. Later public data may revise; raw inputs remain local."
+    },
+    {
+      "id": "NYC-LOAD-THERMAL-HISTORY-20261226",
+      "related_research_objects": [
+        "WS-MANHATTAN",
+        "SFI-C0"
+      ],
+      "date": "2026-12-26",
+      "evidence_class": "EXPLORATORY_HELD_OUT_ARCHIVE_CONTRAST",
+      "dataset_or_input": "NYISO Zone J hourly integrated load (MW), NOAA Central Park USW00094728 hourly dry-bulb temperature. Train 2024, holdout 2025, archived input vintages acquired 26 Dec 2026.",
+      "method_and_comparator": "Ridge M0 with calendar, lagged loads and latest admitted temperature vs M1 adds earlier thermal history; matched complete rows at 3h, 6h, 24h assumed delays.",
+      "observed_or_derived_result": "3h n=8152 MAE 155.063→149.899 MW; 6h n=8149 229.098→213.310; 24h n=8133 294.736→297.516 (worse); spring worsens even short-delay comparisons.",
+      "claim_boundary": "NYC Zone J is not Manhattan alone or physical pressure. Archived vintages and real-time availability not established; no prospective or causal claim. Raw NOAA/NYISO files not redistributed.",
+      "sources": [
+        {
+          "source_kind": "external_reference",
+          "url": "https://noaa-ghcnh-pds.s3.amazonaws.com/hourly/access/by-year/2024/psv/GHCNh_USW00094728_2024.psv",
+          "role": "NOAA station archive 2024"
+        },
+        {
+          "source_kind": "external_reference",
+          "url": "https://noaa-ghcnh-pds.s3.amazonaws.com/hourly/access/by-year/2025/psv/GHCNh_USW00094728_2025.psv",
+          "role": "NOAA station archive 2025"
+        },
+        {
+          "source_kind": "external_reference",
+          "url": "https://mis.nyiso.com/public/csv/palIntegrated/",
+          "role": "NYISO public integrated-load archive, 2024/25 monthly files"
+        },
+        {
+          "source_kind": "synchronized_analysis_artifact",
+          "relative_path": "public_evidence/2026-12-26/nyc-load/pilot.py",
+          "sha256": "3f4e47026cfb136b5c27a9ea00a1b511b72da7f2708d107831df544eff3059d2",
+          "bytes": 6648,
+          "role": "Exact analysis source from executed institutional receipt; raw data not redistributed."
+        }
+      ],
+      "review_status": "Exploratory contrast; no independent external adjudication recorded.",
+      "receipt_integrity": {
+        "archive_sha256": "a80c8b9c258975f217e2f7a1618f9a26edad2434fdcf6f45e23a7d0f7ced3ca9",
+        "result_receipt_sha256": "9f6cc3c2cd4ca4e47952c1962e31b0c4fa63d364e2980b05127af3f0c6875a64",
+        "receipt_identity_scope": "Institutionally retained receipt bytes checked; public aggregate and source scripts are distinct from raw input data."
+      },
+      "execution": "Original pilot.py consumes source archives in the script directory (ghcnh_2024.psv, ghcnh_2025.psv and NYISO monthly ZIPs named nyiso_YYYYMM.zip). Obtain official files independently and preserve vintages; no raw redistribution."
+    },
+    {
+      "id": "UMASS-SMARTSTAR-TRANSFER-20261226",
+      "related_research_objects": [
+        "SFI-C0",
+        "WS-WORLDSPECT"
+      ],
+      "date": "2026-12-26T00:13:46Z",
+      "evidence_class": "EXPLORATORY_EXTERNAL_CROSS_HOUSE_TRANSFER",
+      "dataset_or_input": "UMass Smart* environmental A=26,192 and B=24,104 records; C weather-only excluded. CC BY 4.0 source catalog; cite Barker et al.",
+      "method_and_comparator": "Chronological A→B and reverse transfer, no target-house tuning; M0 present state vs M1 historical lags vs persistence.",
+      "observed_or_derived_result": "A→B raw-unit MAE M0 .574891, M1 .441847, persistence .467283; B→A selects persistence and ties.",
+      "claim_boundary": "Environmental format does not independently establish raw temperature units. No unqualified Celsius claim, sensor equivalence, causal mechanism or prospective SFT confirmation. Raw household records not distributed.",
+      "sources": [
+        {
+          "source_kind": "external_reference",
+          "url": "https://traces.cs.umass.edu/docs/traces/smartstar/",
+          "role": "Smart* source catalog"
+        },
+        {
+          "source_kind": "external_reference",
+          "url": "https://lass.cs.umass.edu/papers/pdf/sustkdd12-smart.pdf",
+          "role": "Dataset paper"
+        },
+        {
+          "source_kind": "external_reference",
+          "url": "https://lass.cs.umass.edu/smarttraces/homeA-environmental.tar.gz",
+          "role": "Source A"
+        },
+        {
+          "source_kind": "external_reference",
+          "url": "https://lass.cs.umass.edu/smarttraces/homeB-environmental.tar.gz",
+          "role": "Source B"
+        },
+        {
+          "source_kind": "external_reference",
+          "url": "https://lass.cs.umass.edu/smarttraces/homeC-environmental.tar.gz",
+          "role": "Source C; excluded from target"
+        },
+        {
+          "source_kind": "synchronized_analysis_artifact",
+          "relative_path": "public_evidence/2026-12-26/umass-smartstar/transfer.py",
+          "sha256": "a65d40c3e493caa4caa501774e7cc19e839349562ada5336767b784f25dfaaed",
+          "bytes": 10282,
+          "role": "Exact analysis source from executed institutional receipt; raw data not redistributed."
+        }
+      ],
+      "review_status": "Exploratory contrast; no independent external adjudication recorded.",
+      "receipt_integrity": {
+        "archive_sha256": "ae71a42cbf8075388a2353d4e473dc06982d182f8bed52bf05d8c9749932d8e8",
+        "result_receipt_sha256": "8ced4c298383eab43445d40bdb7aade093f0bcd4bb98892cd54316b4f47225a2",
+        "receipt_identity_scope": "Institutionally retained receipt bytes checked; public aggregate and source scripts are distinct from raw input data."
+      },
+      "execution": "Obtain the three named source archives separately in analysis directory. OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 python transfer.py > rerun.json. Script checks source hashes; compare outputs excluding execution time."
+    },
+    {
+      "id": "ASHRAE-THERMAL-SENSATION-20261226",
+      "related_research_objects": [
+        "WS-FELT-WORLD",
+        "WS-WORLDSPECT"
+      ],
+      "date": "2026-12-26T00:19:20Z",
+      "evidence_class": "EXPLORATORY_EXTERNAL_STUDY_DISJOINT_CONTRAST",
+      "dataset_or_input": "ASHRAE Global Thermal Comfort Database II v2.1.0, DOI 10.6078/D1F671, commit c527d6115ebadb4725a4e1406b2439a7a1ffd214, CC0 source. Matched subset 22,784 rows, 22 publications, 16 contributors.",
+      "method_and_comparator": "Study-component-disjoint 5-fold contrast: neutral trivial comparator, M0, M1, PMV; primary MAE on sensation votes.",
+      "observed_or_derived_result": "Neutral .856917; M1 .897785; M0 .907669; PMV 1.008251. Neutral wins primary MAE; negative external comparator result for this instrument candidate.",
+      "claim_boundary": "Native subjective I²E observations not established; no consciousness, subjective experience or universal SFT proof. Raw respondent records not redistributed.",
+      "sources": [
+        {
+          "source_kind": "external_reference",
+          "url": "https://doi.org/10.6078/D1F671",
+          "role": "Dataset DOI (Parkinson et al., Dryad 2022)"
+        },
+        {
+          "source_kind": "external_reference",
+          "url": "https://github.com/CenterForTheBuiltEnvironment/ashrae-db-II/tree/c527d6115ebadb4725a4e1406b2439a7a1ffd214",
+          "role": "Exact source dataset edition"
+        },
+        {
+          "source_kind": "synchronized_analysis_artifact",
+          "relative_path": "public_evidence/2026-12-26/ashrae-db-ii/comfort.py",
+          "sha256": "561459f4e1bf82fb73ee82c825c651eadd0eef66525f4f273632ab3db95e3ce5",
+          "bytes": 11365,
+          "role": "Exact analysis source from executed institutional receipt; raw data not redistributed."
+        }
+      ],
+      "review_status": "Exploratory contrast; no independent external adjudication recorded.",
+      "receipt_integrity": {
+        "archive_sha256": "7fcb3915cbc66a9cb0b3bc20cff62b0019f6f2520086fd91398ea3d555d018b5",
+        "result_receipt_sha256": "78a7f99a1751ccd10a6e2525b93b48ea0fadc7679a3d57a1f2de135119386752",
+        "receipt_identity_scope": "Institutionally retained receipt bytes checked; public aggregate and source scripts are distinct from raw input data."
+      },
+      "execution": "Download db_measurements_v2.1.0.csv.gz and db_metadata.csv from exact commit v2.1.0 directory. OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 python comfort.py > rerun.json. Script checks source hashes."
+    },
+    {
+      "id": "NYC-MANHATTAN-SOURCE-VINTAGE-20261226",
+      "related_research_objects": [
+        "WS-MANHATTAN",
+        "WS-HORIZON"
+      ],
+      "date": "2026-12-26T21:07Z",
+      "evidence_class": "PUBLIC_ARCHIVE_REVISION_CONTRAST",
+      "dataset_or_input": "NYC311, FDNY and MTA CBD/CRZ official aggregate counts Oct 1 2025–Sep 30 2026, 365 complete days. Reread newer source vintage against retained archive.",
+      "method_and_comparator": "Exact date matching across source vintages, differences on aggregate count series; MTA CBD and CRZ are nested, not independent.",
+      "observed_or_derived_result": "NYC311 769,555→769,694, 104 dates revised, +139 aggregate, max daily absolute change 9; FDNY 172,434 unchanged; MTA CBD 196,667,739→196,660,221 (−7,518), CRZ 174,165,448→174,157,926 (−7,522), 364 dates revised each.",
+      "claim_boundary": "Does not explain revisions or establish historical availability at T0. No causal implication or historical prospective prediction. No private archive or raw aggregate series republished.",
+      "sources": [
+        {
+          "source_kind": "external_reference",
+          "url": "https://data.cityofnewyork.us/resource/erm2-nwe9.json",
+          "role": "NYC311"
+        },
+        {
+          "source_kind": "external_reference",
+          "url": "https://data.cityofnewyork.us/resource/8m42-w767.json",
+          "role": "FDNY incidents"
+        },
+        {
+          "source_kind": "external_reference",
+          "url": "https://data.ny.gov/resource/sayj-mze2.json",
+          "role": "MTA CBD/CRZ"
+        },
+        {
+          "source_kind": "synchronized_analysis_artifact",
+          "relative_path": "public_evidence/2026-12-26/nyc-source-vintages/replay.py",
+          "sha256": "7b8453b7d83ef242e38036c11d74a5c2c2f14dafaae2e60040c4a6164dc8414c",
+          "bytes": 3472,
+          "role": "Exact analysis source from executed institutional receipt; raw data not redistributed."
+        }
+      ],
+      "review_status": "Exploratory contrast; no independent external adjudication recorded.",
+      "receipt_integrity": {
+        "archive_sha256": "e9045c249d852ab34398e2b902600b57349bb7424bd1afe4efbe1df3bea7aedf",
+        "result_receipt_sha256": "4717cb4bd7556bf9fbbca7eee9ac44589345cf4f0ac783905529bd35d37a7939",
+        "receipt_identity_scope": "Institutionally retained receipt bytes checked; public aggregate and source scripts are distinct from raw input data."
+      },
+      "execution": "replay.py references retained archive_unchanged.json; institutional historical archive identity is not substituted with new data. Reread official sources and record revised vintage; exact original archive not redistributed."
+    },
+    {
+      "id": "NYC-MANHATTAN-HOLIDAY-SENSITIVITY-20261226",
+      "related_research_objects": [
+        "WS-MANHATTAN",
+        "WS-HORIZON"
+      ],
+      "date": "2026-12-26",
+      "evidence_class": "RETROSPECTIVE_DESIGN_SENSITIVITY",
+      "dataset_or_input": "Official NYC DCAS PSB 440-2, corrected 2026 payroll calendar, three-year calendar and retained Manhattan source vintages.",
+      "method_and_comparator": "Compare original eight-weekday references with exact holiday exclusions and separately post-hoc ±3-day proximity/episode sensitivity.",
+      "observed_or_derived_result": "Exact holiday exclusions removed 0 reference days. Post-hoc ±3-day fixed Feb22 FDNY +9.234%→−6.371%; Jan25 NYC311 +41.170%→+29.105% under replenished ±3-day and known NWS episode sensitivity.",
+      "claim_boundary": "Post-hoc design sensitivity, not inferential confidence interval, instrument calibration or causality. Earlier primary reference remains unchanged.",
+      "sources": [
+        {
+          "source_kind": "external_reference",
+          "url": "https://www.nyc.gov/assets/dcas/downloads/pdf/reports/440_2.pdf",
+          "role": "DCAS holiday schedule"
+        },
+        {
+          "source_kind": "external_reference",
+          "url": "https://www.nyc.gov/assets/opa/downloads/pdf/2026-CORRECTED-holiday-pay-calendar.pdf",
+          "role": "Corrected 2026 calendar"
+        },
+        {
+          "source_kind": "external_reference",
+          "url": "https://www.nyc.gov/assets/opa/downloads/pdf/three-year-calendar-25-26-27.pdf",
+          "role": "Three-year calendar"
+        },
+        {
+          "source_kind": "synchronized_analysis_artifact",
+          "relative_path": "public_evidence/2026-12-26/nyc-holiday-sensitivity/replay.py",
+          "sha256": "23b8aa26960cbd40c2cfcc3ad05eccb7998e9b269cfdd533c38596489ad026cc",
+          "bytes": 6790,
+          "role": "Exact analysis source from executed institutional receipt; raw data not redistributed."
+        }
+      ],
+      "review_status": "Exploratory contrast; no independent external adjudication recorded.",
+      "receipt_integrity": {
+        "archive_sha256": "c52a6800faf9d7346970054d02881adc0b10b6b2c79abbbc0c7fec2b41dd6cbc",
+        "result_receipt_sha256": "9858df420877fd6be08076888d704dc925359d56a71d1aacc1b8c840272dd3d3",
+        "receipt_identity_scope": "Institutionally retained receipt bytes checked; public aggregate and source scripts are distinct from raw input data."
+      },
+      "execution": "Exact original script preserves prior local archive paths; historical input vintages are institutional receipts, not automatically obtainable from a current API. Adapt input paths explicitly and version any adaptation."
+    },
+    {
+      "id": "MIAA-WATER-REPORT-CONTRAST-20261227",
+      "related_research_objects": [
+        "WS-WORLDSPECT",
+        "SFI-MIHM-FOUNDATION-001"
+      ],
+      "date": "2026-12-27",
+      "evidence_class": "PUBLIC_DOCUMENTARY_INDICATOR_CONTRAST",
+      "dataset_or_input": "Official MIAA Jan–Sep accumulated Q3 2025/26 municipal reports, page 4; SHA-256 2025 bb2eb2c4b9c6197ef23e71129eee488baf815b63cf15bd307ad38f5bd2c2958b; 2026 f7862d8e387b4c22facf57c86218c485c9f70d37294c393b97b5b47b306777a7.",
+      "method_and_comparator": "Materialized original PDFs and visually inspected matched published indicators at same cumulative period.",
+      "observed_or_derived_result": "Published physical efficiency 51.73%→50.60%; treated water 2,087,313→1,647,225 m³; reuse 924,048→733,084 m³.",
+      "claim_boundary": "Municipal reported indicators, not verified field metrology or recoverable water; sector continuity/loss and independent quality evidence missing. No allocation or project viability established.",
+      "sources": [
+        {
+          "source_kind": "external_reference",
+          "url": "https://www.ags.gob.mx/transparencia/docs/transparencia%20presupuestal/cuenta%20publica/2025/septiembre/INFORME%20AVANCE%20DE%20GESTI%C3%93N%20FINANCIERA%20MIAA.pdf",
+          "role": "Official 2025 report p4"
+        },
+        {
+          "source_kind": "external_reference",
+          "url": "https://www.ags.gob.mx/transparencia/docs/transparencia%20presupuestal/cuenta%20publica/2026/septiembre/INFORME%20DE%20AVANCE%20DE%20GESTION%20MIAA.pdf",
+          "role": "Official 2026 report p4"
+        }
+      ],
+      "review_status": "Exploratory contrast; no independent external adjudication recorded.",
+      "receipt_integrity": {
+        "report_sha256": "23b0bc35059e023603b9706e9a237e36fc30558930e636ee80f82b7dc1f023db",
+        "receipt_identity_scope": "Institutional bounded report verified; only aggregate documentary findings exported."
+      }
+    },
+    {
+      "id": "CONAGUA-METER-CONTRAST-20261227",
+      "related_research_objects": [
+        "WS-WORLDSPECT",
+        "SFI-MIHM-FOUNDATION-001"
+      ],
+      "date": "2026-12-27",
+      "evidence_class": "PUBLIC_SOURCE_FIELD_CONSISTENCY_CONTRAST",
+      "dataset_or_input": "Official CONAGUA MIAA meter readings Sep 2026: four meter series, 120 daily records; raw response SHA-256 81037a39679b3220a7fba4d4d37d6c1b26e7ad90ff6819c553b4410989b7520f.",
+      "method_and_comparator": "Compare cumulative Lecturas and reported daily Volumen/Gasto fields; repeated query byte-identical.",
+      "observed_or_derived_result": "All reported daily Volumen/Gasto fields zero; cumulative reading differences total 264700.591 in unknown native units, 116 positive adjacent intervals.",
+      "claim_boundary": "Unknown native units, lag/zero semantics and independent metrology. Not proof of actual zero pumping or physical extracted volume. No raw meter serials, coordinates or individual records republished.",
+      "sources": [
+        {
+          "source_kind": "external_reference",
+          "url": "https://mapapubliconmx179.conagua.gob.mx/mapageneral",
+          "role": "Official CONAGUA meter platform"
+        },
+        {
+          "source_kind": "external_reference",
+          "url": "https://www.gob.mx/conagua/acciones-y-programas/medicion-de-volumenes-de-aguas-nacionales",
+          "role": "CONAGUA national water measurement context"
+        }
+      ],
+      "review_status": "Exploratory contrast; no independent external adjudication recorded.",
+      "receipt_integrity": {
+        "receipt_sha256": "81037a39679b3220a7fba4d4d37d6c1b26e7ad90ff6819c553b4410989b7520f",
+        "receipt_identity_scope": "Exact source response verified; aggregate discrepancy only public."
+      }
+    },
+    {
+      "id": "MIAA-PERIODISTAS-DOCUMENTARY-20261227",
+      "related_research_objects": [
+        "WS-WORLDSPECT",
+        "WS-HORIZON",
+        "SFI-MIHM-FOUNDATION-001"
+      ],
+      "date": "2026-12-27",
+      "evidence_class": "PUBLIC_PROJECT_DOCUMENTARY_RECONSTRUCTION",
+      "dataset_or_input": "Municipality of Aguascalientes, MIAA Fracc. Periodistas potable-water network rehabilitation, work 0022, FAISMUN-MIAA-01-2026; eight April–November municipal reports and signed contract.",
+      "method_and_comparator": "Match work/project identifiers across original source PDFs; preserve physical and financial progress, original/modified appropriation and signed contract amount as different variables. Check byte hashes.",
+      "observed_or_derived_result": "First reported 100% physical progress August 2026; reported 100% financial progress September. June original appropriation MXN 8,807,039.58; August modified appropriation MXN 9,663,556; signed contract MXN 8,120,635.69 incl. VAT. Reported scope 2,066 metres, target beneficiaries 1,911.",
+      "claim_boundary": "Amounts have distinct accounting meanings; not evidence of overrun. Published completion and target population do not establish commissioned service, measured losses, water quality or household outcomes. No field-verified RETURN, no private records disclosed.",
+      "sources": [
+        {
+          "source_kind": "external_reference",
+          "url": "https://www.ags.gob.mx/transparencia/cont.aspx?p=2815",
+          "role": "Official municipal financial/physical reports index"
+        },
+        {
+          "source_kind": "external_reference",
+          "url": "https://www.ags.gob.mx/transparencia/docs/transparencia%20presupuestal/FisicoFinan/2026/agosto/Programa%20Directo%20Municipal%20FAISMUN%20AGOSTO%202026.pdf",
+          "role": "Official August ledger (first reported 100% physical progress)"
+        },
+        {
+          "source_kind": "external_reference",
+          "url": "https://www.ags.gob.mx/transparencia/contratosvisualizador/Visor.aspx?Doc=850",
+          "role": "Original signed public contract viewer"
+        }
+      ],
+      "review_status": "Documentary reconstruction; no independent field validation or empirical contrast.",
+      "receipt_integrity": {
+        "receipt_sha256": "014e9de94b9686259a619ca28fd8069fd9a4e1a5690bffbd57fdc50d421d6561",
+        "august_pdf_sha256": "1219bf49c41b3690953ab1ebdcb2ac62cb97a8b1b70fd20795abebc20cacdac0",
+        "contract_pdf_sha256": "f482753fb02013c9ed849e7cb0ad9a4ef6634a9e4aeab41d49457ab22cc3c66a",
+        "receipt_identity_scope": "Official PDFs retrieved and archived institutionally; aggregate public facts only."
+      }
+    }
+  ],
+  "other_citable_objects": [
+    {
+      "record_kind": "PROSPECTIVE_COMMITMENT_RECEIPT",
+      "doi": "10.5281/zenodo.25615421",
+      "title": "SFI/MIHM Prospective Contract 002-C: commitment receipt",
+      "related_research_objects": [
+        "WS-MANHATTAN",
+        "WS-WORLDSPECT"
+      ],
+      "boundary": "A prospective commitment receipt is not a research manuscript or observed outcome."
+    }
+  ]
+}
