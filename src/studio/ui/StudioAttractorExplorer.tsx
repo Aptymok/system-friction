@@ -46,12 +46,12 @@ export default function StudioAttractorExplorer({objects,sessions}:{objects:Row[
   const coords=new Map<string,{x:number;y:number}>(visible.map((node,index):[string,{x:number;y:number}]=>[node.id,{x:110+level(node)*235,y:72+index*94}]));
   const width=940,height=Math.max(260,visible.length*94+110);
   const [evidence,setEvidence]=useState<{
-    objectId:string;sourceStatus:string;sourceFailures:Array<{source:string;error:string}>;
+    objectId:string;sourceStatus:string;projectBoundary?:{project:'PERSONAL'|'SFI'|'KXTXR'|null;status:string;evidenceTransferAuthorized:false};sourceFailures:Array<{source:string;error:string}>;
     evidence:Array<{id:string|null;type:string;at:string|null;label:string;source:string;status:string;details:string|null;measurement:{variable:string|null;value:number|string;unit:string|null}|null}>;
     governedLinks?:{
       declaredReferences:{caseIds:string[];agentIds:string[];rootReceiptRefs:string[]};
       cases:Array<{caseId:string;readStatus:string;inputHash:string|null;gaps:string[];nextObservation:unknown;closureCertified:boolean;temporal:{t0:string|null;t1:string|null;comparison:string;basis:string}|null}>;
-      agents:Array<{id:string;name:string;lifecycle:string;executorBound:boolean;latestExecutionAt:string|null;executionEvidenceRefs:string[];observedForThisStudioObject:boolean}>;
+      agents:Array<{id:string;name:string;lifecycle:string;registryProject:'SFI';executorBound:boolean|null;latestExecutionAt:string|null;executionEvidenceRefs:string[];observedForThisStudioObject:boolean}>;
       agentReadStatus:string;
       root:{declaredReceiptRefs:string[];observedAuditRecords:Array<{id:string;at:string|null;action:string|null;target:string|null}>;validatedReceipts:unknown[];readStatus:string;warning:string};
       certifiedCrossSurfaceClosure:boolean;
@@ -288,6 +288,7 @@ export default function StudioAttractorExplorer({objects,sessions}:{objects:Row[
               Lectura: {evidence.sourceStatus} · {evidence.evidence.length} registros mostrados
               {evidence.sourceFailures.length>0?" · Some sources did not respond":''}
             </p>
+            <p style={{fontSize:11,color:'#a9c1cf',margin:0}}>Project: {evidence.projectBoundary?.project??'UNCLASSIFIED'} · {evidence.projectBoundary?.status??'NOT_RECORDED'}. Classification is not evidence transfer authority.</p>
             {evidence.evidence.map(item=><div key={item.type+':'+item.id}
               style={{display:'grid',gap:3,borderBottom:'1px solid rgba(255,255,255,.1)',padding:'7px 0'}}>
               <strong style={{fontSize:11}}>{item.type} · {item.label}</strong>
@@ -330,8 +331,7 @@ export default function StudioAttractorExplorer({objects,sessions}:{objects:Row[
               {evidence.governedLinks.agents.map(agent=><div key={agent.id} style={{display:'grid',gap:3}}>
                 <strong style={{fontSize:11}}>Agente: {agent.name} ({agent.id})</strong>
                 <span style={{fontSize:11,color:'#bacbd4'}}>
-                  Record state: {agent.lifecycle} · Last general execution:
-                  {' '+(agent.latestExecutionAt??'NO OBSERVADA')}
+                  Registry: {agent.registryProject??'UNCLASSIFIED'} · {agent.lifecycle} · execution from another project is not attributed here.
                 </span>
                 <span style={{fontSize:10,color:'#d9bfa2'}}>
                   Execution on this object: NOT ATTRIBUTED

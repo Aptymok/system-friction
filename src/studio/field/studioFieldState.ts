@@ -2,7 +2,7 @@ import 'server-only';
 
 import { getLlmProviderStatus } from '@/integrations/ai/providerRouter';
 import { readStudioTwinContext } from '@/core/cognitive-twin/studioContext';
-import { readAgentPassports } from '@/agents/runtime/agentPassports';
+import { listStudioAgentRegistryIdentities } from '@/agents/runtime/studioAgentRegistryIdentity';
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 import { getWorldVectorToday } from '@/world/vector/readModel';
 
@@ -205,10 +205,10 @@ export async function readStudioFieldState(input: { ownerId: string; sessionId?:
   const field = fieldFromMetadata(session?.metadata);
   const worldPromise = getWorldVectorToday().catch(() => null);
   const twinPromise = readStudioTwinContext().catch(() => ({ contractVersion: 'unknown', memory: [], decisions: [], warnings: ['cognitive_twin_unavailable'] }));
-  const agentPromise = readAgentPassports().catch(() => null);
+  const agents = listStudioAgentRegistryIdentities();
 
   if (!sessionId) {
-    const [world, twin, agents] = await Promise.all([worldPromise, twinPromise, agentPromise]);
+    const [world, twin] = await Promise.all([worldPromise, twinPromise]);
     const visual = world ? worldVisualState(world.observation.domain_values, world.observation.confidence) : worldVisualState([], 0);
     return {
       generatedAt: new Date().toISOString(),
@@ -219,7 +219,7 @@ export async function readStudioFieldState(input: { ownerId: string; sessionId?:
       world: world ? { ...world.observation, visual } : null,
       providers: getLlmProviderStatus(),
       twin: { contractVersion: twin.contractVersion, memoryCount: twin.memory.length, approvedDecisionCount: twin.decisions.length, warnings: twin.warnings },
-      agents: agents ? { counts: agents.counts, passports: agents.passports.map((item) => ({ id: item.id, name: item.name, lifecycle: item.lifecycle, executorBound: item.executorBound, latestExecutionAt: item.latestExecutionAt })) } : null,
+      agents,
       ejector: null,
       warnings: [...(sessionResult.error ? [`studio_session_read_failed:${sessionResult.error.message}`] : [])],
     };
@@ -234,7 +234,7 @@ export async function readStudioFieldState(input: { ownerId: string; sessionId?:
     ? db.from(table).select('*').in('object_id', objectIds).eq('owner_id', input.ownerId).order('created_at', { ascending: true }).limit(1000)
     : Promise.resolve({ data: [], error: null } as { data: unknown[]; error: null });
 
-  const [jobsResult, evidenceResult, hypothesesResult, interventionsResult, archiveResult, world, twin, agents] = await Promise.all([
+  const [jobsResult, evidenceResult, hypothesesResult, interventionsResult, archiveResult, world, twin] = await Promise.all([
     byObject('studio_analysis_jobs'),
     byObject('studio_evidence_traces'),
     byObject('studio_hypotheses'),
@@ -242,7 +242,6 @@ export async function readStudioFieldState(input: { ownerId: string; sessionId?:
     db.from('studio_archive_events').select('*').eq('session_id', sessionId).eq('owner_id', input.ownerId).order('created_at', { ascending: true }).limit(1000),
     worldPromise,
     twinPromise,
-    agentPromise,
   ]);
 
   const jobs = (jobsResult.data ?? []).map((item) => record(item));
@@ -285,7 +284,7 @@ export async function readStudioFieldState(input: { ownerId: string; sessionId?:
     world: world ? { ...world.observation, visual } : null,
     providers: getLlmProviderStatus(),
     twin: { contractVersion: twin.contractVersion, memoryCount: twin.memory.length, approvedDecisionCount: twin.decisions.length, warnings: twin.warnings },
-    agents: agents ? { counts: agents.counts, passports: agents.passports.map((item) => ({ id: item.id, name: item.name, lifecycle: item.lifecycle, executorBound: item.executorBound, latestExecutionAt: item.latestExecutionAt })) } : null,
+    agents,
     ejector,
     warnings: [
       ...(sessionResult.error ? [`studio_session_read_failed:${sessionResult.error.message}`] : []),

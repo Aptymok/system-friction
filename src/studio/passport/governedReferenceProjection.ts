@@ -49,3 +49,24 @@ export function extractStudioGovernedReferences(metadata:unknown):StudioGoverned
     matchedBy:'EXPLICIT_IDENTIFIER_ONLY',
   };
 }
+
+export type ActivityProject='PERSONAL'|'SFI'|'KXTXR';
+/** An owner can declare a classification, not grant evidence transfer or
+ * convert a cross-project reference into an institutional observation.
+ * Older/ambiguous records are deliberately left unclassified. */
+export function projectStudioDeclaredProject(metadata:unknown):{
+  project:ActivityProject|null;
+  status:'UNCLASSIFIED'|'DECLARED_UNVERIFIED'|'CONFLICT'|'INVALID';
+  source:'STUDIO_METADATA_DECLARATION_ONLY';
+  evidenceTransferAuthorized:false;
+}{
+  const meta=rec(metadata),passport=rec(meta.passport);
+  const values=[meta.activityProject,passport.project].filter(v=>v!==undefined&&v!==null);
+  const boundary={source:'STUDIO_METADATA_DECLARATION_ONLY' as const,evidenceTransferAuthorized:false as const};
+  if(!values.length)return {...boundary,project:null,status:'UNCLASSIFIED'};
+  const normalized=values.map(v=>typeof v==='string'?v.trim().toUpperCase():null);
+  const valid=(v:unknown):v is ActivityProject=>v==='PERSONAL'||v==='SFI'||v==='KXTXR';
+  if(!normalized.every(valid))return {...boundary,project:null,status:'INVALID'};
+  if(new Set(normalized).size!==1)return {...boundary,project:null,status:'CONFLICT'};
+  return {...boundary,project:normalized[0],status:'DECLARED_UNVERIFIED'};
+}

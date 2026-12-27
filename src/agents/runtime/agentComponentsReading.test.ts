@@ -29,3 +29,8 @@ test('rejects different scope, identity, time, agent and tampered event hash',()
  assert.equal(projectInstitutionalAgentReceipt(row(),role,'2026-12-26T11:59:59Z'),null);
  const modified=row();modified.payload.purpose='Tampered';assert.equal(projectInstitutionalAgentReceipt(modified,role,cutoff),null);
 });
+test('institutional passport project is SFI only after scoped hash verification, not an external review',()=>{
+ const value=projectInstitutionalAgentReceipt(row(),role,cutoff);
+ assert.ok(value);assert.equal(value.project,'SFI');assert.equal(value.integrityStatus,'INTERNAL_HASH_VERIFIED');
+ assert.equal(value.evidenceReviewStatus,'NOT_OBSERVED');assert.equal(value.externalAnchorStatus,'NOT_OBSERVED');
+});

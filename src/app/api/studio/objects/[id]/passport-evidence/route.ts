@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
 import { AccessDeniedError, requireObjectOwner } from '@/root/system/access/server';
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
-import { extractStudioGovernedReferences } from '@/studio/passport/governedReferenceProjection';
+import { extractStudioGovernedReferences,projectStudioDeclaredProject } from '@/studio/passport/governedReferenceProjection';
 import { readOperationalRealityChain } from '@/core/case-platform/repository';
-import { readAgentPassports } from '@/agents/runtime/agentPassports';
+import { readStudioAgentRegistryIdentity } from '@/agents/runtime/studioAgentRegistryIdentity';
 import { requireRootViewer } from '@/root/server';
 
 export const runtime='nodejs';
@@ -61,6 +61,7 @@ export async function GET(_request:Request,context:Context){
     if(objectRead.error)return NextResponse.json({ok:false,error:'STUDIO_OBJECT_REFERENCE_READ_FAILED'},{status:503});
     if(!objectRead.data)return NextResponse.json({ok:false,error:'STUDIO_OBJECT_NOT_FOUND'},{status:404});
     const declaredRefs=extractStudioGovernedReferences(objectRead.data.metadata);
+    const projectBoundary=projectStudioDeclaredProject(objectRead.data.metadata);
     const tables=[
       {name:'studio_evidence_traces',kind:'EVIDENCE'},
       {name:'studio_hypotheses',kind:'HYPOTHESIS'},
@@ -69,10 +70,10 @@ export async function GET(_request:Request,context:Context){
       {name:'studio_archive_events',kind:'ARCHIVE_EVENT'},
     ] as const;
     const results=await Promise.all(tables.map(async table=>{
-      let query=db.from(table.name).select('*').eq('object_id',id)
+      let query=db.from(table.name).select('*').eq('object_id',id).eq('owner_id',user.id)
         .order('created_at',{ascending:false}).limit(40);
-      // Ownership is checked on studio_objects before every read;
-      // this endpoint never queries unrelated objects or sessions.
+      // Require owner on both the object and evidence rows; historical
+      // unscoped rows are not silently attributed to this owner.
       const result=await query;
       return {kind:table.kind,source:table.name,rows:result.data??[],error:result.error?.message??null};
     }));
@@ -112,26 +113,15 @@ export async function GET(_request:Request,context:Context){
         };
       }
     }));
-    // An agent registry entry proves identity/capability, not execution of
-    // this particular Studio object. Only explicit persisted IDs are joined.
-    let agents:Array<Record<string,unknown>>=[];
-    let agentReadStatus='NO_EXPLICIT_AGENT_REF';
-    if(declaredRefs.agentIds.length){
-      try{
-        const registry=await readAgentPassports();
-        agents=declaredRefs.agentIds.flatMap(agentId=>{
-          const entry=registry.passports.find(agent=>agent.id===agentId);
-          return entry?[{
-            id:entry.id,name:entry.name,lifecycle:entry.lifecycle,
-            executorBound:entry.executorBound,latestExecutionAt:entry.latestExecutionAt,
-            executionEvidenceRefs:entry.executionEvidence.slice(0,20),
-            observedForThisStudioObject:false,
-            epistemicBoundary:'AGENT_REGISTRY_NOT_OBJECT_EXECUTION_PROOF',
-          }]:[];
-        });
-        agentReadStatus='REGISTRY_READ_NOT_OBJECT_ATTRIBUTION';
-      }catch{agentReadStatus='AGENT_REGISTRY_UNAVAILABLE';}
-    }
+    // A registry identity reference does not authorize reading other
+    // projects' or tenants' activity. Keep the institutional registry
+    // declaration distinct from owner-scoped Studio evidence.
+    const agents=declaredRefs.agentIds.flatMap(agentId=>{
+      const identity=readStudioAgentRegistryIdentity(agentId);
+      return identity?[identity]:[];
+    });
+    const agentReadStatus=!declaredRefs.agentIds.length?'NO_EXPLICIT_AGENT_REF':
+      agents.length?'STATIC_REGISTRY_IDENTITY_ONLY':'DECLARED_AGENT_NOT_IN_REGISTRY';
     const rootAuditRefs=declaredRefs.rootReceiptRefs.filter(ref=>
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(ref));
     let rootReadStatus='NO_EXPLICIT_ROOT_REF';
@@ -175,6 +165,7 @@ export async function GET(_request:Request,context:Context){
         certifiedCrossSurfaceClosure:false,
       },
       objectId:id,
+      projectBoundary,
       ownerScoped:true,
       observedAt:new Date().toISOString(),
       evidence:events,
@@ -182,7 +173,7 @@ export async function GET(_request:Request,context:Context){
       sourceFailures:failures,
       provenance:'PERSISTED_STUDIO_ROWS_SUMMARY',
       limits:['MAX_40_PER_SOURCE','NO_BINARY_SOURCE_EXPOSURE','RETURN_NOT_CERTIFIED_FROM_ROW_EXISTENCE',
-        'NO_CROSS_PROVIDER_PARITY_CERTIFICATION'],
+        'NO_CROSS_PROVIDER_PARITY_CERTIFICATION','UNSCOPED_ROWS_NOT_ADMITTED','NO_GLOBAL_AGENT_ACTIVITY_IN_STUDIO'],
       rootAuthority:'NOT_GRANTED',
       canonicalPassportCertification:'NOT_PERFORMED',
     },{headers:{'Cache-Control':'private, no-store'}});

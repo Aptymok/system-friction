@@ -76,7 +76,8 @@ export function AgentComponentsContent({data}:{data:AgentComponentsRead}){
          <p>Missing evidence / uncertainty:</p><List values={r.missingEvidence}/><p>Recorded limitations / alternatives:</p><List values={r.alternatives}/>
          <details><summary>Reality Chain · Passport · Horizon</summary><dl>
            <dt>Reality Chain receipt</dt><dd>{r.eventId}</dd><dt>Prior receipt</dt><dd>{r.predecessorEventId??'NOT RECORDED'}</dd>
-           <dt>Passport contract</dt><dd>{r.passportVersion??'NOT RECORDED'}</dd><dt>Recorded source cutoff (not a measured horizon)</dt><dd>{r.sourceCutoff??'NOT RECORDED'}</dd>
+           <dt>Passport contract</dt><dd>{r.passportVersion??'NOT RECORDED'}</dd>
+           <dt>Project</dt><dd>{r.project??'UNCLASSIFIED'}</dd><dt>Integrity / evidence review</dt><dd>{label(r.integrityStatus??'NOT_OBSERVED')} · Independent review: {label(r.evidenceReviewStatus??'NOT_OBSERVED')}</dd><dt>Recorded source cutoff (not a measured horizon)</dt><dd>{r.sourceCutoff??'NOT RECORDED'}</dd>
            <dt>Reconstruction Horizon</dt><dd>NOT ESTABLISHED for this receipt</dd><dt>SHA-256 · internal event hash</dt><dd><code>{r.hash}</code></dd>
            <dt>Independent external seal / public anchor</dt><dd>NOT SEALED · no independently verified anchor in this projection</dd>
          </dl><small>Canonical event hash verified. This does not certify completeness, predecessor lineage or the work’s truth.</small></details>

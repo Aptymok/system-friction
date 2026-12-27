@@ -167,6 +167,8 @@ export function projectInstitutionalAgentReceipt(value:unknown,agentId:string,cu
   // No raw provider transcript, actor identifiers, governed context, private
   // evidence contents or arbitrary event fields are delivered to the homepage.
   return {
+    project:'SFI' as const,integrityStatus:'INTERNAL_HASH_VERIFIED' as const,
+    evidenceReviewStatus:'NOT_OBSERVED' as const,externalAnchorStatus:'NOT_OBSERVED' as const,
     eventId:verified.eventId,hash:verified.hash,occurredAt:verified.occurredAt,eventName:record.eventName,
     purpose:record.purpose,acceptance:record.acceptance.status,
     continuityStatus:record.continuity.status,predecessorEventId:record.continuity.predecessorEventId,

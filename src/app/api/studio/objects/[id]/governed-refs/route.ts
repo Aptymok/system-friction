@@ -3,7 +3,7 @@ import { AccessDeniedError, requireObjectOwner } from '@/root/system/access/serv
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 import { extractStudioGovernedReferences } from '@/studio/passport/governedReferenceProjection';
 import { readOperationalRealityChain } from '@/core/case-platform/repository';
-import { readAgentPassports } from '@/agents/runtime/agentPassports';
+import { readStudioAgentRegistryIdentity } from '@/agents/runtime/studioAgentRegistryIdentity';
 import { requireRootViewer } from '@/root/server';
 
 export const runtime='nodejs';
@@ -49,13 +49,9 @@ export async function POST(request:Request,ctx:Context){
       try{await readOperationalRealityChain(caseId,user.id);}
       catch{return NextResponse.json({ok:false,error:'CASE_NOT_AUTHORIZED_OR_UNAVAILABLE'},{status:403});}
     }
-    if(agentId){
-      try{
-        const agents=await readAgentPassports();
-        if(!agents.passports.some(agent=>agent.id===agentId)){
-          return NextResponse.json({ok:false,error:'AGENT_NOT_FOUND_IN_REGISTRY'},{status:404});
-        }
-      }catch{return NextResponse.json({ok:false,error:'AGENT_REGISTRY_UNAVAILABLE'},{status:503});}
+    // Registry declaration is sufficient to link identity, never execution.
+    if(agentId&&!readStudioAgentRegistryIdentity(agentId)){
+      return NextResponse.json({ok:false,error:'AGENT_NOT_FOUND_IN_REGISTRY'},{status:404});
     }
     if(rootAuditId){
       const gate=await requireRootViewer('studio.passport.root.read');
