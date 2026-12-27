@@ -97,3 +97,19 @@ test('sparse arrays are unknown and null shape fails closed',()=>{
  assert.equal(sft.sftLoadConcentration([{id:'a',unit:'MW',load:1},, {id:'b',unit:'MW',load:2}] as any),null);
  assert.equal(sft.derivePairedSftContrast(sft.parseSftContrastPlan(base)!,[{id:'a',unit:'MW',baseline:1,alternative:2},, {id:'b',unit:'MW',baseline:2,alternative:1}] as any).status,'ABSTAIN');
 });
+
+test('historical paired losses are described without backdating a preregistration or threshold',()=>{
+ const r=sft.deriveRetrospectivePairedLoss([{id:'a',baseline:4,alternative:2,unit:'MW'},{id:'b',baseline:2,alternative:5,unit:'MW'}],'MW');
+ assert.equal(r.status,'DERIVED_DESCRIPTIVE_ONLY');assert.equal(r.effect,-.5);assert.equal(r.relativeImprovement,-.5/3);
+ assert.equal(r.minimumEffectMetAtPoint,null);assert.equal(r.preregistrationVerified,false);assert.equal(r.empiricalValidation,false);assert.equal(r.uncertaintyInterval,null);
+ assert.equal(r.alternativeLowerPairs,1);assert.equal(r.alternativeHigherPairs,1);assert.equal(r.equalPairs,0);
+});
+test('retrospective paired loss abstains on incompatible rows and preserves unidentifiable relative change',()=>{
+ for(const rows of [[{id:'a',baseline:1,alternative:0,unit:'MW'},{id:'a',baseline:2,alternative:1,unit:'MW'}],
+ [{id:'a',baseline:1,alternative:0,unit:'MW'},{id:'b',baseline:2,alternative:1,unit:'s'}],
+ [{id:'a',baseline:1,alternative:0,unit:'MW'},,{id:'b',baseline:2,alternative:1,unit:'MW'}]]){
+  assert.equal(sft.deriveRetrospectivePairedLoss(rows as any,'MW').status,'ABSTAIN');
+ }
+ const r=sft.deriveRetrospectivePairedLoss([{id:'a',baseline:0,alternative:1,unit:'MW'},{id:'b',baseline:0,alternative:0,unit:'MW'}],'MW');
+ assert.equal(r.relativeImprovement,null);assert.equal(r.equalPairs,1);assert.equal(r.alternativeHigherPairs,1);
+});

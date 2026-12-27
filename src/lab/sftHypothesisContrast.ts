@@ -50,15 +50,31 @@ export function parseSftContrastPlan(value:unknown):SftContrastPlan|null{
  return p;
 }
 const pairedMetrics=new Set(['LOSS_GAP','MATCHED_PATH_COST_GAP','RECOVERY_LATENCY_LOSS_GAP','MULTISCALE_LOSS_GAP','AGENCY_LOSS_GAP','NONADJACENT_RECONSTRUCTION_LOSS_GAP']);
-type ScalarPair={id:string;baseline:number;alternative:number;unit:string};
+export type ScalarPair={id:string;baseline:number;alternative:number;unit:string};
+function pairedLossArithmetic(rows:ScalarPair[],unit:string){
+ if(!nonempty(unit)||!dense(rows,100000)||rows.length<2||rows.some(r=>!nonempty(r?.id)||r.unit!==unit||!finite(r.baseline)||!finite(r.alternative)||r.baseline<0||r.alternative<0)||new Set(rows.map(r=>r.id)).size!==rows.length)return {status:'ABSTAIN' as const,reason:'UNSUPPORTED_OR_INCOMMENSURATE_PAIRED_DATA'};
+ const n=rows.length,b=rows.reduce((a,r)=>a+r.baseline/n,0),v=rows.reduce((a,r)=>a+r.alternative/n,0),gap=b-v;
+ if(!finite(b)||!finite(v)||!finite(gap))return {status:'ABSTAIN' as const,reason:'NUMERIC_RANGE_EXCEEDED'};
+ return {status:'DERIVED_DESCRIPTIVE_ONLY' as const,n,unit,baselineMean:b,alternativeMean:v,effect:gap,relativeImprovement:b>0&&finite(gap/b)?gap/b:null,
+  alternativeLowerPairs:rows.filter(r=>r.alternative<r.baseline).length,alternativeHigherPairs:rows.filter(r=>r.alternative>r.baseline).length,equalPairs:rows.filter(r=>r.alternative===r.baseline).length};
+}
+/** Historical rows may be compared arithmetically without manufacturing a
+ * frozen plan. No threshold, uncertainty, evidence admission or preregistration
+ * is inferred from the input; result must remain descriptive. */
+export function deriveRetrospectivePairedLoss(rows:ScalarPair[],unit:string){
+ const boundary={epistemicClass:'DERIVED' as const,empiricalValidation:false as const,uncertaintyInterval:null,canonicalMutation:false as const,independentReviewVerified:false as const,preregistrationVerified:false as const,minimumEffectMetAtPoint:null};
+ const result=pairedLossArithmetic(rows,unit);
+ if(result.status==='ABSTAIN')return {...boundary,...result,n:0,effect:null,relativeImprovement:null};
+ return {...boundary,...result,reason:'Retrospective point arithmetic only; no frozen threshold, independent admission or scientific validation.'};
+}
 export function derivePairedSftContrast(plan:SftContrastPlan,rows:ScalarPair[]){
  const boundary={epistemicClass:'DERIVED' as const,empiricalValidation:false as const,uncertaintyInterval:null,canonicalMutation:false as const,independentReviewVerified:false as const};
  const abstain=(reason:string)=>({...boundary,status:'ABSTAIN' as const,reason,n:0,effect:null,minimumEffectMetAtPoint:null,relativeImprovement:null});
- if(!parseSftContrastPlan(plan)||!pairedMetrics.has(plan.metric)||!dense(rows,100000)||rows.length<2||rows.some(r=>!nonempty(r?.id)||r.unit!==plan.unit||!finite(r.baseline)||!finite(r.alternative)||r.baseline<0||r.alternative<0)||new Set(rows.map(r=>r.id)).size!==rows.length)return abstain('UNSUPPORTED_OR_INCOMMENSURATE_PAIRED_DATA');
- const n=rows.length,b=rows.reduce((a,r)=>a+r.baseline/n,0),v=rows.reduce((a,r)=>a+r.alternative/n,0);
- const gap=b-v,effect=plan.metric==='MATCHED_PATH_COST_GAP'?Math.abs(gap):gap;
- if(!finite(b)||!finite(v)||!finite(effect))return abstain('NUMERIC_RANGE_EXCEEDED');
- return {...boundary,status:'DERIVED_DESCRIPTIVE_ONLY' as const,n,unit:plan.unit,baselineMean:b,alternativeMean:v,effect,relativeImprovement:b>0&&finite(gap/b)?gap/b:null,minimumEffectMetAtPoint:effect>=plan.effectThreshold,reason:'Point contrast only; prerequisites and sampling/measurement uncertainty require independent review. No support or refutation is certified.'};
+ if(!parseSftContrastPlan(plan)||!pairedMetrics.has(plan.metric))return abstain('UNSUPPORTED_OR_INCOMMENSURATE_PAIRED_DATA');
+ const result=pairedLossArithmetic(rows,plan.unit);
+ if(result.status==='ABSTAIN')return abstain(result.reason);
+ const effect=plan.metric==='MATCHED_PATH_COST_GAP'?Math.abs(result.effect):result.effect;
+ return {...boundary,status:result.status,n:result.n,unit:result.unit,baselineMean:result.baselineMean,alternativeMean:result.alternativeMean,effect,relativeImprovement:result.relativeImprovement,minimumEffectMetAtPoint:effect>=plan.effectThreshold,reason:'Point contrast only; prerequisites and sampling/measurement uncertainty require independent review. No support or refutation is certified.'};
 }
 /** SFT S05: H_L not itself friction or proof of causal burden transfer. */
 export function sftLoadConcentration(rows:Array<{id:string;unit:string;load:number}>):number|null{
