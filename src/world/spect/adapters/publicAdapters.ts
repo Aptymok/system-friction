@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { parseExplicitUtcInstant, isIsoCalendarDate } from '../../../core/validation/explicitUtcInstant';
 import JSZip from 'jszip';
 import { DOMParser } from '@xmldom/xmldom';
 import { legacyWorldSpectNormalization, type SourceAdapterStatus, type WorldSpectAdapter } from '../source-adapter-contract';
@@ -146,7 +147,8 @@ function completeYear(value:unknown,now:Date) {
   return typeof value==='number'&&Number.isInteger(value)&&value>=first&&value<=last;
 }
 function providerTimestamp(value:unknown,now:Date) {
-  if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}T/.test(value)||!Number.isFinite(Date.parse(value))||Date.parse(value)>now.getTime()) throw new Error('invalid_provider_timestamp');
+  const timestamp=parseExplicitUtcInstant(value);
+  if(typeof value!=='string'||!timestamp||!Number.isFinite(now.getTime())||timestamp.microseconds>BigInt(now.getTime())*1000n) throw new Error('invalid_provider_timestamp');
   return value;
 }
 export function extractUnhcrRefugeeStock(payload:unknown,now=new Date()):JsonRecord {
@@ -169,10 +171,10 @@ function unhcrRefugeeStock() {
 }
 export function extractCisaKev(payload:unknown,now=new Date()):JsonRecord {
   const json=record(payload),rows=array(json.vulnerabilities).map(record),catalogCount=count(json.count);
-  if(json.title!=='CISA Catalog of Known Exploited Vulnerabilities'||typeof json.catalogVersion!=='string'||!/^\d{4}\.\d{2}\.\d{2}$/.test(json.catalogVersion)||!catalogCount||catalogCount!==rows.length
+  if(json.title!=='CISA Catalog of Known Exploited Vulnerabilities'||typeof json.catalogVersion!=='string'||!/^\d{4}\.\d{2}\.\d{2}$/.test(json.catalogVersion)||!isIsoCalendarDate(json.catalogVersion.replaceAll('.','-'))||json.catalogVersion.replaceAll('.','-')>now.toISOString().slice(0,10)||!catalogCount||catalogCount!==rows.length
     ||rows.some(row=>typeof row.cveID!=='string'||!/^CVE-\d{4}-\d{4,19}$/.test(row.cveID))||new Set(rows.map(row=>row.cveID)).size!==catalogCount)throw new Error('invalid_cisa_kev_catalog');
   const published=providerTimestamp(json.dateReleased,now);
-  if(now.getTime()-Date.parse(published)>366*86400000)throw new Error('stale_cisa_kev_catalog');
+  if(BigInt(now.getTime())*1000n-parseExplicitUtcInstant(published)!.microseconds>366n*86400000000n)throw new Error('stale_cisa_kev_catalog');
   return {provider:'cisa_kev_catalog',raw_value:catalogCount,referencePeriod:published,sourcePublishedAt:published,sourceVersion:json.catalogVersion,
     returned_records:catalogCount,nativeKind:'VERSIONED_CATALOG_COUNT'};
 }
@@ -189,9 +191,11 @@ export function extractWhoTbIncidence(payload:unknown,now=new Date()):JsonRecord
   const latest=valid[0],center=validNumber(latest.NumericValue),low=validNumber(latest.Low),high=validNumber(latest.High);
   if(center===null||low===null||high===null||low<0||low>center||center>high)throw new Error('who_tb_native_uncertainty_invalid');
   const start=latest.TimeDimensionBegin,end=latest.TimeDimensionEnd,year=String(latest.TimeDim);
-  if(typeof start!=='string'||typeof end!=='string'||!start.startsWith(year+'-01-01T')||!end.startsWith(year+'-12-31T')||!Number.isFinite(Date.parse(start))||!Number.isFinite(Date.parse(end)))throw new Error('who_tb_reference_period_invalid');
+  const from=parseExplicitUtcInstant(start),until=parseExplicitUtcInstant(end);
+  const updated=providerTimestamp(latest.Date,now);
+  if(typeof start!=='string'||typeof end!=='string'||!start.startsWith(year+'-01-01T')||!end.startsWith(year+'-12-31T')||!from||!until||from.microseconds>=until.microseconds||until.microseconds>parseExplicitUtcInstant(updated)!.microseconds)throw new Error('who_tb_reference_period_invalid');
   return {provider:'who_global_health_observatory',indicator:'MDG_0000000020',raw_value:center,referenceYear:year,referencePeriod:year,referenceStart:start,referenceEnd:end,
-    sourceUpdatedAt:providerTimestamp(latest.Date,now),nativeUncertainty:{low,high},nativeKind:'ESTIMATED_ANNUAL_RATE',returned_records:rows.length,
+    sourceUpdatedAt:updated,nativeUncertainty:{low,high},nativeKind:'ESTIMATED_ANNUAL_RATE',returned_records:rows.length,
     unavailableReferenceYears:Array.from({length:2},(_,i)=>completeYears(now).first+i).filter(year=>!valid.some(row=>row.TimeDim===year))};
 }
 function whoTbIncidence() {
@@ -206,7 +210,7 @@ export function extractWorldBankAnnualPercent(payload:unknown,indicator:string,n
  const latest=rows.filter(row=>row.value!==null).sort((a,b)=>Number(b.date)-Number(a.date))[0];
  if(!latest)throw new Error('worldbank_annual_percentage_unavailable');
  const updated=meta.lastupdated;
- if(typeof updated!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(updated)||!Number.isFinite(Date.parse(updated))||Date.parse(updated)>now.getTime()||updated<=String(latest.date)+'-12-31')throw new Error('worldbank_vintage_invalid');
+ if(!isIsoCalendarDate(updated)||updated>now.toISOString().slice(0,10)||updated<=String(latest.date)+'-12-31')throw new Error('worldbank_vintage_invalid');
  return {provider:'worldbank_wdi',indicator,raw_value:latest.value,referenceYear:latest.date,referencePeriod:latest.date,sourceUpdatedAt:updated,sourceVersion:updated,nativeKind:'REPORTED_ANNUAL_PERCENTAGE',returned_records:rows.length};
 }
 function worldbankAnnualPercentage(sourceId:string,indicator:string){
@@ -281,7 +285,7 @@ function onsRelease(rows:Record<string,string>[],now:Date){
  if(dates.length!==1)throw new Error('ons_release_missing');const [,day,month,year]=dates[0];
  const monthNumber=['January','February','March','April','May','June','July','August','September','October','November','December'].indexOf(month)+1;
  if(!monthNumber)throw new Error('ons_release_month_invalid');const date=`${year}-${String(monthNumber).padStart(2,'0')}-${day.padStart(2,'0')}`;
- if(!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date||Date.parse(date)>now.getTime())throw new Error('ons_release_invalid');return date;
+ if(!isIsoCalendarDate(date)||date>now.toISOString().slice(0,10))throw new Error('ons_release_invalid');return date;
 }
 function onsFields(rows:Record<string,string>[],period:string,labels:string[]){
  const headers=rows.filter(row=>row.A==='Time period');if(headers.length!==1)throw new Error('ons_header_missing');
@@ -295,7 +299,7 @@ export async function extractOnsAnxietyWorkbooks(estimates:Buffer,quality:Buffer
  const m=/^(\d{4})-Q([1-4])$/.exec(period);if(!m||!onsQuarterComplete(Number(m[1]),Number(m[2]),now))throw new Error('ons_reference_period_invalid');
  const [e,q]=await Promise.all([onsWorksheetRows(estimates),onsWorksheetRows(quality)]);
  const published=onsRelease(e,now),publishedQuality=onsRelease(q,now);
- if(published!==publishedQuality||Date.parse(published)<new Date(Date.UTC(Number(m[1]),Number(m[2])*3,1)).getTime())throw new Error('ons_mismatched_release');
+ if(published!==publishedQuality||published<new Date(Date.UTC(Number(m[1]),Number(m[2])*3,1)).toISOString().slice(0,10))throw new Error('ons_mismatched_release');
  const [est,cv]=onsFields(e,period,['Mean score for anxiety out of 10 (mean)','Mean score for anxiety out of 10 (data accuracy)']);
  const [lowText,highText,size]=onsFields(q,period,['Mean score for anxiety out of 10 LCI','Mean score for anxiety out of 10 UCI','Sample size']);
  const center=onsNumber(est),low=onsNumber(lowText),high=onsNumber(highText),sample=onsNumber(size);

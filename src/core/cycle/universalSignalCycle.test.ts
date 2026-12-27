@@ -169,7 +169,7 @@ test('O05: shared gateway and autonomous RETURN, closure, learning and preregist
     const real = new Set([
       'src/core/cycle/universalSignalCycle.ts','src/core/cycle/universalEmpiricalContinuation.ts',
       'src/core/cycle/universalClosure.ts','src/core/cycle/universalCalibrationState.ts',
-      'src/core/cycle/universalReturnContrastIdempotency.ts','src/memory/amv/universalLearningQuarantine.ts',
+      'src/core/cycle/universalReturnContrastIdempotency.ts','src/core/validation/explicitUtcInstant.ts','src/memory/amv/universalLearningQuarantine.ts',
       'src/memory/events/eventStore.ts','src/memory/events/atomicAppend.ts','packages/events/src/schema.ts',
       'src/app/api/external/v1/signal/route.ts','src/integrations/mcp/authenticatedGatewayProjection.ts','src/core/cognitive-twin/adaptiveLearningContext.ts',
     ].map(p=>resolve(p)));

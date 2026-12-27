@@ -53,3 +53,81 @@ test('new native quantities cover all three missing domains, never pressure or u
   const q=qualifyPublicSourceObservation({sourceId:'affective_ons_uk_anxiety_public',domain:'AFFECTIVE',layer:'AFFECTIVE_PROXY',observedAt:now.toISOString(),accessKind:'public-api',status:'ACTIVE',meaning:{indicator:'',description:'',high_means:'',low_means:''},value:1,normalization:legacyWorldSpectNormalization(1),velocity:1,volatility:1,persistence:1,rawCount:1,sourceCount:1,trust:1,degradation:0,signal:{affect:1},raw:{raw_value:3.1,referencePeriod:'2026-Q2',sourcePublishedAt:'2026-11-17',nativeUncertainty:{low:2.9,high:3.3},nativeSampleSize:23150,responseSha256:'a'.repeat(64),qualityResponseSha256:'b'.repeat(64)}});
   const c=readPublicSourceContext({observations:[q]});assert.equal(c[0].nativeSampleSize,23150);assert.equal(c[0].responseSha256,'a'.repeat(64));assert.equal(c[0].qualityResponseSha256,'b'.repeat(64));assert.match(c[0].scope,/United Kingdom|UK/);assert.equal(q.value,null);assert.deepEqual(q.signal,{});const t=projectNativeSourceTopography(c);assert.equal(t.pressure,null);assert.equal(t.domains.find(d=>d.domain==='AFFECTIVE')?.sources[0].nativeUncertainty?.low,2.9);
 });
+
+const clockCatalog={title:'CISA Catalog of Known Exploited Vulnerabilities',catalogVersion:'2026.12.23',dateReleased:'2026-12-23T00:00:00Z',count:1,vulnerabilities:[{cveID:'CVE-2026-0001'}]};
+const clockWho={IndicatorCode:'MDG_0000000020',SpatialDimType:'GLOBAL',SpatialDim:'GLOBAL',TimeDimType:'YEAR',TimeDim:2025,Dim1:null,Dim2:null,Dim3:null,NumericValue:123,Low:100,High:150,Date:'2026-11-11T15:16:03.543+01:00',TimeDimensionBegin:'2025-01-01T00:00:00+01:00',TimeDimensionEnd:'2025-12-31T00:00:00+01:00'};
+test('CISA requires an explicit valid provider instant and compares sub-millisecond chronology',()=>{
+  for(const dateReleased of ['2026-12-23T00:00:00','2026-02-30T00:00:00Z','2026-12-23T00:00:00-00:00','2026-12-23T00:00:00+14:01','2026-12-26T05:00:00.000001Z'])
+    assert.throws(()=>adapters.extractCisaKev({...clockCatalog,dateReleased},now),/invalid_provider_timestamp/,dateReleased);
+  const dateReleased='2026-12-23T17:48:01.4745Z';
+  assert.equal(adapters.extractCisaKev({...clockCatalog,dateReleased},now).sourcePublishedAt,dateReleased);
+});
+test('WHO requires explicit reference bounds and update instant without rewriting offsets',()=>{
+  for(const row of [{...clockWho,Date:'2026-11-11T15:16:03.543'},{...clockWho,TimeDimensionBegin:'2025-01-01T00:00:00'},{...clockWho,TimeDimensionEnd:'2025-12-31T24:00:00Z'},{...clockWho,Date:'2026-12-26T05:00:00.000001Z'},{...clockWho,Date:'2025-06-01T00:00:00Z'}])
+    assert.throws(()=>adapters.extractWhoTbIncidence({value:[row]},now),/invalid_provider_timestamp|who_tb_reference_period_invalid/,JSON.stringify(row));
+  const result=adapters.extractWhoTbIncidence({value:[clockWho]},now);
+  assert.equal(result.sourceUpdatedAt,clockWho.Date);assert.equal(result.referenceStart,clockWho.TimeDimensionBegin);assert.equal(result.referenceEnd,clockWho.TimeDimensionEnd);
+});
+test('WDI preserves valid calendar dates but rejects impossible dates',()=>{
+  const indicator='IT.NET.USER.ZS',rows=[wbRow(indicator,'2025',44)];
+  assert.throws(()=>adapters.extractWorldBankAnnualPercent([{page:1,pages:1,total:1,lastupdated:'2026-02-30'},rows],indicator,now),/worldbank_vintage_invalid/);
+  assert.equal(adapters.extractWorldBankAnnualPercent([{page:1,pages:1,total:1,lastupdated:'2026-12-16'},rows],indicator,now).sourceUpdatedAt,'2026-12-16');
+});
+function clockObservation(sourceId='tech_cisa_kev_catalog_public',observedAt='2026-12-26T05:00:00.000001Z',raw:Record<string,unknown>={}){
+ return qualifyPublicSourceObservation({sourceId,domain:'TECH',layer:'DIGITAL_ACTIVITY',observedAt,accessKind:'public-api',status:'ACTIVE',meaning:{indicator:'',description:'',high_means:'',low_means:''},value:null,normalization:legacyWorldSpectNormalization(null),velocity:0,volatility:0,persistence:0,rawCount:1,sourceCount:0,trust:0,degradation:1,signal:{},raw:{raw_value:1,...(sourceId==='tech_cisa_kev_catalog_public'?{sourcePublishedAt:'2026-12-23T00:00:00Z',referencePeriod:'2026-12-23T00:00:00Z',sourceVersion:'2026.12.23'}:{}),...raw}});
+}
+test('public context does not project a retrieval without a valid explicit instant',()=>{
+  for(const observedAt of ['2026-12-26T05:00:00','2026-12-26','2026-02-30T05:00:00Z']){
+    assert.deepEqual(readPublicSourceContext({observations:[clockObservation(undefined,observedAt)]}),[],observedAt);
+  }
+  const good=readPublicSourceContext({observations:[clockObservation()]})[0];
+  for(const retrievedAt of ['2026-12-26T05:00:00','2026-12-26','2026-02-30T05:00:00Z'])
+    assert.equal(projectNativeSourceTopography([{...good,retrievedAt}]).sourceCount,0,retrievedAt);
+});
+test('current and legacy source metadata with invalid or future clocks is withheld',()=>{
+  const valid='2026-12-25T05:00:00.000002+01:00';
+  const raw={sourcePublishedAt:valid,referencePeriod:valid};
+  const good=readPublicSourceContext({observations:[clockObservation(undefined,undefined,raw)]})[0];
+  assert.equal(good.sourcePublishedAt,valid); assert.equal(good.referencePeriod,valid);
+  for(const sourcePublishedAt of ['2026-12-25T05:00:00','2026-02-30T00:00:00Z','2026-12-26T05:00:00.000002Z']){
+    assert.deepEqual(readPublicSourceContext({observations:[clockObservation(undefined,undefined,{sourcePublishedAt,referencePeriod:sourcePublishedAt})]}),[],String(sourcePublishedAt));
+    assert.equal(projectNativeSourceTopography([{...good,sourcePublishedAt,referencePeriod:sourcePublishedAt}]).sourceCount,0,String(sourcePublishedAt));
+  }
+  for(const sourceUpdatedAt of ['2026-02-30','2026-12-25T05:00:00','2026-12-27']){
+    const context=readPublicSourceContext({observations:[clockObservation('geo_digital_itu_internet_users_public',undefined,{sourceUpdatedAt})]})[0];
+    assert.equal(context.sourceUpdatedAt,null,sourceUpdatedAt);
+  }
+  const day='2026-12-16';
+  const context=readPublicSourceContext({observations:[clockObservation('geo_digital_itu_internet_users_public',undefined,{sourceUpdatedAt:day})]})[0];
+  assert.equal(context.sourceUpdatedAt,day);
+});
+test('native topography deduplicates a source by exact microseconds rather than millisecond rounding',()=>{
+  const good=readPublicSourceContext({observations:[clockObservation()]})[0];
+  const old={...good,nativeValue:1,retrievedAt:'2026-12-26T05:00:00.000001Z'};
+  const recent={...good,nativeValue:2,retrievedAt:'2026-12-26T06:00:00.000002+01:00'};
+  for(const context of [[old,recent],[recent,old]]){
+    const sources=projectNativeSourceTopography(context).domains.find(x=>x.domain==='TECH')!.sources;
+    assert.equal(sources.length,1);assert.equal(sources[0].nativeValue,2);assert.equal(sources[0].retrievedAt,recent.retrievedAt);
+  }
+});
+
+test('CISA versioned context must have corroborating release clocks; other calendar versions cannot advertise impossible or future dates',()=>{
+ const good=readPublicSourceContext({observations:[clockObservation()]})[0];
+ for(const invalid of [{sourcePublishedAt:null},{referencePeriod:null},{referencePeriod:'2026-12-23T00:00:00.000001Z'},{sourceVersion:'2026.02.30'},{sourceVersion:'2026.12.27'}]){
+   assert.equal(readPublicSourceContext({observations:[clockObservation(undefined,undefined,invalid)]}).length,0);
+   assert.equal(projectNativeSourceTopography([{...good,...invalid}]).sourceCount,0);
+ }
+ const sameInstant={sourcePublishedAt:'2026-12-23T01:00:00+01:00',referencePeriod:'2026-12-23T00:00:00Z'};
+ const valid=readPublicSourceContext({observations:[clockObservation(undefined,undefined,sameInstant)]})[0];
+ assert.equal(valid.sourcePublishedAt,sameInstant.sourcePublishedAt);assert.equal(valid.referencePeriod,sameInstant.referencePeriod);
+ for(const sourceVersion of ['2026-02-30','2026-12-27']){
+   const context=readPublicSourceContext({observations:[clockObservation('geo_digital_itu_internet_users_public',undefined,{sourceVersion})]})[0];
+   assert.equal(context.sourceVersion,null);
+ }
+ for(const sourceVersion of ['2026-Q2@2026-02-30','2026-Q2@2026-12-27']){
+   const context=readPublicSourceContext({observations:[clockObservation('affective_ons_uk_anxiety_public',undefined,{sourceVersion})]})[0];
+   assert.equal(context.sourceVersion,null);
+ }
+ for(const catalogVersion of ['2026.02.30','2026.12.27'])
+   assert.throws(()=>adapters.extractCisaKev({...clockCatalog,catalogVersion},now),/invalid_cisa_kev_catalog/);
+});

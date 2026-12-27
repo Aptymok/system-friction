@@ -1,3 +1,4 @@
+import { parseExplicitUtcInstant, isIsoCalendarDate } from '../../core/validation/explicitUtcInstant';
 import { WORLDSPECT_DOMAINS } from './vector-contract'
 import {
   legacyWorldSpectNormalization,
@@ -148,16 +149,40 @@ export function isWorldPressureWithheld(sources:readonly {key?:unknown;sourceId?
     || sources.some(source=>RETIRED_PUBLIC_SOURCE_IDS.has(String(source.key??source.sourceId))||WORLDSPECT_SOURCE_REGISTRY.some(definition=>definition.sourceId===(source.key??source.sourceId)));
 }
 
-function nativeMetadata(definition:WorldSpectSourceDefinition,data:Record<string,unknown>,center:unknown) {
+type ExplicitInstant=NonNullable<ReturnType<typeof parseExplicitUtcInstant>>;
+function nativeClock(definition:WorldSpectSourceDefinition,value:unknown,retrieved:ExplicitInstant):string|null {
+  const calendarOnly=definition.nativeKind==='REPORTED_ANNUAL_PERCENTAGE'||definition.nativeKind==='SURVEY_QUARTERLY_MEAN';
+  // Date-only publication metadata remains a date; no midnight or timezone
+  // is invented. Only compare its calendar day with the retrieval UTC day.
+  if(calendarOnly)return isIsoCalendarDate(value)&&value<=retrieved.canonical.slice(0,10)?value:null;
+  const timestamp=parseExplicitUtcInstant(value);
+  return typeof value==='string'&&timestamp&&timestamp.microseconds<=retrieved.microseconds?value:null;
+}
+function nativeVersion(definition:WorldSpectSourceDefinition,value:unknown,retrieved:ExplicitInstant):string|null {
+  if(typeof value!=='string')return null;
+  const day=definition.nativeKind==='VERSIONED_CATALOG_COUNT'&&/^\d{4}\.\d{2}\.\d{2}$/.test(value)?value.replaceAll('.','-')
+    :definition.nativeKind==='REPORTED_ANNUAL_PERCENTAGE'?value
+    :definition.nativeKind==='SURVEY_QUARTERLY_MEAN'&&/^\d{4}-Q[1-4]@\d{4}-\d{2}-\d{2}$/.test(value)?value.slice(8):null;
+  return isIsoCalendarDate(day)&&day<=retrieved.canonical.slice(0,10)?value:null;
+}
+function hasNativeReferenceClock(definition:WorldSpectSourceDefinition,data:Record<string,unknown>,referencePeriod:unknown,retrieved:ExplicitInstant):boolean {
+  if(definition.nativeKind!=='VERSIONED_CATALOG_COUNT')return true;
+  // A CISA count is meaningful only for its specific catalog release.
+  // Quarantine invalid legacy metadata at read time without editing its row.
+  const published=parseExplicitUtcInstant(data.sourcePublishedAt),reference=parseExplicitUtcInstant(referencePeriod);
+  return published!==null&&reference!==null&&published.microseconds===reference.microseconds
+    &&published.microseconds<=retrieved.microseconds&&nativeVersion(definition,data.sourceVersion,retrieved)!==null;
+}
+function nativeMetadata(definition:WorldSpectSourceDefinition,data:Record<string,unknown>,center:unknown,retrieved:ExplicitInstant) {
   const u=data.nativeUncertainty&&typeof data.nativeUncertainty==='object'&&!Array.isArray(data.nativeUncertainty)?data.nativeUncertainty as Record<string,unknown>:{};
   const low=u.low,high=u.high;
   const uncertainty=(definition.nativeKind==='ESTIMATED_ANNUAL_RATE'||definition.nativeKind==='SURVEY_QUARTERLY_MEAN')&&typeof center==='number'&&Number.isFinite(center)
     &&typeof low==='number'&&Number.isFinite(low)&&low>=0&&typeof high==='number'&&Number.isFinite(high)&&low<=center&&center<=high
     ?{low,high,label:'Provider-reported uncertainty bounds'}:null;
   return {nativeKind:definition.nativeKind??null,attribution:definition.attribution??null,license:definition.license??null,
-    sourcePublishedAt:typeof data.sourcePublishedAt==='string'&&Number.isFinite(Date.parse(data.sourcePublishedAt))?data.sourcePublishedAt:null,
-    sourceUpdatedAt:typeof data.sourceUpdatedAt==='string'&&Number.isFinite(Date.parse(data.sourceUpdatedAt))?data.sourceUpdatedAt:null,
-    sourceVersion:typeof data.sourceVersion==='string'&&((definition.nativeKind==='VERSIONED_CATALOG_COUNT'&&/^\d{4}\.\d{2}\.\d{2}$/.test(data.sourceVersion))||(definition.nativeKind==='REPORTED_ANNUAL_PERCENTAGE'&&/^\d{4}-\d{2}-\d{2}$/.test(data.sourceVersion))||(definition.nativeKind==='SURVEY_QUARTERLY_MEAN'&&/^\d{4}-Q[1-4]@\d{4}-\d{2}-\d{2}$/.test(data.sourceVersion)))?data.sourceVersion:null,
+    sourcePublishedAt:nativeClock(definition,data.sourcePublishedAt,retrieved),
+    sourceUpdatedAt:nativeClock(definition,data.sourceUpdatedAt,retrieved),
+    sourceVersion:nativeVersion(definition,data.sourceVersion,retrieved),
     nativeSampleSize:definition.nativeKind==='SURVEY_QUARTERLY_MEAN'&&typeof data.nativeSampleSize==='number'&&Number.isSafeInteger(data.nativeSampleSize)&&data.nativeSampleSize>0?data.nativeSampleSize:null,
     responseSha256:typeof data.responseSha256==='string'&&/^[a-f0-9]{64}$/.test(data.responseSha256)?data.responseSha256:null,
     qualityResponseSha256:definition.nativeKind==='SURVEY_QUARTERLY_MEAN'&&typeof data.qualityResponseSha256==='string'&&/^[a-f0-9]{64}$/.test(data.qualityResponseSha256)?data.qualityResponseSha256:null,
@@ -173,14 +198,16 @@ export function readPublicSourceContext(payload:unknown) {
     const observation=item as SourceObservation;
     const definition=WORLDSPECT_SOURCE_REGISTRY.find(source=>source.sourceId===observation.sourceId);
     const data=observation.raw && typeof observation.raw==='object' && !Array.isArray(observation.raw)?observation.raw as Record<string,unknown>:{};
-    if(!definition||observation.status!=='CONTEXT_ONLY'||!data.measurementQualification) return [];
+    const retrieved=parseExplicitUtcInstant(observation.observedAt);
+    if(!definition||observation.status!=='CONTEXT_ONLY'||!data.measurementQualification||!retrieved) return [];
     const referencePeriod=data.referencePeriod??data.referenceYear??(data.start&&data.end?{start:data.start,end:data.end}:null);
+    if(!hasNativeReferenceClock(definition,data,referencePeriod,retrieved))return [];
     return [{
       sourceId:definition.sourceId,domain:definition.domain,metric:definition.metric,scope:definition.scope,
       timeBasis:definition.timeBasis,documentation:definition.documentation,
       nativeValue:observation.normalization.nativeValue,nativeUnit:definition.unit,referencePeriod,referenceBaseline:data.referenceBaseline??null,
       retrievedAt:observation.observedAt,pressureAdmission:'WITHHELD_PENDING_VALIDATION' as const,
-      ...nativeMetadata(definition,data,observation.normalization.nativeValue),
+      ...nativeMetadata(definition,data,observation.normalization.nativeValue,retrieved),
 
     }];
   });
@@ -199,10 +226,12 @@ export function projectNativeSourceTopography(context:unknown) {
     const source=item as Partial<PublicNativeSourceContext>;
     const definition=WORLDSPECT_SOURCE_REGISTRY.find(def=>def.sourceId===source.sourceId);
     if(!definition||source.domain!==definition.domain||source.nativeUnit!==definition.unit||source.metric!==definition.metric||source.pressureAdmission!=='WITHHELD_PENDING_VALIDATION')continue;
-    if(typeof source.retrievedAt!=='string'||!Number.isFinite(Date.parse(source.retrievedAt))||!(source.nativeValue===null||(typeof source.nativeValue==='number'&&Number.isFinite(source.nativeValue))))continue;
+    const retrieved=parseExplicitUtcInstant(source.retrievedAt);
+    if(typeof source.retrievedAt!=='string'||!retrieved||!(source.nativeValue===null||(typeof source.nativeValue==='number'&&Number.isFinite(source.nativeValue))))continue;
+    if(!hasNativeReferenceClock(definition,source as Record<string,unknown>,source.referencePeriod,retrieved))continue;
     const previous=observed.get(definition.sourceId);
-    if(previous&&Date.parse(previous.retrievedAt)>=Date.parse(source.retrievedAt))continue;
-    observed.set(definition.sourceId,{sourceId:definition.sourceId,domain:definition.domain,metric:definition.metric,scope:definition.scope,timeBasis:definition.timeBasis,documentation:definition.documentation,nativeValue:source.nativeValue,nativeUnit:definition.unit,referencePeriod:source.referencePeriod??null,referenceBaseline:source.referenceBaseline??null,retrievedAt:source.retrievedAt,pressureAdmission:'WITHHELD_PENDING_VALIDATION',...nativeMetadata(definition,source as Record<string,unknown>,source.nativeValue)});
+    if(previous&&parseExplicitUtcInstant(previous.retrievedAt)!.microseconds>=retrieved.microseconds)continue;
+    observed.set(definition.sourceId,{sourceId:definition.sourceId,domain:definition.domain,metric:definition.metric,scope:definition.scope,timeBasis:definition.timeBasis,documentation:definition.documentation,nativeValue:source.nativeValue,nativeUnit:definition.unit,referencePeriod:source.referencePeriod??null,referenceBaseline:source.referenceBaseline??null,retrievedAt:source.retrievedAt,pressureAdmission:'WITHHELD_PENDING_VALIDATION',...nativeMetadata(definition,source as Record<string,unknown>,source.nativeValue,retrieved)});
   }
   const projected=domains.map(domain=>{
     const registeredSourceCount=WORLDSPECT_SOURCE_REGISTRY.filter(def=>def.domain===domain).length;
