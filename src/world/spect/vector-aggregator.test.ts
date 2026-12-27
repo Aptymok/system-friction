@@ -282,7 +282,8 @@ test('legacy scheduled panel scores cannot be promoted by rereading a stored val
   const {isWorldPressureWithheld}=await import('./source-registry');
   assert.equal(isWorldPressureWithheld([{key:'bio_clinicaltrials_public',value:1} as {key:string}],{}),true);
   assert.equal(isWorldPressureWithheld([{key:'unrelated_manual_measurement'}],{pressure_admission:'WITHHELD_NO_ADMITTED_INPUT'}),true);
-  assert.equal(isWorldPressureWithheld([{key:'unrelated_manual_measurement'}],{}),false);
+  assert.equal(isWorldPressureWithheld([{key:'unrelated_manual_measurement'}],{}),true);
+  assert.equal(isWorldPressureWithheld([],{}),true);
 });
 
 test('public source context projects only corroborated native fields, not historical scores or private raw payloads', async ()=>{
@@ -435,3 +436,5 @@ test('native source inspection exposes survey sample size and response provenanc
  assert.match(field,/source\.responseSha256&&<p>Data SHA-256:/);
  assert.match(field,/source\.qualityResponseSha256&&<p>Quality SHA-256:/);
 });
+
+test('native source admission rejects malformed qualification, future clocks and null quantity without counting coverage',async()=>{const {isAdmittedWorldContext,readPublicSourceContext,projectNativeSourceTopography,qualifyPublicSourceObservation}=await import('./source-registry');const candidate=qualifyPublicSourceObservation(observation({sourceId:'economy_worldbank_public',domain:'ECONOMY',raw:{raw_value:2.95,referenceYear:'2025'}}));assert.equal(isAdmittedWorldContext(candidate),true);for(const altered of [{...candidate,normalization:null},{...candidate,domain:'BIO'},{...candidate,observedAt:'2999-01-01T00:00:00Z'},{...candidate,raw:{measurementQualification:true}},{...candidate,trust:.1},{...candidate,normalization:{...candidate.normalization,nativeValue:null}}]){assert.equal(isAdmittedWorldContext(altered),false);assert.equal(readPublicSourceContext({observations:[altered]}).length,0);}const context=readPublicSourceContext({observations:[candidate]});assert.equal(projectNativeSourceTopography([{...context[0],nativeValue:null}]).sourceCount,0);});

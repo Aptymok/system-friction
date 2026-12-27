@@ -11,7 +11,6 @@ import type {
 } from './source-adapter-contract';
 import { clamp01 } from './vector-aggregator';
 import { getWorldSpectSnapshotAtOrBefore } from './snapshotStore';
-import { persistWorldSpectObservations } from './runAdapters';
 
 export const SFI_WORLDSPECT_HISTORICAL_RECOVERY_CONTRACT = 'SFI-WORLDSPECT-HISTORICAL-RECOVERY-1.0' as const;
 
@@ -369,7 +368,8 @@ export async function recoverWorldSpectHistoricalDays(input: {
     return {
       ok: false,
       contract: SFI_WORLDSPECT_HISTORICAL_RECOVERY_CONTRACT,
-      mode: persist ? 'PERSIST' as const : 'AUDIT_ONLY' as const,
+      mode: 'AUDIT_ONLY' as const,
+      persistenceRequested: persist, persistenceWithheld: persist,
       error: 'no_valid_days',
       requestedDays: [] as string[],
       counts: { requested: 0, persisted: 0, skippedExisting: 0, failures: 0 },
@@ -389,15 +389,15 @@ export async function recoverWorldSpectHistoricalDays(input: {
   ]);
 
   const days: Array<Record<string, unknown>> = [];
-  let persisted = 0;
+  const persisted = 0;
   let skippedExisting = 0;
-  let failures = 0;
+  const failures = 0;
 
   for (const day of requested) {
     const existing = await getWorldSpectSnapshotAtOrBefore(`${day}T23:59:59.999Z`);
     if (existing?.observed_at.slice(0, 10) === day) {
       skippedExisting += 1;
-      days.push({ day, status: 'ALREADY_OBSERVED', existingSnapshotId: existing.id, observedAt: existing.observed_at });
+      days.push({ day, status: 'RECORDED_SNAPSHOT_PRESENT', existingSnapshotId: existing.id, observedAt: existing.observed_at });
       continue;
     }
 
@@ -408,41 +408,23 @@ export async function recoverWorldSpectHistoricalDays(input: {
     for (const item of UNRECOVERABLE_SOURCES) observations.push(unavailableObservation(item, day));
 
     const summary = sourceSummary(observations);
-    let persistence: Awaited<ReturnType<typeof persistWorldSpectObservations>>['persistence'] | null = null;
-    if (persist) {
-      const result = await persistWorldSpectObservations(observations, 'diagnostic', {
-        retrospective_recovery: true,
-        recovery_contract: SFI_WORLDSPECT_HISTORICAL_RECOVERY_CONTRACT,
-        target_day: day,
-        target_cutoff: targetIso(day),
-        retrieval_time: new Date().toISOString(),
-        source_recovery_summary: summary,
-        epistemic_boundary: 'Historical recovery uses official archives where available, as-of proxies only where explicitly marked, and leaves non-versioned live-index sources missing. It does not claim that the original cron executed on the target day.',
-      }, {
-        snapshotObservedAt: targetIso(day),
-        priorCognitiveStateCutoff: targetIso(day),
-        skipCognitiveSpineContrast: true,
-      });
-      persistence = result.persistence;
-      if (result.persistence.ok) persisted += 1;
-      else failures += 1;
-    }
 
     days.push({
       day,
-      status: persist ? (persistence?.ok ? 'PERSISTED_RETROSPECTIVE' : 'PERSIST_FAILED') : 'AUDITED_RECOVERABLE',
+      status: 'AUDITED_RECOVERABLE',
       targetCutoff: targetIso(day),
       sources: summary,
-      activeSourceIds: observations.filter((item) => item.status === 'ACTIVE').map((item) => item.sourceId),
+      archivalDiagnosticSourceIds: observations.filter((item) => item.status === 'ACTIVE').map((item) => item.sourceId),
       unavailableSourceIds: observations.filter((item) => record(item.raw).recovery_grade === 'ORIGINAL_SEMANTICS_UNAVAILABLE').map((item) => item.sourceId),
-      persistence: persistence?.ok ? { ok: true, snapshotId: persistence.data?.id ?? null } : persistence,
+      persistence: persist?{ok:false,error:'retrospective_snapshot_persistence_withheld'}:null,
     });
   }
 
   return {
     ok: failures === 0,
     contract: SFI_WORLDSPECT_HISTORICAL_RECOVERY_CONTRACT,
-    mode: persist ? 'PERSIST' : 'AUDIT_ONLY',
+    mode: 'AUDIT_ONLY' as const,
+    persistenceRequested: persist, persistenceWithheld: persist,
     requestedDays: requested,
     counts: { requested: requested.length, persisted, skippedExisting, failures },
     days,

@@ -20,7 +20,7 @@ import type {
 } from '../../../packages/api-contracts/src';
 import type { WorldSpectCanonicalPayload } from './contract';
 import { deriveWorldSpectSourceHealth } from './contract';
-import { readPublicSourceContext, WORLDSPECT_SOURCE_REGISTRY } from './source-registry';
+import { readPublicSourceContext, WORLDSPECT_SOURCE_REGISTRY, isRegisteredWorldContext, isRetrospectiveWorldPayload, isAdmittedWorldContext } from './source-registry';
 import { parseExplicitUtcInstant } from '../../core/cycle/universalReturnContrastIdempotency';
 
 type PersistedWorldSpectSourceState = Exclude<WorldSpectSourceState, 'missing'>;
@@ -71,7 +71,7 @@ export type WorldSpectSnapshotRow = {
   observed_at: string;
   created_at: string;
   source_state: PersistedWorldSpectSourceState;
-  evidence_level: 'direct';
+  evidence_level: 'direct' | 'none';
   confidence: number;
   wsi: number | null;
   nti: number | null;
@@ -154,42 +154,39 @@ export async function readWorldSpectContextAtCutoff(cutoff:string){
 }
 
 function clamp01(value: number) { return Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0)); }
-function numberOrNull(value: unknown) {
-  if (value === null || typeof value === 'undefined') return null;
-  const parsed = typeof value === 'number' ? value : Number(value);
-  return Number.isFinite(parsed) ? parsed : null;
-}
 function isWorldSpectSourceState(value: unknown): value is PersistedWorldSpectSourceState { return value === 'observed' || value === 'degraded'; }
 function isWorldSpectIngestMode(value: unknown): value is WorldSpectIngestMode { return value === 'daily_cron' || value === 'manual' || value === 'diagnostic' || value === 'fallback_runtime'; }
-function normalizeWorldSpectSnapshotRow(data: Record<string, any>): WorldSpectSnapshotRow {
-  const sourceState = isWorldSpectSourceState(data.source_state) ? data.source_state : 'degraded';
+function withholdSources(sources:WorldSpectSource[]):WorldSpectSource[] {
+  return sources.filter(source=>source&&typeof source==='object'&&typeof source.key==='string').map(source=>({...source,value:null,nti:0,nti_base:0,weight:0,trust:0,velocity:0,volatility:0,persistence:0,signal:{},
+    ...(String((source as WorldSpectSource&{status?:string}).status??'').trim().toUpperCase()==='ACTIVE'?{status:'DEGRADED_BLOCKING',error:'pressure_admission_withheld'}:{})}));
+}
+export function normalizeWorldSpectSnapshotRow(data: Record<string, any>): WorldSpectSnapshotRow {
   const ingestMode = isWorldSpectIngestMode(data.ingest_mode) ? data.ingest_mode : 'manual';
   const observedAt = String(data.observed_at);
   const sources = Array.isArray(data.sources) ? data.sources as WorldSpectSource[] : [];
   const degradedSources = Array.isArray(data.degraded_sources) ? data.degraded_sources.filter((source: unknown): source is string => typeof source === 'string') : [];
   return {
-    id: String(data.id), observed_at: observedAt, created_at: String(data.created_at), source_state: sourceState, evidence_level: 'direct',
-    confidence: clamp01(Number(data.confidence ?? 0)), wsi: numberOrNull(data.wsi), nti: numberOrNull(data.nti), degraded_sources: degradedSources, sources,
-    source_health: Array.isArray(data.source_health) && data.source_health.length > 0 ? data.source_health as WorldSpectSourceHealth[] : deriveWorldSpectSourceHealth(sources, degradedSources, observedAt),
+    id: String(data.id), observed_at: observedAt, created_at: String(data.created_at), source_state: 'degraded', evidence_level: 'none',
+    confidence: 0, wsi: null, nti: null, degraded_sources: degradedSources, sources: withholdSources(sources),
+    source_health: deriveWorldSpectSourceHealth(withholdSources(sources), degradedSources, observedAt),
     raw_payload: data.raw_payload as WorldSpectCanonicalPayload,
-    field_state_signal: data.field_state_signal && typeof data.field_state_signal === 'object' ? data.field_state_signal as WorldSpectFieldStateSignal : null,
+    field_state_signal: null,
     adapter_status: String(data.adapter_status ?? 'unknown'), adapter_error: typeof data.adapter_error === 'string' ? data.adapter_error : null,
     ingest_mode: ingestMode, snapshot_hash: String(data.snapshot_hash ?? ''),
   } satisfies WorldSpectSnapshotRow;
 }
 
-function normalizeWorldSpectPublicHistoryRow(data: Record<string, any>): WorldSpectPublicHistoryRow {
-  const sourceState = isWorldSpectSourceState(data.source_state) ? data.source_state : 'degraded';
+export function normalizeWorldSpectPublicHistoryRow(data: Record<string, any>): WorldSpectPublicHistoryRow {
   const ingestMode = isWorldSpectIngestMode(data.ingest_mode) ? data.ingest_mode : 'manual';
   return {
     observed_at: String(data.observed_at ?? data.created_at ?? ''),
     created_at: String(data.created_at ?? data.observed_at ?? ''),
-    source_state: sourceState,
-    confidence: clamp01(Number(data.confidence ?? 0)),
-    wsi: numberOrNull(data.wsi),
-    nti: numberOrNull(data.nti),
+    source_state: 'degraded',
+    confidence: 0,
+    wsi: null,
+    nti: null,
     ingest_mode: ingestMode,
-    sources: Array.isArray(data.sources) ? data.sources as WorldSpectSource[] : [],
+    sources: Array.isArray(data.sources) ? withholdSources(data.sources as WorldSpectSource[]) : [],
     degraded_sources: Array.isArray(data.degraded_sources) ? data.degraded_sources.filter((source: unknown): source is string => typeof source === 'string') : [],
     adapter_error: typeof data.adapter_error === 'string' ? data.adapter_error : null,
   };
@@ -496,8 +493,20 @@ export async function getWorldSpectPublicHistory(input?: { days?: number; ingest
 }
 
 export async function upsertWorldSpectSnapshot(input: WorldSpectSnapshotInput) {
+  const stamp=parseExplicitUtcInstant(input.ts), now=parseExplicitUtcInstant(new Date().toISOString());
+  const payload=input.rawPayload&&typeof input.rawPayload==='object'&&!Array.isArray(input.rawPayload)?input.rawPayload as Record<string,unknown>:{};
+  const observations=Array.isArray(payload.observations)?payload.observations:[];
+  const rawStamp=parseExplicitUtcInstant(payload.ts);
+  if(!stamp||!now||!rawStamp||rawStamp.microseconds!==stamp.microseconds||payload.wsi!==input.wsi||payload.nti!==input.nti||stamp.microseconds>now.microseconds||stamp.canonical.slice(0,10)!==now.canonical.slice(0,10)||isRetrospectiveWorldPayload(input.rawPayload)
+     ||input.wsi!==null||input.nti!==null||input.fieldStateSignal!==null||input.sourceState!=='degraded'||input.confidence!==0
+     ||!Array.isArray(input.sources)||!input.sources.length||observations.length!==input.sources.length
+     ||input.sources.some(source=>!source||typeof source!=='object'||Array.isArray(source)||!isRegisteredWorldContext(source.key)||source.value!==null||isRetrospectiveWorldPayload(source.raw))
+     ||new Set(input.sources.map(s=>s.key)).size!==input.sources.length
+     ||observations.some(obs=>!isAdmittedWorldContext(obs,input.ts)||input.sources.filter(s=>s.key===obs.sourceId&&s.ts===obs.observedAt).length!==1)
+     ||new Set(observations.map(obs=>obs.sourceId)).size!==observations.length)
+    return {ok:false as const,error:'worldspect_snapshot_admission_withheld',details:'Only present registered native context can be persisted'};
   const service = createServiceSupabaseClient();
-  const observedAt = new Date(input.ts || Date.now()).toISOString();
+  const observedAt = stamp.canonical;
   const row = { observed_at: observedAt, source_state: input.sourceState, evidence_level: input.evidenceLevel, confidence: clamp01(input.confidence), wsi: input.wsi, nti: input.nti, degraded_sources: input.degraded_sources, sources: input.sources, source_health: input.sourceHealth, raw_payload: input.rawPayload, field_state_signal: input.fieldStateSignal, adapter_status: input.adapterStatus, adapter_error: input.adapterError ?? null, ingest_mode: input.ingestMode, snapshot_hash: hashSnapshot(input) };
   const { data, error } = await executeAbortableQuery(service.from('worldspect_snapshots').upsert(row, { onConflict: 'unique_date,ingest_mode' }).select('*').single(), 5000);
   if (error) return { ok: false as const, error: 'worldspect_snapshot_persist_failed', details: error.message };
@@ -509,5 +518,6 @@ export async function upsertWorldSpectSnapshot(input: WorldSpectSnapshotInput) {
 }
 
 export function snapshotRowToApiData(row: WorldSpectSnapshotRow) {
-  return { sourceState: row.source_state, evidenceLevel: row.evidence_level, confidence: row.confidence, wsi: row.wsi, nti: row.nti, ts: row.observed_at, sources: row.sources, degraded_sources: row.degraded_sources, sourceHealth: row.source_health, fieldStateSignal: row.field_state_signal, snapshot: { id: row.id, observedAt: row.observed_at, createdAt: row.created_at, ingestMode: row.ingest_mode, adapterStatus: row.adapter_status, adapterError: row.adapter_error, snapshotHash: row.snapshot_hash, persisted: true } } satisfies WorldSpectResponse;
+  const current=normalizeWorldSpectSnapshotRow(row);
+  return { sourceState: current.source_state, evidenceLevel: current.evidence_level, confidence: current.confidence, wsi: current.wsi, nti: current.nti, ts: row.observed_at, sources: current.sources, degraded_sources: row.degraded_sources, sourceHealth: current.source_health, fieldStateSignal: current.field_state_signal, snapshot: { id: row.id, observedAt: row.observed_at, createdAt: row.created_at, ingestMode: row.ingest_mode, adapterStatus: row.adapter_status, adapterError: row.adapter_error, snapshotHash: row.snapshot_hash, persisted: true } } satisfies WorldSpectResponse;
 }

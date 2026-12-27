@@ -137,46 +137,16 @@ export async function POST(req: Request) {
     const rawDays = Array.isArray(body.days) ? body.days.map(String) : undefined;
     const persist = body.persist === true;
     const recovery = await recoverWorldSpectHistoricalDays({ days: rawDays, persist });
-    let receipt: Awaited<ReturnType<typeof appendEpistemicEvent>> | null = null;
-    if (persist) {
-      receipt = await appendEpistemicEvent({
-        returnMode: 'receipt',
-        eventName: 'external.worldspect.historical_recovery.completed',
-        epistemicClass: 'derived',
-        confidence: recovery.ok ? 1 : 0.5,
-        occurredAt: new Date().toISOString(),
-        source: { sourceId: 'SYSTEM_FRICTION_INSTITUTE', sourceType: 'operational_runtime' },
-        logbookId: 'WORLDSPECT',
-        lineage: [],
-        payload: {
-          contract: recovery.contract,
-          actorId,
-          mode: recovery.mode,
-          counts: recovery.counts,
-          requestedDays: recovery.requestedDays,
-          reconstructionBoundary: recovery.reconstructionBoundary,
-          authorityBoundary: {
-            scope: 'world:run',
-            historicalCronExecutionClaimed: false,
-            rootAuthorityInherited: false,
-            governanceDecisionAuthorityInherited: false,
-            cognitiveSpineReentryPerformed: false,
-            canonicalPromotionAllowed: false,
-            publicationAllowed: false,
-          },
-        },
-      });
-    }
     return NextResponse.json({
-      ok: recovery.ok && (!persist || receipt?.ok === true),
+      ok: recovery.ok && !persist,
       operation,
       actor: actorId,
       contract: recovery.contract,
       recovery,
-      receipt: receipt ? (receipt.ok ? receipt.data : receipt) : null,
-      writesPerformed: persist && (recovery.counts.persisted > 0 || receipt?.ok === true),
-      boundary: 'Historical source recovery is evidence-bounded. Official archives and explicitly labeled as-of proxies may reconstruct a missing WorldSpect day; non-versioned live-index sources remain missing. No original cron execution, Cognitive Spine reentry, governance decision, publication or canon promotion is fabricated.',
-    }, { status: recovery.ok && (!persist || receipt?.ok === true) ? 200 : 207 });
+      receipt: null,
+      writesPerformed: false,
+      boundary: 'Historical recovery is audit-only. Archived sources and as-of proxies are distinguished; none can establish a prior canonical WorldSpect observation. Persistence is withheld. No original cron execution, Cognitive Spine reentry, governance decision, publication or canon promotion is fabricated.',
+    }, { status: recovery.ok && !persist ? 200 : 207 });
   }
 
   if (operation === 'close_hypotheses') {

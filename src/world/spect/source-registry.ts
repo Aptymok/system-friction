@@ -90,18 +90,6 @@ export const WORLDSPECT_SOURCE_REGISTRY: readonly WorldSpectSourceDefinition[] =
     nativeKind:'SURVEY_QUARTERLY_MEAN',attribution:'Office for National Statistics (ONS), Annual Population Survey',license:'https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/'},
 ];
 
-// Historical identities are needed to reject old composites at read time.
-// These sources are no longer fetched by the scheduled panel. No dormant
-// adapter, alternate registry, or synthetic replacement remains.
-const RETIRED_PUBLIC_SOURCE_IDS=new Set([
-  'cultural_wikipedia_public','economy_github_market_stress_public','geo_digital_hn_public',
-  'geo_digital_github_public','geopolitical_wikipedia_public','geopolitical_wikimedia_pageviews_public',
-  'bio_clinicaltrials_public','bio_wikimedia_pageviews_public','climate_open_meteo_public',
-  'climate_wikipedia_public','institutional_wikipedia_public','institutional_wikimedia_pageviews_public',
-  'memetic_wikipedia_public','tech_github_public','tech_hn_public',
-  'affective_github_sentiment_public','affective_github_mental_health_public',
-]);
-
 /** Keep the acquired context and its native units, but withhold all numerical
  * pressure/dynamics until the measurement and transform are independently
  * qualified. No historical observations are rewritten by this admission. */
@@ -143,10 +131,31 @@ export function qualifyPublicSourceObservation(observation:SourceObservation):So
  * snapshots remain immutable; their scores are not usable as current evidence.
  * A future validated instrument must change this admission with evidence, not
  * merely change a label in a stored payload. */
-export function isWorldPressureWithheld(sources:readonly {key?:unknown;sourceId?:unknown}[], payload?:unknown):boolean {
-  const raw=payload && typeof payload==='object' && !Array.isArray(payload)?payload as Record<string,unknown>:{};
-  return raw.pressure_admission==='WITHHELD_NO_ADMITTED_INPUT'
-    || sources.some(source=>RETIRED_PUBLIC_SOURCE_IDS.has(String(source.key??source.sourceId))||WORLDSPECT_SOURCE_REGISTRY.some(definition=>definition.sourceId===(source.key??source.sourceId)));
+export function isWorldPressureWithheld(_sources:readonly {key?:unknown;sourceId?:unknown}[], _payload?:unknown):boolean {
+  // The only installed registry admits native context; there is deliberately
+  // no calibrated pressure admission. Unknown/manual sources cannot opt in.
+  return _sources.length===0||_sources.some(source=>{const def=WORLDSPECT_SOURCE_REGISTRY.find(def=>def.sourceId===(source?.key??source?.sourceId));return !def||def.admission==='CONTEXT_ONLY';});
+}
+
+export function isRegisteredWorldContext(sourceId:unknown):boolean {
+  return WORLDSPECT_SOURCE_REGISTRY.some(definition=>definition.sourceId===sourceId);
+}
+export function isRetrospectiveWorldPayload(payload:unknown):boolean {
+  return !!payload&&typeof payload==='object'&&!Array.isArray(payload)&&(payload as Record<string,unknown>).retrospective_recovery===true;
+}
+export function isAdmittedWorldContext(observation:unknown,asOf:string=new Date().toISOString()):observation is SourceObservation {
+  if(!observation||typeof observation!=='object'||Array.isArray(observation))return false;
+  const obs=observation as SourceObservation;
+  const definition=WORLDSPECT_SOURCE_REGISTRY.find(def=>def.sourceId===obs.sourceId);
+  const retrieved=parseExplicitUtcInstant(obs.observedAt),cutoff=parseExplicitUtcInstant(asOf);
+  if(!definition||!retrieved||!cutoff||retrieved.microseconds>cutoff.microseconds||!obs.normalization||typeof obs.normalization!=='object'||obs.value!==null||obs.normalization.normalizedValue!==null
+    ||!['CONTEXT_ONLY','DEGRADED_BLOCKING','RATE_LIMITED','AWAITING_CREDENTIALS','EMPTY_RESULT','MISSING_DATA','STALE_DATA','DISABLED'].includes(obs.status)
+    ||obs.trust!==0||obs.sourceCount!==0||obs.velocity!==0||obs.volatility!==0||obs.persistence!==0||!obs.signal||Object.keys(obs.signal).length!==0||isRetrospectiveWorldPayload(obs.raw))return false;
+  if(obs.status!=='CONTEXT_ONLY')return obs.normalization.nativeValue===null;
+  const raw=obs.raw&&typeof obs.raw==='object'&&!Array.isArray(obs.raw)?obs.raw as Record<string,unknown>:{};
+  const q=raw.measurementQualification&&typeof raw.measurementQualification==='object'&&!Array.isArray(raw.measurementQualification)?raw.measurementQualification as Record<string,unknown>:{};
+  return obs.domain===definition.domain&&obs.layer===definition.layer&&obs.normalization.nativeUnit===definition.unit&&typeof obs.normalization.nativeValue==='number'&&Number.isFinite(obs.normalization.nativeValue)
+    &&obs.normalization.status==='DECLARED'&&q.sourceId===definition.sourceId&&q.domain===definition.domain&&q.unit===definition.unit&&q.admission===definition.admission&&q.pressureAdmission==='WITHHELD_PENDING_VALIDATION'&&q.dynamicsAdmission==='WITHHELD_PENDING_COMPARABLE_SERIES'&&q.retrievedAt===obs.observedAt;
 }
 
 type ExplicitInstant=NonNullable<ReturnType<typeof parseExplicitUtcInstant>>;
@@ -199,7 +208,7 @@ export function readPublicSourceContext(payload:unknown) {
     const definition=WORLDSPECT_SOURCE_REGISTRY.find(source=>source.sourceId===observation.sourceId);
     const data=observation.raw && typeof observation.raw==='object' && !Array.isArray(observation.raw)?observation.raw as Record<string,unknown>:{};
     const retrieved=parseExplicitUtcInstant(observation.observedAt);
-    if(!definition||observation.status!=='CONTEXT_ONLY'||!data.measurementQualification||!retrieved) return [];
+    if(!definition||observation.status!=='CONTEXT_ONLY'||!isAdmittedWorldContext(observation)||!retrieved) return [];
     const referencePeriod=data.referencePeriod??data.referenceYear??(data.start&&data.end?{start:data.start,end:data.end}:null);
     if(!hasNativeReferenceClock(definition,data,referencePeriod,retrieved))return [];
     return [{
@@ -227,7 +236,7 @@ export function projectNativeSourceTopography(context:unknown) {
     const definition=WORLDSPECT_SOURCE_REGISTRY.find(def=>def.sourceId===source.sourceId);
     if(!definition||source.domain!==definition.domain||source.nativeUnit!==definition.unit||source.metric!==definition.metric||source.pressureAdmission!=='WITHHELD_PENDING_VALIDATION')continue;
     const retrieved=parseExplicitUtcInstant(source.retrievedAt);
-    if(typeof source.retrievedAt!=='string'||!retrieved||!(source.nativeValue===null||(typeof source.nativeValue==='number'&&Number.isFinite(source.nativeValue))))continue;
+    if(typeof source.retrievedAt!=='string'||!retrieved||!(typeof source.nativeValue==='number'&&Number.isFinite(source.nativeValue)))continue;
     if(!hasNativeReferenceClock(definition,source as Record<string,unknown>,source.referencePeriod,retrieved))continue;
     const previous=observed.get(definition.sourceId);
     if(previous&&parseExplicitUtcInstant(previous.retrievedAt)!.microseconds>=retrieved.microseconds)continue;

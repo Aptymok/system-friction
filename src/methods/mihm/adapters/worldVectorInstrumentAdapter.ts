@@ -32,7 +32,7 @@ export async function worldVectorToInstrumentState(): Promise<MihmInstrumentStat
       { key: 'WSI', value: snapshot.wsi, scale: '0-1' },
       { key: 'NTI', value: snapshot.nti, scale: '0-1' },
     ],
-    homeostaticState: {
+    homeostaticState: snapshot.wsi===null?null:{
       symbol: definition.symbol,
       label: HOMEOSTATIC_SYMBOL_LABEL[definition.symbol],
       value: snapshot.wsi,
@@ -47,7 +47,7 @@ export async function worldVectorToInstrumentState(): Promise<MihmInstrumentStat
     prediction: null,
     observedAt: snapshot.observed_at,
     warnings: [
-      'phi_w_is_typed_wsi_alias',
+      ...(snapshot.wsi===null?['worldspect_pressure_admission_withheld']:['phi_w_is_typed_wsi_alias']),
       ...snapshot.degraded_sources.map((source) => `degraded_source:${source}`),
     ],
   };

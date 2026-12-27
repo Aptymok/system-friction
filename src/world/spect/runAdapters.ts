@@ -4,7 +4,7 @@ import { deriveWorldSpectSourceHealth } from './contract'
 import { recordWorldSpectPostObservationCognitiveSpineContrast } from './cognitiveSpineContrast'
 import { upsertWorldSpectSnapshot } from './snapshotStore'
 import { aggregateWorldSpect } from './vector-aggregator'
-import { WORLDSPECT_SOURCE_ADMISSION_CONTRACT } from './source-registry'
+import { WORLDSPECT_SOURCE_ADMISSION_CONTRACT, isAdmittedWorldContext, isRetrospectiveWorldPayload } from './source-registry'
 import { getWorldSpectPublicAdapters } from './adapters/publicAdapters'
 import { readWorldSpectTemporalScreen } from './vector-store'
 import { deriveWorldObserverAttention } from './persisted-source-aggregator'
@@ -90,6 +90,10 @@ export async function persistWorldSpectObservations(
     skipCognitiveSpineContrast?: boolean;
   } = {},
 ) {
+  const admissionError = options.snapshotObservedAt!==undefined||isRetrospectiveWorldPayload(rawPayload)
+    ? 'retrospective_snapshot_persistence_withheld'
+    : observations.some(obs=>!isAdmittedWorldContext(obs))?'unadmitted_world_context':null;
+  if(admissionError) observations=[];
   const aggregated = aggregateWorldSpect(observations)
   const hasPressureReading = aggregated.vectors.some(vector=>vector.status==='ACTIVE' && vector.value!==null)
   const contextOnlyCount = observations.filter(obs=>obs.status==='CONTEXT_ONLY').length
@@ -99,9 +103,7 @@ export async function persistWorldSpectObservations(
     wsi:hasPressureReading?aggregated.wsi:null,
     nti:hasPressureReading?aggregated.nti:null,
   }
-  const ts = options.snapshotObservedAt
-    ? new Date(options.snapshotObservedAt).toISOString()
-    : new Date().toISOString()
+  const ts = new Date().toISOString()
   const sources = observations.map(observationToSource)
   const degraded_sources = observations
     .filter((obs) => obs.status === 'DEGRADED_BLOCKING' || obs.status === 'RATE_LIMITED' || obs.status === 'AWAITING_CREDENTIALS')
@@ -123,7 +125,7 @@ export async function persistWorldSpectObservations(
 
   // Canonical WorldSpect observation is persisted before any Cognitive Spine
   // context is materialized. This preserves observation independence.
-  const persistence = await upsertWorldSpectSnapshot({
+  const persistence = admissionError ? {ok:false as const,error:admissionError,details:'No snapshot write attempted'} : await upsertWorldSpectSnapshot({
     sourceState,
     evidenceLevel: 'direct',
     confidence,
