@@ -18,6 +18,7 @@ const TENANT_SCOPE=Symbol('trusted-tenant-agent-continuity');
 export const CONTINUITY_CONTRACT='SFI-AGENT-CONTINUITY-1.0';
 const INSTITUTIONAL_SCOPE=Symbol('trusted-institutional-continuity');
 export type AgentScope={tenantId:string;ownerId:string;kind:'TENANT_OWNER'}|{namespace:'SFI_INSTITUTIONAL_RUNTIME';ownerId:'sfi_institutional_cycle';kind:'INSTITUTIONAL_SYSTEM'};
+export const INSTITUTIONAL_AGENT_SCOPE=Object.freeze({namespace:'SFI_INSTITUTIONAL_RUNTIME',ownerId:'sfi_institutional_cycle',kind:'INSTITUTIONAL_SYSTEM'} as const);
 /** Called only by the authorized institutional server entry; symbol is never JSON-serializable or accepted from request metadata. */
 export function establishInstitutionalAgentScope(context:KernelContext):KernelContext {
   if(context.currentEvent!=='SFI_INSTITUTIONAL_CYCLE'||!context.logbookId.startsWith('institutional-cycle:'))throw new Error('SFI_AGENT_INSTITUTIONAL_SCOPE_INVALID');
@@ -28,7 +29,7 @@ export function establishTenantAgentScope(context:KernelContext,authenticated:{t
   return Object.assign(context,{[TENANT_SCOPE]:Object.freeze({kind:'TENANT_OWNER' as const,tenantId:authenticated.tenantId,ownerId:authenticated.ownerId})});
 }
 export function agentScope(context:KernelContext):AgentScope|null {
-  if((context as KernelContext & {[INSTITUTIONAL_SCOPE]?:boolean})[INSTITUTIONAL_SCOPE]===true)return {namespace:'SFI_INSTITUTIONAL_RUNTIME',ownerId:'sfi_institutional_cycle',kind:'INSTITUTIONAL_SYSTEM'};
+  if((context as KernelContext & {[INSTITUTIONAL_SCOPE]?:boolean})[INSTITUTIONAL_SCOPE]===true)return INSTITUTIONAL_AGENT_SCOPE;
   return (context as KernelContext & {[TENANT_SCOPE]?:AgentScope})[TENANT_SCOPE]??null;
 }
 export function stableAgentIdentity(scope:AgentScope,agentId:string) {

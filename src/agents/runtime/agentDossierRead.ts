@@ -13,7 +13,7 @@ import {
   type SfiExecutionRecord,
 } from './executionRecords';
 import { readAgentPassports } from './agentPassports';
-import { stableAgentIdentity, verifiedPrior, CONTINUITY_CONTRACT } from './agentContinuity';
+import { stableAgentIdentity, verifiedPrior, CONTINUITY_CONTRACT, INSTITUTIONAL_AGENT_SCOPE } from './agentContinuity';
 import type { SfiAgentPassport } from './agentPassports';
 import { readDailyAgentCoverage, readJrCoordinationAssessment } from './dailyAgentCoverage';
 import { readRootCognitiveSpineStatus } from '@/root/cognitiveSpineStatus';
@@ -151,7 +151,6 @@ export async function readAgentExecutionDossier(input: {
 
 // Scope is institutional, not a global user/tenant execution ledger. Legacy or
 // unmatched receipts are excluded; absence is not a statement of inactivity.
-const INSTITUTIONAL_AGENT_SCOPE = {kind:'INSTITUTIONAL_SYSTEM',namespace:'SFI_INSTITUTIONAL_RUNTIME',ownerId:'sfi_institutional_cycle'} as const;
 const AGENT_READING_LIMIT=200;
 const object=(v:unknown):Record<string,unknown>=>v&&typeof v==='object'&&!Array.isArray(v)?v as Record<string,unknown>:{};
 const safeText=(v:unknown)=>typeof v==='string'&&v.trim()?v.trim().slice(0,5000):null;
@@ -182,8 +181,8 @@ export function projectInstitutionalAgentReceipt(value:unknown,agentId:string,cu
 
 type CompactAgentReceipt=NonNullable<ReturnType<typeof projectInstitutionalAgentReceipt>>;
 export type AgentComponentsRead={
-  owner:string;generatedAt:string;scope:'INSTITUTIONAL_SYSTEM';daily:{status:string;day:string|null;checkedAt:string|null;recordedAt:string|null;receiptHash:string|null;registeredRoleCount:number|null;checkedRoleCount:number|null;executedTodayCount:number|null};historyState:'AVAILABLE'|'UNAVAILABLE';historyLimit:number;
-  agents:{id:string;name:string;namespace:SfiAgentPassport['namespace'];purpose:string;lifecycle:SfiAgentPassport['lifecycle'];executorBound:boolean;approvalRequired:boolean;simulationAllowed:boolean;authority:string;skills:string[];permissions:string[];duties:string[];records:CompactAgentReceipt[];daily?:{checkedAt:string|null;roleState:string;executedToday:boolean;lastExecutionAt:string|null;receiptState:string|null;lastSuccessfulAttemptAt:string|null;lastSkippedAt:string|null;lastFailedExecutionAt:string|null;dueJobs:number|null;activeJobs:number|null;assignmentStatus:string|null;prerequisite:string|null;expectedDeliverable:string|null;next:string|null}}[];
+  owner:string;generatedAt:string;scope:'INSTITUTIONAL_SYSTEM';daily:{status:string;day:string|null;checkedAt:string|null;recordedAt:string|null;receiptHash:string|null;registeredRoleCount:number|null;checkedRoleCount:number|null;executedTodayCount:number|null;institutionalExecutedTodayCount?:number|null;unclassifiedExecutedTodayCount?:number|null};historyState:'AVAILABLE'|'UNAVAILABLE';historyLimit:number;
+  agents:{id:string;name:string;namespace:SfiAgentPassport['namespace'];purpose:string;lifecycle:SfiAgentPassport['lifecycle'];executorBound:boolean;approvalRequired:boolean;simulationAllowed:boolean;authority:string;skills:string[];permissions:string[];duties:string[];records:CompactAgentReceipt[];daily?:{checkedAt:string|null;roleState:string;executedToday:boolean;institutionalExecutedToday?:boolean|null;unclassifiedExecutedToday?:boolean|null;lastExecutionAt:string|null;lastExecutionProject?:string|null;lastExecutionProjectClassification?:string|null;receiptState:string|null;lastSuccessfulAttemptAt:string|null;lastSkippedAt:string|null;lastFailedExecutionAt:string|null;dueJobs:number|null;activeJobs:number|null;assignmentStatus:string|null;prerequisite:string|null;expectedDeliverable:string|null;next:string|null}}[];
   components:{id:string;label:string;state:InstitutionalReadiness['modules'][number]['state'];observed:boolean;blockerCount:number;description?:string;latestReceipt?:{occurredAt:string|null;eventHash:string|null;receiptState:string|null;nodes:number|null;edges:number|null;observationRequests:number|null;identicalPendingRequests:number|null;scientificMethodReceipts:number|null;methodLabDispatchReceipts:number|null;contrastedReturns:number|null;bridgeState:string|null;blocker:string|null;next:string|null;voiceCapability:string|null;source:'DAILY_CHECK'|'DIRECT_JR_READ'}}[];
 };
 
@@ -209,11 +208,11 @@ export async function readInstitutionalAgentComponents(owner:string,registry:Awa
   const jr=useDailyJr?persistedJr:object(await readJrCoordinationAssessment().catch(()=>null));
   const cycle=object(jr.lastCycle);
   const count=(value:unknown)=>typeof value==='number'&&Number.isFinite(value)&&value>=0?value:null;
-  const dailySummary={status:dailyRead.status,day:safeText(daily.day),checkedAt:safeText(daily.checkedAt),recordedAt:safeText(daily.recordedAt),receiptHash:safeText(daily.receiptHash),registeredRoleCount:count(daily.registeredRoleCount),checkedRoleCount:count(daily.checkedRoleCount),executedTodayCount:count(daily.executedTodayCount)};
+  const dailySummary={status:dailyRead.status,day:safeText(daily.day),checkedAt:safeText(daily.checkedAt),recordedAt:safeText(daily.recordedAt),receiptHash:safeText(daily.receiptHash),registeredRoleCount:count(daily.registeredRoleCount),checkedRoleCount:count(daily.checkedRoleCount),executedTodayCount:count(daily.executedTodayCount),institutionalExecutedTodayCount:count(daily.institutionalExecutedTodayCount),unclassifiedExecutedTodayCount:count(daily.unclassifiedExecutedTodayCount)};
   const dailyRole=(agentId:string)=>{
     const role=dailyRoles.find(r=>r.agentId===agentId);
-    return role?{checkedAt:safeText(role.checkedAt),roleState:safeText(role.roleState)??'NOT_RECORDED',executedToday:role.executedToday===true,
-      lastExecutionAt:safeText(object(role.lastExecution).at),receiptState:safeText(object(role.lastExecution).receiptState),
+    return role?{checkedAt:safeText(role.checkedAt),roleState:safeText(role.roleState)??'NOT_RECORDED',executedToday:role.executedToday===true,institutionalExecutedToday:typeof role.institutionalExecutedToday==='boolean'?role.institutionalExecutedToday:null,unclassifiedExecutedToday:typeof role.unclassifiedExecutedToday==='boolean'?role.unclassifiedExecutedToday:null,
+      lastExecutionAt:safeText(object(role.lastExecution).at),lastExecutionProject:safeText(object(role.lastExecution).project),lastExecutionProjectClassification:safeText(object(role.lastExecution).projectClassification),receiptState:safeText(object(role.lastExecution).receiptState),
       lastSuccessfulAttemptAt:safeText(object(role.lastSuccessfulAttempt).at),lastSkippedAt:safeText(object(role.lastSkipped).at),lastFailedExecutionAt:safeText(object(role.lastFailedExecution).at),
       dueJobs:count(role.dueAuthorizedJobs),activeJobs:count(role.activeAuthorizedJobs),assignmentStatus:safeText(object(role.assignmentCandidate).status),prerequisite:safeText(role.prerequisite),expectedDeliverable:safeText(role.expectedDeliverable),next:safeText(role.next)}:undefined;
   };

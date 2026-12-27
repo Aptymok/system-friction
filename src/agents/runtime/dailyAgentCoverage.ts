@@ -1,7 +1,8 @@
 import 'server-only';
 import {createServiceSupabaseClient} from '@/integrations/supabase/server';
 import {appendEpistemicEvent} from '@/memory/events/eventStore';
-import {verifyContinuityEvent} from './agentContinuity';
+import {verifyContinuityEvent,verifiedPrior,stableAgentIdentity,INSTITUTIONAL_AGENT_SCOPE} from './agentContinuity';
+import {parseExplicitUtcInstant} from '@/core/cycle/universalReturnContrastIdempotency';
 import {listBoundedCognitiveMissions} from './missionCatalog';
 import {SFI_CONVERGED_COGNITIVE_AGENT_REGISTRY} from './convergedRegistry';
 import {projectCognitivePassport} from './cognitivePassportRegistry';
@@ -17,14 +18,36 @@ const receiptId=(day:string)=>'SFI-DAILY-AGENT-COVERAGE:'+day;
 const SELECT='event_id,event_name,logbook_id,epistemic_class,schema_version,source,actor_id,confidence,payload,checksum,lineage,uncertainty,hash_prev,hash_self,occurred_at,created_at';
 const hashVerified=verifyContinuityEvent;
 function eventSummary(v:Row|null){return v?{at:time(v.occurred_at),eventHash:hash(v.hash_self),receiptState:hashVerified(v)?'HASH_VERIFIED_PERSISTED':'PERSISTED_HASH_NOT_VERIFIED',eventName:v.event_name}:null;}
+/** Role and observation-time boundaries precede any activity attribution.
+ * A tenant-owned receipt may be valid but its project is not implied by owner,
+ * role, title or source ID. The institutional stable identity alone supports SFI. */
+function roleEventWithinWindow(v:Row,agentId:string,eventName:string,asOf:string){
+ const occurred=parseExplicitUtcInstant(v.occurred_at),available=parseExplicitUtcInstant(v.created_at),cutoff=parseExplicitUtcInstant(asOf);
+ return v.event_name===eventName&&row(v.source).sourceId===agentId&&occurred!==null&&available!==null&&cutoff!==null&&occurred.microseconds<=cutoff.microseconds&&available.microseconds<=cutoff.microseconds;
+}
+function roleEventProject(v:Row,agentId:string,asOf:string){
+ const c=row(row(v.payload).continuity);
+ const institutional=c.scopeKind==='INSTITUTIONAL_SYSTEM'&&verifiedPrior(v,stableAgentIdentity(INSTITUTIONAL_AGENT_SCOPE,agentId),agentId,asOf)!==null;
+ return institutional?{project:'SFI' as const,projectClassification:'VERIFIED_INSTITUTIONAL_SCOPE' as const}:{project:null,projectClassification:'UNCLASSIFIED' as const};
+}
+function roleEventSummary(v:Row|null,agentId:string,asOf:string){
+ return v?{...eventSummary(v),...roleEventProject(v,agentId,asOf)}:null;
+}
 const failed=(v:Row)=>{const p=row(v.payload);return Boolean(p.deterministicError||p.llmError||p.runtimeError);};
 /** Registry coverage is not an execution receipt or permission grant. The only
  * dispatchable work is a previously admitted, fenced C07 queue job. */
 export function projectDailyAgentRole(input:{agentId:string;executions:Row[];skips:Row[];jobs:Row[];readsComplete:boolean;queueComplete:boolean;mode:string;queueEnabled:boolean;egressEnabled:boolean;asOf:string;activeCaseCount:number|null;caseCandidates?:readonly {kinds:string[]}[];caseInventoryComplete?:boolean}){
  const agent=SFI_CONVERGED_COGNITIVE_AGENT_REGISTRY.find(a=>a.id===input.agentId)!;
  const mission=listBoundedCognitiveMissions().find(m=>m.agentId===agent.id)!;
- const passport=projectCognitivePassport(agent),execution=input.executions[0]??null,skip=input.skips[0]??null;
- const success=input.executions.find(v=>!failed(v)&&hashVerified(v))??null,failedExecution=input.executions.find(failed)??null;
+ const passport=projectCognitivePassport(agent);
+ const executions=input.executions.filter(v=>roleEventWithinWindow(v,agent.id,'SFI_AGENT_EXECUTED',input.asOf));
+ const skips=input.skips.filter(v=>roleEventWithinWindow(v,agent.id,'SFI_AGENT_SKIPPED',input.asOf));
+ const execution=executions[0]??null,skip=skips[0]??null;
+ const success=executions.find(v=>!failed(v)&&hashVerified(v))??null,failedExecution=executions.find(failed)??null;
+ const cutoffDay=parseExplicitUtcInstant(input.asOf)?.canonical.slice(0,10)??null;
+ const today=executions.filter(v=>hashVerified(v)&&cutoffDay!==null&&parseExplicitUtcInstant(v.occurred_at)?.canonical.slice(0,10)===cutoffDay);
+ const institutionalExecutedToday=today.some(v=>roleEventProject(v,agent.id,input.asOf).project==='SFI');
+ const unclassifiedExecutedToday=today.some(v=>roleEventProject(v,agent.id,input.asOf).project===null);
  const failedJob=input.jobs.find(j=>j.status==='FAILED'||j.status==='EXPIRED')??null;
  const active=input.jobs.filter(j=>['QUEUED','RUNNING'].includes(String(j.status))&&!j.cancel_requested_at);
  const due=active.filter(j=>{const expiry=time(j.expires_at);if(expiry&&expiry<=input.asOf)return false;const at=time(j.status==='RUNNING'?j.lease_until:j.available_at);return at!==null&&at<=input.asOf;});
@@ -32,10 +55,10 @@ export function projectDailyAgentRole(input:{agentId:string;executions:Row[];ski
  const candidateCount=mission.inputKinds.includes('CASE')?input.caseCandidates?.filter(c=>requiredKinds.every(k=>c.kinds.includes(k))&&c.kinds.length>0).length??0:0;
  const state=!input.readsComplete||!input.queueComplete?'READ_INCOMPLETE':!mission.executorBound?'EXECUTOR_NOT_BOUND':input.mode==='EMERGENCY_HALT'?'PAUSED_BY_CONTINUITY':!input.egressEnabled?'SCHEDULED_EGRESS_RESTRICTED':!input.queueEnabled?'QUEUE_DISABLED':mission.humanApprovalRequired?'HUMAN_APPROVAL_REQUIRED':due.length?'AUTHORIZED_QUEUE_WORK_DUE':active.length?'AUTHORIZED_QUEUE_WORK_WAITING_OR_RUNNING':'NO_AUTHORIZED_ASSIGNMENT_OBSERVED';
  return {agentId:agent.id,name:agent.name,checkedAt:input.asOf,assessment:'CHECKED_NOT_EXECUTED',roleState:state,executorBound:mission.executorBound,authority:passport.authority,simulationAllowed:mission.simulationAllowed,missionId:mission.missionId,requiredInputs:passport.input.required,requiredEvidenceClasses:passport.input.requiredEvidenceClasses,prerequisite:mission.prerequisite,expectedDeliverable:mission.deliverable,permittedTargets:mission.inputKinds,declaredTools:passport.tools.allowedToolClasses,sourceTables:mission.sourceTables,
-  lastExecution:eventSummary(execution),lastSuccessfulAttempt:eventSummary(success),lastSkipped:eventSummary(skip),lastFailedExecution:eventSummary(failedExecution),lastFailedQueueJob:failedJob?{at:time(failedJob.updated_at),code:typeof failedJob.last_error_code==='string'&&/^[A-Z0-9_:-]{1,100}$/.test(failedJob.last_error_code)?failedJob.last_error_code:'FAILURE_RECORDED',state:failedJob.status}:null,
-  executedToday:execution!==null&&hashVerified(execution)&&time(execution.occurred_at)?.slice(0,10)===input.asOf.slice(0,10),dueAuthorizedJobs:due.length,activeAuthorizedJobs:active.length,activeCaseCount:input.activeCaseCount,assignmentCandidate:{status:!input.caseInventoryComplete?'CASE_INPUT_INVENTORY_INCOMPLETE':candidateCount?'RECORDED_INPUT_CANDIDATE_REQUIRES_PREREQUISITE_AND_OWNER_AUTHORITY':'NO_MATCHING_CASE_INPUTS_IN_BOUNDED_READ',count:candidateCount,scope:'AUTHORIZED_EXISTING_CASE_ONLY; NO CASE IDS OR RAW CONTENT IN AGGREGATE',purpose:mission.objective,requiredEvidenceClasses:passport.input.requiredEvidenceClasses,prerequisite:mission.prerequisite,next:'Review specific inputs, exact case revision, admissibility, and owner WRITE using existing C07 mission admission; no autonomous grant.',directExecutorState:'READY_BUT_NO_AUTHORIZED_NO_COST_EXECUTOR_IF_PREREQUISITES_PASS',readinessBoundary:'Presence of recorded object kinds is a candidate, not proof of admissible evidence or readiness.',institutionalRuntimeBoundary:'Existing institutional cycle sets LLM augmentation true and materializes memory/attractor/PPOI; not invoked by this no-cost assessment.'},
+  lastExecution:roleEventSummary(execution,agent.id,input.asOf),lastSuccessfulAttempt:roleEventSummary(success,agent.id,input.asOf),lastSkipped:roleEventSummary(skip,agent.id,input.asOf),lastFailedExecution:roleEventSummary(failedExecution,agent.id,input.asOf),lastFailedQueueJob:failedJob?{at:time(failedJob.updated_at),code:typeof failedJob.last_error_code==='string'&&/^[A-Z0-9_:-]{1,100}$/.test(failedJob.last_error_code)?failedJob.last_error_code:'FAILURE_RECORDED',state:failedJob.status}:null,
+  executedToday:today.length>0,institutionalExecutedToday,unclassifiedExecutedToday,projectAttributionBoundary:'SFI_ONLY_WHEN_INSTITUTIONAL_IDENTITY_AND_HASH_VERIFIED; OTHER_PROJECTS_UNCLASSIFIED',dueAuthorizedJobs:due.length,activeAuthorizedJobs:active.length,activeCaseCount:input.activeCaseCount,assignmentCandidate:{status:!input.caseInventoryComplete?'CASE_INPUT_INVENTORY_INCOMPLETE':candidateCount?'RECORDED_INPUT_CANDIDATE_REQUIRES_PREREQUISITE_AND_OWNER_AUTHORITY':'NO_MATCHING_CASE_INPUTS_IN_BOUNDED_READ',count:candidateCount,scope:'AUTHORIZED_EXISTING_CASE_ONLY; NO CASE IDS OR RAW CONTENT IN AGGREGATE',purpose:mission.objective,requiredEvidenceClasses:passport.input.requiredEvidenceClasses,prerequisite:mission.prerequisite,next:'Review specific inputs, exact case revision, admissibility, and owner WRITE using existing C07 mission admission; no autonomous grant.',directExecutorState:'READY_BUT_NO_AUTHORIZED_NO_COST_EXECUTOR_IF_PREREQUISITES_PASS',readinessBoundary:'Presence of recorded object kinds is a candidate, not proof of admissible evidence or readiness.',institutionalRuntimeBoundary:'Existing institutional cycle sets LLM augmentation true and materializes memory/attractor/PPOI; not invoked by this no-cost assessment.'},
   next:state==='AUTHORIZED_QUEUE_WORK_DUE'?'Existing bounded heartbeat queue worker must claim and revalidate lease, revision, quota and actor WRITE.':state==='NO_AUTHORIZED_ASSIGNMENT_OBSERVED'?'Evaluate this mission prerequisite against a real authorized case/RETURN/Method Lab object; do not manufacture a task. No system actor impersonation.':state,
-  boundedHistory:{executedRead:input.executions.length,skippedRead:input.skips.length,queueRead:input.jobs.length,absenceNotEstablished:true},externalReturnObserved:false,caseClosureAuthority:false};
+  boundedHistory:{executedRead:input.executions.length,skippedRead:input.skips.length,queueRead:input.jobs.length,excludedScopeOrTime:input.executions.length+input.skips.length-executions.length-skips.length,absenceNotEstablished:true},externalReturnObserved:false,caseClosureAuthority:false};
 }
 export async function readDailyAgentCoverage(){
  const db=createServiceSupabaseClient();const result=await db.from('epistemic_events').select(SELECT).eq('logbook_id',LOGBOOK).eq('event_name',EVENT).order('sequence',{ascending:false}).limit(1).maybeSingle();
@@ -44,7 +67,13 @@ export async function readDailyAgentCoverage(){
  return {status:'VERIFIED_DAILY_CHECK',receipt:{...row(v.payload),receiptHash:v.hash_self,recordedAt:v.created_at}};
 }
 export async function runDailyAgentCoverage(input:{now?:string}={},deps:{db?:ReturnType<typeof createServiceSupabaseClient>;append?:typeof appendEpistemicEvent}={}){
- const db=deps.db??createServiceSupabaseClient(),now=input.now??new Date().toISOString(),day=now.slice(0,10),id=receiptId(day);
+ const parsedNow=parseExplicitUtcInstant(input.now??new Date().toISOString());
+ // Event hash writer uses UTC millisecond timestamps. Reject unsupported
+ // precision rather than silently truncating it; derive the ID and cutoff
+ // from exactly the same normalized UTC instant.
+ if(parsedNow===null||parsedNow.microseconds%1000n!==0n)return {ok:false,state:'DAILY_CHECK_TIME_INVALID',recorded:false};
+ const now=new Date(Number(parsedNow.microseconds/1000n)).toISOString(),day=now.slice(0,10),id=receiptId(day);
+ const db=deps.db??createServiceSupabaseClient();
  // Never route to another provider or bypass general scheduled egress authority.
  if(!scheduledEgressEnabled())return {ok:true,state:'SCHEDULED_EGRESS_RESTRICTED',recorded:false};
  const prior=await db.from('epistemic_events').select('event_id').eq('event_id',id).maybeSingle();if(prior.error)return {ok:false,state:'DAILY_CHECK_IDENTITY_UNAVAILABLE',recorded:false};if(prior.data)return {ok:true,state:'DAILY_CHECK_ALREADY_RECORDED',recorded:false};
@@ -70,8 +99,8 @@ export async function runDailyAgentCoverage(input:{now?:string}={},deps:{db?:Ret
   roles.push(projectDailyAgentRole({agentId:agent.id,executions:(execs.data??[]) as Row[],skips:(skips.data??[]) as Row[],jobs:(jobs.data??[]) as Row[],readsComplete:!execs.error&&!skips.error,queueComplete:!jobs.error&&(jobs.data??[]).length<30,mode,queueEnabled,egressEnabled:true,asOf:now,activeCaseCount:activeCases.error?null:activeCases.count??null,caseCandidates,caseInventoryComplete}));
  }
  const jr=await readJrCoordinationAssessment(db);
- const payload={contract:DAILY_AGENT_COVERAGE,day,jr,checkedAt:now,checkedRoleCount:roles.length,registeredRoleCount:SFI_CONVERGED_COGNITIVE_AGENT_REGISTRY.length,executedTodayCount:roles.filter(r=>r.executedToday).length,roles,actualDispatches:0,additionalModelCalls:0,effect:'ASSESSMENT_ONLY_NO_NEW_ASSIGNMENTS_OR_CLOSURE'};
- const appended=await (deps.append??appendEpistemicEvent)({eventId:id,eventName:EVENT,logbookId:LOGBOOK,epistemicClass:'derived',confidence:0,occurredAt:now,payload,source:{sourceId:'sfi_daily_agent_coverage',sourceType:'registry_liveness_check'},uncertainty:'Bounded primary history; checked is not executed, successful attempt not accepted result, no external RETURN inferred.'});
+ const payload={contract:DAILY_AGENT_COVERAGE,day,jr,checkedAt:now,checkedRoleCount:roles.length,registeredRoleCount:SFI_CONVERGED_COGNITIVE_AGENT_REGISTRY.length,executedTodayCount:roles.filter(r=>r.executedToday).length,institutionalExecutedTodayCount:roles.filter(r=>r.institutionalExecutedToday).length,unclassifiedExecutedTodayCount:roles.filter(r=>r.unclassifiedExecutedToday).length,projectCountBoundary:'ROLE_COUNTS_MAY_OVERLAP; NOT PROJECT ACL OR INDEPENDENT WORK ACCEPTANCE',roles,actualDispatches:0,additionalModelCalls:0,effect:'ASSESSMENT_ONLY_NO_NEW_ASSIGNMENTS_OR_CLOSURE'};
+ const appended=await (deps.append??appendEpistemicEvent)({eventId:id,eventName:EVENT,logbookId:LOGBOOK,epistemicClass:'derived',confidence:0,occurredAt:now,payload,source:{sourceId:'sfi_daily_agent_coverage',sourceType:'registry_liveness_check'},uncertainty:'Bounded history; checked is not executed, successful attempt not accepted result. SFI requires verified institutional identity; other receipts remain project-unclassified. Project role counts may overlap. No external RETURN inferred.'});
  if(!appended.ok){const race=await db.from('epistemic_events').select('event_id').eq('event_id',id).maybeSingle();return {ok:!race.error&&!!race.data,state:race.data?'DAILY_CHECK_ALREADY_RECORDED':'DAILY_CHECK_RECEIPT_FAILED',recorded:false};}
  return {ok:true,state:'DAILY_CHECK_RECORDED',recorded:true,checkedRoleCount:roles.length,executedTodayCount:payload.executedTodayCount,receiptId:id};
 }
