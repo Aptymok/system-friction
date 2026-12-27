@@ -1,8 +1,7 @@
 import 'server-only';
 
 import { createHash, randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { readSfiPublicMachineContextIdentity } from '@/app/_shared/public/publicMachineContext';
 import { materializeInstitutionalCognitiveSpineProfile } from '@/core/institution/cognitiveSpineProfileMaterializer';
 import { buildBoundedTwinContextFromCognitiveSpine } from '@/core/institution/cognitiveSpineTwinContextAdapter';
 import { SFI_UNIVERSAL_METHOD_REFS } from '@/core/institutional/resolvedDevelopmentRegistry';
@@ -34,24 +33,6 @@ function stable(value: unknown): unknown {
 }
 function stableHash(value: unknown) {
   return sha256(JSON.stringify(stable(value)));
-}
-
-async function constitutionIdentity() {
-  try {
-    const content = await readFile(join(process.cwd(), 'public', 'llms-full.txt'), 'utf8');
-    return {
-      ref: '/llms-full.txt',
-      hash: sha256(content),
-      bytes: Buffer.byteLength(content, 'utf8'),
-    };
-  } catch (error) {
-    return {
-      ref: '/llms-full.txt',
-      hash: null,
-      bytes: null,
-      warning: `constitution_read_failed:${error instanceof Error ? error.message : String(error)}`,
-    };
-  }
 }
 
 function compactPromotion(event: Row) {
@@ -86,7 +67,7 @@ export async function buildSfiCognitiveBootstrap(input: {
   const createdAt = new Date().toISOString();
   const executionId = `bootstrap:${randomUUID()}`;
   const [constitution, materialized, openCycles, quarantine] = await Promise.all([
-    constitutionIdentity(),
+    readSfiPublicMachineContextIdentity(createdAt),
     materializeInstitutionalCognitiveSpineProfile({
       sourceCutoff: createdAt,
       executionId,

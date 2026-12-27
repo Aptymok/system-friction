@@ -1,6 +1,8 @@
 import 'server-only';
 
 import { getSfiServiceProfile } from '@/core/contracts/sfi';
+import { objectFromRow } from '@/core/case-platform/repository';
+import { computeCaseSourceReadiness } from '@/core/case-platform/sourceProtocolReadiness';
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 import { getCurrentUniversalClosureRecommendation } from '@/core/cycle/universalCalibrationState';
 import { readUniversalCycleHistory, type UniversalCycleHistory } from '@/core/cycle/universalSignalCycle';
@@ -25,8 +27,7 @@ function statements(values: unknown[]) {
   });
 }
 
-export async function readInteractiveCaseDossier(caseId: string) {
-  const db = createServiceSupabaseClient();
+export async function readInteractiveCaseDossier(caseId: string, db:ReturnType<typeof createServiceSupabaseClient> = createServiceSupabaseClient()) {
   const caseResult = await db.from('sfi_cases')
     .select('id,tenant_id,project_id,client_id,contract_version,version,service_profile_id,subject,scope,system_boundary_ref,temporal_window,lineage,uncertainty,governance,status,created_at,updated_at,closed_at')
     .eq('id', caseId)
@@ -35,9 +36,15 @@ export async function readInteractiveCaseDossier(caseId: string) {
   if (caseResult.error) throw new Error(`SFI_CASE_READ_FAILED:${caseResult.error.message}`);
   if (!caseResult.data) throw new Error('SFI_CASE_NOT_FOUND');
   const caseRow = caseResult.data as Row;
+  const tenantId = text(caseRow.tenant_id);
+  if (!tenantId || text(caseRow.id) !== caseId) throw new Error('SFI_CASE_CORRUPT_IDENTITY');
+  const temporal = row(caseRow.temporal_window);
+  const cutoff = text(temporal.cutoff);
+  if (!cutoff) throw new Error('SFI_CASE_CORRUPT_TEMPORAL_WINDOW');
   const projectId = text(caseRow.project_id);
   const [objects, reports, project] = await Promise.all([
-    db.from('sfi_case_objects').select('*').eq('case_id', caseId).order('created_at', { ascending: true }),
+    db.from('sfi_case_objects').select('*', { count: 'exact' }).eq('case_id', caseId)
+      .eq('tenant_id', tenantId).order('created_at', { ascending: true }).order('id', { ascending: true }),
     db.from('sfi_case_reports').select('id,report_contract,version,report_payload,execution_authority,generated_at,created_at').eq('case_id', caseId).order('generated_at', { ascending: false }),
     projectId
       ? db.from('sfi_projects').select('id,project_key,name,description,attractor_ref,trajectory_ref,status,updated_at').eq('id', projectId).maybeSingle()
@@ -48,13 +55,21 @@ export async function readInteractiveCaseDossier(caseId: string) {
   if (project.error) throw new Error(`SFI_PROJECT_READ_FAILED:${project.error.message}`);
 
   const objectRows = (objects.data ?? []) as Row[];
-  const profile = getSfiServiceProfile(String(caseRow.service_profile_id ?? ''));
-  const presentSourceTypes = [...new Set(objectRows
-    .filter((item) => String(item.object_kind ?? '').toUpperCase() === 'SOURCE')
-    .map((item) => text(row(item.payload).sourceType))
-    .filter((item): item is string => Boolean(item)))].sort();
-  const requiredSources = profile ? [...profile.requiredSources] : [];
-  const missingSources = requiredSources.filter((source) => !presentSourceTypes.includes(source));
+  // PostgREST may cap a collection without an error. Exact count is
+  // mandatory for readiness; never evaluate a silently truncated case.
+  if (!Array.isArray(objects.data) || typeof objects.count !== 'number' ||
+    !Number.isSafeInteger(objects.count) || objects.count !== objectRows.length ||
+    objectRows.some(item => item.case_id !== caseId || item.tenant_id !== tenantId || !text(item.id)) ||
+    new Set(objectRows.map(item => item.id)).size !== objectRows.length) {
+    throw new Error('SFI_CASE_OBJECT_LIST_INCOMPLETE');
+  }
+  const serviceProfileId = String(caseRow.service_profile_id ?? '');
+  const profile = getSfiServiceProfile(serviceProfileId);
+  const sourceProtocolReadiness = computeCaseSourceReadiness(
+    profile?.requiredSources ?? [], objectRows.map(objectFromRow), cutoff,
+    { serviceProfileId, temporalMode: text(temporal.mode) ?? undefined, end: text(temporal.end) },
+  );
+  const { requiredSources, presentSourceTypes, missingSources, sourceCoverage, readyForAnalysis } = sourceProtocolReadiness;
 
   return {
     caseRecord: {
@@ -84,9 +99,10 @@ export async function readInteractiveCaseDossier(caseId: string) {
       requiredSources,
       presentSourceTypes,
       missingSources,
-      sourceCoverage: requiredSources.length ? (requiredSources.length - missingSources.length) / requiredSources.length : 1,
-      readyForAnalysis: Boolean(profile) && missingSources.length === 0,
+      sourceCoverage,
+      readyForAnalysis: Boolean(profile) && readyForAnalysis,
     },
+    sourceProtocolReadiness,
     closure: {
       status: String(caseRow.status ?? ''),
       closedAt: text(caseRow.closed_at),

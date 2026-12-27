@@ -485,7 +485,7 @@ export async function readOperationalCase(caseId: string, userId: string) {
   const objects = (await readRealityChainCaseRows('sfi_case_objects', caseId, text(row.tenant_id), 'created_at')).map(objectFromRow);
   const caseRecord = hydrateCase(row, objects);
   const profile = getSfiServiceProfile(caseRecord.serviceProfileId);
-  const sourceProtocolReadiness = computeCaseSourceReadiness(profile?.requiredSources ?? [], objects, caseRecord.temporalWindow.cutoff);
+  const sourceProtocolReadiness = computeCaseSourceReadiness(profile?.requiredSources ?? [], objects, caseRecord.temporalWindow.cutoff, {serviceProfileId:caseRecord.serviceProfileId,temporalMode:caseRecord.temporalWindow.mode,end:caseRecord.temporalWindow.end});
   const { requiredSources, presentSourceTypes, missingSources, sourceCoverage, readyForAnalysis } = sourceProtocolReadiness;
   return {
     caseRecord,
@@ -497,6 +497,7 @@ export async function readOperationalCase(caseId: string, userId: string) {
       sourceCoverage,
       readyForAnalysis: Boolean(profile) && readyForAnalysis,
     },
+    sourceProtocolReadiness,
   };
 }
 
@@ -561,7 +562,7 @@ export async function readOperationalRealityChain(
     throw new Error('SFI_REALITY_CHAIN_CONCURRENT_CASE_MODIFICATION');
   }
   const profile = getSfiServiceProfile(caseRecord.serviceProfileId);
-  const sourceProtocolReadiness = computeCaseSourceReadiness(profile?.requiredSources ?? [], objects, caseRecord.temporalWindow.cutoff);
+  const sourceProtocolReadiness = computeCaseSourceReadiness(profile?.requiredSources ?? [], objects, caseRecord.temporalWindow.cutoff, {serviceProfileId:caseRecord.serviceProfileId,temporalMode:caseRecord.temporalWindow.mode,end:caseRecord.temporalWindow.end});
   const reviews = audits.flatMap((row): CaseReviewCycle[] => {
     if (row.action !== 'CASE_SOURCE_REVIEW_COMPLETED') return [];
     const review = record(row.after_state);

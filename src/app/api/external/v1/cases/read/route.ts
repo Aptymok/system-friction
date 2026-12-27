@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { authorizeExternalRequest, externalAuthError } from '@/integrations/auth/externalAuth';
 import { readOperationalCase } from '@/core/case-platform/repository';
 import { sfiCaseApiFailure } from '@/core/case-platform/http';
+import { projectCaseEvidenceGap } from '@/core/case-platform/caseEvidenceGap';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -28,10 +29,12 @@ export async function POST(request: Request) {
   try {
     const caseId = text(body.caseId);
     if (!caseId) throw new Error('SFI_CASE_ID_REQUIRED');
+    const result = await readOperationalCase(caseId, auth.credential.subjectId);
     return NextResponse.json({
       ok: true,
       operation: 'read',
-      ...(await readOperationalCase(caseId, auth.credential.subjectId)),
+      ...result,
+      evidenceGap: projectCaseEvidenceGap(result),
       transportDiagnostics: { caseIdTransport: 'FLAT_REQUIRED', caseId },
       authorityBoundary: 'Read-only Case Action. It cannot mutate the case, admit evidence, govern, intervene, record RETURN or create truth claims.',
     });

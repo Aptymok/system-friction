@@ -26,6 +26,37 @@ export const SFI_CASE_EXECUTION_POLICY = {
     'CONTRAST_AND_CALIBRATION',
     'OPERATIONAL_CLOSURE',
   ],
+  // Client preparation, not a new authority or execution route. The canonical
+  // Case Platform and Method Lab owners enforce the actual admission gates.
+  executionPreparation: {
+    caseAdmission: {
+      activeProjectRequired: true,
+      declaredAttractorRequired: true,
+      sameTenantRequired: true,
+      missingProject: 'EXPLICIT_AUTHORIZED_PROJECT_OR_EXISTING_SFI_UMBRELLA',
+      next: 'Use planSfiCaseIntake before creation; reuse an authorized existing case where appropriate. The canonical writer rejects creation without an eligible project/attractor. The institutional umbrella does not establish a case-specific measured attractor.',
+    },
+    sourceAcquisition: {
+      readOperation: 'readSfiCase',
+      requiredSearchDescription: [
+        'question', 'measurand', 'unit', 'locationAndSystemBoundary', 'temporalWindowAndCutoff',
+        'requiredSourceTypes', 'inclusionCriteria', 'exclusionCriteria', 'sourcePolicy', 'stopCondition',
+      ],
+      qualitativeParameterRule: 'For nonnumeric or inapplicable parameters declare why; never invent units, thresholds, actors or places.',
+      missingProtocol: 'Define the applicable case-specific source protocol using the existing owner; do not silently use unrelated generic service requirements or invent evidence.',
+      searchRule: 'Use existing case readiness, Evidence Hunter and authorized acquisition surfaces. Preserve exact source URL or identifier, issuer, retrieval and observation time, original bytes/hash when available, units, scope, contradictions, and missingness. Treat blocked or unobserved retrieval explicitly.',
+      candidateIsEvidence: false,
+      missingIsZero: false,
+    },
+    methodLab: {
+      operation: 'operateSfiLab',
+      requiredRunFields: ['protocolId', 'evidenceIds'],
+      onMissingEvidence: 'DO_NOT_RUN_RESOLVE_MISSING_INPUTS',
+      evidenceRule: 'Use applicable, persisted, authorized evidence IDs from canonical owners; source registration and model output are not evidence admission. Supply protocol-specific parameters and contrast, uncertainty and RETURN plan when applicable.',
+      simulationIsObservedReturn: false,
+    },
+    authorityBoundary: 'Preparation guides authorized clients; it grants no new scope, independent authority, accepted evidence, calibration, canon, or external execution.',
+  },
   operationalRule: 'If the next step is operational work inside already granted authority, continue. Do not ask the human to approve the step and do not create a sovereign proposal merely to authorize routine analysis.',
   evidenceRule: 'SFI may acquire, rank, classify and use traceable sources as working case inputs without ROOT acceptance. A working source is not automatically a verified claim, canonical evidence or institutional truth.',
   missingInputRule: 'Ask the human only for a genuinely missing fact, source or choice that cannot be acquired or inferred safely. Present that request as missing information, never as permission to continue.',
