@@ -7,6 +7,7 @@ import { persistStudioLearningCandidate, readStudioTwinContext, registerStudioTw
 import type { KernelContext, KernelEvidence } from '@/agents/runtime/kernelContext';
 import { executeCognitiveCycle } from '@/agents/runtime/cognitiveCycle';
 import { analyzeStudioSessionRelations } from '@/studio/audio/sessionRelationalAnalysis';
+import { studioHasAttractor } from '@/studio/production/hypothesisEngine';
 import { readStudioProductionState } from '@/studio/production/studioProductionAdapter';
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 
@@ -155,7 +156,7 @@ function selectedAgents(action: StudioCognitiveAction, studio: Awaited<ReturnTyp
     'cross_impact', 'friction_field_simulator', 'cultural_simulator', 'entropy_redistribution',
     'trajectory_agent', 'risk_agent', 'opportunity_agent', 'project_execution_manager',
   ];
-  const hasAttractor = studio.metricValues.some((metric) => metric.key === 'V_i' && metric.value !== null) || studio.culturalLens !== null;
+  const hasAttractor = studioHasAttractor(studio);
   if (hasAttractor) agents.splice(9, 0, 'psychological_simulator');
   if (action === 'verify') agents.push('reality_calibration');
   return unique(agents);
@@ -229,7 +230,7 @@ export async function runStudioCognitiveRuntime(input: { ownerId: string; object
   const activeHypothesisPayload = session.activeHypothesis ? record(session.activeHypothesis.payload) : null;
   const hypothesisProvider = text(activeHypothesisPayload?.provider, 80);
   const preferredProvider: LlmProviderId = input.action === 'verify' ? verificationProvider(hypothesisProvider) : 'gemini';
-  const hasAttractor = studio.metricValues.some((metric) => metric.key === 'V_i' && metric.value !== null) || studio.culturalLens !== null;
+  const hasAttractor = studioHasAttractor(studio);
   const methods = methodContext(studio.activeObject.type, hasAttractor);
 
   const context: KernelContext = {

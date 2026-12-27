@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { hasAdmittedStudioDomain } from './hypothesisEngine';
 import { buildStudioCulturalLens } from './studioCulturalLens';
 
 export const STUDIO_OBJECT_SYNTHESIS_SOURCE = 'studio_object_context_synthesis_v1';
@@ -461,6 +462,7 @@ function buildWorldRelation(
   features: Map<string, Row>,
   lens: Awaited<ReturnType<typeof buildStudioCulturalLens>>,
 ): StudioObjectContextSynthesis['worldContext'] {
+  if (!hasAdmittedStudioDomain(lens)) return { observedAt: lens.observedAt, status: 'WITHHELD', confidence: null, dominantSignal: null, domains: [], trends: [], relation: 'INDETERMINATE', explanation: 'No calibrated World pressure is admitted. Native context is not an operational cultural contrast.', warnings: lens.warnings };
   const memeticTrend = lens.trends.find((item) => item.domain === 'MEMETIC');
   const recurrence = featureNumber(features, 'symbolic_recurrence') ?? featureNumber(features, 'recurrence');
   let relation: StudioObjectContextSynthesis['worldContext']['relation'] = 'INDETERMINATE';

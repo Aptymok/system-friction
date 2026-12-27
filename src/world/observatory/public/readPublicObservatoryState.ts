@@ -2,7 +2,8 @@ import 'server-only';
 
 import { readObservatoryGoldState } from '@/world/observatory/gold/observatoryGoldAdapter';
 import type { ObservatoryGoldState, ObservatoryGoldTrend } from '@/world/observatory/gold/observatoryGoldState';
-import { getWorldSpectPublicHistoryRead } from '@/world/spect/snapshotStore';
+import { isWorldPressureWithheld } from '@/world/spect/source-registry';
+import { getWorldSpectPublicHistoryRead, readWorldSpectContextAtCutoff } from '@/world/spect/snapshotStore';
 import { selectPersistedDomainReading } from '@/world/spect/vector-aggregator';
 import type { WorldSpectDomain } from '@/world/spect/vector-contract';
 
@@ -272,21 +273,36 @@ async function readLightweightHistory(): Promise<PublicHistoryRow[]> {
   }
 
   return read.data
-    .map((item): PublicHistoryRow => ({
+    .map((item): PublicHistoryRow => {
+      const withheld=isWorldPressureWithheld(rows(item.sources));
+      return ({
       observedAt: text(item.observed_at ?? item.created_at),
       createdAt: text(item.created_at),
       sourceState: text(item.source_state, 'unknown'),
-      confidence: normalize(item.confidence),
-      wsi: normalize(item.wsi),
-      nti: normalize(item.nti),
+      confidence: withheld?null:normalize(item.confidence),
+      wsi: withheld?null:normalize(item.wsi),
+      nti: withheld?null:normalize(item.nti),
       ingestMode: text(item.ingest_mode, 'unknown'),
-      sources: rows(item.sources),
-    }))
+      sources: withheld?[]:rows(item.sources),
+    });})
     .filter((item) => item.observedAt)
     .sort((a, b) => a.observedAt.localeCompare(b.observedAt));
 }
 
-export async function readPublicObservatoryState(): Promise<ObservatoryGoldState> {
+// The legacy Gold presentation contract uses numerical placeholders. Its
+// public scientific projection must explicitly admit or withhold pressure.
+type NullablePressure<T> = { [K in keyof T]: T[K] extends number ? number|null : T[K] };
+type PublicObservatoryState=Omit<ObservatoryGoldState,'wsv'|'dailyReading'|'vectors'|'reconstructibility'|'globalMap'|'longitudinal'> & {
+  wsv:NullablePressure<ObservatoryGoldState['wsv']>;
+  dailyReading:Omit<ObservatoryGoldState['dailyReading'],'stability'|'tensionIndex'>&{stability:ObservatoryGoldState['dailyReading']['stability']|null;tensionIndex:number|null};
+  vectors:Array<Omit<ObservatoryGoldState['vectors'][number],'value'>&{value:number|null}>;
+  reconstructibility?:Omit<NonNullable<ObservatoryGoldState['reconstructibility']>,'vectors'>&{vectors:Array<Omit<NonNullable<ObservatoryGoldState['reconstructibility']>['vectors'][number],'publishedValue'>&{publishedValue:number|null}>};
+  globalMap:Omit<ObservatoryGoldState['globalMap'],'tensionIntensityMin'|'tensionIntensityMax'>&{tensionIntensityMin:number|null;tensionIntensityMax:number|null};
+  longitudinal:ObservatoryGoldState['longitudinal']&{storedFrameCount:number};
+  pressureAdmission?:'WITHHELD_NO_ADMITTED_INPUT';
+  nativeContext?:Awaited<ReturnType<typeof readWorldSpectContextAtCutoff>>;
+};
+export async function readPublicObservatoryState(): Promise<PublicObservatoryState> {
   const [baseState, historyResult] = await Promise.all([
     readObservatoryGoldState(),
     readLightweightHistory()
@@ -298,6 +314,20 @@ export async function readPublicObservatoryState(): Promise<ObservatoryGoldState
   ]);
 
   let history = historyResult.history;
+  if(isWorldPressureWithheld(history.flatMap(row=>row.sources))){
+    const nativeContext=await readWorldSpectContextAtCutoff(new Date().toISOString());
+    const points=history.map(row=>({observedAt:row.observedAt,wsi:null,nti:null,confidence:null,sourceState:row.sourceState,ingestMode:row.ingestMode}));
+    const message=`${nativeContext.sources.length?'Hay contexto nativo registrado; su autenticidad externa no queda demostrada por este recibo.':'No se recuperó contexto nativo verificable en este corte.'} No hay una medición de presión WSV/NTI admitida; no puede inferirse estabilidad, crisis ni trayectoria de presión.`;
+    const vectors=baseState.vectors.map(vector=>({...vector,active:false,value:null,persistence:null,volatility:null,trust:null,confidence:null,sourceCount:0,observedAt:null,sourceState:'PRESSURE_WITHHELD',delta:null,trend:'unavailable' as const}));
+    const limits=[...baseState.provenance.limits,'worldspect_pressure_admission_withheld',...(historyResult.error?[historyResult.error]:[])];
+    return {...baseState,systemState:'degraded',pressureAdmission:'WITHHELD_NO_ADMITTED_INPUT',nativeContext,publicContract:{...baseState.publicContract,sourceState:nativeContext.sources.length?'NATIVE_CONTEXT_ONLY':'PRESSURE_UNAVAILABLE',observedAt:nativeContext.observedAt},
+      wsv:{globalIndex:null,coherence:null,resilience:null,alignment:null,tension:null,regime:'PRESSURE_WITHHELD'},vectors,
+      longitudinal:{...baseState.longitudinal,sampleCount:0,storedFrameCount:points.length,points,firstObservedAt:null,lastObservedAt:null,deltas:{wsi:null,nti:null,confidence:null}},
+      reconstructibility:{contract:'SFI-PUBLIC-WORLD-RECONSTRUCTIBILITY-1.0',state:'EVIDENCE_NOT_PUBLICLY_RECONSTRUCTIBLE',sourceSnapshotObservedAt:history.at(-1)?.observedAt??null,vectors:vectors.map(v=>({vectorId:v.id,state:'EVIDENCE_NOT_PUBLICLY_RECONSTRUCTIBLE',derivation:'CANONICAL_LAYER_PRIORITY_MEAN',publishedValue:null,reconstructedValue:null,tolerance:0.0001,matchesPublishedValue:null,declaredSourceCount:0,publicSourceCount:0,observations:[],upstreamRawState:'NOT_PUBLICLY_EXPOSED',limitations:['No admitted pressure input.']})),limitations:['Native context is not a pressure measurement.']},
+      explanation:{title:'MEDICIÓN DE PRESIÓN NO ADMITIDA',body:message,methodologyAvailable:true},highlightedSignals:[],worldTensions:[],regionalTensions:[],globalMap:{tensionIntensityMin:null,tensionIntensityMax:null,nodes:[],flows:[]},
+      dailyReading:{...baseState.dailyReading,title:'Contexto nativo; presión no admitida',summary:message,tensionIndex:null,stability:null,confidence:null,evidenceCount:nativeContext.sources.length,evidence:nativeContext.sources.map(s=>`${s.sourceId}: native context`),limits},
+      timeline:points.slice(-8).map((point,index,list)=>({time:point.observedAt.slice(5,10),title:'REGISTRO ARCHIVADO',description:'WSV n/d · NTI n/d · presión no admitida',active:index===list.length-1})),provenance:{...baseState.provenance,limits}};
+  }
   if (!history.length && baseState.publicContract.observedAt) {
     history = [{
       observedAt: baseState.publicContract.observedAt,
@@ -334,9 +364,10 @@ export async function readPublicObservatoryState(): Promise<ObservatoryGoldState
 
   const firstObservedAt = points[0]?.observedAt ?? null;
   const lastObservedAt = points.at(-1)?.observedAt ?? null;
-  const longitudinal: ObservatoryGoldState['longitudinal'] = {
+  const longitudinal: PublicObservatoryState['longitudinal'] = {
     horizonDays: HORIZON_DAYS,
     sampleCount: points.length,
+    storedFrameCount: points.length,
     firstObservedAt,
     lastObservedAt,
     points,
@@ -387,6 +418,7 @@ export async function readPublicObservatoryState(): Promise<ObservatoryGoldState
 
   return {
     ...stateWithHistory,
+    longitudinal,
     explanation: {
       ...stateWithHistory.explanation,
       title: 'EN LENGUAJE NORMAL',

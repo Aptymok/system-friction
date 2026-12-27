@@ -2,7 +2,7 @@ import 'server-only';
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 import { readStudioGoldState } from '@/studio/gold/studioGoldAdapter';
 import { buildStudioCulturalLens } from './studioCulturalLens';
-import { buildStudioHypotheses, type StudioLayerInput } from './hypothesisEngine';
+import { buildStudioHypotheses, hasAdmittedStudioDomain, type StudioLayerInput } from './hypothesisEngine';
 import { buildStudioProductionDegradedState } from './studioProductionDegradedState';
 import type {
   EvidenceRef,
@@ -571,7 +571,7 @@ function metricValuesFromState(input: {
         explanation: 'Internal MIHM score read from existing Studio Gold adapter without changing formulas.',
       })
       : missingMetric('mihm_activation', 'MIHM Activation', 'MIHM cannot be interpreted for Studio without an active object.', ['active_object']),
-    lens
+    lens && hasAdmittedStudioDomain(lens)
       ? derivedMetric({
         key: 'cultural_resonance',
         label: 'Cultural Resonance',
@@ -586,7 +586,7 @@ function metricValuesFromState(input: {
         explanation: lens.interpretation,
         status: lens.status === 'degraded' || lens.status === 'thin' ? 'DEGRADED' : 'DERIVED',
       })
-      : missingMetric('cultural_resonance', 'Cultural Resonance', 'Cultural Vector evidence is unavailable.', ['world_vector', 'worldspect_snapshots']),
+      : missingMetric('cultural_resonance', 'Cultural Resonance', 'Cultural pressure evidence is unadmitted or unavailable; native context is not resonance.', ['world_vector', 'worldspect_snapshots']),
   ];
 
   metrics.forEach((metric) => values.push({
@@ -645,8 +645,8 @@ function phaseStatesFromState(input: {
       requirements: ['studio_object_features'],
     }),
     phase({ key: 'mihm_evaluation', label: 'MIHM EVALUATION', status: activeObject.id ? 'DERIVED' : 'MISSING', progress: activeObject.id ? 1 : null, details: 'Existing Phase 1 MIHM formulas are read, not modified.', requirements: ['active_object'] }),
-    phase({ key: 'cultural_vector', label: 'CULTURAL VECTOR', status: lens ? (lens.status === 'degraded' || lens.status === 'thin' ? 'DEGRADED' : 'DERIVED') : 'MISSING', progress: lens ? 1 : null, error: lens?.status === 'failed' ? lens.interpretation : null, requirements: ['world_vector', 'cultural_lens'] }),
-    phase({ key: 'wsv_timing', label: 'WSV TIMING', status: lens ? (lens.status === 'degraded' || lens.status === 'thin' ? 'DEGRADED' : 'DERIVED') : 'MISSING', progress: lens ? 1 : null, details: lens ? 'Uses existing Studio cultural lens/WorldSpect snapshot adapter; not recalculated by render.' : null, requirements: ['worldspect_snapshots'] }),
+    phase({ key: 'cultural_vector', label: 'CULTURAL VECTOR', status: lens && hasAdmittedStudioDomain(lens) ? (lens.status === 'degraded' || lens.status === 'thin' ? 'DEGRADED' : 'DERIVED') : 'MISSING', progress: hasAdmittedStudioDomain(lens) ? 1 : null, error: lens?.status === 'failed' ? lens.interpretation : null, requirements: ['world_vector', 'cultural_lens'] }),
+    phase({ key: 'wsv_timing', label: 'WSV TIMING', status: lens && hasAdmittedStudioDomain(lens) ? (lens.status === 'degraded' || lens.status === 'thin' ? 'DEGRADED' : 'DERIVED') : 'MISSING', progress: hasAdmittedStudioDomain(lens) ? 1 : null, details: lens ? 'Uses existing Studio cultural lens/WorldSpect snapshot adapter; not recalculated by render.' : null, requirements: ['worldspect_snapshots'] }),
     phase({ key: 'hypothesis_generation', label: 'HYPOTHESIS GENERATION', status: hasHypotheses ? 'DERIVED' : 'MISSING', progress: hasHypotheses ? 1 : null, nextAction: hasFeatures ? null : 'Persist feature evidence before generating hypotheses.', requirements: ['feature_evidence'] }),
     phase({ key: 'intervention_design', label: 'INTERVENTION DESIGN', status: hasIntervention ? 'OBSERVED' : hasHypotheses ? 'PENDING' : 'MISSING', progress: hasIntervention ? 1 : null, requirements: ['hypothesis'] }),
     phase({ key: 'report_ready', label: 'REPORT READY', status: hasExports ? 'COMPLETE' : 'MISSING', progress: hasExports ? 1 : null, requirements: ['studio_exports'] }),
@@ -827,7 +827,7 @@ export async function readStudioProductionState(options: { ownerId?: string | nu
     const graphNodes: StudioProductionState['objectFeatures']['graph']['nodes'] = [
       activeObjectWithStatus.id ? { id: activeObjectWithStatus.id, label: activeObjectWithStatus.title, layer: 'object', value: null } : null,
       ...metrics.filter((metric) => typeof metric.value === 'number').map((metric) => ({ id: metric.id, label: metric.label, layer: 'feature', value: metric.value as number })),
-      lens ? { id: 'cultural-lens', label: 'CULTURAL LENS', layer: 'context', value: lens.confidence } : null,
+      lens && hasAdmittedStudioDomain(lens) ? { id: 'cultural-lens', label: 'CULTURAL LENS', layer: 'context', value: lens.confidence } : null,
       activeObjectWithStatus.id && mihmScore !== null ? { id: 'mihm', label: 'MIHM', layer: 'model', value: Number(mihmScore.toFixed(3)) } : null,
     ].filter((item): item is { id: string; label: string; layer: string; value: number | null } => Boolean(item));
     const graphEdges = activeObjectWithStatus.id

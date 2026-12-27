@@ -31,7 +31,7 @@ export type AmvPredictionGate = {
   phase2: {
     state: 'COMPLETE' | 'PARTIAL' | 'BLOCKED';
     fieldCoverage: number;
-    worldConfidence: number;
+    worldConfidence: number | null;
     evidenceCount: number;
     externalEvidenceCount: number;
     externalEvidenceCoverage: number;
@@ -49,7 +49,7 @@ type GateInput = {
   mihmStatus: string;
   mihmCoreCoverage: number;
   fieldCoverage: number;
-  worldConfidence: number;
+  worldConfidence: number | null;
   evidenceIds: string[];
   missingDimensions: string[];
   externalEvidenceCount?: number;
@@ -104,7 +104,7 @@ export function buildAmvPredictionGate(input: GateInput): AmvPredictionGate {
   const consent = readAmvConsent(input.metadata, objectClass);
   const coreCoverage = clamp01(input.mihmCoreCoverage);
   const fieldCoverage = clamp01(input.fieldCoverage);
-  const worldConfidence = clamp01(input.worldConfidence);
+  const worldConfidence = typeof input.worldConfidence === 'number' && Number.isFinite(input.worldConfidence) ? clamp01(input.worldConfidence) : null;
   const evidenceCount = Array.from(new Set(input.evidenceIds.filter(Boolean))).length;
   const externalEvidenceCount = Math.max(0, Number(input.externalEvidenceCount ?? 0));
   const externalEvidenceCoverage = clamp01(input.externalEvidenceCoverage ?? 0);
@@ -119,7 +119,7 @@ export function buildAmvPredictionGate(input: GateInput): AmvPredictionGate {
       : 'BLOCKED';
 
   const phase2Complete = fieldCoverage >= 0.667
-    && worldConfidence >= 0.25
+    && worldConfidence !== null && worldConfidence >= 0.25
     && evidenceCount > 0
     && externalEvidenceCount > 0
     && externalEvidenceCoverage >= 0.999;

@@ -31,7 +31,7 @@ export function studioProjectionFeatures(projection: StudioFieldProjection): Pre
     {
       key: 'world_confidence',
       value: worldConfidence,
-      confidence: worldConfidence,
+      confidence: worldConfidence ?? 0,
       source: 'worldspect_cultural_lens',
       evidenceIds: projection.world.crossVectorTensions.flatMap((item) => item.evidence),
       observedAt: projection.world.observedAt,
@@ -55,7 +55,7 @@ export function studioProjectionFeatures(projection: StudioFieldProjection): Pre
     {
       key: 'cultural_pressure',
       value: domainValue(projection, 'CULTURAL'),
-      confidence: worldConfidence,
+      confidence: worldConfidence ?? 0,
       source: 'worldspect_cultural_lens',
       evidenceIds: ['world.domain.CULTURAL'],
       observedAt: projection.world.observedAt,
@@ -63,7 +63,7 @@ export function studioProjectionFeatures(projection: StudioFieldProjection): Pre
     {
       key: 'memetic_pressure',
       value: domainValue(projection, 'MEMETIC'),
-      confidence: worldConfidence,
+      confidence: worldConfidence ?? 0,
       source: 'worldspect_cultural_lens',
       evidenceIds: ['world.domain.MEMETIC'],
       observedAt: projection.world.observedAt,
@@ -71,14 +71,14 @@ export function studioProjectionFeatures(projection: StudioFieldProjection): Pre
     {
       key: 'affective_pressure',
       value: domainValue(projection, 'AFFECTIVE'),
-      confidence: worldConfidence,
+      confidence: worldConfidence ?? 0,
       source: 'worldspect_cultural_lens',
       evidenceIds: ['world.domain.AFFECTIVE'],
       observedAt: projection.world.observedAt,
     },
     {
       key: 'counter_signal',
-      value: projection.fit.band === 'COUNTER_SIGNAL' ? 1 : projection.fit.band === 'MIXED' ? 0.5 : 0,
+      value: projection.fit.band === 'INDETERMINATE' ? null : projection.fit.band === 'COUNTER_SIGNAL' ? 1 : projection.fit.band === 'MIXED' ? 0.5 : 0,
       confidence,
       source: 'studio_field_projection_v2',
       evidenceIds,

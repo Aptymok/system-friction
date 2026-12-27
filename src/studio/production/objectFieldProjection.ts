@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { hasAdmittedStudioDomain } from './hypothesisEngine';
 import { buildStudioCulturalLens } from './studioCulturalLens';
 import { synthesizeStudioObject, type StudioObjectContextSynthesis } from './objectContextSynthesis';
 
@@ -48,7 +49,7 @@ export type StudioFieldProjection = {
     summary: string;
     dominantDomain: DomainName | null;
     dominantSignal: string | null;
-    confidence: number;
+    confidence: number | null;
     domains: Array<{ domain: string; value: number; confidence: number | null; sourceCount: number }>;
     trends: Array<{ domain: string; direction: 'rising' | 'falling' | 'stable'; slope: number; sampleCount: number }>;
     crossVectorTensions: Array<{
@@ -189,6 +190,7 @@ function domainName(value: string): DomainName | null {
 }
 
 function buildWorldState(lens: Awaited<ReturnType<typeof buildStudioCulturalLens>>) {
+  if (!hasAdmittedStudioDomain(lens)) return { observedAt: lens.observedAt, regime: 'INDETERMINATE' as const, summary: 'World pressure admission withheld; no operational regime, tension or attractor can be measured.', dominantDomain: null, dominantSignal: null, confidence: null, domains: [], trends: [], crossVectorTensions: [], inferredAttractors: [] };
   const domains = lens.domainValues.filter((item) => domainName(item.domain));
   const sorted = [...domains].sort((a, b) => b.value - a.value);
   const dominant = sorted[0] ?? null;
@@ -296,7 +298,7 @@ function buildWorldState(lens: Awaited<ReturnType<typeof buildStudioCulturalLens
 }
 
 function buildSharedDimensions(synthesis: StudioObjectContextSynthesis, lens: Awaited<ReturnType<typeof buildStudioCulturalLens>>) {
-  const domains = new Map(lens.domainValues.map((item) => [item.domain, item]));
+  const domains = new Map((hasAdmittedStudioDomain(lens) ? lens.domainValues : []).map((item) => [item.domain, item]));
   const dimensions: SharedDimension[] = [];
   const add = (input: {
     id: string;
@@ -395,7 +397,7 @@ function buildSharedDimensions(synthesis: StudioObjectContextSynthesis, lens: Aw
 }
 
 function buildOpportunityWindow(world: ReturnType<typeof buildWorldState>, fit: StudioFieldProjection['fit']): StudioFieldProjection['opportunityWindow'] {
-  if (!world.dominantDomain || world.confidence < 0.25) {
+  if (!world.dominantDomain || world.confidence === null || world.confidence < 0.25) {
     return {
       status: 'INDETERMINATE',
       starts: 'UNKNOWN',

@@ -1,3 +1,4 @@
+import type { PublicNativeSourceContext } from '@/world/spect/source-registry';
 import { evaluateMihmThresholds, LAYER_CORRELATION_THRESHOLDS } from './mihmThresholds';
 
 export type StudioLayerInput = {
@@ -24,9 +25,31 @@ export type StudioCulturalLens = {
   dominantSignal: string | null;
   interpretation: string;
   domainValues: StudioCulturalDomain[];
+  /** Context-only native values; never inputs to normalized Studio domain/trend calculations. */
+  nativeContext?: PublicNativeSourceContext[];
+  nativeContextReceipt?: {
+    snapshotId: string | null; snapshotHash: string | null;
+    observedAt: string | null; createdAt: string | null; cutoff: string;
+    providerBytesIndependentlyVerified: false;
+    versionAvailabilityIndependentlyVerified: false;
+  } | null;
   trends: StudioCulturalTrend[];
   warnings: string[];
 };
+
+/** Context-only native observations cannot activate normalized pressure consumers. */
+export function hasAdmittedStudioDomain(lens: StudioCulturalLens | null): boolean {
+  return Boolean(lens && lens.dataClass !== 'gated' && lens.status !== 'failed'
+    && Number.isFinite(lens.confidence) && lens.confidence > 0
+    && lens.domainValues.some(item => Number.isFinite(item.value) && item.sourceCount > 0));
+}
+
+/** Independently evidenced object V_i is separate from WorldSpect domain admission. */
+export function studioHasAttractor(studio: { metricValues: import('./studioContracts').MetricValue[]; culturalLens: StudioCulturalLens | null }) {
+  return studio.metricValues.some(metric => metric.key === 'V_i' && typeof metric.value === 'number'
+    && Number.isFinite(metric.value) && ['OBSERVED', 'DERIVED'].includes(metric.status) && metric.evidenceIds.length > 0)
+    || hasAdmittedStudioDomain(studio.culturalLens);
+}
 
 export type StudioHypothesis = {
   id: string;
@@ -142,7 +165,7 @@ function hypothesesFromCorrelations(correlations: StudioLayerCorrelation[]): Stu
 }
 
 function hypothesisFromCulturalLens(lens: StudioCulturalLens | null): StudioHypothesis[] {
-  if (!lens || lens.dataClass === 'gated') return [];
+  if (!lens || !hasAdmittedStudioDomain(lens)) return [];
   const relevantTrend = lens.trends.find((trend) => trend.sampleCount >= 3 && trend.direction !== 'stable' && ['CULTURAL', 'MEMETIC', 'AFFECTIVE'].includes(trend.domain));
   if (!relevantTrend) return [];
   return [{

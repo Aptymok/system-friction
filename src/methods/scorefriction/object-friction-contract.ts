@@ -28,19 +28,19 @@ export type ScoreFrictionLens = {
   supportLevel: WorldSpectSupportLevel;
   sourceCoverage: number;
   selectedVector: WorldSpectVector | null;
-  worldWsi: number;
-  worldNti: number;
+  worldWsi: number|null;
+  worldNti: number|null;
   warnings: string[];
 };
 
 export type ScoreFrictionWorldContrast = {
   selectedDomain: WorldSpectLensDomain;
-  frictionScore: number;
-  alignment: number;
-  dissonance: number;
-  saturationRisk: number;
-  emergencePotential: number;
-  confidence: number;
+  frictionScore: number|null;
+  alignment: number|null;
+  dissonance: number|null;
+  saturationRisk: number|null;
+  emergencePotential: number|null;
+  confidence: number|null;
   summary: string;
   warnings: string[];
 };

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { isWorldPressureWithheld } from '@/world/spect/source-registry';
 import { getWorldSpectPublicHistoryRead } from '@/world/spect/snapshotStore';
 import { aggregateWorldSpect, selectPersistedDomainReading } from '@/world/spect/vector-aggregator';
 import { WORLDSPECT_DOMAINS, type WorldSpectDomain } from '@/world/spect/vector-contract';
@@ -177,6 +178,7 @@ function samplesFromSnapshot(row: { observed_at: string; raw_payload?: unknown }
 }
 
 function compatibleSamplesFromSnapshot(row: { observed_at: string; raw_payload?: unknown; sources?: unknown[] }): ExtractionResult {
+  if(isWorldPressureWithheld(vectorRows(row.sources),row.raw_payload))return {method:'empty',samples:[]};
   const observationSamples = samplesFromSnapshot(row);
   if (observationSamples !== null) {
     return { method: 'observations', samples: observationSamples };
@@ -220,6 +222,7 @@ export async function GET(request: Request) {
       empty_snapshots: 0,
     };
 
+    const admittedTimes=new Set<string>();
     for (const snapshot of snapshots) {
       const extracted = compatibleSamplesFromSnapshot(snapshot);
       if (extracted.method === 'observations') extractionCounts.observations_samples += extracted.samples.length;
@@ -228,6 +231,7 @@ export async function GET(request: Request) {
       if (extracted.method === 'empty') extractionCounts.empty_snapshots += 1;
 
       for (const sample of extracted.samples) {
+        admittedTimes.add(sample.observed_at);
         const rows = domainSamples.get(sample.domain) ?? [];
         rows.push({
           observed_at: sample.observed_at,
@@ -266,10 +270,12 @@ export async function GET(request: Request) {
       source: 'worldspect_trend',
       generated_at: generatedAt,
       days,
-      sample_count: snapshots.length,
-      observed_from: snapshots[0]?.observed_at ?? null,
-      observed_to: snapshots[snapshots.length - 1]?.observed_at ?? null,
-      trend_quality: trendQuality(snapshots.length),
+      sample_count: admittedTimes.size,
+      stored_snapshot_count: snapshots.length,
+      observed_from: [...admittedTimes].sort()[0] ?? null,
+      observed_to: [...admittedTimes].sort().at(-1) ?? null,
+      trend_quality: trendQuality(admittedTimes.size),
+      pressure_admission: admittedTimes.size===0?'WITHHELD_NO_ADMITTED_INPUT':'ADMITTED_SAMPLES_PRESENT',
       read_plane: snapshotRead.readPlane,
       primary_diagnostic: snapshotRead.primaryDiagnostic,
       read_cache: snapshotRead.cache,
@@ -287,6 +293,8 @@ export async function GET(request: Request) {
       generated_at: generatedAt,
       days,
       sample_count: 0,
+      stored_snapshot_count: 0,
+      pressure_admission: 'WITHHELD_NO_ADMITTED_INPUT',
       observed_from: null,
       observed_to: null,
       trend_quality: 'missing',

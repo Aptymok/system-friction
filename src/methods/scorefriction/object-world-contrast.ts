@@ -1,6 +1,6 @@
-import type { WorldSpectLensDomain, WorldSpectVector } from '@/world/spect/vector-contract';
+import type { WorldSpectLensDomain } from '@/world/spect/vector-contract';
 import type { ScoreFrictionAuditResult, ScoreFrictionGenerativeOption, ScoreFrictionObject, ScoreFrictionObjectMetrics, ScoreFrictionWorldContrast } from './object-friction-contract';
-import { readScoreFrictionWorldspect } from './worldspect-convergence';
+import { readWorldSpectContextAtCutoff } from '@/world/spect/snapshotStore';
 import type { ScoreFrictionGenerationRequest } from './types';
 
 function clamp01(value: number) {
@@ -33,17 +33,6 @@ export function deriveObjectMetrics(object: ScoreFrictionObject, vectors: Record
   };
 }
 
-function vectorWeight(vector: WorldSpectVector | null) {
-  if (!vector) return 0.5;
-  return clamp01((vector.value + vector.trust + (1 - vector.degradation)) / 3);
-}
-
-function contrastSummary(domain: WorldSpectLensDomain, friction: number, alignment: number) {
-  if (friction >= 0.72) return `Friccion alta contra ${domain}: el objeto se separa del campo y exige lectura cuidadosa.`;
-  if (alignment >= 0.68) return `Alineacion fuerte contra ${domain}: el objeto acompana el campo y puede operar como lectura consistente.`;
-  return `Friccion media contra ${domain}: el objeto requiere contraste adicional antes de propuesta fuerte.`;
-}
-
 export function buildGenerationOptions(requested: ScoreFrictionGenerationRequest): ScoreFrictionGenerativeOption[] {
   const options: Array<Exclude<ScoreFrictionGenerationRequest, false>> = ['strategy', 'image_prompt', 'video_prompt', 'copy', 'storyboard', 'campaign'];
   return options.map((kind) => ({
@@ -61,44 +50,12 @@ export async function scoreObjectAgainstWorld(input: {
   selectedDomain: WorldSpectLensDomain;
   generationRequested: ScoreFrictionGenerationRequest;
 }): Promise<ScoreFrictionAuditResult> {
-  const lensResult = await readScoreFrictionWorldspect(input.selectedDomain as any);
-  const lens = lensResult.ok ? lensResult.data : {
-    selectedDomain: input.selectedDomain,
-    supportLevel: 'weak' as const,
-    sourceCoverage: 0,
-    selectedVector: null,
-    worldWsi: 0,
-    worldNti: 0,
-    warnings: ['worldspect_lens_unavailable'],
-  };
-  const objectMetrics = deriveObjectMetrics(input.object, input.vectors);
-  const worldLoad = vectorWeight(lens.selectedVector);
-  const objectLoad = clamp01((objectMetrics.semanticPressure + objectMetrics.affectiveLoad + objectMetrics.novelty) / 3);
-  const dissonance = clamp01(Math.abs(objectLoad - worldLoad));
-  const alignment = clamp01(1 - dissonance);
-  const saturationRisk = clamp01((objectMetrics.recurrence + worldLoad + lens.worldNti) / 3);
-  const emergencePotential = clamp01((objectMetrics.novelty + objectMetrics.evidenceWeight + dissonance) / 3);
-  const supportPenalty = lens.supportLevel === 'strong' ? 1 : lens.supportLevel === 'partial' ? 0.82 : 0.58;
-  const frictionScore = clamp01(((dissonance * 0.45) + (objectMetrics.semanticPressure * 0.25) + (lens.worldNti * 0.2) + (saturationRisk * 0.1)) * supportPenalty);
-  const worldContrast: ScoreFrictionWorldContrast = {
-    selectedDomain: lens.selectedDomain,
-    frictionScore: Number(frictionScore.toFixed(3)),
-    alignment: Number(alignment.toFixed(3)),
-    dissonance: Number(dissonance.toFixed(3)),
-    saturationRisk: Number(saturationRisk.toFixed(3)),
-    emergencePotential: Number(emergencePotential.toFixed(3)),
-    confidence: Number(clamp01(objectMetrics.evidenceWeight * lens.sourceCoverage * supportPenalty).toFixed(3)),
-    summary: contrastSummary(lens.selectedDomain, frictionScore, alignment),
-    warnings: lens.warnings,
-  };
-
-  return {
-    object: input.object,
-    objectMetrics,
-    lens,
-    worldContrast,
-    generationRequested: input.generationRequested,
-    generationOptions: buildGenerationOptions(input.generationRequested),
-  };
+  // A selected domain is not a case ID or an observed lens. The existing
+  // registry admits native context only, so contrast and options must abstain.
+  const context=await readWorldSpectContextAtCutoff(new Date().toISOString());
+  const warnings=['worldspect_pressure_admission_withheld',`native_context:${context.status}`];
+  const lens={selectedDomain:input.selectedDomain,supportLevel:'unsupported' as const,sourceCoverage:0,selectedVector:null,worldWsi:null,worldNti:null,warnings};
+  const objectMetrics=deriveObjectMetrics(input.object,input.vectors);
+  const worldContrast:ScoreFrictionWorldContrast={selectedDomain:input.selectedDomain,frictionScore:null,alignment:null,dissonance:null,saturationRisk:null,emergencePotential:null,confidence:null,summary:'Insufficient admitted world pressure for contrast.',warnings};
+  return {object:input.object,objectMetrics,lens,worldContrast,generationRequested:input.generationRequested,generationOptions:buildGenerationOptions(input.generationRequested).map(option=>({...option,enabled:false,reason:'World pressure contrast is not admitted.'}))};
 }
-

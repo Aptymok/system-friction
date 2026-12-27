@@ -54,25 +54,13 @@ async function verifyMihm(value: number, evidence: SfiAudioMetricEvidence, owner
   return persisted !== null && sameNumber(persisted, value);
 }
 
-async function verifyWorldSpect(value: number, evidence: SfiAudioMetricEvidence) {
-  const suffix = parseRef(evidence.receiptRef, 'worldspect_snapshot:');
-  const field = parseRef(evidence.methodRef, 'WORLDSPECT:');
-  if (!suffix || (field !== 'wsi' && field !== 'nti')) return false;
-  const separator = suffix.lastIndexOf(':');
-  if (separator <= 0) return false;
-  const snapshotId = suffix.slice(0, separator);
-  const snapshotHash = suffix.slice(separator + 1);
-  if (!snapshotId || !/^[a-f0-9]{64}$/i.test(snapshotHash)) return false;
-  const db = createServiceSupabaseClient();
-  const row = await db.from('worldspect_snapshots')
-    .select('id,snapshot_hash,wsi,nti')
-    .eq('id', snapshotId)
-    .maybeSingle();
-  if (row.error || !row.data || String(row.data.snapshot_hash) !== snapshotHash) return false;
-  if (evidence.sourceRef !== evidence.receiptRef) return false;
-  if (!evidence.evidenceRefs.includes(`worldspect_snapshot:${snapshotId}:${snapshotHash}`)) return false;
-  const persisted = finite(field === 'wsi' ? row.data.wsi : row.data.nti);
-  return persisted !== null && sameNumber(persisted, value);
+/** The current canonical WorldSpect contract admits native context only.
+ * A historical snapshot hash (even correctly recomputed) cannot authenticate
+ * WSI/NTI as an audio-target measurement. Reintroduce a scalar verifier only
+ * when the World authority supplies a calibrated, typed pressure admission.
+ */
+function verifyWorldSpect(): false {
+  return false;
 }
 
 async function verifyScoreFriction(value: number, evidence: SfiAudioMetricEvidence) {
@@ -118,7 +106,7 @@ export async function verifyCanonicalAudioMetric(input: {
     }
     if (input.metric === 'wsv') {
       if (evidence.owner !== 'WORLDSPECT' || evidence.epistemicClass !== 'DERIVED') return false;
-      return await verifyWorldSpect(input.value, evidence);
+      return verifyWorldSpect();
     }
     if (input.metric === 'cvf') {
       if (evidence.owner !== 'SCOREFRICTION' || evidence.epistemicClass !== 'DERIVED') return false;

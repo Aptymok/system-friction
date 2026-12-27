@@ -1,4 +1,5 @@
 import 'server-only';
+import { isWorldPressureWithheld } from '@/world/spect/source-registry';
 import { getWorldSpectPublicHistoryRead } from '@/world/spect/snapshotStore';
 import { selectPersistedDomainReading } from '@/world/spect/vector-aggregator';
 import type { WorldSpectDomain } from '@/world/spect/vector-contract';
@@ -63,6 +64,7 @@ export type PublicWorldTemporalFrame = {
   confidence: number | null;
   sourceState: string;
   ingestMode: string;
+  pressureAdmission: 'WITHHELD_NO_ADMITTED_INPUT'|'ADMITTED_SAMPLES_PRESENT';
   vectors: Array<{ id: string; label: string; value: number | null; sourceCount: number; trust: number | null }>;
 };
 
@@ -74,18 +76,20 @@ export async function readPublicWorldSnapshotTimeline() {
   const readPlane = read.readPlane;
   const snapshots = rows(read.data);
 
-  const frames: PublicWorldTemporalFrame[] = snapshots.map((snapshot) => {
+  const frames: PublicWorldTemporalFrame[] = snapshots.map<PublicWorldTemporalFrame>((snapshot) => {
     const snapshotSources = rows(snapshot.sources);
+    const withheld=isWorldPressureWithheld(snapshotSources,snapshot.raw_payload);
     return {
       observedAt: text(snapshot.observed_at ?? snapshot.created_at),
       observedTimeSource: text(snapshot.observed_at) ? 'observed_at' as const : 'created_at_fallback' as const,
       recordCreatedAt: text(snapshot.created_at) || null,
-      wsi: normalize(snapshot.wsi),
-      nti: normalize(snapshot.nti),
-      confidence: normalize(snapshot.confidence),
+      wsi: withheld?null:normalize(snapshot.wsi),
+      nti: withheld?null:normalize(snapshot.nti),
+      confidence: withheld?null:normalize(snapshot.confidence),
+      pressureAdmission: withheld?'WITHHELD_NO_ADMITTED_INPUT':'ADMITTED_SAMPLES_PRESENT',
       sourceState: text(snapshot.source_state, 'unknown'),
       ingestMode: text(snapshot.ingest_mode, 'unknown'),
-      vectors: VECTOR_DEFINITIONS.map((definition) => vectorAt(snapshotSources, definition)),
+      vectors: VECTOR_DEFINITIONS.map((definition) => vectorAt(withheld?[]:snapshotSources, definition)),
     };
   }).filter((frame) => frame.observedAt);
 
@@ -97,7 +101,7 @@ export async function readPublicWorldSnapshotTimeline() {
     frames,
     limits: [
       `Historical frames are reconstructed only from the most recent ${MAX_FRAMES} persisted WorldSpect snapshots inside the horizon.`,
-      'Vector values are aggregate readings of sources present in that snapshot; missing domains remain null.',
+      'Recorded frames are archival receipt timestamps, not proof of historical measurement availability. Unadmitted pressure and missing domains remain null.',
       'Moving the timeline changes the historical frame only; it does not rewrite the current Observatory state.',
     ],
   };

@@ -1,26 +1,14 @@
-import { createServiceSupabaseClient } from '@/integrations/supabase/server';
-
-function str(value: unknown, fallback = '') {
-  return typeof value === 'string' && value.trim() ? value.trim() : fallback;
-}
+import { getLatestWorldSpectSnapshotRead, readWorldSpectContextAtCutoff } from '@/world/spect/snapshotStore';
+import { isWorldPressureWithheld } from '@/world/spect/source-registry';
 
 export async function readScoreFrictionWorldspect(caseId: string) {
-  const cleanCaseId = str(caseId);
+  const cleanCaseId = typeof caseId==='string'?caseId.trim():'';
   if (!cleanCaseId) return { ok: false as const, error: 'case_id_required' };
-
-  const service = createServiceSupabaseClient();
-  const snapshot = await service
-    .from('worldspect_snapshots')
-    .select('*')
-    .order('observed_at', { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
-  if (snapshot.error) return { ok: true as const, case_id: cleanCaseId, data: null, status: 'worldspect_not_ready', warning: snapshot.error.message };
-  return {
-    ok: true as const,
-    case_id: cleanCaseId,
-    data: snapshot.data ?? null,
-    status: snapshot.data ? 'worldspect_available' : 'worldspect_not_ready',
-  };
+  const read=await getLatestWorldSpectSnapshotRead();
+  if (!read.data) return {ok:true as const,case_id:cleanCaseId,data:null,status:'worldspect_not_ready',warning:read.primaryDiagnostic??'snapshot_unavailable'};
+  if(isWorldPressureWithheld(read.data.sources,read.data.raw_payload)){
+    const nativeContext=await readWorldSpectContextAtCutoff(new Date().toISOString());
+    return {ok:true as const,case_id:cleanCaseId,data:null,status:'worldspect_pressure_withheld',nativeContext,warning:'Native context is not admitted pressure; no contrast can be calculated.'};
+  }
+  return {ok:true as const,case_id:cleanCaseId,data:null,status:'worldspect_not_ready',warning:'No qualified pressure lens implemented for this consumer.'};
 }
