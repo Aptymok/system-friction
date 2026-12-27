@@ -23,7 +23,8 @@ function institutionalPoint(row: Row) {
     at: row.captured_at ?? null,
     date: dateKey(row.captured_at),
     ihg, nti, ldi,
-    wsv: num(row.wsv),
+    wsv: null,
+    recordedWorldVector:{archiveOnly:true,wsv:row.wsv??null,capturedAt:row.captured_at??null,pressureAdmission:'WITHHELD_NO_ADMITTED_INPUT',boundary:'Original institutional snapshot WSV only; not admitted as current or retrospective WorldSpect pressure.'},
     phi: metrics?.phi ?? null,
     fs: metrics?.fs ?? null,
     regime: metrics?.regime ?? null,
@@ -38,13 +39,16 @@ function worldPoint(row: Row) {
     id: text(row.id, text(row.observed_at)),
     at: row.observed_at ?? null,
     date: dateKey(row.observed_at),
-    wsi: num(row.wsi),
-    nti: num(row.nti),
-    confidence: num(row.confidence),
+    wsi: null,
+    nti: null,
+    confidence: null,
+    pressureAdmission:'WITHHELD_NO_ADMITTED_INPUT',
     sourceState: row.source_state ?? null,
     adapterStatus: row.adapter_status ?? null,
     degradedSources: Array.isArray(row.degraded_sources) ? row.degraded_sources : [],
-    fieldStateSignal: row.field_state_signal ?? null,
+    fieldStateSignal: null,
+    recordedArchive:{archiveOnly:true,snapshotHash:row.snapshot_hash??null,createdAt:row.created_at??null,ingestMode:row.ingest_mode??null,wsi:row.wsi??null,nti:row.nti??null,confidence:row.confidence??null,sourceState:row.source_state??null,fieldStateSignal:row.field_state_signal??null,
+      boundary:'Original recorded values only; no admitted current or retrospective pressure or field signal.'},
   };
 }
 
@@ -56,7 +60,7 @@ export async function GET(request: Request) {
 
   const [institutional, world] = await Promise.all([
     gate.ctx.service.from('sfi_indicator_snapshots').select('captured_at,ihg,nti,ldi,wsv,source_status,warnings').order('captured_at', { ascending: true }).limit(240),
-    gate.ctx.service.from('worldspect_snapshots').select('id,observed_at,wsi,nti,confidence,source_state,adapter_status,degraded_sources,field_state_signal,ingest_mode').order('observed_at', { ascending: true }).limit(240),
+    gate.ctx.service.from('worldspect_snapshots').select('id,observed_at,created_at,snapshot_hash,wsi,nti,confidence,source_state,adapter_status,degraded_sources,field_state_signal,ingest_mode').order('observed_at', { ascending: true }).limit(240),
   ]);
 
   const warnings = [institutional.error?.message, world.error?.message].filter((item): item is string => Boolean(item));

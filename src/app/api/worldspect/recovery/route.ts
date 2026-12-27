@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
-import { createServiceSupabaseClient } from '@/integrations/supabase/server'
+import { requireRootViewer } from '@/root/server'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -25,7 +25,13 @@ function normalizeDate(value: string | null) {
   return new Date().toISOString().slice(0, 10)
 }
 
+function archiveSnapshots(data:unknown) {
+  return (Array.isArray(data)?data:[]).map(recorded=>({archiveOnly:true,pressureAdmission:'WITHHELD_NO_ADMITTED_INPUT',pressure:null,recorded}));
+}
+const boundary='Archived records preserve original stored values and identities; retrieval is not a live observation, independent verification or historical version-availability proof.';
 export async function GET(request: NextRequest) {
+  const gate=await requireRootViewer('worldspect.recovery.read');
+  if(!gate.ok)return NextResponse.json(gate.body,{status:gate.status,headers:{'Cache-Control':'no-store'}});
   const generatedAt = new Date().toISOString()
   const requestedDate = normalizeDate(dateParam(request))
   const limitParam = Number(request.nextUrl.searchParams.get('limit') ?? 20)
@@ -33,7 +39,7 @@ export async function GET(request: NextRequest) {
   const latest = request.nextUrl.searchParams.get('latest') === 'true'
 
   try {
-    const service = createServiceSupabaseClient()
+    const service = gate.ctx.service
 
     if (latest) {
       const { data, error } = await service
@@ -50,8 +56,9 @@ export async function GET(request: NextRequest) {
         mode: 'latest',
         generated_at: generatedAt,
         count: Array.isArray(data) ? data.length : 0,
-        snapshots: Array.isArray(data) ? data : [],
-      })
+        archiveOnly:true, boundary,
+        snapshots: archiveSnapshots(data),
+      },{headers:{'Cache-Control':'no-store'}})
     }
 
     const { start, end } = dayRange(requestedDate)
@@ -73,8 +80,9 @@ export async function GET(request: NextRequest) {
       range: { start, end },
       generated_at: generatedAt,
       count: Array.isArray(data) ? data.length : 0,
-      snapshots: Array.isArray(data) ? data : [],
-    })
+      archiveOnly:true, boundary,
+        snapshots: archiveSnapshots(data),
+    },{headers:{'Cache-Control':'no-store'}})
   } catch (error) {
     return NextResponse.json({
       ok: false,
@@ -83,7 +91,7 @@ export async function GET(request: NextRequest) {
       date: latest ? null : requestedDate,
       generated_at: generatedAt,
       error: error instanceof Error ? error.message : 'worldspect_recovery_failed',
-      snapshots: [],
-    }, { status: 200 })
+      archiveOnly:true,boundary,snapshots: [],
+    }, { status: 200,headers:{'Cache-Control':'no-store'} })
   }
 }

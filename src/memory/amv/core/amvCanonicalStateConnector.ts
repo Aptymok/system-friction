@@ -267,19 +267,28 @@ export async function buildAmvCanonicalScopeState(scope: string, dashboardSpec?:
   }
 
   if (scope === 'signal-vane') {
-    const worldVector = record(systemData.worldVector);
-    const latestEvent = record(systemData.latestEpistemicEvent);
-    const hasWorld = Object.keys(worldVector).length > 0;
+    // ROOT currently exposes only native context and archived vector receipts.
+    // Older envelopes may contain raw worldVector values; they are not admitted
+    // and must not become an operative dominant signal or regime input.
+    const historical=record(systemData.archivedWorldVector);
+    const legacy=record(systemData.worldVector);
+    const receipt=Object.keys(historical).length?historical:legacy;
+    const archivedWorldVector=text(receipt.id)?{archiveOnly:true,id:receipt.id,cycle_id:receipt.cycle_id??null,source_snapshot_id:receipt.source_snapshot_id??null,observed_at:receipt.observed_at??null,created_at:receipt.created_at??null,recordedStatus:receipt.recordedStatus??receipt.status??null}:null;
+    const native=record(systemData.worldNativeContext);
+    const hasNativeReceipt=native.status==='RECORDED_NATIVE_CONTEXT_ONLY'&&Boolean(text(native.snapshotId));
+    const latestEvent=record(systemData.latestEpistemicEvent);
+    const hasEvent=Object.keys(latestEvent).length>0;
+    const archivalCount=Number(Boolean(archivedWorldVector))+Number(hasNativeReceipt);
+    const summary=archivalCount
+      ? `${archivedWorldVector?'Archived World Vector receipt available. ':''}${hasNativeReceipt?'Primary native-context receipt available. ':''}Pressure admission withheld; neither receipt establishes an operative World Vector pressure reading.`
+      : 'A persisted World Vector receipt was not retrieved; this does not establish its absence. Pressure admission withheld.';
     return makeState({
-      scope, dashboardSpec, label: 'Signal Vane world observation',
-      sources: [bundle.rootSystem],
-      count: Number(hasWorld) + Number(Object.keys(latestEvent).length > 0),
-      derived: Number(hasWorld) + Number(Object.keys(latestEvent).length > 0),
-      latestAt: bundle.rootSystem.observedAt,
-      summary: hasWorld ? `World Vector T0 ${text(worldVector.observed_at, 'MISSING')} · ${text(worldVector.sector, 'MISSING')} · ${text(worldVector.dominant_signal, 'No dominant signal')}.` : 'No persisted World Vector observation is available.',
-      recentEvents: Object.keys(latestEvent).length ? [{ id: text(latestEvent.event_id ?? latestEvent.id) || undefined, label: text(latestEvent.event_name, 'Epistemic event'), occurredAt: validDate(latestEvent.occurred_at), trust: evidenceTrustForItem(latestEvent) }] : [],
-      selectedContext: { worldVector: hasWorld ? worldVector : null, latestEpistemicEvent: Object.keys(latestEvent).length ? latestEvent : null },
-      livingObservatoryCount: Number(hasWorld),
+      scope,dashboardSpec,label:'Signal Vane world observation',sources:[bundle.rootSystem],
+      count:archivalCount+Number(hasEvent),derived:Number(hasEvent),unclassified:archivalCount,
+      latestAt:bundle.rootSystem.observedAt,summary,
+      recentEvents:hasEvent?[{id:text(latestEvent.event_id??latestEvent.id)||undefined,label:text(latestEvent.event_name,'Epistemic event'),occurredAt:validDate(latestEvent.occurred_at),trust:evidenceTrustForItem(latestEvent)}]:[],
+      selectedContext:{worldVector:null,archivedWorldVector,worldNativeContext:Object.keys(native).length?{status:native.status??null,reason:native.reason??null,cutoff:native.cutoff??null,snapshotId:native.snapshotId??null,snapshotHash:native.snapshotHash??null,observedAt:native.observedAt??null,createdAt:native.createdAt??null,sources:hasNativeReceipt?rows(native.sources):[],pressure:null,transfer:null,providerBytesIndependentlyVerified:false,versionAvailabilityIndependentlyVerified:false,snapshotContentVersionAsOfCutoff:'NOT_ESTABLISHED'}:null,pressureAdmission:'WITHHELD_NO_ADMITTED_INPUT',latestEpistemicEvent:hasEvent?latestEvent:null},
+      warnings:['worldspect_pressure_admission_withheld'],livingObservatoryCount:0,canFeedRegime:false,canSupportAttractor:false,
     });
   }
 

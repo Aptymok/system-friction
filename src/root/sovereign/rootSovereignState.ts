@@ -93,6 +93,9 @@ export type RootSovereignState = {
   system: RootSource<{
     governance: RootRow | null;
     worldVector: RootRow | null;
+    worldPressureAdmission?: 'WITHHELD_NO_ADMITTED_INPUT';
+    worldNativeContext?: unknown;
+    archivedWorldVector?: RootRow | null;
     latestEpistemicEvent: RootRow | null;
     latestAudit: RootRow | null;
     matrix: RootSystemItem[];

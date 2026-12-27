@@ -80,12 +80,14 @@ export async function GET(request: Request) {
   const timeline = rows(data).filter(row=>typeof row.id==='string'&&typeof row.observed_at==='string'&&Number.isFinite(Date.parse(row.observed_at))).map((row) => {
     const observedAt = String(row.observed_at);
     const sources = toSources(row.sources);
+    const withheld=isWorldPressureWithheld(sources,row.raw_payload);
+    if(withheld)return {id:String(row.id),observed_at:observedAt,created_at:row.created_at??null,snapshot_hash:row.snapshot_hash??null,
+      derivation_basis:null,pressure_admission:'WITHHELD_PENDING_VALIDATION',regime:'UNAVAILABLE',wsi:null,nti:null,sourceCoverage:0,activeCount:0,dominant_attractor:null,emergent:[],degraded:[],opportunities:[],vectors:[] as WorldSpectVector[]};
     const rawObservations = record(row.raw_payload).observations;
     const derivation = derivePersistedWorldSpectSnapshot({ sources, observedAt, rawObservations });
-    const withheld=isWorldPressureWithheld(sources,row.raw_payload);
     // Preserve source history in storage; do not reuse unvalidated numeric fields as longitudinal evidence.
     const { indexes } = derivation;
-    const vectors=withheld?[]:derivation.vectors;
+    const vectors=derivation.vectors;
     const active = vectors.filter((vector) => vector.source_count > 0);
     const wsi = clamp01(derivation.basis === 'CANONICAL_RAW_OBSERVATIONS' ? indexes.wsi : numeric(row.wsi) ?? indexes.wsi);
     const nti = clamp01(derivation.basis === 'CANONICAL_RAW_OBSERVATIONS' ? indexes.nti : numeric(row.nti) ?? indexes.nti);
@@ -109,7 +111,8 @@ export async function GET(request: Request) {
       id: String(row.id ?? ''),
       observed_at: observedAt,
       derivation_basis: derivation.basis,
-      pressure_admission:withheld?'WITHHELD_PENDING_VALIDATION':'SOURCE_PANEL_NOT_SUBJECT_TO_THIS_GATE',
+      created_at:row.created_at??null,snapshot_hash:row.snapshot_hash??null,
+      pressure_admission:'SOURCE_PANEL_NOT_SUBJECT_TO_THIS_GATE',
       regime: active.length ? classifyRegime(wsi, nti) : 'UNAVAILABLE',
       wsi: active.length ? Number(wsi.toFixed(4)) : null,
       nti: active.length ? Number(nti.toFixed(4)) : null,
@@ -130,7 +133,7 @@ export async function GET(request: Request) {
 
   const latest = timeline[timeline.length - 1] ?? null;
   const previous = timeline[timeline.length - 2] ?? null;
-  const temporalScreen=screenWorldSpectTemporalSignals(timeline);
+  const temporalScreen=screenWorldSpectTemporalSignals(timeline.flatMap(item=>item.derivation_basis?[{...item,derivation_basis:item.derivation_basis}]:[]));
   const regimeChanged = Boolean(latest && previous && latest.activeCount && previous.activeCount && latest.regime !== previous.regime);
   const vectorDeltas = latest && previous
     ? latest.vectors.map((vector) => {
@@ -147,7 +150,7 @@ export async function GET(request: Request) {
 
   return NextResponse.json({
     ok: true,
-    status: timeline.length ? 'observed' : 'no_history',
+    status: timeline.some(item=>item.activeCount>0)?'observed':timeline.length?'recorded_history_pressure_withheld':'no_history',
     count: timeline.length,
     latest,
     previous,
@@ -155,6 +158,6 @@ export async function GET(request: Request) {
     vectorDeltas,
     temporalScreen,
     timeline,
-    explanation: 'Longitudinal view derived from persisted worldspect_snapshots. No synthetic snapshots are generated.',
+    explanation: 'Longitudinal archive identities are persisted records, not proof of historical version availability. Pressure is withheld without admitted inputs; no synthetic snapshots are generated.',
   });
 }
