@@ -5,7 +5,7 @@
     linear-gradient(180deg,#070705 0%,#0b0a07 55%,#060604 100%);
   color:#c9b994;
   padding:34px clamp(18px,3vw,48px) 72px;
-  font-family:Inter,ui-sans-serif,system-ui,sans-serif;
+  font-family:var(--sfi-font-sans);
 }
 .neuralGraphHeader{
   max-width:1500px;
@@ -17,7 +17,7 @@
   padding:22px 0 32px;
 }
 .neuralGraphEyebrow,.neuralGraphInspectorHead span,.neuralGraphBoundary span,.neuralGraphControls label span,.neuralGraphCanvasMeta,.neuralGraphInspector section>span,.neuralGraphFooter span{
-  font:500 10px/1.4 "JetBrains Mono",ui-monospace,SFMono-Regular,monospace;
+  font:500 10px/1.4 var(--sfi-font-mono);
   letter-spacing:.17em;
   color:#a98953;
 }
@@ -25,7 +25,7 @@
   max-width:920px;
   margin:12px 0 14px;
   color:#ead6aa;
-  font-family:Georgia,"Times New Roman",serif;
+  font-family:var(--sfi-font-display);
   font-size:clamp(40px,5.8vw,86px);
   font-weight:400;
   line-height:.96;
@@ -34,7 +34,7 @@
   max-width:850px;
   margin:0;
   color:#948a74;
-  font-family:Georgia,"Times New Roman",serif;
+  font-family:var(--sfi-font-display);
   font-size:17px;
   line-height:1.7;
 }
@@ -67,7 +67,7 @@
 .neuralGraphPulse article:last-child{border-right:0}
 .neuralGraphPulse span,.neuralGraphPulse small{
   display:block;
-  font:500 9px/1.45 "JetBrains Mono",ui-monospace,monospace;
+  font:500 9px/1.45 var(--sfi-font-mono);
   letter-spacing:.14em;
   color:#746c5a;
 }
@@ -75,7 +75,7 @@
   display:block;
   margin:12px 0 7px;
   color:#d9bd82;
-  font-family:Georgia,"Times New Roman",serif;
+  font-family:var(--sfi-font-display);
   font-size:24px;
   font-weight:400;
 }
@@ -93,7 +93,7 @@
 }
 .neuralGraphBoundary strong{
   color:#d0aa6a;
-  font-family:Georgia,"Times New Roman",serif;
+  font-family:var(--sfi-font-display);
   font-size:16px;
   font-weight:400;
 }
@@ -127,7 +127,7 @@
   color:#706858;
   border:1px solid rgba(211,175,108,.13);
   padding:8px 9px;
-  font:500 8px/1.2 "JetBrains Mono",ui-monospace,monospace;
+  font:500 8px/1.2 var(--sfi-font-mono);
   letter-spacing:.08em;
   cursor:pointer;
 }
@@ -175,7 +175,7 @@
 .graphNode.selected .graphNodeHalo{fill:rgba(211,175,108,.1);stroke:#d2aa67;stroke-width:1.4}
 .graphLabel{
   fill:#8f8066;
-  font:500 8.5px/1 "JetBrains Mono",ui-monospace,monospace;
+  font:500 8.5px/1 var(--sfi-font-mono);
   letter-spacing:.025em;
   paint-order:stroke;
   stroke:#070705;
@@ -188,7 +188,7 @@
   inset:45% 20%;
   text-align:center;
   color:#877a63;
-  font:500 11px/1.6 "JetBrains Mono",ui-monospace,monospace;
+  font:500 11px/1.6 var(--sfi-font-mono);
 }
 .neuralGraphInspector{
   border:1px solid rgba(211,175,108,.16);
@@ -204,7 +204,7 @@
 .neuralGraphInspectorHead span{display:block;margin-bottom:9px}
 .neuralGraphInspectorHead strong{
   color:#dec38b;
-  font-family:Georgia,"Times New Roman",serif;
+  font-family:var(--sfi-font-display);
   font-size:27px;
   font-weight:400;
   line-height:1.05;
@@ -219,7 +219,7 @@
 }
 .neuralGraphInspector dt,.neuralGraphInspector dd{
   margin:0;
-  font:500 9px/1.45 "JetBrains Mono",ui-monospace,monospace;
+  font:500 9px/1.45 var(--sfi-font-mono);
 }
 .neuralGraphInspector dt{color:#766951;letter-spacing:.1em}
 .neuralGraphInspector dd{color:#ada088;overflow-wrap:anywhere}
@@ -229,10 +229,10 @@
   display:block;
   margin:6px 0;
   color:#9f8f72;
-  font:500 9px/1.4 "JetBrains Mono",ui-monospace,monospace;
+  font:500 9px/1.4 var(--sfi-font-mono);
   overflow-wrap:anywhere;
 }
-.neuralGraphInspector p{color:#8c806b;font:14px/1.65 Georgia,serif}
+.neuralGraphInspector p{color:#8c806b;font:14px/1.65 var(--sfi-font-display)}
 .neuralGraphRelation{
   width:100%;
   text-align:left;
@@ -246,10 +246,10 @@
 .neuralGraphRelation small{
   display:block;
   color:#816f54;
-  font:500 8px/1.3 "JetBrains Mono",ui-monospace,monospace;
+  font:500 8px/1.3 var(--sfi-font-mono);
   letter-spacing:.07em;
 }
-.neuralGraphRelation strong{font-family:Georgia,serif;font-size:14px;font-weight:400}
+.neuralGraphRelation strong{font-family:var(--sfi-font-display);font-size:14px;font-weight:400}
 .neuralGraphRelation:hover strong{color:#dfbd78}
 .neuralGraphFooter{
   max-width:1500px;
@@ -262,7 +262,7 @@
 }
 .neuralGraphFooter>div{background:#080705;padding:18px}
 .neuralGraphFooter span{display:block;margin-bottom:8px}
-.neuralGraphFooter p{margin:0;color:#807562;font:13px/1.55 Georgia,serif;overflow-wrap:anywhere}
+.neuralGraphFooter p{margin:0;color:#807562;font:13px/1.55 var(--sfi-font-display);overflow-wrap:anywhere}
 @media(max-width:980px){
   .neuralGraphHeader,.neuralGraphControls,.neuralGraphLayout{grid-template-columns:1fr}
   .neuralGraphPulse{grid-template-columns:repeat(2,1fr)}
@@ -285,14 +285,14 @@
 .rootFieldStage{position:relative;width:100vw;height:100svh;overflow:hidden}
 .rootCognitivePixi{position:absolute;inset:0}
 .rootFieldControls{position:absolute;z-index:12;left:50%;bottom:22px;transform:translateX(-50%);display:flex;gap:6px;padding:6px;border:1px solid rgba(255,255,255,.09);background:rgba(8,9,9,.72);backdrop-filter:blur(18px);border-radius:999px}
-.rootFieldControls select,.rootFieldControls input{min-width:130px;border:0;background:transparent;color:#c9c4bb;padding:8px 12px;font:10px/1.2 Helvetica,Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase;outline:none}
+.rootFieldControls select,.rootFieldControls input{min-width:130px;border:0;background:transparent;color:#c9c4bb;padding:8px 12px;font:10px/1.2 var(--sfi-font-sans);letter-spacing:.08em;text-transform:uppercase;outline:none}
 .rootFieldControls input{min-width:180px;text-transform:none}
-.rootFieldLegend{position:absolute;z-index:10;left:22px;bottom:24px;display:flex;flex-direction:column;gap:4px;font:9px/1.3 Helvetica,Arial,sans-serif;letter-spacing:.09em;text-transform:uppercase;color:rgba(216,212,204,.46);pointer-events:none}
-.rootFieldEmpty{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;font:11px/1.6 Helvetica,Arial,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:rgba(216,212,204,.5);pointer-events:none}
+.rootFieldLegend{position:absolute;z-index:10;left:22px;bottom:24px;display:flex;flex-direction:column;gap:4px;font:9px/1.3 var(--sfi-font-sans);letter-spacing:.09em;text-transform:uppercase;color:rgba(216,212,204,.46);pointer-events:none}
+.rootFieldEmpty{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;font:11px/1.6 var(--sfi-font-sans);letter-spacing:.12em;text-transform:uppercase;color:rgba(216,212,204,.5);pointer-events:none}
 .rootFieldHub{position:absolute;z-index:18;right:20px;top:56px;bottom:24px;width:min(390px,calc(100vw - 40px));overflow:auto;padding:24px;border:1px solid rgba(255,255,255,.1);background:rgba(10,11,11,.84);backdrop-filter:blur(24px);box-shadow:0 24px 80px rgba(0,0,0,.42)}
 .rootFieldHubClose{position:absolute;right:12px;top:10px;border:0;background:none;color:#d8d4cc;font-size:24px;cursor:pointer}
 .rootFieldHubKicker{font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:#9b958b}
-.rootFieldHub h2{margin:10px 30px 8px 0;font:400 25px/1.05 Helvetica,Arial,sans-serif}
+.rootFieldHub h2{margin:10px 30px 8px 0;font:400 25px/1.05 var(--sfi-font-sans)}
 .rootFieldHub>p{color:#918b82;font-size:11px;line-height:1.5}
 .rootFieldHubGrid{display:grid;grid-template-columns:1fr 1fr;gap:1px;margin:20px 0;background:rgba(255,255,255,.06)}
 .rootFieldHubGrid span{display:flex;flex-direction:column;gap:6px;padding:12px;background:#0b0c0c;font-size:8px;letter-spacing:.1em}
@@ -333,7 +333,7 @@
   align-items:flex-start!important;
   gap:8px!important;
   pointer-events:none;
-  font:650 9px/1.4 "Liberation Mono",ui-monospace,monospace!important;
+  font:650 9px/1.4 var(--sfi-font-mono)!important;
   letter-spacing:.12em!important;
   color:rgba(232,221,195,.62)!important;
 }
@@ -358,7 +358,7 @@
 }
 .rootFieldControls select,.rootFieldControls input,.rootFieldControls button{
   min-height:36px;
-  font:650 9px/1.2 "Liberation Mono",ui-monospace,monospace!important;
+  font:650 9px/1.2 var(--sfi-font-mono)!important;
   color:#d9d0c4!important;
 }
 .rootFieldControls input{min-width:360px!important;text-transform:none!important}
@@ -366,7 +366,7 @@
   left:3.2vw!important;
   bottom:22px!important;
   max-width:260px;
-  font:650 8px/1.45 "Liberation Mono",ui-monospace,monospace!important;
+  font:650 8px/1.45 var(--sfi-font-mono)!important;
   color:rgba(232,221,195,.46)!important;
 }
 .rootFieldHub{
@@ -383,18 +383,18 @@
   box-shadow:-34px 0 80px rgba(0,0,0,.28)!important;
 }
 .rootFieldHubKicker{
-  font:650 9px/1 "Liberation Mono",ui-monospace,monospace!important;
+  font:650 9px/1 var(--sfi-font-mono)!important;
   letter-spacing:.12em!important;
   color:#c8a951!important;
 }
 .rootFieldHub h2{
   margin:11px 34px 5px 0!important;
-  font:500 28px/1.04 "Noto Serif Display",Georgia,serif!important;
+  font:500 28px/1.04 var(--sfi-font-display)!important;
   color:#f1ece4!important;
 }
 .rootFieldHubProvenance{
   margin:0 0 12px!important;
-  font:650 9px/1.4 "Liberation Mono",ui-monospace,monospace!important;
+  font:650 9px/1.4 var(--sfi-font-mono)!important;
   color:#7f7970!important;
 }
 .rootFieldHumanSection{
@@ -405,13 +405,13 @@
 .rootFieldHumanSection>span{
   display:block;
   margin:0 0 8px!important;
-  font:650 9px/1 "Liberation Mono",ui-monospace,monospace!important;
+  font:650 9px/1 var(--sfi-font-mono)!important;
   letter-spacing:.14em!important;
   color:#c8a951!important;
 }
 .rootFieldHumanSection p,
 .rootFieldHumanSection li{
-  font:400 14px/1.5 "EB Garamond",Georgia,serif!important;
+  font:400 14px/1.5 var(--sfi-font-display)!important;
   color:#c8c0b5!important;
 }
 .rootFieldHumanSection p{margin:0!important}
@@ -436,16 +436,16 @@
   color:#d7c9a7;
   text-decoration:none;
   text-align:center;
-  font:650 8px/1.25 "Liberation Mono",ui-monospace,monospace;
+  font:650 8px/1.25 var(--sfi-font-mono);
   letter-spacing:.07em;
   cursor:pointer;
 }
 .rootFieldActions button:hover,.rootFieldActions a:hover{border-color:rgba(200,169,81,.72);background:rgba(200,169,81,.07)}
 .rootFieldRelations{margin-top:0!important}
 .rootFieldRelations button{padding:9px 0!important}
-.rootFieldRelations button small{font:650 8px/1.3 "Liberation Mono",ui-monospace,monospace!important;color:#a88f59!important}
-.rootFieldRelations button strong{font:400 14px/1.3 "EB Garamond",Georgia,serif!important;color:#d4cbc0!important}
-.rootFieldRelations button em{font:650 8px/1.3 "Liberation Mono",ui-monospace,monospace!important;color:#716b63!important}
+.rootFieldRelations button small{font:650 8px/1.3 var(--sfi-font-mono)!important;color:#a88f59!important}
+.rootFieldRelations button strong{font:400 14px/1.3 var(--sfi-font-display)!important;color:#d4cbc0!important}
+.rootFieldRelations button em{font:650 8px/1.3 var(--sfi-font-mono)!important;color:#716b63!important}
 .rootFieldJrLog>div{
   display:grid;
   grid-template-columns:86px 1fr auto;
@@ -453,22 +453,22 @@
   padding:8px 0;
   border-top:1px solid rgba(232,221,195,.06)
 }
-.rootFieldJrLog time,.rootFieldJrLog small{font:650 8px/1.3 "Liberation Mono",ui-monospace,monospace;color:#777168}
-.rootFieldJrLog strong{font:500 10px/1.3 "Liberation Mono",ui-monospace,monospace;color:#cfc6b9}
+.rootFieldJrLog time,.rootFieldJrLog small{font:650 8px/1.3 var(--sfi-font-mono);color:#777168}
+.rootFieldJrLog strong{font:500 10px/1.3 var(--sfi-font-mono);color:#cfc6b9}
 .rootFieldTechnical{margin:6px 0 0!important;padding:13px 0 0;border-top:1px solid rgba(232,221,195,.12)}
-.rootFieldTechnical summary{cursor:pointer;font:650 9px/1 "Liberation Mono",ui-monospace,monospace;letter-spacing:.12em;color:#8b847a}
+.rootFieldTechnical summary{cursor:pointer;font:650 9px/1 var(--sfi-font-mono);letter-spacing:.12em;color:#8b847a}
 .rootFieldTechnical .rootFieldHubGrid{margin:14px 0!important}
 .rootFieldHubGrid span{padding:10px!important;font-size:8px!important}
 .rootFieldHubGrid strong{font-size:9px!important}
 .rootFieldTechnicalPassport{display:grid;gap:5px;margin-top:10px}
-.rootFieldTechnicalPassport code{font:500 8px/1.35 "Liberation Mono",ui-monospace,monospace!important;color:#746e66!important}
+.rootFieldTechnicalPassport code{font:500 8px/1.35 var(--sfi-font-mono)!important;color:#746e66!important}
 .rootFieldAuthority{
   right:18px!important;
   bottom:98px!important;
   z-index:1180!important;
   max-width:520px!important;
 }
-.rootFieldAuthority summary{font:650 9px/1 "Liberation Mono",ui-monospace,monospace!important;letter-spacing:.12em;color:#d4c390!important}
+.rootFieldAuthority summary{font:650 9px/1 var(--sfi-font-mono)!important;letter-spacing:.12em;color:#d4c390!important}
 
 @media(max-width:1050px){
   .rootFieldStage[data-hub-open="true"] .rootCognitivePixi{right:390px!important}
@@ -499,16 +499,16 @@
 .rootFieldIdentity{z-index:30}
 .rootGovernanceConsole{overflow-y:auto;padding:76px clamp(22px,3vw,60px) 110px;background:linear-gradient(120deg,rgba(6,6,5,.9),rgba(14,15,15,.96)),#080808;color:#e8ddc3}
 .rootGovernanceHead{border-bottom:1px solid rgba(200,169,81,.23);padding-bottom:15px}
-.rootGovernanceHead>span,.rootGovernancePanel h2,.rootGovernanceMetrics span,.rootGovernanceLinks a{font:600 10px/1.5 "Liberation Mono",ui-monospace,monospace;letter-spacing:.12em;color:#c8a951}
-.rootGovernanceHead h1{margin:7px 0;font:400 clamp(25px,2.5vw,45px)/1.05 "Noto Serif Display",Georgia,serif;color:#e8ddc3}
-.rootGovernanceHead p,.rootGovernancePanel p{margin:7px 0;color:#bcb6a9;font:16px/1.4 "Noto Sans",Arial,sans-serif}
+.rootGovernanceHead>span,.rootGovernancePanel h2,.rootGovernanceMetrics span,.rootGovernanceLinks a{font:600 10px/1.5 var(--sfi-font-mono);letter-spacing:.12em;color:#c8a951}
+.rootGovernanceHead h1{margin:7px 0;font:400 clamp(25px,2.5vw,45px)/1.05 var(--sfi-font-display);color:#e8ddc3}
+.rootGovernanceHead p,.rootGovernancePanel p{margin:7px 0;color:#bcb6a9;font:16px/1.4 var(--sfi-font-sans)}
 .rootGovernanceMetrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;margin-top:18px;background:rgba(200,169,81,.16)}
 .rootGovernanceMetrics article{min-width:0;padding:15px;background:#0b0d0e;display:flex;flex-direction:column;gap:7px}
-.rootGovernanceMetrics strong{font:400 clamp(17px,2vw,30px)/1.1 "Noto Serif Display",Georgia,serif;overflow-wrap:anywhere}
-.rootGovernanceMetrics small,.rootGovernancePanel dd,.rootGovernancePanel dt,.rootGovernanceLog{font:11px/1.5 "Liberation Mono",ui-monospace,monospace;color:#a49e92;overflow-wrap:anywhere}
+.rootGovernanceMetrics strong{font:400 clamp(17px,2vw,30px)/1.1 var(--sfi-font-display);overflow-wrap:anywhere}
+.rootGovernanceMetrics small,.rootGovernancePanel dd,.rootGovernancePanel dt,.rootGovernanceLog{font:11px/1.5 var(--sfi-font-mono);color:#a49e92;overflow-wrap:anywhere}
 .rootGovernanceMatrix{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
 .rootGovernancePanel{min-height:210px;border:1px solid rgba(200,169,81,.19);padding:19px;background:rgba(3,4,4,.46)}
-.rootGovernancePanel h2{margin:0 0 14px}.rootGovernancePanel>strong{font:400 21px "Noto Serif Display",Georgia,serif;color:#e8ddc3}
+.rootGovernancePanel h2{margin:0 0 14px}.rootGovernancePanel>strong{font:400 21px var(--sfi-font-display);color:#e8ddc3}
 .rootGovernancePanel dl{margin:12px 0}.rootGovernancePanel dl div{display:grid;grid-template-columns:130px minmax(0,1fr);gap:12px;padding:7px 0;border-top:1px solid rgba(232,221,195,.09)}
 .rootGovernancePanel dt{color:#c8a951}.rootGovernancePanel dd{margin:0;color:#dad2c5}
 .rootGovernancePanel button,.rootGovernanceLinks a{display:inline-flex;margin:8px 8px 0 0;border:1px solid rgba(200,169,81,.28);padding:10px;background:transparent;color:#e8ddc3;cursor:pointer;text-decoration:none}
@@ -530,7 +530,7 @@
   overflow:hidden!important;
   color:#F7F4EA;
   background:linear-gradient(90deg,rgba(6,6,5,.25),rgba(6,6,5,.48)),url('/assets/sfi/instruments/08102026_04.png') center/cover no-repeat!important;
-  font-family:"Noto Sans",Arial,sans-serif;
+  font-family:var(--sfi-font-sans);
 }
 .rootReferenceCockpit .rootFieldIdentity {display:none!important}
 .rootReferenceCockpit .rootHorizontalRail {
@@ -556,14 +556,14 @@
   scrollbar-color:#C8A951 #060605;
 }
 .rootReferenceSidebarTitle{display:flex;flex-direction:column;gap:3px;padding-bottom:14px;border-bottom:1px solid rgba(200,169,81,.4)}
-.rootReferenceSidebarTitle strong{font:400 30px/1.1 "Noto Serif Display",Georgia,serif;color:#D4AF37;letter-spacing:.01em}
-.rootReferenceSidebarTitle span{font:600 13px/1.4 "Noto Sans",Arial,sans-serif;color:#F7F4EA;letter-spacing:.07em}
-.rootReferenceSource{display:flex;align-items:flex-start;gap:10px;padding:14px 0;color:#E8DDC3;font:500 12px/1.5 "Noto Sans",Arial,sans-serif}
+.rootReferenceSidebarTitle strong{font:400 30px/1.1 var(--sfi-font-display);color:#D4AF37;letter-spacing:.01em}
+.rootReferenceSidebarTitle span{font:600 13px/1.4 var(--sfi-font-sans);color:#F7F4EA;letter-spacing:.07em}
+.rootReferenceSource{display:flex;align-items:flex-start;gap:10px;padding:14px 0;color:#E8DDC3;font:500 12px/1.5 var(--sfi-font-sans)}
 .rootReferenceSource i{width:9px;height:9px;flex:none;margin-top:5px;border:1px solid #C8A951;border-radius:50%}
 .rootReferenceSource[data-state=degraded] i{background:#B85050;border-color:#B85050}
 .rootReferenceSource[data-state=observed] i{background:#C8A951}
 .rootReferenceSource small{display:block;font-size:12px;line-height:1.5;color:#C5B992;margin-top:3px}
-.rootReferenceSearchLabel,.rootReferenceSidebarKicker{display:block;margin:17px 0 8px;font:700 12px/1.4 "Noto Sans",Arial,sans-serif;letter-spacing:.03em;color:#D4AF37}
+.rootReferenceSearchLabel,.rootReferenceSidebarKicker{display:block;margin:17px 0 8px;font:700 12px/1.4 var(--sfi-font-sans);letter-spacing:.03em;color:#D4AF37}
 .rootReferenceSearch,.rootExplorerLabel select {
   box-sizing:border-box;
   display:block;
@@ -574,7 +574,7 @@
   border-radius:0;
   background:#0B0B0A;
   color:#F7F4EA;
-  font:400 13px/1.4 "Noto Sans",Arial,sans-serif;
+  font:400 13px/1.4 var(--sfi-font-sans);
 }
 .rootReferenceSearch:focus-visible,.rootExplorerLabel select:focus-visible{outline:2px solid #D4AF37;outline-offset:2px}
 .rootReferenceFilters{display:flex;flex-direction:column;gap:0}
@@ -584,14 +584,14 @@
   text-align:left;
   border:0;border-bottom:1px solid rgba(200,169,81,.18);
   background:transparent;color:#E8DDC3;
-  font:500 13px/1.35 "Noto Sans",Arial,sans-serif;cursor:pointer;
+  font:500 13px/1.35 var(--sfi-font-sans);cursor:pointer;
 }
-.rootReferenceFilters button b{font:600 13px/1.35 "Liberation Mono",ui-monospace,monospace;color:#D4AF37}
+.rootReferenceFilters button b{font:600 13px/1.35 var(--sfi-font-mono);color:#D4AF37}
 .rootReferenceFilters button[aria-pressed=true],.rootReferenceFilters button:hover{background:rgba(200,169,81,.12);color:#F7F4EA}
-.rootExplorerLabel{display:block;margin:11px 0 0;color:#D4AF37;font:600 12px/1.4 "Noto Sans",Arial,sans-serif}
+.rootExplorerLabel{display:block;margin:11px 0 0;color:#D4AF37;font:600 12px/1.4 var(--sfi-font-sans)}
 .rootExplorerLabel select{margin-top:5px}
-.rootReferenceSidebarNote{margin:20px 0 10px;color:#E8DDC3;font:400 13px/1.5 "Noto Sans",Arial,sans-serif}
-.rootExplorerReset{width:100%;min-height:44px;margin-top:10px;border:1px solid #D4AF37;background:transparent;color:#F7F4EA;font:600 13px "Noto Sans",Arial,sans-serif;cursor:pointer}
+.rootReferenceSidebarNote{margin:20px 0 10px;color:#E8DDC3;font:400 13px/1.5 var(--sfi-font-sans)}
+.rootExplorerReset{width:100%;min-height:44px;margin-top:10px;border:1px solid #D4AF37;background:transparent;color:#F7F4EA;font:600 13px var(--sfi-font-sans);cursor:pointer}
 .rootExplorerReset:hover{background:rgba(200,169,81,.15)}
 .rootReferenceCockpit .rootHorizontalGraph,.rootReferenceCockpit .rootGovernanceConsole{
   position:relative!important;inset:auto!important;min-width:0!important;width:100%!important;height:100%!important;
@@ -607,22 +607,22 @@
   width:auto!important;height:auto!important;opacity:1!important;
 }
 .rootReferenceModes{position:absolute;top:12px;left:10px;right:10px;z-index:12;display:flex;gap:7px;justify-content:center;flex-wrap:wrap}
-.rootReferenceModes button{min-height:40px;padding:8px 11px;border:1px solid rgba(200,169,81,.46);border-radius:0;background:#080807;color:#E8DDC3;font:600 12px/1.3 "Noto Sans",Arial,sans-serif;cursor:pointer}
+.rootReferenceModes button{min-height:40px;padding:8px 11px;border:1px solid rgba(200,169,81,.46);border-radius:0;background:#080807;color:#E8DDC3;font:600 12px/1.3 var(--sfi-font-sans);cursor:pointer}
 .rootReferenceModes button[aria-pressed=true],.rootReferenceModes button:hover{border-color:#D4AF37;background:#1A170D;color:#F7F4EA}
 .rootFieldInstitutionIdentity{
   position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:0;
   display:flex;flex-direction:column;align-items:center;pointer-events:none;
-  font:500 clamp(20px,2.2vw,36px)/1.06 "Noto Serif Display",Georgia,serif;
+  font:500 clamp(20px,2.2vw,36px)/1.06 var(--sfi-font-display);
   letter-spacing:.09em;color:rgba(247,244,234,.18);text-align:center;
 }
 .rootFieldTimelineFooter{
   position:absolute;z-index:12;left:12px;right:12px;bottom:9px;
   display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;
   border-top:1px solid rgba(200,169,81,.5);padding-top:10px;
-  background:rgba(6,6,5,.85);color:#E8DDC3;font:500 12px/1.5 "Noto Sans",Arial,sans-serif;
+  background:rgba(6,6,5,.85);color:#E8DDC3;font:500 12px/1.5 var(--sfi-font-sans);
 }
-.rootFieldTimelineFooter button{min-height:38px;border:1px solid rgba(200,169,81,.42);background:#060605;color:#E8DDC3;padding:8px 10px;font:500 12px "Noto Sans",Arial,sans-serif;cursor:pointer}
-.rootFieldEmpty{font:500 15px/1.5 "Noto Sans",Arial,sans-serif}
+.rootFieldTimelineFooter button{min-height:38px;border:1px solid rgba(200,169,81,.42);background:#060605;color:#E8DDC3;padding:8px 10px;font:500 12px var(--sfi-font-sans);cursor:pointer}
+.rootFieldEmpty{font:500 15px/1.5 var(--sfi-font-sans)}
 .rootReferenceCockpit .rootGovernanceConsole{
   padding:0!important;overflow-y:auto!important;background:#060605!important;
   scrollbar-color:#D4AF37 #060605;
@@ -631,38 +631,38 @@
   position:sticky;top:0;z-index:10;padding:20px 22px 14px!important;
   background:#060605;border-bottom:1px solid rgba(200,169,81,.42);
 }
-.rootReferenceCockpit .rootGovernanceHead>span{font:700 13px/1.4 "Noto Sans",Arial,sans-serif;color:#D4AF37;letter-spacing:.07em}
-.rootReferenceCockpit .rootGovernanceHead h1{margin:7px 0 8px;font:400 clamp(29px,2.4vw,41px)/1.15 "Noto Serif Display",Georgia,serif;color:#F7F4EA}
-.rootReferenceCockpit .rootGovernanceHead p{font:400 15px/1.5 "Noto Sans",Arial,sans-serif;color:#E8DDC3;margin:0}
+.rootReferenceCockpit .rootGovernanceHead>span{font:700 13px/1.4 var(--sfi-font-sans);color:#D4AF37;letter-spacing:.07em}
+.rootReferenceCockpit .rootGovernanceHead h1{margin:7px 0 8px;font:400 clamp(29px,2.4vw,41px)/1.15 var(--sfi-font-display);color:#F7F4EA}
+.rootReferenceCockpit .rootGovernanceHead p{font:400 15px/1.5 var(--sfi-font-sans);color:#E8DDC3;margin:0}
 .rootGovernanceSingleReading{padding:18px 22px 46px}
 .rootPassportIdentity{border-bottom:1px solid #D4AF37;padding-bottom:20px}
-.rootPassportIdentity>span{color:#D4AF37;font:600 12px "Noto Sans",Arial,sans-serif;letter-spacing:.05em}
-.rootPassportIdentity h2,.rootPassportWaiting h2{margin:10px 0 16px;color:#F7F4EA;font:400 clamp(25px,2.1vw,33px)/1.22 "Noto Serif Display",Georgia,serif;overflow-wrap:anywhere}
+.rootPassportIdentity>span{color:#D4AF37;font:600 12px var(--sfi-font-sans);letter-spacing:.05em}
+.rootPassportIdentity h2,.rootPassportWaiting h2{margin:10px 0 16px;color:#F7F4EA;font:400 clamp(25px,2.1vw,33px)/1.22 var(--sfi-font-display);overflow-wrap:anywhere}
 .rootPassportIdentity dl,.rootPassportContrast dl{margin:0;display:grid;gap:0}
 .rootPassportIdentity dl div,.rootPassportContrast dl div{display:grid;grid-template-columns:150px minmax(0,1fr);gap:15px;padding:8px 0;border-bottom:1px solid rgba(200,169,81,.2)}
-.rootPassportIdentity dt,.rootPassportContrast dt{color:#D4AF37;font:600 12px/1.4 "Noto Sans",Arial,sans-serif}
-.rootPassportIdentity dd,.rootPassportContrast dd{margin:0;color:#F7F4EA;font:400 14px/1.5 "Noto Sans",Arial,sans-serif;overflow-wrap:anywhere}
+.rootPassportIdentity dt,.rootPassportContrast dt{color:#D4AF37;font:600 12px/1.4 var(--sfi-font-sans)}
+.rootPassportIdentity dd,.rootPassportContrast dd{margin:0;color:#F7F4EA;font:400 14px/1.5 var(--sfi-font-sans);overflow-wrap:anywhere}
 .rootPassportQuestion{padding:22px 0;border-bottom:1px solid rgba(200,169,81,.28)}
-.rootPassportQuestion h3{margin:0 0 13px;color:#D4AF37;font:500 20px/1.24 "Noto Serif Display",Georgia,serif}
-.rootPassportQuestion p,.rootPassportWaiting p{margin:8px 0;color:#F7F4EA;font:400 15px/1.6 "Noto Sans",Arial,sans-serif}
+.rootPassportQuestion h3{margin:0 0 13px;color:#D4AF37;font:500 20px/1.24 var(--sfi-font-display)}
+.rootPassportQuestion p,.rootPassportWaiting p{margin:8px 0;color:#F7F4EA;font:400 15px/1.6 var(--sfi-font-sans)}
 .rootPassportQuestion p+p{color:#E8DDC3}
 .rootPassportHistory{padding:0;list-style:none;margin:14px 0}
-.rootPassportHistory li{display:flex;gap:13px;padding:10px 0;border-bottom:1px solid rgba(200,169,81,.15);font:400 14px/1.5 "Noto Sans",Arial,sans-serif}
+.rootPassportHistory li{display:flex;gap:13px;padding:10px 0;border-bottom:1px solid rgba(200,169,81,.15);font:400 14px/1.5 var(--sfi-font-sans)}
 .rootPassportHistory time{color:#D4AF37}
 .rootPassportRelations{display:flex;flex-direction:column;gap:4px;max-height:380px;overflow:auto}
 .rootPassportRelations button{display:flex;flex-direction:column;align-items:flex-start;min-height:60px;padding:12px 8px;border:1px solid rgba(200,169,81,.22);background:#0B0B0A;color:#F7F4EA;text-align:left;cursor:pointer}
-.rootPassportRelations button span,.rootPassportRelations button small{color:#C8A951;font:400 12px/1.45 "Noto Sans",Arial,sans-serif}
-.rootPassportRelations button strong{font:500 15px/1.5 "Noto Sans",Arial,sans-serif}
+.rootPassportRelations button span,.rootPassportRelations button small{color:#C8A951;font:400 12px/1.45 var(--sfi-font-sans)}
+.rootPassportRelations button strong{font:500 15px/1.5 var(--sfi-font-sans)}
 .rootReferenceActionLinks{display:flex;flex-wrap:wrap;gap:8px}
-.rootReferenceActionLinks a{display:inline-flex;align-items:center;min-height:44px;padding:9px 12px;border:1px solid #D4AF37;color:#F7F4EA;background:transparent;text-decoration:none;font:500 13px/1.4 "Noto Sans",Arial,sans-serif}
+.rootReferenceActionLinks a{display:inline-flex;align-items:center;min-height:44px;padding:9px 12px;border:1px solid #D4AF37;color:#F7F4EA;background:transparent;text-decoration:none;font:500 13px/1.4 var(--sfi-font-sans)}
 .rootReferenceActionLinks a:hover{background:rgba(200,169,81,.14)}
 .rootPassportAgentList{display:grid;gap:12px}
 .rootPassportAgentList article{border-left:2px solid #C8A951;padding:6px 14px;background:#0B0B0A}
-.rootPassportAgentList article strong{display:block;color:#F7F4EA;font:500 16px/1.5 "Noto Sans",Arial,sans-serif}
-.rootPassportAgentList article span,.rootPassportAgentList article small{display:block;color:#D4AF37;font:500 12px/1.5 "Noto Sans",Arial,sans-serif}
-.rootPassportAgentList article p{margin:8px 0!important;color:#E8DDC3!important;font:400 14px/1.5 "Noto Sans",Arial,sans-serif!important}
+.rootPassportAgentList article strong{display:block;color:#F7F4EA;font:500 16px/1.5 var(--sfi-font-sans)}
+.rootPassportAgentList article span,.rootPassportAgentList article small{display:block;color:#D4AF37;font:500 12px/1.5 var(--sfi-font-sans)}
+.rootPassportAgentList article p{margin:8px 0!important;color:#E8DDC3!important;font:400 14px/1.5 var(--sfi-font-sans)!important}
 .rootPassportGovernance{margin-top:22px;border:1px solid rgba(200,169,81,.4);padding:12px;background:#0B0B0A}
-.rootPassportGovernance summary{padding:8px 0;color:#D4AF37;font:600 15px "Noto Sans",Arial,sans-serif;cursor:pointer}
+.rootPassportGovernance summary{padding:8px 0;color:#D4AF37;font:600 15px var(--sfi-font-sans);cursor:pointer}
 .rootPassportWaiting{padding:18px 0 28px;border-bottom:1px solid #D4AF37}
 @media(max-width:1330px){
   .rootReferenceCockpit .rootHorizontalRail{grid-template-columns:minmax(190px,215px) minmax(340px,1fr) minmax(400px,.9fr)!important}
@@ -692,36 +692,36 @@
    the compact two-column comparison wraps rather than shrinking font size. */
 .rootPassportKnowledgeTime{border-top:1px solid #D4AF37}
 .rootPassportKnowledgeTime>p{max-width:65ch}
-.rootKnowledgeCutoffLabel{display:flex;flex-direction:column;gap:8px;margin:18px 0;color:#D4AF37;font:600 13px/1.5 "Noto Sans",Arial,sans-serif}
-.rootKnowledgeCutoffLabel select{width:100%;min-height:44px;max-width:100%;padding:10px;border:1px solid rgba(212,175,55,.65);border-radius:0;background:#0B0B0A;color:#F7F4EA;font:400 14px/1.4 "Noto Sans",Arial,sans-serif}
+.rootKnowledgeCutoffLabel{display:flex;flex-direction:column;gap:8px;margin:18px 0;color:#D4AF37;font:600 13px/1.5 var(--sfi-font-sans)}
+.rootKnowledgeCutoffLabel select{width:100%;min-height:44px;max-width:100%;padding:10px;border:1px solid rgba(212,175,55,.65);border-radius:0;background:#0B0B0A;color:#F7F4EA;font:400 14px/1.4 var(--sfi-font-sans)}
 .rootKnowledgeCutoffLabel select:focus-visible{outline:2px solid #D4AF37;outline-offset:2px}
 .rootPassportKnowledgeGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:20px 0}
 .rootPassportKnowledgeMoment{min-width:0;padding:18px 14px;background:#0B0B0A;border:1px solid rgba(200,169,81,.45);border-top:3px solid #C8A951}
 .rootPassportKnowledgeMoment[data-time-role=THEN]{border-top-color:#4A7AAA}
-.rootPassportKnowledgeMoment h4{margin:0 0 17px;color:#F7F4EA;font:400 23px/1.2 "Noto Serif Display",Georgia,serif}
+.rootPassportKnowledgeMoment h4{margin:0 0 17px;color:#F7F4EA;font:400 23px/1.2 var(--sfi-font-display)}
 .rootPassportKnowledgeMoment dl{margin:0;display:flex;flex-direction:column;gap:0}
 .rootPassportKnowledgeMoment dl div{border-bottom:1px solid rgba(200,169,81,.23);padding:9px 0}
-.rootPassportKnowledgeMoment dt{margin:0 0 6px;color:#D4AF37;font:600 12px/1.45 "Noto Sans",Arial,sans-serif}
-.rootPassportKnowledgeMoment dd{margin:0;color:#F7F4EA;font:400 14px/1.55 "Noto Sans",Arial,sans-serif;overflow-wrap:anywhere}
+.rootPassportKnowledgeMoment dt{margin:0 0 6px;color:#D4AF37;font:600 12px/1.45 var(--sfi-font-sans)}
+.rootPassportKnowledgeMoment dd{margin:0;color:#F7F4EA;font:400 14px/1.55 var(--sfi-font-sans);overflow-wrap:anywhere}
 .rootPassportKnowledgeMoment time{font-variant-numeric:tabular-nums}
-.rootPassportKnowledgeMoment p{font:400 15px/1.6 "Noto Sans",Arial,sans-serif;color:#F7F4EA}
-.rootPassportKnowledgeMoment small{display:block;margin-top:12px;color:#E8DDC3;font:400 12px/1.55 "Noto Sans",Arial,sans-serif}
+.rootPassportKnowledgeMoment p{font:400 15px/1.6 var(--sfi-font-sans);color:#F7F4EA}
+.rootPassportKnowledgeMoment small{display:block;margin-top:12px;color:#E8DDC3;font:400 12px/1.55 var(--sfi-font-sans)}
 .rootPassportKnowledgeDelta{border-left:2px solid #D4AF37;padding:12px 18px;margin:16px 0;background:rgba(212,175,55,.045)}
-.rootPassportKnowledgeDelta strong{display:block;margin-bottom:7px;color:#D4AF37;font:600 14px/1.4 "Noto Sans",Arial,sans-serif}
-.rootPassportKnowledgeDelta p{margin:7px 0;color:#E8DDC3;font:400 14px/1.6 "Noto Sans",Arial,sans-serif}
+.rootPassportKnowledgeDelta strong{display:block;margin-bottom:7px;color:#D4AF37;font:600 14px/1.4 var(--sfi-font-sans)}
+.rootPassportKnowledgeDelta p{margin:7px 0;color:#E8DDC3;font:400 14px/1.6 var(--sfi-font-sans)}
 @media(max-width:1650px){.rootPassportKnowledgeGrid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:650px){.rootPassportKnowledgeMoment{padding:14px}.rootPassportKnowledgeMoment h4{font-size:21px}}
 
 
 /* Scientific temporal and attractor context stays visible in the ONE Reality Passport. */
 .rootPassportScientificProperties{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:18px 0}
-.rootPassportScientificProperties>span{display:flex;flex-direction:column;gap:9px;min-width:0;padding:12px 14px;border:1px solid rgba(200,169,81,.3);color:#D4AF37;background:#0B0B0A;font:600 12px/1.45 "Noto Sans",Arial,sans-serif}
-.rootPassportScientificProperties strong{display:block;color:#F7F4EA;font:500 16px/1.45 "Noto Sans",Arial,sans-serif;overflow-wrap:anywhere}
-.rootPassportScientific h4{margin:18px 0 10px;color:#D4AF37;font:500 18px/1.4 "Noto Serif Display",Georgia,serif}
+.rootPassportScientificProperties>span{display:flex;flex-direction:column;gap:9px;min-width:0;padding:12px 14px;border:1px solid rgba(200,169,81,.3);color:#D4AF37;background:#0B0B0A;font:600 12px/1.45 var(--sfi-font-sans)}
+.rootPassportScientificProperties strong{display:block;color:#F7F4EA;font:500 16px/1.45 var(--sfi-font-sans);overflow-wrap:anywhere}
+.rootPassportScientific h4{margin:18px 0 10px;color:#D4AF37;font:500 18px/1.4 var(--sfi-font-display)}
 .rootPassportScientificCandidates{padding:0;list-style:none;display:flex;flex-direction:column;gap:9px}
 .rootPassportScientificCandidates li{display:flex;flex-direction:column;gap:4px;border-left:2px solid #4A7AAA;padding:9px 14px;background:#0B0B0A}
-.rootPassportScientificCandidates strong,.rootPassportScientificCandidates span{font:500 15px/1.4 "Noto Sans",Arial,sans-serif;color:#F7F4EA}
-.rootPassportScientificCandidates small{font:400 12px/1.4 "Noto Sans",Arial,sans-serif;color:#E8DDC3}
+.rootPassportScientificCandidates strong,.rootPassportScientificCandidates span{font:500 15px/1.4 var(--sfi-font-sans);color:#F7F4EA}
+.rootPassportScientificCandidates small{font:400 12px/1.4 var(--sfi-font-sans);color:#E8DDC3}
 @media(max-width:1650px){.rootPassportScientificProperties{grid-template-columns:minmax(0,1fr)}}
 
 
@@ -907,14 +907,14 @@
 }
 .rootFieldLiveDeck header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:6px;border-bottom:1px solid rgba(200,169,81,.16)}
 .rootFieldLiveDeck header span,.rootFieldLiveDeck header b{
-  font:650 7px/1.2 "Liberation Mono",ui-monospace,monospace;
+  font:650 7px/1.2 var(--sfi-font-mono);
   letter-spacing:.1em;color:#c8a951;
 }
 .rootFieldLiveDeck header b{color:#e8ddc3}
 .rootFieldLiveDeck dl{display:grid;gap:3px;margin:6px 0 0}
 .rootFieldLiveDeck dl div{display:flex;justify-content:space-between;gap:10px}
 .rootFieldLiveDeck dt,.rootFieldLiveDeck dd,.rootFieldLiveDeck p{
-  margin:0;font:500 7px/1.35 "Liberation Mono",ui-monospace,monospace;color:#aaa397;
+  margin:0;font:500 7px/1.35 var(--sfi-font-mono);color:#aaa397;
 }
 .rootFieldLiveDeck dd{color:#e8ddc3}
 .rootFieldLiveDeck p{margin-top:8px;line-height:1.45}
@@ -925,8 +925,8 @@
   background:transparent;text-align:left;cursor:pointer;
 }
 .rootFieldDeckRelations button:first-child{border-top:0}
-.rootFieldDeckRelations span{font:600 6px/1.3 "Liberation Mono",ui-monospace,monospace;color:#c8a951}
-.rootFieldDeckRelations strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:500 8px/1.3 "Noto Sans",Arial,sans-serif;color:#e8ddc3}
+.rootFieldDeckRelations span{font:600 6px/1.3 var(--sfi-font-mono);color:#c8a951}
+.rootFieldDeckRelations strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:500 8px/1.3 var(--sfi-font-sans);color:#e8ddc3}
 
 @media(max-width:1180px){
   .rootReferenceCockpit[data-root-visual="SFI-ROOT-PANORAMIC-FIELD-2.0"]{--root-side:145px}
@@ -971,11 +971,11 @@
 }
 .rootSemanticLegend summary{
   cursor:pointer;color:#D4AF37;
-  font:700 11px/1.35 "Noto Sans",Arial,sans-serif;letter-spacing:.06em;
+  font:700 11px/1.35 var(--sfi-font-sans);letter-spacing:.06em;
 }
 .rootSemanticLegend p{
   margin:8px 0 0;color:#E8DDC3;
-  font:400 11px/1.48 "Noto Sans",Arial,sans-serif;
+  font:400 11px/1.48 var(--sfi-font-sans);
 }
 .rootSemanticLegend p strong{color:#D4AF37;font-weight:650}
 .rootSemanticLegendReading{color:#F7F4EA!important}
@@ -986,22 +986,22 @@
 }
 .rootEncodingLegendEntry{
   display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 7px;align-items:center;
-  font:500 10px/1.35 "Noto Sans",Arial,sans-serif;color:#E8DDC3;
+  font:500 10px/1.35 var(--sfi-font-sans);color:#E8DDC3;
 }
 .rootEncodingLegendEntry b{font-weight:650;color:#F7F4EA}
 .rootEncodingLegendEntry em{grid-column:2;font-style:normal;font-weight:400;color:#AFA99D}
 .rootLegendSwatch{display:inline-block;width:8px;height:8px;border-radius:50%;vertical-align:0}
 .rootLegendBlue{background:#4A7AAA}.rootLegendGold{background:#D4AF37}.rootLegendRed{background:#B85050}.rootLegendIvory{background:#E8DDC3}
 .rootSemanticShapeLegend{display:flex;flex-wrap:wrap;gap:6px 10px}
-.rootSemanticShapeLegend span{font:600 10px/1.35 "Noto Sans",Arial,sans-serif;color:#F7F4EA}
+.rootSemanticShapeLegend span{font:600 10px/1.35 var(--sfi-font-sans);color:#F7F4EA}
 
 .rootPassportCompactGrid{margin:10px 0 0;display:grid;gap:0}
 .rootPassportCompactGrid>div{
   display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;
   padding:8px 0;border-bottom:1px solid rgba(200,169,81,.18);
 }
-.rootPassportCompactGrid dt{color:#D4AF37;font:650 11px/1.45 "Noto Sans",Arial,sans-serif}
-.rootPassportCompactGrid dd{margin:0;color:#F7F4EA;font:400 12px/1.5 "Noto Sans",Arial,sans-serif;overflow-wrap:anywhere}
+.rootPassportCompactGrid dt{color:#D4AF37;font:650 11px/1.45 var(--sfi-font-sans)}
+.rootPassportCompactGrid dd{margin:0;color:#F7F4EA;font:400 12px/1.5 var(--sfi-font-sans);overflow-wrap:anywhere}
 .rootPassportDecoding,.rootPassportSnapshot{background:rgba(7,8,8,.18)}
 .rootAgentRegistrySummary{margin-bottom:12px}
 
@@ -1090,7 +1090,7 @@
 }
 .rootReferenceCockpit .rootHorizontalGraph .rootSemanticLegend summary{
  display:flex;align-items:center;min-height:38px;padding:0 12px;
- color:#E8DDC3;font:600 11px/1.2 "Noto Sans",Arial,sans-serif;letter-spacing:.035em;
+ color:#E8DDC3;font:600 11px/1.2 var(--sfi-font-sans);letter-spacing:.035em;
  white-space:nowrap;cursor:pointer;list-style-position:inside;
 }
 .rootReferenceCockpit .rootHorizontalGraph .rootSemanticLegend[open]{
@@ -1129,8 +1129,8 @@ html:has(.rootReferenceCockpit),body:has(.rootReferenceCockpit){overflow:hidden!
   margin:0 0 18px;
 }
 .rootOperationalSnapshotTitle {grid-column:1/-1;padding:10px 2px 4px}
-.rootOperationalSnapshotTitle strong {font:600 13px/1.4 "Noto Sans",Arial,sans-serif;color:#D4AF37;letter-spacing:.06em}
-.rootOperationalSnapshotTitle p {font:400 12px/1.5 "Noto Sans",Arial,sans-serif;color:#E8DDC3;max-width:65ch}
+.rootOperationalSnapshotTitle strong {font:600 13px/1.4 var(--sfi-font-sans);color:#D4AF37;letter-spacing:.06em}
+.rootOperationalSnapshotTitle p {font:400 12px/1.5 var(--sfi-font-sans);color:#E8DDC3;max-width:65ch}
 .rootOperationalSnapshot article{
   min-width:0;padding:12px 13px;
   border:1px solid rgba(200,169,81,.28);border-top:2px solid rgba(200,169,81,.5);
@@ -1139,9 +1139,9 @@ html:has(.rootReferenceCockpit),body:has(.rootReferenceCockpit){overflow:hidden!
 .rootOperationalSnapshot article[data-plane="OBSERVATION"]{border-top-color:#4A7AAA}
 .rootOperationalSnapshot article[data-plane="AUTHORITY"]{border-top-color:#B85050}
 .rootOperationalSnapshot article[data-plane="RETURN"]{border-top-color:#D4AF37}
-.rootOperationalSnapshot article span{display:block;margin-bottom:6px;color:#D4AF37;font:700 10px/1.4 "Noto Sans",Arial,sans-serif;letter-spacing:.06em}
-.rootOperationalSnapshot article strong{display:block;color:#F7F4EA;font:500 16px/1.4 "Noto Sans",Arial,sans-serif;overflow-wrap:anywhere}
-.rootOperationalSnapshot article p{margin:7px 0 0;color:#E8DDC3;font:400 12px/1.5 "Noto Sans",Arial,sans-serif}
+.rootOperationalSnapshot article span{display:block;margin-bottom:6px;color:#D4AF37;font:700 10px/1.4 var(--sfi-font-sans);letter-spacing:.06em}
+.rootOperationalSnapshot article strong{display:block;color:#F7F4EA;font:500 16px/1.4 var(--sfi-font-sans);overflow-wrap:anywhere}
+.rootOperationalSnapshot article p{margin:7px 0 0;color:#E8DDC3;font:400 12px/1.5 var(--sfi-font-sans)}
 @media(max-width:1330px){.rootOperationalSnapshot{grid-template-columns:minmax(0,1fr)}}
 
 
@@ -1158,7 +1158,7 @@ html:has(.rootReferenceCockpit),body:has(.rootReferenceCockpit){overflow:hidden!
   min-height:42px!important;padding:9px 15px!important;
   border:1px solid rgba(212,175,55,.7)!important;border-radius:0!important;
   background:rgba(6,8,9,.93)!important;color:#f7f4ea!important;
-  font:600 12px/1.35 "Noto Sans",Arial,sans-serif!important;
+  font:600 12px/1.35 var(--sfi-font-sans)!important;
   letter-spacing:.04em;white-space:nowrap;cursor:pointer;box-shadow:0 6px 20px #0008;
 }
 .rootReferenceCockpit .rootFieldQuickAccess button:focus-visible,
@@ -1179,7 +1179,7 @@ html:has(.rootReferenceCockpit),body:has(.rootReferenceCockpit){overflow:hidden!
 }
 .rootReferenceCockpit .rootPassportMissions>summary{
   display:block;min-height:48px;padding:14px 16px;
-  color:#e5c675;font:650 13px/1.45 "Noto Sans",Arial,sans-serif;
+  color:#e5c675;font:650 13px/1.45 var(--sfi-font-sans);
   letter-spacing:.04em;cursor:pointer;list-style:none;
 }
 .rootReferenceCockpit .rootPassportMissions>summary::-webkit-details-marker{display:none}
@@ -1201,7 +1201,7 @@ html:has(.rootReferenceCockpit),body:has(.rootReferenceCockpit){overflow:hidden!
 .rootReferenceCockpit .rootMissionEmbedded input{
   display:block;width:100%;max-width:100%;min-height:42px;
   margin:6px 0 12px;border:1px solid rgba(212,175,55,.42);
-  background:#0c0d0d;color:#f7f4ea;font:400 13px "Noto Sans",Arial,sans-serif;
+  background:#0c0d0d;color:#f7f4ea;font:400 13px var(--sfi-font-sans);
 }
 .rootReferenceCockpit .rootMissionEmbedded button{
   min-height:42px;max-width:100%;margin:6px;
@@ -1292,7 +1292,7 @@ html:has(.rootReferenceCockpit),body:has(.rootReferenceCockpit){overflow:hidden!
   min-height:44px!important;margin:0!important;padding:10px 14px!important;
   border:1px solid rgba(212,175,55,.75)!important;
   color:#f7f4ea!important;background:#13140f!important;
-  font:650 12px/1.35 "Noto Sans",Arial,sans-serif!important;
+  font:650 12px/1.35 var(--sfi-font-sans)!important;
   cursor:pointer;
 }
 .rootReferenceCockpit[data-root-layout="FIELD-AND-READING"] .rootGovernanceSingleReading{
@@ -1367,7 +1367,7 @@ body .rootReferenceCockpit.rootEditorialField[data-root-layout="FIELD-AND-READIN
   padding:clamp(12px,2.4vw,34px)!important;
   color:var(--root-cream);
   background:linear-gradient(180deg,#0b1929 0%,#071320 48%,#060b13 100%)!important;
-  font:400 14px/1.55 Inter,system-ui,sans-serif!important;
+  font:400 14px/1.55 var(--sfi-font-sans)!important;
 }
 body .rootEditorialField[data-root-layout="FIELD-AND-READING"] .rootHorizontalRail{
   position:relative!important;inset:auto!important;margin:0 auto!important;
@@ -1386,41 +1386,41 @@ body .rootEditorialField[data-root-layout="FIELD-AND-READING"] .rootReferenceSid
   background:rgba(6,14,23,.86)!important;box-shadow:none!important;backdrop-filter:none!important;
 }
 .rootEditorialField[data-root-layout] .rootReferenceSidebarTitle strong{
-  font:400 30px/1.1 Georgia,"Times New Roman",serif!important;color:var(--root-cream)!important;
+  font:400 30px/1.1 var(--sfi-font-display)!important;color:var(--root-cream)!important;
 }
-.rootEditorialField[data-root-layout] .rootReferenceSidebarTitle span{font:400 12px/1.4 Inter,system-ui,sans-serif!important;text-transform:capitalize;letter-spacing:0!important;color:#d8c3a0!important}
-.rootEditorialField[data-root-layout] .rootReferenceSource{font:400 13px/1.45 Inter,system-ui,sans-serif!important;color:var(--root-cream)!important}
-.rootEditorialField[data-root-layout] .rootReferenceSource small{font:400 12px/1.5 Inter,system-ui,sans-serif!important;color:#bcb7ae!important}
+.rootEditorialField[data-root-layout] .rootReferenceSidebarTitle span{font:400 12px/1.4 var(--sfi-font-sans)!important;text-transform:capitalize;letter-spacing:0!important;color:#d8c3a0!important}
+.rootEditorialField[data-root-layout] .rootReferenceSource{font:400 13px/1.45 var(--sfi-font-sans)!important;color:var(--root-cream)!important}
+.rootEditorialField[data-root-layout] .rootReferenceSource small{font:400 12px/1.5 var(--sfi-font-sans)!important;color:#bcb7ae!important}
 .rootEditorialField[data-root-layout] :is(.rootReferenceSearchLabel,.rootReferenceSidebarKicker,.rootExplorerLabel){
-  font:600 12px/1.45 Inter,system-ui,sans-serif!important;letter-spacing:0!important;color:#e8c987!important;text-transform:none!important;
+  font:600 12px/1.45 var(--sfi-font-sans)!important;letter-spacing:0!important;color:#e8c987!important;text-transform:none!important;
 }
 .rootEditorialField[data-root-layout] :is(.rootReferenceSearch,.rootExplorerLabel select,.rootReadingSelect select){
   min-height:42px!important;border:1px solid var(--root-line)!important;
   border-radius:0!important;background:#0b1926!important;color:var(--root-cream)!important;
-  font:400 14px/1.4 Inter,system-ui,sans-serif!important;padding:8px 10px!important;
+  font:400 14px/1.4 var(--sfi-font-sans)!important;padding:8px 10px!important;
 }
 .rootEditorialField[data-root-layout] .rootReferenceSearch{width:100%;box-sizing:border-box}
 .rootEditorialField[data-root-layout] .rootReferenceFilters button{
   min-height:40px!important;padding:8px 4px!important;text-align:left;gap:8px;
-  color:#f3ead8!important;font:400 13px/1.35 Inter,system-ui,sans-serif!important;
+  color:#f3ead8!important;font:400 13px/1.35 var(--sfi-font-sans)!important;
   background:transparent!important;border:0!important;border-bottom:1px solid rgba(201,164,92,.17)!important;
   letter-spacing:0!important;text-transform:none!important;
 }
 .rootEditorialField[data-root-layout] .rootReferenceFilters button[aria-pressed="true"]{color:#e8c987!important;border-bottom-color:#e8c987!important;background:rgba(201,164,92,.09)!important}
-.rootEditorialField[data-root-layout] .rootReferenceFilters button b{font:500 12px/1.3 Inter,system-ui,sans-serif!important;color:#e8c987!important}
-.rootEditorialField[data-root-layout] .rootExplorerReset{margin-top:14px!important;min-height:42px!important;font:500 13px/1.4 Inter,system-ui,sans-serif!important;letter-spacing:0!important;border-radius:0!important;text-transform:none!important}
-.rootEditorialField[data-root-layout] .rootExplorerNote,.rootEditorialField[data-root-layout] .rootReferenceSidebarNote{font:400 12px/1.5 Inter,system-ui,sans-serif!important}
+.rootEditorialField[data-root-layout] .rootReferenceFilters button b{font:500 12px/1.3 var(--sfi-font-sans)!important;color:#e8c987!important}
+.rootEditorialField[data-root-layout] .rootExplorerReset{margin-top:14px!important;min-height:42px!important;font:500 13px/1.4 var(--sfi-font-sans)!important;letter-spacing:0!important;border-radius:0!important;text-transform:none!important}
+.rootEditorialField[data-root-layout] .rootExplorerNote,.rootEditorialField[data-root-layout] .rootReferenceSidebarNote{font:400 12px/1.5 var(--sfi-font-sans)!important}
 .rootEditorialField[data-root-layout] .rootOperationalChambers,.rootEditorialField[data-root-layout] .rootTechnicalDisclosure{
   margin:12px 0;border:1px solid var(--root-line);background:rgba(12,22,33,.72);min-width:0;
 }
 .rootEditorialField[data-root-layout] :is(.rootOperationalChambers,.rootTechnicalDisclosure)>summary{
-  cursor:pointer;padding:11px 12px;color:#e8c987;font:500 13px/1.4 Inter,system-ui,sans-serif!important;
+  cursor:pointer;padding:11px 12px;color:#e8c987;font:500 13px/1.4 var(--sfi-font-sans)!important;
   letter-spacing:0!important;text-transform:none!important;
 }
 .rootEditorialField[data-root-layout] .rootOperationalChambersLinks{display:grid;padding:0 10px 10px;gap:0}
 .rootEditorialField[data-root-layout] .rootOperationalChambersLinks :is(a,button){
   text-align:left;padding:10px 3px;min-height:40px;background:none;border:0;border-top:1px solid rgba(201,164,92,.2);
-  color:var(--root-cream);font:400 13px/1.4 Inter,system-ui,sans-serif;text-decoration:none;cursor:pointer;
+  color:var(--root-cream);font:400 13px/1.4 var(--sfi-font-sans);text-decoration:none;cursor:pointer;
 }
 .rootEditorialField[data-root-layout] .rootOperationalChambersLinks :is(a,button):hover{color:#e8c987;background:rgba(201,164,92,.08)}
 .rootEditorialField[data-root-layout] .rootAdvancedFilters{padding:0 10px 10px}
@@ -1441,10 +1441,10 @@ body .rootEditorialField[data-root-layout="FIELD-AND-READING"] .rootHorizontalGr
   border-bottom:1px solid var(--root-line);
 }
 .rootEditorialField[data-root-layout] .rootEditorialHeading h1{
-  font:400 clamp(28px,3.3vw,53px)/1.04 "EB Garamond",Georgia,"Times New Roman",serif!important;
+  font:400 clamp(28px,3.3vw,53px)/1.04 var(--sfi-font-display)!important;
   letter-spacing:-.025em;color:#fff3dc!important;text-shadow:0 2px 20px #050b12;margin:0;
 }
-.rootEditorialField[data-root-layout] .rootEditorialHeading p{margin:8px 0 0;color:#f3ead8;font:400 14px/1.5 Inter,system-ui,sans-serif;max-width:52ch;}
+.rootEditorialField[data-root-layout] .rootEditorialHeading p{margin:8px 0 0;color:#f3ead8;font:400 14px/1.5 var(--sfi-font-sans);max-width:52ch;}
 body .rootEditorialField[data-root-layout="FIELD-AND-READING"] .rootFieldQuickAccess{
   position:relative!important;inset:auto!important;max-width:100%!important;display:flex!important;flex-wrap:wrap;gap:8px;z-index:1!important;
 }
@@ -1452,7 +1452,7 @@ body .rootEditorialField[data-root-layout="FIELD-AND-READING"] .rootFieldQuickAc
   position:static!important;inset:auto!important;background:#0b1926e8!important;color:#f3ead8!important;
   border:1px solid #c9a45c!important;border-radius:0!important;box-shadow:none!important;
   min-height:44px!important;padding:10px 14px!important;
-  font:500 13px/1.4 Inter,system-ui,sans-serif!important;letter-spacing:0!important;
+  font:500 13px/1.4 var(--sfi-font-sans)!important;letter-spacing:0!important;
   white-space:normal!important;flex:0 1 auto;
 }
 .rootEditorialField[data-root-layout] .rootFieldViewControls{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 14px;padding:12px 16px;border-bottom:1px solid rgba(201,164,92,.2);position:relative;z-index:3;}
@@ -1462,7 +1462,7 @@ body .rootEditorialField[data-root-layout="FIELD-AND-READING"] .rootHorizontalGr
   background:#0b1926!important;border:1px solid var(--root-line)!important;
 }
 .rootEditorialField[data-root-layout] .rootFieldViewControls:has(.rootSemanticLegend[open]){align-items:flex-start}
-.rootEditorialField[data-root-layout] .rootHorizontalGraph .rootSemanticLegend summary{white-space:normal!important;font:500 13px/1.4 Inter,system-ui,sans-serif!important}
+.rootEditorialField[data-root-layout] .rootHorizontalGraph .rootSemanticLegend summary{white-space:normal!important;font:500 13px/1.4 var(--sfi-font-sans)!important}
 .rootEditorialField[data-root-layout] .rootHorizontalGraph .rootSemanticLegend[open]{width:100%!important}
 .rootEditorialField[data-root-layout] .rootHorizontalGraph .rootSemanticLegend p{font-size:13px!important}
 body .rootEditorialField[data-root-layout="FIELD-AND-READING"] .rootHorizontalGraph .rootReferenceModes{
@@ -1471,7 +1471,7 @@ body .rootEditorialField[data-root-layout="FIELD-AND-READING"] .rootHorizontalGr
 }
 .rootEditorialField[data-root-layout] .rootReadingSelect{display:flex;align-items:center;gap:10px;color:#d8c3a0;font-size:13px;}
 .rootEditorialField[data-root-layout] .rootReadingSelect select{max-width:100%}
-.rootEditorialField[data-root-layout] .rootReferenceModes button{min-height:42px!important;border-radius:0!important;font:500 13px/1.4 Inter,system-ui,sans-serif!important;letter-spacing:0!important}
+.rootEditorialField[data-root-layout] .rootReferenceModes button{min-height:42px!important;border-radius:0!important;font:500 13px/1.4 var(--sfi-font-sans)!important;letter-spacing:0!important}
 .rootEditorialField[data-root-layout] .rootFieldCanvas{
   position:relative;isolation:isolate;flex:1 0 370px;min-height:370px;overflow:hidden;
   background:radial-gradient(ellipse at 50% 32%,rgba(65,103,135,.22),transparent 65%),linear-gradient(180deg,#0b1d31,#040b15);
@@ -1484,12 +1484,12 @@ body .rootEditorialField[data-root-layout="FIELD-AND-READING"] .rootHorizontalGr
   position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-height:0!important;opacity:1!important;max-width:none!important;
 }
 .rootEditorialField[data-root-layout] .rootCognitivePixi canvas{object-fit:fill!important;filter:none!important}
-.rootEditorialField[data-root-layout] .rootFieldEmpty{position:absolute!important;inset:auto!important;top:48%!important;left:50%!important;transform:translate(-50%,-50%)!important;width:min(90%,420px)!important;text-align:center!important;font:400 16px/1.5 Georgia,serif!important;color:#f3ead8!important;pointer-events:none}
+.rootEditorialField[data-root-layout] .rootFieldEmpty{position:absolute!important;inset:auto!important;top:48%!important;left:50%!important;transform:translate(-50%,-50%)!important;width:min(90%,420px)!important;text-align:center!important;font:400 16px/1.5 var(--sfi-font-display)!important;color:#f3ead8!important;pointer-events:none}
 .rootEditorialField[data-root-layout] .rootFieldHumanSummary{
   display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 20px;padding:12px 16px;border-top:1px solid var(--root-line);
-  color:#c6c0b3;font:400 13px/1.5 Inter,system-ui,sans-serif;
+  color:#c6c0b3;font:400 13px/1.5 var(--sfi-font-sans);
 }
-.rootEditorialField[data-root-layout] .rootFieldHumanSummary strong{font:400 24px/1 Georgia,serif;color:#f3ead8}
+.rootEditorialField[data-root-layout] .rootFieldHumanSummary strong{font:400 24px/1 var(--sfi-font-display);color:#f3ead8}
 .rootEditorialField[data-root-layout] .rootFieldSelected{margin-left:auto;min-width:0;max-width:100%;overflow-wrap:anywhere;color:#e8c987}
 .rootEditorialField[data-root-layout] .rootFieldMetrics{margin:0 16px 14px}
 body .rootEditorialField[data-root-layout] .rootFieldLiveDeck{
@@ -1498,7 +1498,7 @@ body .rootEditorialField[data-root-layout] .rootFieldLiveDeck{
   overflow:visible!important;
 }
 .rootEditorialField[data-root-layout] .rootFieldLiveDeck>section{overflow-wrap:anywhere;border-radius:0!important;background:#0b1926!important;min-width:0;padding:10px 12px}
-.rootEditorialField[data-root-layout] .rootFieldLiveDeck :is(header span,header b,dt,dd,p){font:400 12px/1.45 ui-monospace,monospace!important;}
+.rootEditorialField[data-root-layout] .rootFieldLiveDeck :is(header span,header b,dt,dd,p){font:400 12px/1.45 var(--sfi-font-mono)!important;}
 body .rootEditorialField[data-root-layout="FIELD-AND-READING"] .rootPassportScrim{
   position:fixed!important;inset:0!important;z-index:300!important;background:rgba(2,7,14,.77)!important;backdrop-filter:blur(5px);
 }
@@ -1511,9 +1511,9 @@ body .rootEditorialField[data-root-layout="FIELD-AND-READING"] .rootGovernanceCo
 body .rootEditorialField[data-root-layout="FIELD-AND-READING"] .rootGovernanceConsole[hidden]{display:none!important}
 body .rootEditorialField[data-root-layout="FIELD-AND-READING"] .rootGovernanceHead{background:#0c1b2b!important;border-bottom:1px solid var(--root-line)!important}
 body .rootEditorialField[data-root-layout="FIELD-AND-READING"] .rootGovernanceHead h1,
-body .rootEditorialField[data-root-layout] .rootPassportIdentity h2{font:400 clamp(25px,4vw,42px)/1.1 "EB Garamond",Georgia,serif!important;color:#f3ead8!important;letter-spacing:0!important}
-.rootEditorialField[data-root-layout] .rootGovernanceHead p,.rootEditorialField[data-root-layout] .rootPassportIdentity>span{font:400 14px/1.5 Inter,system-ui,sans-serif!important;letter-spacing:0!important}
-.rootEditorialField[data-root-layout] .rootPassportPlainState{font:500 15px/1.4 Inter,system-ui,sans-serif;color:#e8c987;margin:8px 0}
+body .rootEditorialField[data-root-layout] .rootPassportIdentity h2{font:400 clamp(25px,4vw,42px)/1.1 var(--sfi-font-display)!important;color:#f3ead8!important;letter-spacing:0!important}
+.rootEditorialField[data-root-layout] .rootGovernanceHead p,.rootEditorialField[data-root-layout] .rootPassportIdentity>span{font:400 14px/1.5 var(--sfi-font-sans)!important;letter-spacing:0!important}
+.rootEditorialField[data-root-layout] .rootPassportPlainState{font:500 15px/1.4 var(--sfi-font-sans);color:#e8c987;margin:8px 0}
 body .rootEditorialField[data-root-layout] .rootGovernanceConsole .rootGovernanceSingleReading{
   display:block!important;width:auto!important;min-width:0!important;height:auto!important;overflow:visible!important;
 }
@@ -1524,13 +1524,13 @@ body .rootEditorialField[data-root-layout] .rootGovernanceConsole .rootGovernanc
 body .rootEditorialField[data-root-layout] .rootPassportQuestion{
   background:transparent!important;border:0!important;border-bottom:1px solid rgba(201,164,92,.25)!important;padding:16px 0!important;
 }
-body .rootEditorialField[data-root-layout] .rootPassportQuestion h3{font:400 25px/1.2 Georgia,serif!important;letter-spacing:0!important;text-transform:none!important;color:#f3ead8!important}
-body .rootEditorialField[data-root-layout] :is(.rootPassportQuestion p,.rootPassportWaiting p){font:400 15px/1.65 Inter,system-ui,sans-serif!important;color:#e9e1d4!important;}
+body .rootEditorialField[data-root-layout] .rootPassportQuestion h3{font:400 25px/1.2 var(--sfi-font-display)!important;letter-spacing:0!important;text-transform:none!important;color:#f3ead8!important}
+body .rootEditorialField[data-root-layout] :is(.rootPassportQuestion p,.rootPassportWaiting p){font:400 15px/1.65 var(--sfi-font-sans)!important;color:#e9e1d4!important;}
 .rootEditorialField[data-root-layout] .rootPassportTechnical{padding:0 12px 12px}
 .rootEditorialField[data-root-layout] .rootTechnicalDisclosure:not(.rootAdvancedFilters):not(.rootFieldMetrics)>:not(summary){margin-left:12px;margin-right:12px}
-.rootEditorialField[data-root-layout] .rootTechnicalDisclosure :is(dt,dd,code){font:400 12px/1.55 ui-monospace,monospace!important}
+.rootEditorialField[data-root-layout] .rootTechnicalDisclosure :is(dt,dd,code){font:400 12px/1.55 var(--sfi-font-mono)!important}
 .rootEditorialField[data-root-layout] :is(.rootPassportMissions,.rootPassportGovernance){border-radius:0!important;background:#0b1926!important;border:1px solid var(--root-line)!important}
-.rootEditorialField[data-root-layout] :is(.rootPassportMissions,.rootPassportGovernance)>summary{font:500 14px/1.4 Inter,system-ui,sans-serif!important;letter-spacing:0!important;text-transform:none!important}
+.rootEditorialField[data-root-layout] :is(.rootPassportMissions,.rootPassportGovernance)>summary{font:500 14px/1.4 var(--sfi-font-sans)!important;letter-spacing:0!important;text-transform:none!important}
 .rootEditorialField[data-root-layout] :is(a,button,select,input,summary):focus-visible{outline:2px solid #e8c987!important;outline-offset:3px}
 @media(max-width:820px){
   body .rootEditorialField[data-root-layout="FIELD-AND-READING"] .rootHorizontalRail{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto auto!important}
@@ -1557,7 +1557,7 @@ body .rootEditorialField[data-root-layout] :is(.rootPassportQuestion p,.rootPass
   position:absolute;left:14px;bottom:14px;z-index:2;display:flex;flex-direction:column;
   max-width:calc(100% - 28px);padding:8px 10px;gap:4px;
   border-left:1px solid #c5aa7080;background:#071421e6;color:#b9c4ce;
-  font:400 10px/1.45 ui-monospace,monospace;letter-spacing:.055em;
+  font:400 10px/1.45 var(--sfi-font-mono);letter-spacing:.055em;
   pointer-events:none;overflow-wrap:anywhere;
 }
 .rootAtlasScale span:first-child{color:#e5c67b;letter-spacing:.16em}
@@ -1574,7 +1574,7 @@ body .rootEditorialField[data-root-layout] :is(.rootPassportQuestion p,.rootPass
 .rootPassportMaterial{display:grid;gap:10px}
 .rootPassportMaterial dd{white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0;font-size:15px;line-height:1.65}
 .rootPassportHistoricalItem{padding:10px 0;border-bottom:1px solid rgba(210,188,149,.18)}
-.rootPassportSourceExcerpt{font:12px/1.6 monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto;color:#e9e1d4}
+.rootPassportSourceExcerpt{font:12px/1.6 var(--sfi-font-mono);white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto;color:#e9e1d4}
 
 /* The Atlas is a finite, inspectable reading rather than a continuously animated universe. */
 .rootAtlasPaging{display:flex;align-items:center;flex-wrap:wrap;gap:.55rem;font-size:.75rem;line-height:1.5;color:#b8c6d6}.rootAtlasPaging button{border:1px solid #62748b;border-radius:0;background:transparent;color:inherit;padding:.35rem .6rem}.rootAtlasPaging button:disabled{opacity:.45;cursor:default}.rootFieldCanvas{background-color:#071523!important;}

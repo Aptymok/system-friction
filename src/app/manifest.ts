@@ -1,4 +1,5 @@
 import type { MetadataRoute } from 'next';
+import institutionalBrand from '../../public/assets/institutional-brand.json';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
@@ -9,8 +10,8 @@ export default function manifest(): MetadataRoute.Manifest {
     scope: '/',
     lang: 'en',
     display: 'standalone',
-    background_color: '#050504',
-    theme_color: '#050504',
+    background_color: institutionalBrand.variants.dark.background,
+    theme_color: institutionalBrand.variants.dark.background,
     categories: ['education','utilities'],
     shortcuts: [
       { name: 'Observatory', url: '/observatory' },

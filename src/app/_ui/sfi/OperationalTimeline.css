@@ -1,5 +1,5 @@
 /* SFI-TIMELINE-RECORDED-1.0 · real dated records, no simulated points, no screenshot UI */
-.sfiTemporalShell{--tgold:#d3ab67;--tline:rgba(218,176,108,.25);color:#e7dbc7;background:#05090c;min-height:100svh;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;position:relative;isolation:isolate;overflow:hidden}
+.sfiTemporalShell{--tgold:#d3ab67;--tline:rgba(218,176,108,.25);color:#e7dbc7;background:#05090c;min-height:100svh;font-family:var(--sfi-font-mono);position:relative;isolation:isolate;overflow:hidden}
 .sfiTemporalShell *{box-sizing:border-box}
 .sfiTemporalAtmosphere{pointer-events:none;position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 70% 81%,rgba(214,152,73,.18),transparent 35%),radial-gradient(ellipse at 20% 20%,rgba(90,112,141,.19),transparent 31%),repeating-linear-gradient(90deg,transparent 0,transparent 129px,rgba(224,196,152,.06) 130px,transparent 131px),linear-gradient(145deg,#050607,#18222a 48%,#07090b)}
 .sfiTemporalHeader{min-height:63px;display:flex;align-items:center;justify-content:space-between;padding:10px 2.5vw;gap:20px;border-bottom:1px solid var(--tline);background:rgba(3,6,8,.75)}
@@ -23,7 +23,7 @@
 .sfiTemporalLaneTrack>button:hover span,.sfiTemporalLaneTrack>button.isSelected span{display:block}
 .sfiTemporalLaneTrack>p{font-size:9px;line-height:1.6;letter-spacing:.08em;text-align:center;position:relative;z-index:1;padding:38px 8px;color:#777f81}
 .sfiTemporalFieldStatus{padding-top:20px}.sfiTemporalInspector{max-height:calc(100svh - 195px);overflow:auto}.sfiTemporalInspectorTitle{display:flex;align-items:center;justify-content:space-between;padding-bottom:18px;border-bottom:1px solid var(--tline);gap:8px}.sfiTemporalInspectorTitle small{font-size:9px;color:var(--tgold)}.sfiTemporalInspectorTitle strong{font-size:9px;color:#8ac69b}
-.sfiTemporalInspector time{display:block;color:var(--tgold);font-size:10px;margin-top:20px}.sfiTemporalInspector h2{font:400 25px/1.1 Georgia,serif;margin:11px 0}.sfiTemporalInspector p{font-size:12px;line-height:1.55;color:#b2ad9d}
+.sfiTemporalInspector time{display:block;color:var(--tgold);font-size:10px;margin-top:20px}.sfiTemporalInspector h2{font:400 25px/1.1 var(--sfi-font-display);margin:11px 0}.sfiTemporalInspector p{font-size:12px;line-height:1.55;color:#b2ad9d}
 .sfiTemporalInspector dl{display:grid;gap:12px;margin:25px 0}.sfiTemporalInspector dl div{display:grid;grid-template-columns:95px 1fr;gap:10px;border-bottom:1px solid rgba(218,176,108,.1);padding-bottom:8px}.sfiTemporalInspector dt{font-size:9px;color:#a19687}.sfiTemporalInspector dd{font-size:10px;overflow-wrap:anywhere;margin:0;color:#d8c5a7}
 .sfiTemporalInspector section{border-top:1px solid var(--tline);padding:15px 0}.sfiTemporalInspector h3{font-size:10px;color:var(--tgold)}.sfiTemporalVector{display:flex;gap:10px;justify-content:space-between;align-items:center;padding:5px 0;font-size:9px;color:#b9b2a5}.sfiTemporalVector b{color:#c1ddfa;font-weight:400}.sfiTemporalVector small{color:#797c80}
 .sfiTemporalInspectLink{display:flex;padding:13px;margin-top:15px;border:1px solid var(--tline);text-decoration:none;color:#dec79b;font-size:9px;justify-content:center}.sfiTemporalAbsent{color:#a19a8b}
@@ -47,7 +47,7 @@
 .sfiTemporalClockStage{margin:0 12px;background:linear-gradient(155deg,rgba(8,16,21,.85),rgba(5,7,9,.76));border:1px solid rgba(218,176,108,.25);min-height:490px;padding:18px 18px 14px}
 .sfiTemporalClockStageIntro{display:flex;align-items:center;justify-content:space-between;gap:15px;border-bottom:1px solid rgba(219,177,108,.16);padding:3px 0 15px}
 .sfiTemporalClockStageIntro strong{color:#d4b279;font-size:10px;letter-spacing:.13em}
-.sfiTemporalClockStageIntro span{font:italic 16px/1.3 Georgia,serif;color:#bcb6aa;max-width:55%;text-align:right}
+.sfiTemporalClockStageIntro span{font:italic 16px/1.3 var(--sfi-font-display);color:#bcb6aa;max-width:55%;text-align:right}
 .sfiTemporalClockGrid{display:grid;gap:4px;margin-top:14px}
 .sfiTemporalClockRow{display:grid;grid-template-columns:38px minmax(145px,.9fr) minmax(180px,1.2fr);align-items:center;gap:12px;min-height:61px;padding:9px 10px;border:1px solid rgba(218,176,108,.09);background:rgba(12,20,26,.52)}
 .sfiTemporalClockGlyph{width:31px;height:31px;border:1px solid rgba(221,175,101,.44);border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle,rgba(213,161,81,.12),transparent)}
@@ -124,7 +124,7 @@
 }
 .sfiTemporalInspector:focus-within{transform:none;border-color:#e6c481!important}
 .sfiTemporalInspectorTitle{border-bottom:1px solid rgba(200,169,81,.35);padding-bottom:14px}
-.sfiTemporalInspector h2{color:#e8ddc3;font-family:"Noto Serif Display",Georgia,serif}
+.sfiTemporalInspector h2{color:#e8ddc3;font-family:var(--sfi-font-display)}
 .sfiTemporalRail{background:rgba(3,9,14,.94)!important;border-top:1px solid rgba(200,169,81,.4)}
 @media(max-width:1100px){.sfiTemporalMain{grid-template-columns:210px minmax(0,1fr)}.sfiTemporalInspector{grid-column:1/-1;transform:none}}
 @media(max-width:690px){.sfiTemporalMain{display:block!important}.sfiTemporalIndex,.sfiTemporalField,.sfiTemporalInspector{margin:10px 0!important;transform:none}.sfiTemporalShell{background-attachment:scroll}}

@@ -1,16 +1,16 @@
 /* Cognitive continuity is a reading inside the institutional field. No scene or video. */
 .sfiPark,.sfiParkOpen{color:#e7ddc9;background:#08131f;border:1px solid #c8a95155;padding:14px}
-.sfiParkOpen{width:100%;display:grid;text-align:left;gap:6px;cursor:pointer}.sfiParkOpen span,.sfiPark small{font:10px/1.4 monospace;color:#bbad92}
+.sfiParkOpen{width:100%;display:grid;text-align:left;gap:6px;cursor:pointer}.sfiParkOpen span,.sfiPark small{font:10px/1.4 var(--sfi-font-mono);color:#bbad92}
 .sfiParkStage,.sfiParkHeader>div,.sfiParkBoard,.sfiParkBoardScroll,.sfiParkFocus{display:grid;gap:12px;min-width:0}
-.sfiParkHeader{display:flex;align-items:start;justify-content:space-between;gap:12px}.sfiParkHeader strong,.sfiParkSelected h2{font:400 25px/1.2 Georgia,serif}
+.sfiParkHeader{display:flex;align-items:start;justify-content:space-between;gap:12px}.sfiParkHeader strong,.sfiParkSelected h2{font:400 25px/1.2 var(--sfi-font-display)}
 .sfiPark button{font:inherit;color:inherit;background:#0b1b27;border:1px solid #c8a95150;cursor:pointer;padding:8px}
 .sfiPark button:focus-visible{outline:2px solid #dfbf77}.sfiPark button:disabled{opacity:.5;cursor:not-allowed}
 .sfiParkZones,.sfiParkStats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:7px}
 .sfiParkHotspot{display:flex;align-items:center;gap:7px;text-align:left}.sfiParkHotspot span{display:grid;gap:4px}.sfiParkHotspot i{width:8px;height:8px;flex-shrink:0;background:#798b9d;border-radius:50%}
 .sfiParkHotspot.active{border-color:#d3b675;color:#f0d5a0}.sfiParkHotspot.is-live i,.sfiParkHotspot.state-live i{background:#75bc99;box-shadow:0 0 8px #75bc99}.sfiParkHotspot.state-degraded i{background:#d99a85}
 .sfiParkStats>div,.sfiParkFocus,.sfiParkSelected,.sfiParkControls{padding:12px;border:1px solid #c8a95140;background:#071019;min-width:0;overflow-wrap:anywhere}
-.sfiParkStats>div{display:grid;gap:5px}.sfiParkStats b{font:400 24px Georgia,serif}
-.sfiParkFocusOptions,.sfiParkTruth,.sfiParkFooter{display:flex;flex-wrap:wrap;gap:8px}.sfiParkFooter,.sfiParkTruth{font:10px/1.5 monospace;color:#b8ac95}
+.sfiParkStats>div{display:grid;gap:5px}.sfiParkStats b{font:400 24px var(--sfi-font-display)}
+.sfiParkFocusOptions,.sfiParkTruth,.sfiParkFooter{display:flex;flex-wrap:wrap;gap:8px}.sfiParkFooter,.sfiParkTruth{font:10px/1.5 var(--sfi-font-mono);color:#b8ac95}
 .sfiParkSelected h2{margin:6px 0}.sfiParkSelected dl div{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid #c8a95140}.sfiParkSelected dd{margin:0}
 .sfiParkList{display:grid;gap:6px;max-height:280px;overflow:auto}.sfiParkList article,.sfiParkList button{display:grid;gap:4px;padding:8px;border:1px solid #c8a95130;text-align:left}
 .sfiParkNotice{color:#e5ce9a}.sfiParkError{color:#efb6a3}.sfiPark .state-ready{color:#aebd9f}.sfiPark .state-degraded{color:#efb6a3}.sfiPark .state-live{color:#90c8ad}

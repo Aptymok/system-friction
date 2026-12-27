@@ -4,7 +4,7 @@ import {useRouter} from 'next/navigation';
 import {useAuthState} from '@/app/_ui/auth/AuthProvider';
 import {createBrowserSupabaseClient} from '@/integrations/supabase/client';
 
-export function PublicEntryGateway(){
+export function PublicEntryGateway({slogan}:{slogan:string}){
  const router=useRouter();
  const auth=useAuthState();
  const [question,setQuestion]=useState('');
@@ -82,6 +82,7 @@ export function PublicEntryGateway(){
  }
  return <main className="sfiFieldHome">
    <h1>System Friction<br/>Institute.</h1>
+   <p className="sfiFieldSlogan">{slogan}</p>
    <form onSubmit={begin}>
      <input aria-label="What do you want to understand or resolve?" placeholder="What do you want to understand?" value={question} maxLength={850} onChange={e=>{setQuestion(e.target.value);setError(false)}} required/>
      <button type="submit" aria-label="Begin an inquiry">↗</button>

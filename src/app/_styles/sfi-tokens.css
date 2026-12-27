@@ -1,12 +1,10 @@
-@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=JetBrains+Mono:wght@300;400;500;700&family=Syncopate:wght@400;700&display=swap');
-
 :root {
-  --sfi-void: #060605;
+  --sfi-void: var(--sfi-theme-background);
   --sfi-void-deep: #020202;
-  --sfi-dark: #0a0a09;
-  --sfi-surface: #0d0d0c;
-  --sfi-surface-2: #141310;
-  --sfi-gold: #c8a951;
+  --sfi-dark: var(--sfi-brand-night);
+  --sfi-surface: var(--sfi-theme-surface);
+  --sfi-surface-2: var(--sfi-brand-night2);
+  --sfi-gold: var(--sfi-brand-pale);
   --sfi-gold-soft: rgba(200, 169, 81, 0.25);
   --sfi-gold-faint: rgba(200, 169, 81, 0.08);
   --sfi-gold-barely: rgba(200, 169, 81, 0.04);
@@ -14,15 +12,12 @@
   --sfi-red-soft: rgba(184, 80, 80, 0.15);
   --sfi-green: #3a8a5a;
   --sfi-blue: #718ca6;
-  --sfi-cream: #e8ddc3;
-  --sfi-text: #c8c4b8;
-  --sfi-muted: #8a8678;
+  --sfi-cream: var(--sfi-theme-foreground);
+  --sfi-text: var(--sfi-theme-foreground);
+  --sfi-muted: var(--sfi-theme-muted);
   --sfi-faint: #4a4a45;
   --sfi-rule: rgba(200, 169, 81, 0.08);
 
-  --sfi-font-mono: 'JetBrains Mono', monospace;
-  --sfi-font-serif: 'Cormorant Garamond', serif;
-  --sfi-font-display: 'Syncopate', sans-serif;
 
   --sfi-header-height: 26px;
   --sfi-side-width: 38px;

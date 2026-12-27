@@ -1,0 +1,43 @@
+/* SFI institutional identity · shared with the Research Hub.
+   Typography and brand roles only; scientific/epistemic colors remain domain-owned. */
+@font-face{font-family:'IBM Plex Sans';src:url('./plex.woff') format('woff');font-style:normal;font-weight:400;font-display:swap}
+@font-face{font-family:'IBM Plex Sans';src:url('./plexbold.woff') format('woff');font-style:normal;font-weight:700;font-display:swap}
+@font-face{font-family:'Noto Serif Display';src:url('./display.woff') format('woff');font-style:normal;font-weight:400;font-display:swap}
+@font-face{font-family:'DM Mono';src:url('./mono.woff') format('woff');font-style:normal;font-weight:400;font-display:swap}
+
+:root{
+  --sfi-brand-ink:#171512;
+  --sfi-brand-night:#131211;
+  --sfi-brand-night2:#1c1917;
+  --sfi-brand-paper:#f6f4ef;
+  --sfi-brand-white:#fffcf6;
+  --sfi-brand-gold:#b38b47;
+  --sfi-brand-pale:#d1b578;
+  --sfi-brand-muted:#67665d;
+  --sfi-brand-rule:#d8d2c5;
+  --sfi-brand-blue:#466d87;
+  --sfi-brand-research:#4a6f8f;
+  --sfi-brand-umber:#947341;
+  --sfi-brand-institution:#a78b40;
+  --sfi-font-sans:'IBM Plex Sans',Arial,sans-serif;
+  --sfi-font-display:'Noto Serif Display',Georgia,serif;
+  --sfi-font-serif:var(--sfi-font-display);
+  --sfi-font-mono:'DM Mono',ui-monospace,monospace;
+}
+/* The sites share the same palette; a different surface variant is not a different institution. */
+:root,[data-sfi-theme="light"]{
+  --sfi-theme-background:var(--sfi-brand-paper);
+  --sfi-theme-surface:var(--sfi-brand-white);
+  --sfi-theme-foreground:var(--sfi-brand-ink);
+  --sfi-theme-muted:var(--sfi-brand-muted);
+  --sfi-theme-accent:var(--sfi-brand-umber);
+  --sfi-theme-border:var(--sfi-brand-rule);
+}
+[data-sfi-theme="dark"]{
+  --sfi-theme-background:var(--sfi-brand-night);
+  --sfi-theme-surface:var(--sfi-brand-night2);
+  --sfi-theme-foreground:var(--sfi-brand-white);
+  --sfi-theme-muted:#b7b5a8;
+  --sfi-theme-accent:var(--sfi-brand-pale);
+  --sfi-theme-border:#443d33;
+}

@@ -26,14 +26,14 @@
   width:28px;height:28px;
   border:1px solid rgba(200,169,81,.55);
   color:var(--bridge-gold);
-  font:700 8px/1 ui-monospace,SFMono-Regular,Menlo,monospace;
+  font:700 8px/1 var(--sfi-font-mono);
   letter-spacing:.09em
 }
 .sfiJourneyContinuityHome b,
 .sfiJourneyContinuity nav a,
 .sfiJourneyContinuityState small,
 .sfiJourneyContinuityState strong{
-  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-family:var(--sfi-font-mono);
   letter-spacing:.12em
 }
 .sfiJourneyContinuityHome b{font-size:8px;font-weight:600;color:#cfc4b2}

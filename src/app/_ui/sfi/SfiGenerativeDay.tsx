@@ -336,7 +336,7 @@ export function drawWorldField(canvas:HTMLCanvasElement,vectors:WorldSpectVector
       c.strokeStyle=rgba(hexRgb(status.darkColor),observed?.95:.85);
       c.lineWidth=status.width;c.setLineDash([...status.dash]);
       c.beginPath();c.arc(x,y,observed?5:4,0,Math.PI*2);c.stroke();
-      if(width<540){c.setLineDash([]);c.font='8px ui-monospace,monospace';c.fillStyle=rgba(hexRgb(status.darkColor),.9);c.fillText(domain.domain==='GEOPOLITICAL'?'GEO-POL':domain.domain==='GEO_DIGITAL'?'GEO-DIG':domain.domain==='INSTITUTIONAL'?'INST':domain.domain,x+7,y+2);}
+      if(width<540){c.setLineDash([]);c.font='8px DM Mono,ui-monospace,monospace';c.fillStyle=rgba(hexRgb(status.darkColor),.9);c.fillText(domain.domain==='GEOPOLITICAL'?'GEO-POL':domain.domain==='GEO_DIGITAL'?'GEO-DIG':domain.domain==='INSTITUTIONAL'?'INST':domain.domain,x+7,y+2);}
     }
     c.setLineDash([]);
   }

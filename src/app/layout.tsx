@@ -1,5 +1,6 @@
 import '@/app/globals.css';
 import '@/app/scrollbar.css';
+import institutionalBrand from '../../public/assets/institutional-brand.json';
 import type { Metadata, Viewport } from 'next';
 import Script from 'next/script';
 import type { ReactNode } from 'react';
@@ -20,7 +21,7 @@ const GA_ID = 'G-P8G69HMYLM';
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  themeColor: '#080806',
+  themeColor: institutionalBrand.variants.dark.background,
 };
 
 export const metadata: Metadata = {
@@ -100,7 +101,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   };
 
   return (
-    <html lang="en">
+    <html lang="en" data-sfi-theme="dark">
+      <head><link rel="stylesheet" href="/assets/institutional-brand.css"/></head>
       <body>
         <Script id="sfi-consent-default" strategy="beforeInteractive">
           {`window.dataLayer = window.dataLayer || [];

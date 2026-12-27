@@ -1,0 +1,92 @@
+{
+  "contract": "SFI-INSTITUTIONAL-BRAND-1.0",
+  "institution": "System Friction Institute",
+  "scope": "Shared institutional brand, not an epistemic status or scientific classification. The two surfaces use independent layouts, a shared font and palette contract, and distinct institutional/research rail colors.",
+  "stylesheet": {
+    "path": "/assets/institutional-brand.css",
+    "sha256": "337f7996a2bff2a475d92413d46006594dce174b1d42c73b5c7739f1b56746b0"
+  },
+  "palette": {
+    "ink": "#171512",
+    "night": "#131211",
+    "night2": "#1c1917",
+    "paper": "#f6f4ef",
+    "white": "#fffcf6",
+    "gold": "#b38b47",
+    "pale": "#d1b578",
+    "muted": "#67665d",
+    "rule": "#d8d2c5",
+    "research": "#4a6f8f",
+    "umber": "#947341",
+    "institution": "#a78b40",
+    "blue": "#466d87"
+  },
+  "variants": {
+    "light": {
+      "background": "#f6f4ef",
+      "surface": "#fffcf6",
+      "foreground": "#171512",
+      "muted": "#67665d",
+      "accent": "#947341",
+      "border": "#d8d2c5"
+    },
+    "dark": {
+      "background": "#131211",
+      "surface": "#1c1917",
+      "foreground": "#fffcf6",
+      "muted": "#b7b5a8",
+      "accent": "#d1b578",
+      "border": "#443d33"
+    }
+  },
+  "rail": {
+    "institutional": "#a78b40",
+    "research": "#4a6f8f"
+  },
+  "fonts": [
+    {
+      "family": "IBM Plex Sans",
+      "weight": 400,
+      "style": "normal",
+      "path": "/assets/plex.woff",
+      "sha256": "2e22bc327a6b24c3446ce60d2f081f5f5bc7aeacf68520f4af06e6c9033abd3d",
+      "license": "/assets/OFL-IBM-Plex.txt",
+      "licenseSha256": "d741e57d5f865e294df801f96b7b5161a88b211df65887e4358d271c9fc5fb4f",
+      "role": "body and functional UI"
+    },
+    {
+      "family": "IBM Plex Sans",
+      "weight": 700,
+      "style": "normal",
+      "path": "/assets/plexbold.woff",
+      "sha256": "c49b4712a85e11e86ea5f2798fb2c891e04592addc37bf3a46ae3f0bb3202d56",
+      "license": "/assets/OFL-IBM-Plex.txt",
+      "licenseSha256": "d741e57d5f865e294df801f96b7b5161a88b211df65887e4358d271c9fc5fb4f",
+      "role": "emphasis and UI"
+    },
+    {
+      "family": "Noto Serif Display",
+      "weight": 400,
+      "style": "normal",
+      "path": "/assets/display.woff",
+      "sha256": "aceac0457c692d771c7400903ec0cb132e8a646ab6b03d5c6958a066c0fa671d",
+      "license": "/assets/OFL-Noto.txt",
+      "licenseSha256": "075f91382875da1c4b491f1facf2586f55448705133264d98ce15cab6211b125",
+      "role": "display and editorial headings"
+    },
+    {
+      "family": "DM Mono",
+      "weight": 400,
+      "style": "normal",
+      "path": "/assets/mono.woff",
+      "sha256": "4f94d7eee66c4462a27dbfb4898a42b405a7c090bc8e6bac4f9c4ed27fe66109",
+      "license": "/assets/OFL-DM-Mono.txt",
+      "licenseSha256": "f5898de81851415b71431c1a8ea527c88a4e79caeb23936483428d2e911af40c",
+      "role": "metadata and provenance"
+    }
+  ],
+  "emblem": {
+    "path": "/icon.svg",
+    "sha256": "444c8798813c54c9ee4b4d259480b9fb93890cc3754d2640b79336fbd16f5e12"
+  }
+}

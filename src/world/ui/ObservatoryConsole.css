@@ -1,9 +1,9 @@
 /* Observatory is a reading of the persistent SFI world field, not another scene. */
-.obsShell{color:var(--sfi-field-ink,#e8ddc3);font:14px/1.55 Inter,system-ui,sans-serif;min-width:0;background:transparent}
+.obsShell{color:var(--sfi-field-ink,#e8ddc3);font:14px/1.55 var(--sfi-font-sans);min-width:0;background:transparent}
 .obsScene{display:grid;gap:18px;padding:clamp(12px,2vw,28px);min-width:0}
 .obsOperationalTitle{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.obsOperationalTitle h1{font:400 clamp(29px,3.2vw,48px)/1.1 Georgia,serif;margin:0;color:#f0e6d0}
-.obsOperationalTitle span,.obsEarthStageLabel,.obsEarthStageFooter{font:10px/1.5 ui-monospace,monospace;color:#b8b09e}
+.obsOperationalTitle h1{font:400 clamp(29px,3.2vw,48px)/1.1 var(--sfi-font-display);margin:0;color:#f0e6d0}
+.obsOperationalTitle span,.obsEarthStageLabel,.obsEarthStageFooter{font:10px/1.5 var(--sfi-font-mono);color:#b8b09e}
 .obsLensRail{display:flex;flex-wrap:wrap;gap:8px;padding:10px 0;border-bottom:1px solid var(--sfi-field-rule)}
 .obsLensRail button,.obsSourceList button,.obsResearchConsole button,.obsGlobeControlRail button{background:#0b1520;color:#e3d8c4;border:1px solid #c8a95155;padding:9px;cursor:pointer}
 .obsLensRail button[aria-pressed=true],.obsLensRail button[aria-expanded=true],.obsSourceList button[aria-pressed=true]{color:#f5d28c;border-color:#c8a951}
@@ -16,7 +16,7 @@
 .obsOperationalFilters{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:14px 0;padding:10px}
 .obsOperationalFilters input,.obsOperationalFilters select{min-width:0!important;max-width:100%!important}
 .obsSelectedObservation{margin-bottom:16px}.obsResearchConsole a{color:#dcca9d;overflow-wrap:anywhere}
-.obsResearchConsole>div:first-child h2{font:400 25px/1.25 Georgia,serif!important;letter-spacing:0}
+.obsResearchConsole>div:first-child h2{font:400 25px/1.25 var(--sfi-font-display)!important;letter-spacing:0}
 .obsResearchConsole :is(button,input,select,textarea){max-width:100%;font-family:inherit}
 .obsSourceList{display:grid;gap:6px;max-height:300px;overflow:auto;margin-bottom:12px}
 .obsSourceList button{display:grid;gap:4px;text-align:left}.obsSourceList small{color:#b3aa97}
@@ -28,6 +28,6 @@
 .obsGlobeCanvas,.obsGlobeFallback,.obsGlobeSourcePins{position:absolute;inset:1%;width:98%;height:98%;object-fit:contain;display:block}
 .obsGlobeCanvas{touch-action:none;cursor:grab}.obsGlobeSourcePins{pointer-events:none;transform:scale(var(--globe-scale,1))}
 .obsGlobeControlRail{position:absolute;right:2px;top:30%;display:grid;gap:4px;z-index:3}
-.obsGlobeControlRail button{min-width:36px;min-height:36px}.obsGlobeLoading,.obsGlobeEpistemic{position:absolute;bottom:0;left:0;right:0;text-align:center;color:#c9d1d5;font:9px/1.5 monospace;pointer-events:none}
+.obsGlobeControlRail button{min-width:36px;min-height:36px}.obsGlobeLoading,.obsGlobeEpistemic{position:absolute;bottom:0;left:0;right:0;text-align:center;color:#c9d1d5;font:9px/1.5 var(--sfi-font-mono);pointer-events:none}
 .obsGlobeLoading{top:48%;bottom:auto}.obsGlobeEpistemic{bottom:5px}
 @media(prefers-reduced-motion:reduce){.obsShell *{scroll-behavior:auto!important;animation:none!important}}
