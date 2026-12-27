@@ -1,3 +1,5 @@
+import { parseExplicitUtcInstant } from '../core/cycle/universalReturnContrastIdempotency';
+import { parseSftContrastPlan, type SftContrastPlan } from './sftHypothesisContrast';
 export const METHOD_LAB_EXPERIMENT_CONTRACT_VERSION = 'SFI-METHOD-LAB-EXPERIMENT-1.0' as const;
 
 export const METHOD_LAB_EXPERIMENT_TYPES = [
@@ -455,6 +457,7 @@ export type MethodLabExperimentPreregistration = {
     condition?: string | null;
   };
   REALITY_GROUNDING?: RealityGroundingPlan;
+  SFT_CONTRAST?: SftContrastPlan;
   preregisteredAt: string;
   preregisteredBy: string | null;
   canonicalMutation: false;
@@ -568,6 +571,26 @@ export function assertMethodLabExperimentPreregistration(value: MethodLabExperim
   if (value.RETURN_WINDOW.closesAt !== null && Date.parse(value.RETURN_WINDOW.closesAt) < Date.parse(value.RETURN_WINDOW.opensAt)) throw new Error('METHOD_LAB_EXPERIMENT_RETURN_WINDOW_INVALID');
   assertIso(value.preregisteredAt, 'preregistered_at');
   if (value.REALITY_GROUNDING!==undefined&&!parseRealityGroundingPlan(value.REALITY_GROUNDING))throw new Error('METHOD_LAB_REALITY_GROUNDING_PLAN_INVALID');
+  // An SFT candidate is a scoped preregistration, not a theorem or a
+  // retrospective rewrite. Match its clock and native unit to the same Lab
+  // grounding plan; the supplied declarations do not prove controls occurred.
+  if(value.SFT_CONTRAST!==undefined){
+    const p=parseSftContrastPlan(value.SFT_CONTRAST),g=value.REALITY_GROUNDING;
+    const stamp=(v:unknown)=>parseExplicitUtcInstant(v)?.microseconds??null;
+    const freeze=stamp(p?.frozenAt),registered=stamp(value.preregisteredAt),cutoff=stamp(value.T0.cutoff),expected=stamp(p?.expectedReturnAt),opens=stamp(value.RETURN_WINDOW.opensAt),closes=stamp(value.RETURN_WINDOW.closesAt);
+    const required=(id:string)=>value.EXPECTED_SIGNAL.measures.includes(id)&&g?.domainResearch?.minimumReturn.variableIds.includes(id);
+    const variable=(id:string,unit:string)=>g?.domainResearch?.variables.some(v=>v.id===id&&v.unit===unit);
+    if(!p||!g?.identifiability||!g.domainResearch||g.scope!==p.scope||g.identifiability.criterion.unit!==p.unit||
+       value.CONTROL.kind!=='CONTROL'||!value.CONTROL.inputRefs.length||!value.HYPOTHESIS.nullStatement?.trim()||
+       !value.FALSIFICATION.requiredEvidence.length||!value.RETURN_WINDOW.required||
+       freeze===null||registered===null||cutoff===null||expected===null||opens===null||freeze!==registered||cutoff>freeze||expected<opens||
+       value.RETURN_WINDOW.closesAt!==null&&(closes===null||expected>closes)||
+       !required(p.returnMeasure)||!variable(p.returnMeasure,p.unit)||
+       p.id==='H13'&&(!required(p.secondaryReturnMeasure!)||!variable(p.secondaryReturnMeasure!,'ratio'))||
+       p.id==='H6'&&(!p.criticalLimits!.every(l=>required(l.id)&&variable(l.id,l.unit))||g.domainResearch.minimumReturn.observationsPerVariable<p.expectedSamples!)){
+      throw new Error('METHOD_LAB_SFT_CONTRAST_PLAN_INVALID');
+    }
+  }
   const domain=value.REALITY_GROUNDING?.domainResearch;
   if(domain){
     if(!value.RETURN_WINDOW.required||Date.parse(domain.sampling.startsAt)<Date.parse(value.RETURN_WINDOW.opensAt)||
@@ -658,6 +681,7 @@ export type MethodLabMethodResult = {
   canonicalMutation: false;
   boundary: 'METHOD_RESULT_IS_NOT_OBSERVATION_OR_CANON';
   realityGrounding:ReturnType<typeof assessRealityGrounding>;
+  sftContrast?:{plan:SftContrastPlan;status:'PENDING_RETURN'|'RETURN_REQUIRES_SCOPED_CONTRAST_AND_REVIEW';empiricalValidation:false;externallyFrozen:false};
 };
 
 export function projectMethodLabMethodResult(
@@ -680,6 +704,7 @@ export function projectMethodLabMethodResult(
     nextState: checked.artifacts.CONTRAST.status === 'PENDING_RETURN' ? 'WAIT_RETURN' : checked.artifacts.CONTRAST.status === 'AVAILABLE' ? 'CONTRAST_AVAILABLE' : 'COMPLETE_WITHOUT_RETURN',
     canonicalMutation: false,
     boundary: 'METHOD_RESULT_IS_NOT_OBSERVATION_OR_CANON',
+    ...(preregistration.SFT_CONTRAST?{sftContrast:{plan:preregistration.SFT_CONTRAST,status:checked.artifacts.CONTRAST.status==='AVAILABLE'?'RETURN_REQUIRES_SCOPED_CONTRAST_AND_REVIEW' as const:'PENDING_RETURN' as const,empiricalValidation:false as const,externallyFrozen:false as const}}:{}),
     realityGrounding:assessRealityGrounding(preregistration.REALITY_GROUNDING,checked.artifacts.CONTRAST.groundingEvidence??[],{
       cutoff:preregistration.T0.cutoff,asOf:checked.artifacts.CONTRAST.groundingRecordedAt??checked.artifacts.REPRODUCIBILITY_RECEIPT.createdAt,
       constructionRefs:[...preregistration.T0.frozenInputRefs,...preregistration.INPUTS.map(x=>x.ref),...checked.artifacts.RESULT.evidenceRefs],

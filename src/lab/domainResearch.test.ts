@@ -131,3 +131,31 @@ test('portable intake rejects lookahead from backdated material, late twin outpu
    {twinState:{...valid.twinState,case_id:'different-case'}},
  ])assert.throws(()=>assertPortableDomainInputAvailability({...valid,...override}),/METHOD_LAB_UI_DOMAIN_RESEARCH_FROZEN_INPUT/);
 });
+
+test('native preregistration freezes the scoped SFT candidate and exports its exact hypothesis controls',()=>{
+ const p=planFor(domains[1]);
+ const sft={id:'H1',version:'SFT-0.3',sourceHash:'77e4ff96f6aedeec283d906a6e732d069921238b9e1d200a88fb8d13593e425f',metric:'LOSS_GAP',scope:p.scope,unit:p.unit,effectThreshold:1,uncertaintyMethod:'TEST grouped temporal bootstrap',controlRefs:['strong-present-state','chronological-holdout','history-ablation','order-permutation'],returnMeasure:'target',frozenAt:context.cutoff,expectedReturnAt:'2026-11-01T00:00:00Z'};
+ const prereg:any={contractVersion:contract.METHOD_LAB_EXPERIMENT_CONTRACT_VERSION,experimentId:'fixture-sft',experimentType:'MODEL_COMPARISON',
+ METHOD:{methodId:'method',version:'1',description:'test'},HYPOTHESIS:{statement:'test',nullStatement:'no effect'},T0:{cutoff:context.cutoff,timezone:'UTC',frozenInputRefs:['fit-input']},
+ POPULATION_SYSTEM:{kind:'SYSTEM',ref:'case',description:'fixture'},INPUTS:[{ref:'fit-input',role:'CONTEXT',epistemicClass:'DECLARED'}],
+ CONTROL:{kind:'CONTROL',description:'M0',inputRefs:['fit-input']},VARIANTS:[{variantId:'m1',description:'M1',changes:{}}],
+ EXPECTED_SIGNAL:{description:'Test effect',measures:['target']},FALSIFICATION:{condition:'No improvement',requiredEvidence:['holdout']},
+ STOPPING_RULE:{condition:'Stop at end',maxExecutions:1},RETURN_WINDOW:{opensAt:'2026-10-02T00:00:00Z',closesAt:'2026-11-30T00:00:00Z',required:true},
+ preregisteredAt:context.cutoff,preregisteredBy:null,canonicalMutation:false,REALITY_GROUNDING:p,SFT_CONTRAST:sft};
+ assert(contract.assertMethodLabExperimentPreregistration(prereg));
+ const e=buildMethodLabPreregistrationExport({preregistration:prereg,definitionHash:'c'.repeat(64)}) as any;
+ assert.deepEqual(e.SFT_CONTRAST,sft);
+ for(const change of [{sourceHash:'a'.repeat(64)},{effectThreshold:null},{scope:'wrong scope'},{frozenAt:'2026-10-02T00:00:00Z'},{expectedReturnAt:'2026-12-02T00:00:00Z'}]){
+  assert.throws(()=>contract.assertMethodLabExperimentPreregistration({...prereg,SFT_CONTRAST:{...sft,...change}}),/SFT_CONTRAST/);
+ }
+ assert.throws(()=>contract.assertMethodLabExperimentPreregistration({...prereg,CONTROL:{...prereg.CONTROL,kind:'NONE'}}),/SFT_CONTRAST/);
+ const wrongUnit=structuredClone(prereg);
+ wrongUnit.REALITY_GROUNDING.domainResearch.variables.push({...p.domainResearch.variables[0],id:'other',role:'COVARIATE',unit:'MW'});
+ wrongUnit.REALITY_GROUNDING.domainResearch.minimumReturn.variableIds.push('other');
+ wrongUnit.EXPECTED_SIGNAL.measures.push('other');
+ wrongUnit.SFT_CONTRAST.returnMeasure='other';
+ assert.throws(()=>contract.assertMethodLabExperimentPreregistration(wrongUnit),/SFT_CONTRAST/);
+
+ const e2=buildMethodLabPreregistrationExport({preregistration:{...prereg,SFT_CONTRAST:{...sft,effectThreshold:2}},definitionHash:'c'.repeat(64)});
+ assert.notEqual(e.exportHash,e2.exportHash);
+});
