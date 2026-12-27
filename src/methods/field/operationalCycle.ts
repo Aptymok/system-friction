@@ -4,6 +4,9 @@ import { createHash } from 'node:crypto';
 import { linkCaseEvidence, registerReferenceCase } from '@/memory/amv/referenceBank';
 import { runMophAgent } from '@/agents/services/sfiAgents';
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { readWorldSpectContextAtCutoff } from '@/world/spect/snapshotStore';
+import { isWorldPressureWithheld } from '@/world/spect/source-registry';
+import { parseExplicitUtcInstant } from '@/core/validation/explicitUtcInstant';
 
 export type FieldVerificationWindow = '72h' | '7d' | '30d';
 
@@ -40,7 +43,8 @@ type WorldContext = {
   worldspect: Row | null;
   worldVector: Row | null;
   observedAt: string | null;
-  confidence: number | null;
+  confidence: null;
+  pressureAdmission: 'WITHHELD_PENDING_VALIDATION';
   warnings: string[];
 };
 
@@ -75,21 +79,9 @@ function text(value: unknown) {
   return typeof value === 'string' ? value.trim() : '';
 }
 
-function stringArray(value: unknown) {
-  return Array.isArray(value)
-    ? value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
-    : [];
-}
-
 function clamp01(value: unknown) {
   const parsed = typeof value === 'number' ? value : Number(value);
   return Number.isFinite(parsed) ? Math.max(0, Math.min(1, parsed)) : 0;
-}
-
-function nullableNumber(value: unknown) {
-  if (value === null || typeof value === 'undefined' || value === '') return null;
-  const parsed = typeof value === 'number' ? value : Number(value);
-  return Number.isFinite(parsed) ? parsed : null;
 }
 
 function parseTimestamp(value: unknown) {
@@ -205,7 +197,7 @@ function baselineMihm(input: CreateFieldCycleInput, world: WorldContext, artifac
       metric({ key: 'C_s', label: 'Structural coherence proxy', value: coherence, source: 'declared objective + baseline evidence', confidence: 0.45, explanation: 'Lexical alignment, specificity, coverage and traceability. This is an auditable FIELD proxy, not historically calibrated MIHM.' }),
       metric({ key: 'D_i', label: 'Internal dispersion', value: null, source: 'return evidence required', confidence: null, explanation: 'Cannot be estimated before a comparable return observation exists.' }),
       metric({ key: 'E_r', label: 'Residual energy', value: null, source: 'return evidence required', confidence: null, explanation: 'Requires an observed outcome after the intervention window.' }),
-      metric({ key: 'G_f', label: 'Field gradient proxy', value: world.confidence, source: 'latest WorldSpect / World Vector context', confidence: world.confidence, explanation: 'Uses only persisted world-context confidence; it is not a domain-specific causal estimate.' }),
+      metric({ key: 'G_f', label: 'Field gradient proxy', value: null, source: 'independently admitted field-gradient measurement required', confidence: null, explanation: 'World native context and source confidence are not measurements of field gradient. G_f withheld pending a scoped calibrated observation.' }),
       metric({ key: 'D_cog', label: 'Cognitive discontinuity', value: null, source: 'not inferred', confidence: null, explanation: 'FIELD does not infer undisclosed psychological state from participant text.' }),
       metric({ key: 'Phi', label: 'Evidence coherence flow proxy', value: phi, source: 'baseline evidence contract', confidence: 0.42, explanation: 'Combines structural coherence, required-field coverage and traceability.' }),
       metric({ key: 'F_s', label: 'Structural friction', value: null, source: 'insufficient multimodal evidence', confidence: null, explanation: 'No canonical multimodal measurement is available at intake.' }),
@@ -245,7 +237,7 @@ function returnMihm(input: ReturnFieldCycleInput, expectedValue: number, baselin
       metric({ key: 'C_s', label: 'Structural coherence proxy', value: coherence, source: 'baseline + return evidence', confidence: 0.55, explanation: 'Combines baseline coherence, source reliability, intervention fidelity and prediction alignment.' }),
       metric({ key: 'D_i', label: 'Outcome dispersion proxy', value: dispersion, source: 'expected versus observed outcome', confidence: 0.58, explanation: 'Absolute difference between the sealed provisional expectation and the observed return value.' }),
       metric({ key: 'E_r', label: 'Residual unresolved friction proxy', value: remaining, source: 'observed outcome', confidence: reliability * 0.7, explanation: 'Normalized unresolved portion after the return window; not a physical energy measurement.' }),
-      metric({ key: 'G_f', label: 'Field gradient proxy', value: world.confidence, source: 'return-time WorldSpect / World Vector context', confidence: world.confidence, explanation: 'Context confidence at return time; no causal attribution is made.' }),
+      metric({ key: 'G_f', label: 'Field gradient proxy', value: null, source: 'independently admitted field-gradient measurement required', confidence: null, explanation: 'Return-time world context is not a calibrated field gradient or a causal attribution. G_f remains withheld.' }),
       metric({ key: 'D_cog', label: 'Cognitive discontinuity', value: null, source: 'not inferred', confidence: null, explanation: 'FIELD does not infer a private psychological state.' }),
       metric({ key: 'Phi', label: 'Evidence coherence flow proxy', value: phi, source: 'return evidence contract', confidence: 0.52, explanation: 'Combines coherence, prediction alignment and source reliability.' }),
       metric({ key: 'F_s', label: 'Structural friction proxy', value: dispersion, source: 'prediction error proxy', confidence: 0.48, explanation: 'Provisional observed-deviation proxy; not a calibrated cross-domain MIHM value.' }),
@@ -261,59 +253,61 @@ function returnMihm(input: ReturnFieldCycleInput, expectedValue: number, baselin
   };
 }
 
-function deriveWorldspectRegime(wsi: number | null, nti: number | null) {
-  if (wsi === null && nti === null) return 'MISSING';
-  if ((nti ?? 0) >= 0.7) return 'HIGH_TENSION';
-  if ((wsi ?? 0) >= 0.65 && (nti ?? 0) >= 0.4) return 'PERSISTENT_TENSION';
-  if ((wsi ?? 0) >= 0.65) return 'PERSISTENT';
-  if ((nti ?? 0) >= 0.4) return 'ELEVATED_TENSION';
-  return 'LOW_SIGNAL';
+/** Only identity and the verifier's native-context projection enter FIELD.
+ * Historic/linked vector rows are archival pointers, not an operative measurement.
+ * There is no calibrated G_f observation contract in this surface. */
+export function projectFieldWorldContext(
+  primary: Awaited<ReturnType<typeof readWorldSpectContextAtCutoff>>,
+  vector: Row | null,
+  warnings: string[] = [],
+): WorldContext {
+  const verified = primary.status === 'RECORDED_NATIVE_CONTEXT_ONLY' && !!primary.snapshotId && !!primary.snapshotHash;
+  const withheld = isWorldPressureWithheld(primary.sources) || primary.pressure === null;
+  const cut = parseExplicitUtcInstant(primary.cutoff)?.microseconds;
+  const primaryObserved = parseExplicitUtcInstant(primary.observedAt)?.microseconds;
+  const primaryCreated = parseExplicitUtcInstant(primary.createdAt)?.microseconds;
+  const observed = parseExplicitUtcInstant(vector?.observed_at)?.microseconds;
+  const created = parseExplicitUtcInstant(vector?.created_at)?.microseconds;
+  const linked = verified && !!text(vector?.id) && vector?.source_snapshot_id === primary.snapshotId &&
+    cut !== undefined && primaryObserved !== undefined && primaryCreated !== undefined && observed !== undefined && created !== undefined &&
+    primaryObserved <= observed && primaryCreated <= created && observed <= created && created <= cut;
+  return {
+    worldspect: verified ? {
+      id: primary.snapshotId, snapshot_hash: primary.snapshotHash, observed_at: primary.observedAt, created_at: primary.createdAt,
+      regime: 'WITHHELD_PENDING_VALIDATION', wsi: null, nti: null, confidence: null,
+      nativeContext: primary.sources, contextStatus: primary.status,
+      versionAvailabilityIndependentlyVerified: primary.versionAvailabilityIndependentlyVerified,
+    } : null,
+    worldVector: linked ? { id: vector!.id, source_snapshot_id: primary.snapshotId, observed_at: vector!.observed_at,
+      created_at: vector!.created_at, confidence: null, status: 'ARCHIVAL_REFERENCE_ONLY' } : null,
+    observedAt: verified ? primary.observedAt : null,
+    confidence: null,
+    pressureAdmission: 'WITHHELD_PENDING_VALIDATION',
+    warnings: [...warnings, verified ? 'WORLD_NATIVE_CONTEXT_ONLY' : 'WORLD_PRIMARY_CONTEXT_UNAVAILABLE',
+      withheld ? 'WORLD_PRESSURE_ADMISSION_WITHHELD' : 'FIELD_GRADIENT_MEASUREMENT_NOT_ADMITTED',
+      ...(vector && !linked ? ['WORLD_VECTOR_UNLINKED_OR_TEMPORALLY_UNAVAILABLE'] : [])],
+  };
 }
 
-async function readWorldContext(): Promise<WorldContext> {
-  const service = createServiceSupabaseClient();
-  const [worldspect, vector] = await Promise.all([
-    service
-      .from('worldspect_snapshots')
-      .select('id,observed_at,source_state,confidence,wsi,nti,sources,raw_payload,source_health,degraded_sources,ingest_mode')
-      .order('observed_at', { ascending: false })
-      .limit(1)
-      .maybeSingle(),
-    service
-      .from('world_vector_observations')
-      .select('id,observed_at,status,confidence,sector,dominant_signal,domain_values,warnings,interpretation,source_snapshot_id')
-      .order('observed_at', { ascending: false })
-      .limit(1)
-      .maybeSingle(),
-  ]);
-
-  const warnings = [
-    worldspect.error ? `WORLDSPECT:${worldspect.error.message}` : null,
-    vector.error ? `WORLD_VECTOR:${vector.error.message}` : null,
-  ].filter((item): item is string => Boolean(item));
-
-  const rawWs = worldspect.data ? record(worldspect.data) : null;
-  const wsi = nullableNumber(rawWs?.wsi);
-  const nti = nullableNumber(rawWs?.nti);
-  const ws: Row | null = rawWs ? {
-    ...rawWs,
-    regime: deriveWorldspectRegime(wsi, nti),
-    wsi,
-    nti,
-    sourceCoverage: rows(rawWs.sources).length,
-    degradedSources: stringArray(rawWs.degraded_sources),
-  } : null;
-  const wv = vector.data ? record(vector.data) : null;
-  const confidenceValues = [nullableNumber(ws?.confidence), nullableNumber(wv?.confidence)]
-    .filter((item): item is number => item !== null);
-
-  return {
-    worldspect: ws,
-    worldVector: wv,
-    observedAt: text(wv?.observed_at) || text(ws?.observed_at) || null,
-    confidence: confidenceValues.length ? confidenceValues.reduce((sum, item) => sum + item, 0) / confidenceValues.length : null,
-    warnings,
-  };
+async function readWorldContext(cutoff = new Date().toISOString()): Promise<WorldContext> {
+  const primary = await readWorldSpectContextAtCutoff(cutoff);
+  if (primary.status !== 'RECORDED_NATIVE_CONTEXT_ONLY' || !primary.snapshotId || !primary.observedAt || !primary.createdAt) {
+    return projectFieldWorldContext(primary, null);
+  }
+  try {
+    const service = createServiceSupabaseClient();
+    const vector = await service.from('world_vector_observations')
+      .select('id,source_snapshot_id,observed_at,created_at')
+      .eq('source_snapshot_id', primary.snapshotId)
+      .gte('observed_at', primary.observedAt).gte('created_at', primary.createdAt)
+      .lte('observed_at', cutoff).lte('created_at', cutoff)
+      .order('observed_at', { ascending: false }).order('created_at', { ascending: false })
+      .limit(1).maybeSingle();
+    return projectFieldWorldContext(primary, vector.error || !vector.data ? null : record(vector.data),
+      vector.error ? ['WORLD_VECTOR_READ_FAILED'] : []);
+  } catch {
+    return projectFieldWorldContext(primary, null, ['WORLD_VECTOR_READ_FAILED']);
+  }
 }
 
 function objectClass(domain: string) {
@@ -636,7 +630,6 @@ export async function submitFieldReturn(ownerId: string, caseId: string, input: 
 
   const metadata = record(fieldCase.metadata);
   const expectedValue = clamp01(metadata.expectedValue);
-  const world = await readWorldContext();
 
   const [hypothesisResult, interventionResult, returnResult, baselineResult, existingOutcome] = await Promise.all([
     service.from('field_hypotheses').select('*').eq('case_id', caseId).eq('owner_id', ownerId).order('created_at', { ascending: false }).limit(1).maybeSingle(),
@@ -657,6 +650,7 @@ export async function submitFieldReturn(ownerId: string, caseId: string, input: 
   const observedAtMs = parseTimestamp(observedAt) ?? serverNow;
   if (observedAtMs < expectedAtMs) throw new Error('FIELD_RETURN_OBSERVED_BEFORE_WINDOW');
   if (observedAtMs > serverNow + 5 * 60 * 1000) throw new Error('FIELD_RETURN_OBSERVED_IN_FUTURE');
+  const world = await readWorldContext(observedAt < new Date(serverNow).toISOString() ? observedAt : new Date(serverNow).toISOString());
 
   const artifactVerified = await validateOwnedFieldArtifact(service, ownerId, input.evidenceUri);
   await claimReturn(service, ownerId, caseId, String(returnResult.data.id));

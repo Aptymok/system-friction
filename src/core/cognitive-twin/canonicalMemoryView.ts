@@ -79,6 +79,26 @@ type MemoryReadOptions = {
   excludeRaw?: (raw: Row) => boolean;
 };
 
+/** This is the shared per-row admission used by both read planes, including
+ * candidate-inclusive views. The current WorldSpect contract has no admitted
+ * pressure instrument; a legacy VERIFIED/CANONICAL label cannot change that.
+ * A historical row remains intact in the archive and its latest revision
+ * still shadows older entries via the caller's seenKeys gate. */
+export function projectCanonicalCognitiveTwinMemoryRow(value: unknown, options: MemoryReadOptions = {}) {
+  const raw = record(record(record(value).memory_delta).raw);
+  const sourceKind = text(raw.sourceKind)?.toLowerCase();
+  const memoryKey = text(raw.memoryKey)?.toUpperCase();
+  if (sourceKind === 'worldspect_snapshots' || memoryKey?.startsWith('SFI:OBSERVATORY:WORLDSPECT:')) {
+    return { memory: null, excluded: true };
+  }
+  const memory = fromAmvRow(value);
+  if (!memory) return { memory: null, excluded: false };
+  if (!CONSUMABLE_MEMORY_STATUSES.has(memory.status) && !(options.includeCandidates && memory.status === 'CANDIDATE'))
+    return { memory: null, excluded: false };
+  if (options.excludeRaw?.(raw)) return { memory: null, excluded: true };
+  return { memory, excluded: false };
+}
+
 /** Shared projection; historical reads stay on the primary plane to preserve experimental cutoffs. */
 export async function readCanonicalCognitiveTwinMemory(limit = 64, options: MemoryReadOptions = {}) {
   const db = createServiceSupabaseClient();
@@ -142,10 +162,10 @@ export async function readCanonicalCognitiveTwinMemory(limit = 64, options: Memo
       if (!key || seenKeys.has(key)) continue;
       // Mark the latest key before filtering, so an older revision cannot resurrect it.
       seenKeys.add(key);
-      const memory = fromAmvRow(item);
+      const admission = projectCanonicalCognitiveTwinMemoryRow(item, options);
+      if (admission.excluded) excluded += 1;
+      const memory = admission.memory;
       if (!memory) continue;
-      if (!CONSUMABLE_MEMORY_STATUSES.has(memory.status) && !(options.includeCandidates && memory.status === 'CANDIDATE')) continue;
-      if (options.excludeRaw?.(raw)) { excluded += 1; continue; }
       latestByKey.set(memory.memory_key, memory);
       if (latestByKey.size >= requested) break;
     }

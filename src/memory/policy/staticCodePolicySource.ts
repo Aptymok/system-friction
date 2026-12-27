@@ -17,13 +17,21 @@ const RULES: Record<string, PolicyRule> = {
   'runtime.intent.updated': () => ({ shouldWrite:true, entityType:'INTENT', memoryType:'runtime.intent.updated', confidence:1, reason:'human_authored_intent_is_always_institutional_knowledge' }),
   'runtime.action.recorded': (event) => ({ shouldWrite:(event.payload as any)?.gateDecision?.approved===true, entityType:'ACTION', memoryType:'runtime.action.executed', confidence:event.confidence, reason:'only_gate_approved_actions_become_memory' }),
   'runtime.observation.recorded': () => ({ shouldWrite:false, reason:'raw_metric_observations_stay_in_ledger_only_not_promoted_to_memory_individually' }),
-  'cognitive_twin.experience.recorded': (event) => ({
+  'cognitive_twin.experience.recorded': (event) => {
+    // The current WorldSpect contract exposes native context, not an admitted
+    // pressure instrument. Keep historic and newly captured snapshot identities
+    // in the ledger; even replay of a legacy numeric/sentinel-confidence event cannot promote.
+    const source = event.source as {sourceType?: unknown} | null;
+    if (source?.sourceType === 'worldspect_snapshots' || event.payload.sourceKind === 'worldspect_snapshots')
+      return { shouldWrite:false, reason:'worldspect_native_context_ledger_only_pressure_not_admitted' };
+    return {
     shouldWrite:true,
     entityType:'COGNITIVE_TWIN_EXPERIENCE',
     memoryType:String((event.payload as any)?.memoryType ?? 'STATE'),
     confidence:event.confidence,
     reason:'founder_canon_checked_cognitive_experience_enters_institutional_memory_only_through_epistemic_event_policy',
-  }),
+    };
+  },
   'sfi.pipeline.execution.requested': () => ({ shouldWrite:false, reason:'runtime_requests_are_audit_events_not_institutional_memory' }),
   'sfi.pipeline.agent.executed': () => ({ shouldWrite:false, reason:'agent_execution_details_stay_in_epistemic_ledger_unless_final_runtime_policy_promotes_them' }),
   'sfi.pipeline.agent.failed': (event) => ({ shouldWrite:true, entityType:'SFI_AGENT_EXECUTION_ERROR', memoryType:'sfi.pipeline.agent.failed', confidence:event.confidence, reason:'agent_failure_is_institutional_runtime_knowledge' }),

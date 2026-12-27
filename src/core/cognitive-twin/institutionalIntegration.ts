@@ -3,6 +3,8 @@ import 'server-only';
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 import { syncRecentInstitutionalEvidenceToCognitiveTwin } from './evidenceIngestion';
 import { recordCognitiveTwinExperience } from './experience';
+import { verifyPrimaryWorldSpectSnapshot } from '@/world/spect/snapshotStore';
+import { isWorldPressureWithheld } from '@/world/spect/source-registry';
 
 type Row = Record<string, unknown>;
 
@@ -122,13 +124,33 @@ async function latestWorldSpectTwinExperienceRef() {
   return { ok:true as const, sourceRef, observedAt, error:null };
 }
 
+/** Ledger-only synchronization: preserve snapshot identity and watermark
+ * without treating archive pressure/quality as a qualified measurement. */
+export function projectObservatorySnapshotExperience(row: Row, cutoff: string) {
+  const primary = verifyPrimaryWorldSpectSnapshot(row, cutoff);
+  const sources = Array.isArray(row.sources) ? row.sources.map(record) : [];
+  const withheld = isWorldPressureWithheld(sources, row.raw_payload) || primary.pressure === null;
+  return {
+    epistemicClass: 'MISSING_PRESSURE_ADMISSION',
+    observedAt: text(row.observed_at), createdAt: text(row.created_at), sourceState: text(row.source_state), ingestMode: text(row.ingest_mode),
+    sourceCount: sources.length, simulatedSourceCount: sources.filter(source => source.simulated === true).length,
+    snapshotId: text(row.id), snapshotHash: primary.snapshotHash, contextStatus: primary.status,
+    nativeContext: primary.status === 'RECORDED_NATIVE_CONTEXT_ONLY' ? primary.sources : [],
+    versionAvailabilityIndependentlyVerified: primary.versionAvailabilityIndependentlyVerified,
+    pressureAdmission: 'WITHHELD_PENDING_VALIDATION',
+    pressureReason: withheld ? 'WORLD_PRESSURE_NOT_ADMITTED' : 'TWIN_PRESSURE_INSTRUMENT_NOT_AUTHORIZED',
+    confidence: null, wsi: null, nti: null,
+    rule: 'Watermark-bound ledger reference to recorded WorldSpect identity. Native source context is not pressure; no operative memory promotion or historical version availability is implied.',
+  };
+}
+
 async function syncObservatoryState(limit = 60): Promise<SyncResult> {
   const db = createServiceSupabaseClient();
   const marker = await latestWorldSpectTwinExperienceRef();
   if (!marker.ok) return { source:'observatory', ok:false, observed:0, synced:0, failed:0, warning:`observatory_sync_identity_read_failed:${marker.error}` };
 
   let query = db.from('worldspect_snapshots')
-    .select('id,observed_at,created_at,source_state,confidence,wsi,nti,ingest_mode,sources');
+    .select('id,observed_at,created_at,source_state,evidence_level,confidence,wsi,nti,ingest_mode,sources,degraded_sources,source_health,raw_payload,adapter_status,adapter_error,snapshot_hash');
   query = marker.observedAt
     ? query.gt('observed_at', marker.observedAt).order('observed_at', { ascending: true }).limit(limit)
     : query.order('observed_at', { ascending: false }).limit(1);
@@ -137,21 +159,15 @@ async function syncObservatoryState(limit = 60): Promise<SyncResult> {
   if (result.error) return { source:'observatory', ok:false, observed:0, synced:0, failed:0, warning:result.error.message };
 
   const rows = (result.data ?? []) as Row[];
+  const cutoff = new Date().toISOString();
   let synced = 0; let failed = 0;
   for (const row of rows) {
-    const id = text(row.id) ?? text(row.observed_at);
+    const id = text(row.id);
     if (!id) { failed += 1; continue; }
-    const sources = Array.isArray(row.sources) ? row.sources.map(record) : [];
-    const simulatedSources = sources.filter((source) => source.simulated === true).length;
     const persisted = await recordCognitiveTwinExperience({
       memoryKey:`SFI:OBSERVATORY:WORLDSPECT:${id}`,
       memoryType:'STATE', sourceKind:'worldspect_snapshots', sourceRef:id,
-      content:{
-        epistemicClass:simulatedSources === sources.length && sources.length ? 'SIMULATED' : 'DERIVED_FROM_OBSERVATIONS',
-        observedAt:text(row.observed_at) ?? text(row.created_at), sourceState:text(row.source_state), confidence:number(row.confidence),
-        wsi:number(row.wsi), nti:number(row.nti), ingestMode:text(row.ingest_mode), sourceCount:sources.length, simulatedSourceCount:simulatedSources,
-        rule:'WorldSpect synchronization is watermark-bound. A clean baseline admits only the latest persisted snapshot; later cycles admit only snapshots observed after the last WorldSpect experience already recorded by the Twin. Candidate memory retains the original epistemic boundary and requires verification/promotion before canonical consumption.',
-      },
+      content:projectObservatorySnapshotExperience(row, cutoff),
     });
     if (persisted.ok) synced += 1; else failed += 1;
   }
