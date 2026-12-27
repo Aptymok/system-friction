@@ -12,11 +12,33 @@ export function isResearchDisclosureRestricted(objectId: string): boolean {
   return objectId === 'SFI-AUDIT-0001';
 }
 
-/** Do not copy restricted entries into external research inventories. */
-export function externallyDisclosableResearchState(
-  research: MethodLabResearchState,
-): MethodLabResearchState {
-  return { ...research, objects: research.objects.filter(item => !isResearchDisclosureRestricted(item.objectId)) };
+/** Authorized institutional reviewer access is distinct from public transport.
+ * A general external read never exports raw research object fields. */
+export function externalResearchReviewObject(object:MethodLabResearchObject, reviewerPreview=false):MethodLabResearchObject {
+  if(reviewerPreview)return object;
+  const hidden=['PRIVATE','WORKING'].includes(object.publicationState);
+  const title=hidden?'Institutional research — disclosure not authorized':object.publicTitle;
+  const summary=hidden?'Public derivative not authorized.':object.publicSummary;
+  const findings=hidden?[]:object.publicFindings.map(f=>({id:f.id,title:f.title,state:f.state,summary:f.summary,evidenceRefs:[]}));
+  // Keep bounded identifiers/categories for institutional inventory. Never
+  // inherit arbitrary source fields on a hidden record; strings such as state
+  // and version are not constrained narratives in the historic normalizer.
+  const objectId=hidden&&!/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/.test(object.objectId)?`WITHHELD-${sha256(object.objectId).slice(0,16)}`:object.objectId;
+  return {objectId,objectClass:object.objectClass,title,publicTitle:title,objective:'',method:hidden?'UNSPECIFIED':object.method,
+    state:hidden?'DISCLOSURE_NOT_AUTHORIZED':object.state,epistemicState:object.epistemicState,returnState:object.returnState,publicationState:object.publicationState,
+    summary,publicSummary:summary,confidence:hidden?null:object.confidence,evidenceRefs:[],findings,publicFindings:findings,
+    metrics:hidden?{}:object.publicMetrics,publicMetrics:hidden?{}:object.publicMetrics,
+    limitations:hidden?[]:object.publicLimitations,publicLimitations:hidden?[]:object.publicLimitations,lineage:[],
+    version:hidden?'WITHHELD':object.version,source:object.source,updatedAt:hidden?null:object.updatedAt,
+    ...(object.editorialContract?{editorialContract:object.editorialContract}:{}),
+    ...(!hidden&&object.publicExperiment?{publicExperiment:object.publicExperiment}:{}),
+  };
+}
+export function externallyDisclosableResearchState(research:MethodLabResearchState,reviewerPreview=false):MethodLabResearchState {
+  const objects=research.objects.filter(item=>!isResearchDisclosureRestricted(item.objectId)).map(item=>externalResearchReviewObject(item,reviewerPreview));
+  const publicationStateCounts:Record<MethodLabResearchPublicationState,number>={PRIVATE:0,WORKING:0,PUBLIC_DERIVATIVE_READY:0,PROMOTION_REQUESTED:0,HUB_PUBLISHED:0,RELEASE_CANDIDATE:0,RELEASED:0};
+  for(const object of objects)publicationStateCounts[object.publicationState]++;
+  return {...research,objects,publicationStateCounts,publicDeliveries:research.publicDeliveries?.filter(item=>!isResearchDisclosureRestricted(item.objectId))};
 }
 
 
@@ -32,6 +54,13 @@ export type MethodLabFinding = {
   state: 'OBSERVED' | 'DERIVED' | 'INFERRED' | 'UNVERIFIED' | 'CONTRADICTED';
   summary: string;
   evidenceRefs: string[];
+};
+
+/** Optional curated public descriptors; never inferred from private experiment inputs. */
+export type PublicResearchExperiment = {
+  protocol: string;
+  hypotheses: Array<{id:string;statement:string;falsifier:string}>;
+  datasets: Array<{title:string;identity:string;sourceUrl:string;scope:string}>;
 };
 
 export type MethodLabResearchObject = {
@@ -60,8 +89,13 @@ export type MethodLabResearchObject = {
   source: 'METHOD_LAB' | 'HUB_BOOTSTRAP' | 'EXTERNAL_AGENT';
   updatedAt: string | null;
   editorialContract?: typeof SFI_RESEARCH_EDITORIAL_CONTRACT;
+  publicExperiment?: PublicResearchExperiment;
 };
 
+export type MethodLabTransportObservation = {
+  objectId:string; version:string; packageHash:string; receiptHash:string;
+  commit:string; objectUrl:string; checkedAt:string; state:'REPOSITORY_AND_SITE_VERIFIED';
+};
 export type MethodLabResearchState = {
   generatedAt: string;
   sourceOfTruth: 'METHOD_LAB_EVENT_LEDGER';
@@ -69,6 +103,8 @@ export type MethodLabResearchState = {
   transportRule: string;
   objects: MethodLabResearchObject[];
   warnings: string[];
+  publicDeliveries?: MethodLabTransportObservation[];
+  publicationStateCounts?: Record<MethodLabResearchPublicationState,number>;
 };
 
 type Row = Record<string, unknown>;
@@ -105,6 +141,24 @@ function findingList(value: unknown): MethodLabFinding[] {
 function metricRecord(value: unknown): MethodLabResearchObject['metrics'] {
   const row = recordValue(value);
   return Object.fromEntries(Object.entries(row).filter(([, item]) => ['string', 'number', 'boolean'].includes(typeof item) || item === null)) as MethodLabResearchObject['metrics'];
+}
+
+export function normalizePublicResearchExperiment(value:unknown):PublicResearchExperiment | null {
+  const row=recordValue(value);
+  if(!Object.keys(row).length)return null;
+  let invalid=false;const bounded=(v:unknown)=>{if(typeof v==='string'&&v.trim().length<=16000)return v.trim();if(v!==undefined&&v!==null)invalid=true;return '';};
+  const protocol=bounded(row.protocol);
+  if((row.hypotheses!==undefined&&(!Array.isArray(row.hypotheses)||row.hypotheses.length>200))||(row.datasets!==undefined&&(!Array.isArray(row.datasets)||row.datasets.length>200)))return null;
+  const hypotheses=Array.isArray(row.hypotheses)?row.hypotheses.map(v=>{const h=recordValue(v);return {id:bounded(h.id),statement:bounded(h.statement),falsifier:bounded(h.falsifier)};}):[];
+  const datasets=Array.isArray(row.datasets)?row.datasets.map(v=>{
+    const d=recordValue(v);
+    let sourceUrl=bounded(d.sourceUrl);
+    if(sourceUrl){try{const parsed=new URL(sourceUrl);if(parsed.protocol!=='https:'||parsed.username||parsed.password||parsed.search||parsed.hash)invalid=true;}catch{invalid=true;}}
+    return {title:bounded(d.title),identity:bounded(d.identity),sourceUrl,scope:bounded(d.scope)};
+  }):[];
+  if(invalid||(!protocol&&!hypotheses.length&&!datasets.length))return null;
+  if(hypotheses.some(h=>!h.id||!h.statement||!h.falsifier)||datasets.some(d=>!d.title||!d.identity||!d.scope))return null;
+  return {protocol,hypotheses,datasets};
 }
 
 const BOOTSTRAP_OBJECTS: MethodLabResearchObject[] = [
@@ -164,6 +218,8 @@ export function normalizeMethodLabResearchObject(value: unknown, fallback?: Meth
   const source = text(row.source);
   const editorial = row.editorialContract === SFI_RESEARCH_EDITORIAL_CONTRACT || fallback?.editorialContract === SFI_RESEARCH_EDITORIAL_CONTRACT;
   const publicFallback = !editorial || fallback?.editorialContract === SFI_RESEARCH_EDITORIAL_CONTRACT ? fallback : undefined;
+  const publicExperiment=editorial?normalizePublicResearchExperiment(row.publicExperiment):null;
+  if(editorial&&row.publicExperiment!==undefined&&!publicExperiment)return null;
   return {
     objectId,
     objectClass: ['AUDIT', 'RESEARCH', 'SPECIFICATION', 'DERIVATIVE', 'CASE'].includes(objectClass) ? objectClass as MethodLabResearchObjectClass : fallback?.objectClass ?? 'CASE',
@@ -192,6 +248,7 @@ export function normalizeMethodLabResearchObject(value: unknown, fallback?: Meth
     source: ['METHOD_LAB', 'HUB_BOOTSTRAP', 'EXTERNAL_AGENT'].includes(source) ? source as MethodLabResearchObject['source'] : fallback?.source ?? 'METHOD_LAB',
     updatedAt: text(row.updatedAt) || fallback?.updatedAt || null,
     ...(editorial ? { editorialContract: SFI_RESEARCH_EDITORIAL_CONTRACT } : {}),
+    ...(publicExperiment ? { publicExperiment } : {}),
   };
 }
 
@@ -204,6 +261,35 @@ function extractResearchObjectFromEvent(event: Row): MethodLabResearchObject | n
   return normalizeMethodLabResearchObject({ ...candidate, source: text(candidate.source) || (text(event.event_name) === 'external.method_lab.record.persisted' ? 'EXTERNAL_AGENT' : 'METHOD_LAB'), updatedAt: text(event.occurred_at) || text(event.created_at) || null });
 }
 
+export function projectMethodLabResearchObjects(events:readonly Row[]) {
+  const objects = new Map(BOOTSTRAP_OBJECTS.map((item) => [item.objectId, item]));
+  for (const event of [...events].reverse()) {
+    const candidate = extractResearchObjectFromEvent(event);
+    if (!candidate) continue;
+    const current = objects.get(candidate.objectId);
+    const normalized = normalizeMethodLabResearchObject(candidate, current);
+    if (normalized) objects.set(normalized.objectId, normalized);
+  }
+
+  return [...objects.values()].sort((a,b)=>a.objectId.localeCompare(b.objectId));
+}
+
+export function projectVerifiedHubDeliveries(rows:readonly Row[]):MethodLabTransportObservation[] {
+  const deliveries=new Map<string,MethodLabTransportObservation>();
+  for(const row of rows){
+    const p=recordValue(row.payload);
+    if(row.event_name!=='SFI_RESEARCH_HUB_TRANSPORT_RETURN_RECORDED'||row.epistemic_class!=='observed'||p.state!=='REPOSITORY_AND_SITE_VERIFIED')continue;
+    if(typeof row.hash_self!=='string'||!/^[a-f0-9]{64}$/.test(row.hash_self)||sha256(row.payload)!==row.checksum||recordValue(row.source).sourceId!=='SYSTEM_FRICTION_INSTITUTE')continue;
+    const material={eventId:row.event_id,eventName:row.event_name,logbookId:row.logbook_id,epistemicClass:row.epistemic_class,schemaVersion:row.schema_version,source:row.source,confidence:row.confidence,payload:row.payload,checksum:row.checksum,lineage:row.lineage??[],uncertainty:row.uncertainty??null,occurredAt:typeof row.occurred_at==='string'&&Number.isFinite(Date.parse(row.occurred_at))?new Date(row.occurred_at).toISOString():null,hashPrev:row.hash_prev??null};
+    if(!material.occurredAt||sha256(material)!==row.hash_self)continue;
+    const objectId=text(p.objectId),version=text(p.version),packageHash=text(p.packageHash),receiptHash=text(p.receiptHash),commit=text(p.commit),objectUrl=text(p.objectUrl),checkedAt=text(p.checkedAt);
+    if(!objectId||isResearchDisclosureRestricted(objectId)||!version||!/^([a-f0-9]{64})$/.test(packageHash)||!/^([a-f0-9]{64})$/.test(receiptHash)||!/^([a-f0-9]{40})$/.test(commit)||objectUrl!=='https://research.systemfriction.org/objects/'+encodeURIComponent(objectId)+'/'||!Number.isFinite(Date.parse(checkedAt)))continue;
+    const key=objectId+':'+version+':'+packageHash;
+    if(!deliveries.has(key))deliveries.set(key,{objectId,version,packageHash,receiptHash,commit,objectUrl,checkedAt,state:'REPOSITORY_AND_SITE_VERIFIED'});
+  }
+  return [...deliveries.values()];
+}
+
 export async function readMethodLabResearchState(limit = 500): Promise<MethodLabResearchState> {
   const db = createServiceSupabaseClient();
   const { data, error } = await db.from('epistemic_events')
@@ -212,22 +298,17 @@ export async function readMethodLabResearchState(limit = 500): Promise<MethodLab
     .order('sequence', { ascending: false })
     .limit(Math.min(Math.max(limit, 20), 1000));
 
-  const objects = new Map(BOOTSTRAP_OBJECTS.map((item) => [item.objectId, item]));
-  for (const event of ([...(data ?? [])].reverse()) as Row[]) {
-    const candidate = extractResearchObjectFromEvent(event);
-    if (!candidate) continue;
-    const current = objects.get(candidate.objectId);
-    const normalized = normalizeMethodLabResearchObject(candidate, current);
-    if (normalized) objects.set(normalized.objectId, normalized);
-  }
-
+  const objects=projectMethodLabResearchObjects((data ?? []) as Row[]);
+  const deliveryRead=await db.from('epistemic_events').select('event_id,event_name,logbook_id,epistemic_class,schema_version,source,confidence,payload,checksum,lineage,uncertainty,occurred_at,hash_prev,hash_self').eq('event_name','SFI_RESEARCH_HUB_TRANSPORT_RETURN_RECORDED').order('sequence',{ascending:false}).limit(1000);
+  const publicDeliveries=projectVerifiedHubDeliveries((deliveryRead.data??[]) as Row[]);
   return {
     generatedAt: new Date().toISOString(),
     sourceOfTruth: 'METHOD_LAB_EVENT_LEDGER',
     publicationRule: 'Method Lab persists continuously; the Research Hub changes only after an explicit governed promotion.',
-    transportRule: 'ChatGPT, Gemini or Claude may persist/update research objects through /api/external/v1/lab and retrieve publication packages through report(objectId).',
-    objects: [...objects.values()].sort((a, b) => a.objectId.localeCompare(b.objectId)),
-    warnings: error ? [`epistemic_events:${error.message}`] : [],
+    transportRule: 'External report(objectId) is institutional review metadata only. Exact public bytes are returned solely by export_hub_package after a verified ROOT decision and explicit exact-hash disclosure authorization. A separately authorized external executor must transport and verify them.',
+    objects,
+    publicDeliveries,
+    warnings: [...(error ? [`epistemic_events:${error.message}`] : []),...(deliveryRead.error?[`publication_delivery:${deliveryRead.error.message}`]:[])],
   };
 }
 
@@ -251,6 +332,7 @@ export async function persistMethodLabResearchObject(input: { object: MethodLabR
 }
 
 function safePublicObject(object: MethodLabResearchObject) {
+  const publicExperiment=object.editorialContract===SFI_RESEARCH_EDITORIAL_CONTRACT?normalizePublicResearchExperiment(object.publicExperiment):null;
   return {
     objectId: object.objectId,
     objectClass: object.objectClass,
@@ -267,6 +349,7 @@ function safePublicObject(object: MethodLabResearchObject) {
     limitations: object.publicLimitations,
     lineage: object.lineage.map((item) => `sha256:${sha256(item)}`),
     version: object.version,
+    ...(publicExperiment ? { experiment: publicExperiment } : {}),
   };
 }
 

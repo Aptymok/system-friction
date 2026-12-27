@@ -2,7 +2,8 @@ import { readGatewayOperation, type GatewaySuboperation } from '@/integrations/m
 import { createHash } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { readMethodLabState } from '@/lab/readModel';
-import { buildMethodLabPublicationPackage, methodLabResearchHubTarget, persistMethodLabResearchObject, readMethodLabResearchState, isResearchDisclosureRestricted, externallyDisclosableResearchState, METHOD_LAB_RESEARCH_RETURN_STATES } from '@/lab/researchObjects';
+import { buildMethodLabPublicationPackage, persistMethodLabResearchObject, readMethodLabResearchState, normalizePublicResearchExperiment, isResearchDisclosureRestricted, externallyDisclosableResearchState, externalResearchReviewObject, METHOD_LAB_RESEARCH_RETURN_STATES } from '@/lab/researchObjects';
+import { exportAuthorizedHubPublication, freezePublicationPackage, publicationTarget, listPendingHubPublications, recordVerifiedHubDelivery, hasSovereignPublicationAuthority } from '@/lab/researchPublication';
 import { assessMethodLabResearchAssurance } from '@/lab/researchAssurance';
 import { buildMethodLabIndependentReviewDossier } from '@/lab/researchReviewDossier';
 import { runMethodLabSimulation } from '@/lab/simulationRun';
@@ -105,10 +106,19 @@ export async function POST(req: Request) {
     }, { status: 401 });
   }
   const actorId = externalActor(cred);
+  const requesterPrincipal=sha256([cred.tenantId??'sfi',cred.subjectId??actorId,cred.authMethod??'registry']);
+  const reviewerPreview=body.reviewerPreview===true;
+  if(reviewerPreview&&(['state','report'].includes(operation))){
+    if(cred.authMethod!=='oauth'||cred.role!=='root_delegate'||cred.tenantId!=='sfi'||!cred.subjectId||
+      !authorizeExternalRequest(req,'governance:decide').credential||!await hasSovereignPublicationAuthority(cred.subjectId)){
+      return NextResponse.json({ok:false,error:'sovereign_root_reviewer_scope_required'},{status:403,headers:{'Cache-Control':'no-store'}});
+    }
+  }
+
 
   if (operation === 'state') {
     const [state, research] = await Promise.all([readMethodLabState(), readMethodLabResearchState()]);
-    return NextResponse.json({ ok: true, operation, actor: actorId, lab: state, research: externallyDisclosableResearchState(research) });
+    return NextResponse.json({ ok: true, operation, actor: actorId, lab: state, research: externallyDisclosableResearchState(research,reviewerPreview) });
   }
 
   if (operation === 'report') {
@@ -132,40 +142,74 @@ export async function POST(req: Request) {
       if (isResearchDisclosureRestricted(String(nested.objectId ?? recordValue(payload.researchObject).objectId ?? ''))) {
         return NextResponse.json({ ok: false, error: 'research_disclosure_restricted' }, { status: 403 });
       }
-      return NextResponse.json({ ok: true, operation, actor: actorId, commandId, event: existing.data });
+      if(payload.requesterPrincipal!==requesterPrincipal&&!reviewerPreview)return NextResponse.json({ok:false,error:'method_lab_receipt_requester_or_root_reviewer_required'},{status:403});
+      return NextResponse.json({ ok: true, operation, actor: actorId, commandId, event: existing.data, receiptBoundary:'Authenticated internal receipt; not an authorized public export.' });
     }
-    const db = createServiceSupabaseClient();
-    const [analyses, evaluations, research] = await Promise.all([
-      db.from('sfi_lab_analyses').select('id,mode,source,data_mode,limitations,recommendations,raw_analysis,created_at').order('created_at', { ascending: false }).limit(100),
-      db.from('sfi_cognitive_twin_evaluations').select('id,provider,model,test_key,test_version,outcome,evidence_refs,executed_at,executor,observed_result').order('executed_at', { ascending: false }).limit(100),
+    const objectId=typeof body.objectId==='string'?body.objectId.trim():'';
+    // Object-scoped report does not even read unrelated analysis/evaluation rows.
+    if(objectId){
+      const research=await readMethodLabResearchState();
+      const object=research.objects.find(item=>item.objectId===objectId);
+      if(!object)return NextResponse.json({ok:false,error:'research_object_not_found',objectId},{status:404});
+      const projected=externalResearchReviewObject(object,reviewerPreview);
+      const hidden=['PRIVATE','WORKING'].includes(object.publicationState);
+      const reviewObject=hidden&&!reviewerPreview?projected:object;
+      const reviewPackage=buildMethodLabPublicationPackage(reviewObject);
+      const assurance=assessMethodLabResearchAssurance(reviewObject,reviewPackage);
+      const dossier=buildMethodLabIndependentReviewDossier(reviewObject,assurance);
+      // No external report, including sovereign reviewer mode, returns the actual
+      // package content. READY fingerprints enable exact promotion requests only.
+      const publicationPackage=object.publicationState==='PUBLIC_DERIVATIVE_READY'?{
+        objectId:reviewPackage.objectId,version:reviewPackage.version,packageHash:reviewPackage.packageHash,
+        manifest:{schema:reviewPackage.manifest.schema,object:{objectId:object.objectId,version:object.version,confidence:object.confidence}},
+        files:reviewPackage.files.map(({path,sha256})=>({path,sha256})),contentOmitted:true,transportAuthorized:false,
+      }:null;
+      return NextResponse.json({ok:true,operation,actor:actorId,reviewerPreview,
+        data:{research:{...externallyDisclosableResearchState(research,reviewerPreview),objects:[projected]}},
+        researchObject:projected,publicationPackage,
+        researchAssurance:hidden&&!reviewerPreview?{status:'DISCLOSURE_NOT_AUTHORIZED',packageHash:null,p3CertificationStatus:'NOT_CERTIFIED',p5PublicationStatus:'NOT_PUBLISHED_BY_ASSESSMENT',eligibleForGovernedReview:false}:assurance,
+        researchReviewDossier:hidden&&!reviewerPreview?{status:'DISCLOSURE_NOT_AUTHORIZED',packageHash:null,certificationStatus:'NOT_CERTIFIED',transportAuthorized:false,independentReviewStatus:'PENDING',p0FreshIntegrityReceipt:'NOT_ATTACHED_MUST_BE_CAPTURED_AT_APPROVAL'}:dossier,
+        researchPassportPreview:previewMethodLabRealityPassport(projected),
+        transportBoundary:'Review only. No package bytes. Explicit ROOT exact-hash publication authorization and export_hub_package are required for public transport.',
+        warnings:research.warnings,
+      },{headers:{'Cache-Control':'no-store'}});
+    }
+    const db=createServiceSupabaseClient();
+    const [analyses,evaluations,research]=await Promise.all([
+      db.from('sfi_lab_analyses').select(reviewerPreview?'id,mode,source,data_mode,limitations,recommendations,raw_analysis,created_at':'id,mode,data_mode,created_at').order('created_at',{ascending:false}).limit(100),
+      db.from('sfi_cognitive_twin_evaluations').select(reviewerPreview?'id,provider,model,test_key,test_version,outcome,evidence_refs,executed_at,executor,observed_result':'id,provider,model,test_key,test_version,outcome,executed_at').order('executed_at',{ascending:false}).limit(100),
       readMethodLabResearchState(),
     ]);
-    const objectId = typeof body.objectId === 'string' ? body.objectId.trim() : '';
-    const researchObject = objectId ? research.objects.find((item) => item.objectId === objectId) ?? null : null;
-    const publicationPackage = researchObject ? buildMethodLabPublicationPackage(researchObject) : null;
-    const researchAssurance = researchObject && publicationPackage ? assessMethodLabResearchAssurance(researchObject, publicationPackage) : null;
-    const researchReviewDossier = researchObject && researchAssurance ? buildMethodLabIndependentReviewDossier(researchObject, researchAssurance) : null;
-    const researchPassportPreview = researchObject ? previewMethodLabRealityPassport(researchObject) : null;
-    if (objectId && !researchObject) {
-      return NextResponse.json({ ok: false, error: 'research_object_not_found', objectId }, { status: 404 });
-    }
-    const warnings = [analyses.error?.message, evaluations.error?.message, ...research.warnings].filter(Boolean);
-    const reportOk = objectId ? true : !analyses.error && !evaluations.error;
-    return NextResponse.json({
-      ok: reportOk,
-      operation,
-      actor: actorId,
-      data: { analyses: analyses.data ?? [], evaluations: evaluations.data ?? [], research: externallyDisclosableResearchState(research) },
-      researchObject,
-      publicationPackage,
-      researchAssurance,
-      researchReviewDossier,
-      researchPassportPreview,
-      transportBoundary: 'Method Lab is source of truth. Hub/Zenodo mutation requires governed promotion plus an authorized external transport agent.',
-      warnings,
-    });
+    return NextResponse.json({ok:!analyses.error&&!evaluations.error,operation,actor:actorId,reviewerPreview,
+      data:{analyses:analyses.data??[],evaluations:evaluations.data??[],research:externallyDisclosableResearchState(research,reviewerPreview)},
+      transportBoundary:'Authenticated internal report; not public export. Publication package bytes require explicit ROOT disclosure authorization.',
+      warnings:[analyses.error?.message,evaluations.error?.message,...research.warnings].filter(Boolean),
+    },{headers:{'Cache-Control':'no-store'}});
+
   }
 
+
+  if (operation === 'export_hub_package' || operation === 'pending_hub_publications' || operation === 'verify_hub_delivery') {
+    if (cred.authMethod !== 'oauth' || cred.role !== 'root_delegate' || cred.tenantId !== 'sfi' || !cred.subjectId || !authorizeExternalRequest(req,'lab:read').credential) {
+      return NextResponse.json({ok:false,error:'institutional_root_oauth_execute_and_lab_read_required'},{status:403});
+    }
+    // Explicit ROOT publication authorization is only issued through the existing
+    // signed-in ROOT Method Lab route; the executor cannot self-authorize here.
+    const read=(value:unknown)=>typeof value==='string'?value.trim():'';
+    try {
+      if(operation==='pending_hub_publications'){
+        const queue=await listPendingHubPublications(cred.subjectId,typeof body.beforeSequence==='number'?body.beforeSequence:undefined);
+        return NextResponse.json({ok:true,operation,...queue},{headers:{'Cache-Control':'no-store'}});
+      }
+      const selector={proposalId:read(body.proposalId),expectedVersion:read(body.expectedVersion),expectedPackageHash:read(body.expectedPackageHash)};
+      if(operation==='verify_hub_delivery'){
+        const delivery=await recordVerifiedHubDelivery(selector,cred.subjectId);
+        return NextResponse.json({ok:true,operation,delivery,transportBoundary:'Actual public readback only; no scientific RETURN or canon promotion.'},{headers:{'Cache-Control':'no-store'}});
+      }
+      const envelope=await exportAuthorizedHubPublication(selector,cred.subjectId);
+      return NextResponse.json({ok:true,operation,envelope,transportBoundary:'Authorized exact public bytes only; no GitHub mutation, deployment, DOI or readback performed.'},{headers:{'Cache-Control':'no-store'}});
+    } catch(error) {return NextResponse.json({ok:false,error:error instanceof Error?error.message:'publication_export_failed'},{status:409,headers:{'Cache-Control':'no-store'}});}
+  }
 
   if (operation === 'promote') {
     if (typeof body.objectId === 'string' && isResearchDisclosureRestricted(body.objectId.trim())) {
@@ -220,6 +264,8 @@ export async function POST(req: Request) {
     if (!assurance.eligibleForGovernedReview) {
       return NextResponse.json({ ok: false, error: 'research_editorial_assurance_failed', failed: assurance.failed, packageHash: publicationPackage.packageHash }, { status: 409 });
     }
+    const frozen=await freezePublicationPackage(publicationPackage,cred.subjectId).catch(error=>({ok:false as const,error:error instanceof Error?error.message:'publication_freeze_failed'}));
+    if (!frozen.ok) return NextResponse.json(frozen,{status:409});
     const proposal = await createActionProposal({
       proposalType: 'research_hub_promotion',
       actorId: cred.subjectId,
@@ -233,7 +279,9 @@ export async function POST(req: Request) {
         version: object.version,
         publicationState: object.publicationState,
         packageHash: publicationPackage.packageHash,
-        target: `SFI-RESEARCH-HUB/${methodLabResearchHubTarget(object)}`,
+        target: `SFI-RESEARCH-HUB/${publicationTarget(object)}`,
+        snapshotEventId: frozen.data.snapshotEventId,
+        decision_authority: 'root_only',
         transport: 'EXTERNAL_AGENT_GITHUB_CONNECTOR',
         allowedAgents: ['ChatGPT', 'Gemini', 'Claude'],
         rawDataIncluded: false,
@@ -253,7 +301,7 @@ export async function POST(req: Request) {
       researchObject: promoted,
       packageHash: publicationPackage.packageHash,
       persisted: persisted.ok ? persisted.data : persisted,
-      next: 'Sovereign ROOT decision and separately attested exact-package Hub transport remain required. No automatic publication or DOI.',
+      next: 'Sovereign ROOT decision and explicit exact-hash publication authorization remain required before separately authenticated transport/readback. No publication or DOI by proposal.',
     }, { status: persisted.ok ? 201 : 500 });
   }
 
@@ -282,6 +330,7 @@ export async function POST(req: Request) {
     }
     const metadata = metadataValue as Record<string, unknown>;
     const researchMeta = recordValue(metadata.researchObject);
+    if(researchMeta.publicExperiment!==undefined&&!normalizePublicResearchExperiment(researchMeta.publicExperiment))return NextResponse.json({ok:false,error:'invalid_explicit_public_experiment_descriptors'},{status:400});
     const directObject = recordValue(body.researchObject);
     // Do not silently reclassify an unsupported RETURN state as NOT_APPLICABLE
     // when the event-ledger research projection normalizes this metadata.
@@ -307,6 +356,7 @@ export async function POST(req: Request) {
         return NextResponse.json({ ok: false, error: 'method_lab_persist_idempotency_lookup_failed', details: existing.error.message }, { status: 500 });
       }
       if (existing.data) {
+        if(recordValue(recordValue(existing.data).payload).requesterPrincipal!==requesterPrincipal)return NextResponse.json({ok:false,error:'method_lab_receipt_requester_required'},{status:403});
         return idempotentPersistResponse({ operation, actorId, commandId, incomingFingerprint, existing: existing.data as Record<string, unknown> });
       }
     }
@@ -325,6 +375,7 @@ export async function POST(req: Request) {
       source,
       commandId: commandId || null,
       commandFingerprint: incomingFingerprint,
+      requesterPrincipal,
       refs,
       metadata: persistedMetadata,
       credentialLabel: cred.label ?? null,
@@ -348,6 +399,7 @@ export async function POST(req: Request) {
     if (!event.ok && commandId) {
       const existing = await readExistingPersist(commandId);
       if (!existing.error && existing.data) {
+        if(recordValue(recordValue(existing.data).payload).requesterPrincipal!==requesterPrincipal)return NextResponse.json({ok:false,error:'method_lab_receipt_requester_required'},{status:403});
         return idempotentPersistResponse({ operation, actorId, commandId, incomingFingerprint, existing: existing.data as Record<string, unknown> });
       }
     }

@@ -60,6 +60,7 @@ export type MethodLabResearchStateView = {
   transportRule: string;
   objects: MethodLabResearchObjectView[];
   warnings: string[];
+  publicDeliveries?: readonly {objectId:string;version:string;packageHash:string;receiptHash:string;commit:string;objectUrl:string;checkedAt:string;state:string}[];
 };
 
 type JsonRecord = Record<string, unknown>;
@@ -117,6 +118,7 @@ export function MethodLabResearchReview({ research, evidenceInventory = [], publ
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState('');
   const [result, setResult] = useState<JsonRecord | null>(null);
+  const [approval,setApproval]=useState({proposalId:'',expectedVersion:'',expectedPackageHash:'',confirm:false});
   const [selectedId, setSelectedId] = useState(research.objects.find((item) => item.objectClass === 'RESEARCH')?.objectId ?? research.objects[0]?.objectId ?? '');
   const [searchTerm, setSearchTerm] = useState('');
   const [publicationFilter, setPublicationFilter] = useState<'ALL'|'PUBLIC'|'DEVELOPMENT'>('ALL');
@@ -125,7 +127,12 @@ export function MethodLabResearchReview({ research, evidenceInventory = [], publ
   const selected = useMemo(() => research.objects.find((item) => item.objectId === selectedId) ?? research.objects[0] ?? null, [research.objects, selectedId]);
   async function execute(label: string, action: () => Promise<JsonRecord>) {
     setBusy(label); setMessage(''); setResult(null);
-    try { const payload = await action(); setResult(payload); setMessage(`${label}: OK`); router.refresh(); }
+    try { const payload = await action(); setResult(payload); setMessage(`${label}: OK`);
+      if(payload.operation==='promote'){
+        const proposal=payload.proposal as JsonRecord|undefined,object=payload.researchObject as JsonRecord|undefined;
+        setApproval({proposalId:String(proposal?.id??''),expectedVersion:String(object?.version??''),expectedPackageHash:String(payload.packageHash??''),confirm:false});
+      }
+      router.refresh(); }
     catch (error) { setMessage(`${label}: ${error instanceof Error ? error.message : String(error)}`); }
     finally { setBusy(null); }
   }
@@ -231,7 +238,17 @@ export function MethodLabResearchReview({ research, evidenceInventory = [], publ
                 <button disabled={Boolean(busy)} onClick={() => execute(`REPORT ${selected.objectId}`, () => postJson('/api/root/method-lab/research', { operation: 'report', objectId: selected.objectId }))}>GENERATE REVIEW PACKAGE</button>
                 <button className="mlr-promote" disabled={Boolean(busy) || !['PUBLIC_DERIVATIVE_READY', 'PROMOTION_REQUESTED'].includes(selected.publicationState)} onClick={() => execute(`PROMOTE ${selected.objectId}`, () => postJson('/api/root/method-lab/research', { operation: 'promote', objectId: selected.objectId }))}>REQUEST HUB PROMOTION</button>
               </div>
-              <small>No GitHub or Zenodo mutation occurs from this screen. ROOT authorizes; an external agent transports the exact package.</small>
+              {research.publicDeliveries?.filter(delivery=>delivery.objectId===selected.objectId).map(delivery=><p key={delivery.receiptHash}>Observed Hub delivery · version {delivery.version} · {delivery.checkedAt} · <a href={delivery.objectUrl} target="_blank" rel="noopener noreferrer">Read public research</a><br/><small>Exact GitHub main and live Hub readback; separate from scientific RETURN and the captured research state.</small></p>)}
+              <small>No GitHub or Zenodo mutation occurs from this screen. ROOT decides the proposal, explicitly authorizes its exact publication hash, and a separate authenticated executor transports and verifies the package.</small>
+              <details>
+                <summary>Authorize this exact public release · ROOT only</summary>
+                <p>Requires a recorded ROOT decision first. Disclosure is limited to this version and digest. No empirical validation, canon promotion, DOI or delivery is implied.</p>
+                <label>Promotion proposal ID<input value={approval.proposalId} onChange={e=>setApproval({...approval,proposalId:e.target.value,confirm:false})}/></label>
+                <label>Exact version<input value={approval.expectedVersion} onChange={e=>setApproval({...approval,expectedVersion:e.target.value,confirm:false})}/></label>
+                <label>Exact package SHA-256<input value={approval.expectedPackageHash} onChange={e=>setApproval({...approval,expectedPackageHash:e.target.value,confirm:false})}/></label>
+                <label><input type="checkbox" checked={approval.confirm} onChange={e=>setApproval({...approval,confirm:e.target.checked})}/> I explicitly authorize disclosure of this exact public derivative to the independent Research Hub.</label>
+                <div className="mlr-actions"><button disabled={Boolean(busy)||!approval.confirm||!approval.proposalId||!approval.expectedVersion||!/^[a-f0-9]{64}$/.test(approval.expectedPackageHash)} onClick={()=>execute('AUTHORIZE EXACT PUBLIC RELEASE',()=>postJson('/api/root/method-lab/research',{operation:'authorize_hub_publication',...approval}))}>AUTHORIZE EXACT RELEASE</button></div>
+              </details>
             </article>
           </div>
           <details className="mlr-trace-panel">

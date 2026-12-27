@@ -2,13 +2,13 @@ import { NextResponse } from 'next/server';
 import { createActionProposal, requireGovernedActor, sha256 } from '@/core/operational/common';
 import {
   buildMethodLabPublicationPackage,
-  methodLabResearchHubTarget,
   normalizeMethodLabResearchObject,
   persistMethodLabResearchObject,
   readMethodLabResearchState,
   isResearchDisclosureRestricted,
 } from '@/lab/researchObjects';
 import { assessMethodLabResearchAssurance } from '@/lab/researchAssurance';
+import { authorizeExactHubPublication, freezePublicationPackage, publicationTarget } from '@/lab/researchPublication';
 import { SFI_RESEARCH_EDITORIAL_CONTRACT } from '@/lab/researchPassportPreview';
 
 export const dynamic = 'force-dynamic';
@@ -54,6 +54,14 @@ export async function POST(req: Request) {
     return NextResponse.json(persisted.ok ? { ok: true, operation, object, event: persisted.data } : persisted, { status: persisted.ok ? 201 : 500 });
   }
 
+  if (operation === 'authorize_hub_publication') {
+    if (body.confirm !== true) return NextResponse.json({ok:false,error:'explicit_publication_confirmation_required'},{status:400});
+    try {
+      const result=await authorizeExactHubPublication({proposalId:text(body.proposalId),expectedVersion:text(body.expectedVersion),expectedPackageHash:text(body.expectedPackageHash)},auth.ctx.user.id);
+      return NextResponse.json({...result,operation,next:'Exact public derivative authorized; separately authenticated transport and verified readback still required.'},{status:result.idempotent?200:201});
+    } catch(error) {return NextResponse.json({ok:false,error:error instanceof Error?error.message:'publication_authorization_failed'},{status:409});}
+  }
+
   const objectId = text(body.objectId);
   if (!objectId) return NextResponse.json({ ok: false, error: 'objectId_required' }, { status: 400 });
   const { object } = await findObject(objectId);
@@ -81,6 +89,8 @@ export async function POST(req: Request) {
     if (!assurance.eligibleForGovernedReview) {
       return NextResponse.json({ ok: false, error: 'research_editorial_assurance_failed', failed: assurance.failed, packageHash: publicationPackage.packageHash }, { status: 409 });
     }
+    const frozen=await freezePublicationPackage(publicationPackage,auth.ctx.user.id).catch(error=>({ok:false as const,error:error instanceof Error?error.message:'publication_freeze_failed'}));
+    if (!frozen.ok) return NextResponse.json(frozen,{status:409});
     const proposal = await createActionProposal({
       proposalType: 'research_hub_promotion',
       actorId: auth.ctx.user.id,
@@ -94,7 +104,9 @@ export async function POST(req: Request) {
         version: object.version,
         publicationState: object.publicationState,
         packageHash: publicationPackage.packageHash,
-        target: `SFI-RESEARCH-HUB/${methodLabResearchHubTarget(object)}`,
+        target: `SFI-RESEARCH-HUB/${publicationTarget(object)}`,
+        snapshotEventId: frozen.data.snapshotEventId,
+        decision_authority: 'root_only',
         transport: 'EXTERNAL_AGENT_GITHUB_CONNECTOR',
         allowedAgents: ['ChatGPT', 'Gemini', 'Claude'],
         rawDataIncluded: false,
@@ -113,7 +125,7 @@ export async function POST(req: Request) {
       packageHash: publicationPackage.packageHash,
       packageFingerprint: sha256(publicationPackage.files.map((file) => file.sha256)),
       persisted: persisted.ok ? persisted.data : persisted,
-      next: 'ROOT accepts/rejects the promotion. After acceptance, an authorized external agent transports this exact package to the Research Hub.',
+      next: 'ROOT decides the proposal; then explicitly authorizes the exact publication hash in Method Lab before separately authenticated transport and readback.',
     }, { status: persisted.ok ? 201 : 500 });
   }
 

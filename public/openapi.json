@@ -451,7 +451,7 @@
       "post": {
         "operationId": "operateSfiLab",
         "summary": "Read, persist or run institutional Method Lab operations according to the operation-specific scope",
-        "description": "Institutional Method Lab route. Personal OAuth tenants are blocked from this path and must use /api/external/v1/personal-lab.",
+        "description": "Institutional Method Lab. Public research export, pending queue and delivery readback require sovereign ROOT OAuth, execute + lab:read and explicit exact-hash disclosure authorization; no remote write. Personal OAuth uses personal-lab.",
         "security": [
           {
             "sfiOAuth": []
@@ -1570,7 +1570,11 @@
               "state",
               "report",
               "persist",
-              "run"
+              "run",
+              "promote",
+              "export_hub_package",
+              "pending_hub_publications",
+              "verify_hub_delivery"
             ]
           },
           "title": {
@@ -1646,6 +1650,28 @@
             "additionalProperties": true,
             "deprecated": true,
             "description": "Legacy manifest alias for metadata. Supply only one of metadata or researchMetadata; normalized before idempotency and persistence."
+          },
+          "proposalId": {
+            "type": "string",
+            "description": "Exact promotion proposal ID; authenticated executor only."
+          },
+          "expectedVersion": {
+            "type": "string",
+            "description": "Exact research snapshot version."
+          },
+          "expectedPackageHash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "description": "Exact approved public package hash."
+          },
+          "beforeSequence": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Bounded pending publication scan cursor."
+          },
+          "reviewerPreview": {
+            "type": "boolean",
+            "description": "Explicit sovereign ROOT internal reviewer mode; needs governance:decide plus lab:read. Never returns publication file bytes."
           }
         },
         "additionalProperties": false,
@@ -1693,6 +1719,57 @@
             "required": [
               "protocolId",
               "evidenceIds"
+            ]
+          },
+          {
+            "properties": {
+              "operation": {
+                "enum": [
+                  "promote"
+                ]
+              }
+            },
+            "required": [
+              "objectId",
+              "expectedVersion",
+              "expectedPackageHash"
+            ]
+          },
+          {
+            "properties": {
+              "operation": {
+                "enum": [
+                  "export_hub_package"
+                ]
+              }
+            },
+            "required": [
+              "proposalId",
+              "expectedVersion",
+              "expectedPackageHash"
+            ]
+          },
+          {
+            "properties": {
+              "operation": {
+                "enum": [
+                  "pending_hub_publications"
+                ]
+              }
+            }
+          },
+          {
+            "properties": {
+              "operation": {
+                "enum": [
+                  "verify_hub_delivery"
+                ]
+              }
+            },
+            "required": [
+              "proposalId",
+              "expectedVersion",
+              "expectedPackageHash"
             ]
           }
         ],

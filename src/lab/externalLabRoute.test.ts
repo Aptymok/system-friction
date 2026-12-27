@@ -11,6 +11,7 @@ import { buildAuthenticatedGatewayRequest } from '../integrations/mcp/authentica
 function harness(runError?: string, traceFailure?: "rejected" | "thrown", projectionOutcome?: "ABSTAIN") {
   const events: Record<string, any>[] = [];
   const runs: Record<string, any>[] = [];
+  const reads:string[]=[];
   const hash = (input: unknown) => createHash('sha256').update(JSON.stringify(input)).digest('hex');
   const mocks: Record<string, unknown> = {
     'next/server': { NextResponse: { json: (body: unknown, init?: ResponseInit) => Response.json(body, init) } },
@@ -41,6 +42,7 @@ function harness(runError?: string, traceFailure?: "rejected" | "thrown", projec
       return { ok: true, data: event };
     } },
     '@/integrations/supabase/server': { createServiceSupabaseClient: () => ({ from: (table: string) => {
+      reads.push(table);
       let commandId = '';
       let projection = '*';
       const query = { select: (columns: string) => { projection = columns; return query; }, eq: () => query, in: () => query, order: () => query, limit: () => query,
@@ -72,7 +74,7 @@ function harness(runError?: string, traceFailure?: "rejected" | "thrown", projec
   mocks['@/lab/researchAssurance'] = load('src/lab/researchAssurance.ts');
   mocks['@/lab/researchReviewDossier'] = load('src/lab/researchReviewDossier.ts');
   vm.runInNewContext(compiled, { exports, require: (id: string) => id in mocks ? mocks[id] : require(id), Response, Date });
-  return { events, runs, manifest: async () => (await load('src/app/api/external/v1/manifest/route.ts').GET()).json(), post: async (body: unknown, scope = 'lab:write') => exports.POST(new Request('https://sfi.test/api/external/v1/lab', { method: 'POST', headers: { 'x-test-scope': scope, 'content-type': 'application/json' }, body: JSON.stringify(body) })) as Promise<Response> };
+  return { events, runs, reads, manifest: async () => (await load('src/app/api/external/v1/manifest/route.ts').GET()).json(), post: async (body: unknown, scope = 'lab:write') => exports.POST(new Request('https://sfi.test/api/external/v1/lab', { method: 'POST', headers: { 'x-test-scope': scope, 'content-type': 'application/json' }, body: JSON.stringify(body) })) as Promise<Response> };
 }
 
 test('restricted audit is absent from external state even when an internal bootstrap record exists', async () => {
@@ -113,6 +115,9 @@ test('all-research report excludes restricted audit while preserving ordinary op
   assert.equal(response.status, 200);
   const body = await response.json();
   assert.ok(!body.data.research.objects.some((o: Record<string, unknown>) => o.objectId === 'SFI-AUDIT-0001'));
+  const counts=body.data.research.publicationStateCounts;
+  assert.equal(Object.values(counts).reduce((sum:number,n)=>sum+Number(n),0),body.data.research.objects.length);
+  for(const state of Object.keys(counts))assert.equal(counts[state],body.data.research.objects.filter((o:Record<string,unknown>)=>o.publicationState===state).length);
 });
 
 test('ROOT report and promotion enforce restricted study gate without erasing internal research', () => {
@@ -135,6 +140,19 @@ test('research promotion rejects a Lab-write-only credential without creating au
   assert.equal(result.status, 403);
   assert.equal((await result.json()).error, 'institutional_root_oauth_and_propose_scope_required');
   assert.equal(h.events.length, 0);
+});
+
+test('publication executor requires execute plus lab:read and cannot self-authorize via MCP',async()=>{
+  const h=harness();
+  for(const operation of ['export_hub_package','pending_hub_publications','verify_hub_delivery']){
+    const body={operation,proposalId:'proposal',expectedVersion:'1.0',expectedPackageHash:'a'.repeat(64)};
+    const denied=await h.post(body,'execute');
+    assert.equal(denied.status,403);
+    assert.equal((await denied.json()).error,'institutional_root_oauth_execute_and_lab_read_required');
+  }
+  const selfApproval=await h.post({operation:'authorize_hub_publication'},'execute');
+  assert.equal(selfApproval.status,400);
+  assert.equal(h.events.length,0);
 });
 
 test('research promotion scope stays lab:write; governance and ROOT checks are additional server-side gates', () => {
@@ -302,7 +320,8 @@ test('published research metadata survives MCP, receipt and real object projecti
   const report = await h.post({ operation: 'report', objectId: 'qa-research' }, 'lab:read');
   assert.equal(report.status, 200);
   const object = (await report.json()).researchObject;
-  assert.equal(object.state, 'EXPERIMENTAL');
+  assert.equal(object.state, 'DISCLOSURE_NOT_AUTHORIZED');
+  assert.equal(receipt.event.payload.metadata.researchObject.state,'EXPERIMENTAL','genuine requester receipt retains actual persisted research state');
   assert.equal(object.source, 'EXTERNAL_AGENT');
   assert.equal(object.returnState, 'PENDING');
   const passportReport = await (await h.post({ operation: 'report', objectId: 'qa-research' }, 'lab:read')).json();
@@ -315,13 +334,11 @@ test('published research metadata survives MCP, receipt and real object projecti
   assert.equal(passportReport.researchAssurance?.p5PublicationStatus, 'NOT_PUBLISHED_BY_ASSESSMENT');
   assert.equal(passportReport.researchAssurance?.eligibleForGovernedReview, false, 'a private research object cannot pass a public assurance boundary');
   assert.equal(passportReport.researchPassportPreview?.graphPersisted, false);
-  assert.equal(passportReport.publicationPackage.manifest.schema, 'SFI-METHOD-LAB-RESEARCH-PACKAGE-1.1');
-  assert.equal(passportReport.publicationPackage.files.length, 8);
-  const editorialFile = passportReport.publicationPackage.files.find((file: {path:string})=>file.path==='REALITY_PASSPORT.html');
-  assert.ok(editorialFile.content.includes('PUBLIC CLAIM BOUNDARY'));
-  assert.ok(editorialFile.content.includes('NOT REPRESENTED'));
-  assert.ok(!editorialFile.content.includes('Bounded research'), 'private title must not be silently exposed');
-  assert.ok(!editorialFile.content.includes('source-pdf'), 'raw source references must stay internal');
+  assert.equal(passportReport.publicationPackage,null,'private objects have no external publication package');
+  assert.equal(passportReport.researchObject.title,'Institutional research — disclosure not authorized');
+  assert.ok(!JSON.stringify(passportReport).includes('source-pdf'),'raw source references stay in ROOT review');
+  assert.ok(!JSON.stringify(passportReport).includes('Bounded research'),'private title not exposed in external ordinary review');
+  assert.ok(!h.reads.includes('sfi_lab_analyses')&&!h.reads.includes('sfi_cognitive_twin_evaluations'),'object-scoped report does not query unrelated tables');
   const { researchMetadata: ignored, ...canonical } = body;
   assert.equal((await h.post({ ...canonical, metadata: researchMetadata })).status, 200);
   assert.equal(h.events.length, 1);
@@ -347,8 +364,29 @@ test('explicit null research confidence survives source normalization and public
   assert.equal(json.researchObject.confidence,null,'null must override earlier assessed zero');
   assert.equal(json.publicationPackage.manifest.object.confidence,null);
   const trace = json.publicationPackage.files.find((f: {path:string})=>f.path==='PUBLIC_TRACE.md');
-  assert.ok(trace.content.includes('## Confidence\nNOT_ASSESSED\n'));
-  assert.ok(!trace.content.includes('## Confidence\n0\n'));
+  assert.ok(trace.sha256&& !('content' in trace),'READY review returns fingerprint only; exact bytes require authorized egress');
+  assert.equal(json.publicationPackage.contentOmitted,true);
+  assert.equal(json.publicationPackage.transportAuthorized,false);
+});
+
+test('external private and working research review cannot retrieve package bytes; reviewer flag needs sovereign scope',async()=>{
+ const h=harness();
+ for(const publicationState of ['PRIVATE','WORKING']){
+   const objectId='QA-'+publicationState;
+   const payload={objectId,objectClass:'RESEARCH',title:'SECRET_TITLE',publicTitle:'SECRET_CANDIDATE_TITLE',summary:'SECRET_RAW_SUMMARY',publicSummary:'SECRET_PUBLIC_DRAFT',evidenceRefs:['PRIVATE_SOURCE'],publicationState,state:'SECRET_PRIVATE_STATE',version:'SECRET_PRIVATE_VERSION',method:'SECRET_METHOD'};
+   assert.equal((await h.post({operation:'persist',commandId:objectId,title:'internal',content:'private record',metadata:{kind:'METHOD_LAB_RESEARCH_OBJECT',researchObject:payload}})).status,201);
+   const report=await (await h.post({operation:'report',objectId},'lab:read')).json();
+   assert.equal(report.publicationPackage,null);assert.equal(report.researchObject.objectId,objectId);
+   assert.equal(report.researchObject.state,'DISCLOSURE_NOT_AUTHORIZED');assert.equal(report.researchObject.version,'WITHHELD');
+   for(const secret of ['SECRET_TITLE','SECRET_CANDIDATE_TITLE','SECRET_RAW_SUMMARY','SECRET_PUBLIC_DRAFT','PRIVATE_SOURCE','SECRET_PRIVATE_STATE','SECRET_PRIVATE_VERSION','SECRET_METHOD'])assert.ok(!JSON.stringify(report).includes(secret),secret);
+   const denied=await h.post({operation:'report',objectId,reviewerPreview:true},'lab:read');
+   assert.equal(denied.status,403);
+ }
+ assert.ok(!h.reads.includes('sfi_lab_analyses')&&!h.reads.includes('sfi_cognitive_twin_evaluations'));
+ const record=h.events.find(e=>e.payload.commandId==='QA-PRIVATE');
+ delete record?.payload.requesterPrincipal;
+ const legacy=await h.post({operation:'report',commandId:'QA-PRIVATE'},'lab:read');
+ assert.equal(legacy.status,403,'unbound legacy receipts require explicit ROOT reviewer');
 });
 
 test('malformed or ambiguous metadata is rejected instead of silently discarded', async () => {
