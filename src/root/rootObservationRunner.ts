@@ -28,7 +28,8 @@ async function persistInstitutionalIndicatorSnapshot() {
 
     return {
       ...persistence,
-      captured_at: state.generatedAt,
+      attempted_at: state.generatedAt,
+      captured_at: persistence.ok ? state.generatedAt : null,
       domain_count: domainBreakdown.length,
       warnings: state.warnings,
     };
@@ -36,7 +37,8 @@ async function persistInstitutionalIndicatorSnapshot() {
     return {
       ok: false as const,
       error: error instanceof Error ? error.message : String(error),
-      captured_at: new Date().toISOString(),
+      attempted_at: new Date().toISOString(),
+      captured_at: null,
       domain_count: 0,
       warnings: ['indicator_snapshot_generation_failed'],
     };

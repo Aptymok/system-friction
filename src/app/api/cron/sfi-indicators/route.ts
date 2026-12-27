@@ -65,8 +65,9 @@ export async function GET(request: NextRequest) {
   const result = await persistIndicatorSnapshot(state, domainBreakdown);
 
   return NextResponse.json({
-    ok: result.ok,
-    capturedAt: state.generatedAt,
+    ...result,
+    attemptedAt: state.generatedAt,
+    capturedAt: result.ok ? state.generatedAt : null,
     domainCount: domainBreakdown.length,
     warnings: [...auth.warnings, ...(result.ok ? [] : [result.error])],
   });

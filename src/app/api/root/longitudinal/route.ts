@@ -1,36 +1,28 @@
 import { NextResponse } from 'next/server';
 import { requireRootViewer } from '@/root/server';
-import { evaluateSfi } from '@/methods/math';
+import { INSTITUTIONAL_INDICATOR_ADMISSION, projectRecordedInstitutionalComposite } from '@/methods/indicatorSnapshot';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
 type Row = Record<string, unknown>;
-function num(value: unknown) {
-  if (value === null || value === undefined || value === '') return null;
-  const parsed = typeof value === 'number' ? value : Number(value);
-  return Number.isFinite(parsed) ? parsed : null;
-}
 function text(value: unknown, fallback = '') { return typeof value === 'string' && value.trim() ? value.trim() : fallback; }
 function dateKey(value: unknown) { const raw = text(value); const date = new Date(raw); return Number.isFinite(date.valueOf()) ? date.toISOString().slice(0, 10) : null; }
 function endOfDay(date: string) { const value = new Date(`${date}T00:00:00.000Z`); value.setUTCDate(value.getUTCDate() + 1); return value.toISOString(); }
 
 function institutionalPoint(row: Row) {
-  const ihg = num(row.ihg), nti = num(row.nti), ldi = num(row.ldi);
-  const metrics = ihg === null || nti === null || ldi === null ? null : evaluateSfi({ ihg, nti, ldi, xi: 0.03 });
   return {
     id: text(row.captured_at),
     at: row.captured_at ?? null,
     date: dateKey(row.captured_at),
-    ihg, nti, ldi,
-    wsv: null,
+    ihg: null, nti: null, ldi: null, wsv: null,
+    measurementAdmission: INSTITUTIONAL_INDICATOR_ADMISSION,
+    recordedInstitutionalComposite: projectRecordedInstitutionalComposite(row),
     recordedWorldVector:{archiveOnly:true,wsv:row.wsv??null,capturedAt:row.captured_at??null,pressureAdmission:'WITHHELD_NO_ADMITTED_INPUT',boundary:'Original institutional snapshot WSV only; not admitted as current or retrospective WorldSpect pressure.'},
-    phi: metrics?.phi ?? null,
-    fs: metrics?.fs ?? null,
-    regime: metrics?.regime ?? null,
+    phi: null, fs: null, regime: null,
     sourceStatus: row.source_status ?? null,
     warnings: Array.isArray(row.warnings) ? row.warnings : [],
-    formulaBoundary: 'ΦSFI reconstructed with xi=0.03, matching the current institutional snapshot reader; this does not retroactively validate the snapshot.',
+    formulaBoundary: 'Archive only: these operational composites have no admitted institutional measurement lineage. No retrospective ΦSFI, regime or pressure is inferred.',
   };
 }
 
