@@ -51,6 +51,19 @@ if not findings: story.append(Paragraph('No deterministic defect was observed in
 for f in findings:
     story += [Paragraph(f"<b>{f.get('severity','').upper()} · {f.get('kind','')} · {f.get('id','')}</b>", styles['SFIBody']), Paragraph(f.get('evidence',''), styles['SFIBody']), Paragraph('Required trajectory: ' + f.get('requiredAction',''), styles['SFIMono']), Spacer(1,2*mm)]
 
+story += [Paragraph('FIELD ASSURANCE (READ-ONLY)', styles['SFIH2'])]
+transport = data.get('fieldTransport') or {}
+if transport:
+    story += [Paragraph(f"Public transport: {transport.get('transportVerdict','NOT_OBSERVED')} — {transport.get('reason','')}", styles['SFIBody']),
+              Paragraph(f"HTTP alias / canonical: {transport.get('aliasStatus')} / {transport.get('canonicalStatus')}", styles['SFIMono']),
+              Paragraph(f"Response SHA-256: {transport.get('canonicalBodySha256') or 'NOT_OBSERVED'}", styles['SFIMono']),
+              Paragraph(f"Authenticated rendering: {transport.get('authenticatedRendering','NOT_OBSERVED')}; deployed source: {transport.get('deployedSourceIdentity','NOT_OBSERVED')}", styles['SFIBody'])]
+else:
+    story.append(Paragraph('Public transport was not recorded in this report.', styles['SFIBody']))
+for gap in data.get('assuranceGaps', []):
+    story += [Paragraph(f"<b>{gap.get('id','')} · {gap.get('verdict','')}</b>", styles['SFIBody']), Paragraph(gap.get('evidence',''), styles['SFIBody']), Paragraph('Required trajectory: ' + gap.get('requiredAction',''), styles['SFIMono'])]
+story += [Paragraph('Assurance gaps are not scoped model repair candidates.', styles['SFIBody'])]
+
 story += [Paragraph('EVIDENCE / VERIFICATION', styles['SFIH2'])]
 for v in data.get('verification', []): story.append(Paragraph(f"{v.get('command')}: {'PASS' if v.get('ok') else 'FAIL'}", styles['SFIMono']))
 

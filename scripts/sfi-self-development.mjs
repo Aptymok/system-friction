@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { observePublicFieldTransport } from './field-transport-assurance.mjs';
 
 const root = process.cwd();
 const outDir = path.join(root, 'artifacts', 'self-development');
@@ -27,11 +28,25 @@ for (const p of [
   'src/agents/runtime/agentPassports.ts',
 ]) if (!exists(p)) add(`missing:${p}`, 'critical', 'KNOWN_INCOMPLETE', `Missing required artifact ${p}`, `Restore or implement ${p}`, true);
 
-// FIELD must be a real reachable projection, not an untested alias.
+// FIELD is an intentional legacy alias to the canonical observatory.
+// A literal in YAML neither proves reachability nor gives a model authority
+// to edit workflow configuration. Observe public transport independently;
+// leave authenticated production assurance as a separate, unresolved gate.
 if (!exists('src/app/[scene]/page.tsx')) add('field:route-missing', 'critical', 'BROKEN', 'Dynamic scene route is missing', 'Restore a reachable /field route', true);
-const workflowsDir = path.join(root, '.github', 'workflows');
-const workflowText = exists('.github/workflows') ? fs.readdirSync(workflowsDir).filter(f => f.endsWith('.yml') || f.endsWith('.yaml')).map(f => read(`.github/workflows/${f}`)).join('\n') : '';
-if (!workflowText.includes('/field')) add('field:not-assured', 'high', 'UNOBSERVED_CAPABILITY', 'No workflow contains an explicit /field production assertion', 'Add exact /field production assurance', true);
+if (!exists('src/app/observatory/page.tsx')) add('field:canonical-route-missing', 'critical', 'BROKEN', 'Canonical observatory page is missing from the repository', 'Restore the canonical owner of the field projection', true);
+const fieldTransport = await observePublicFieldTransport();
+const assuranceGaps = [];
+if (fieldTransport.transportVerdict !== 'PASS') assuranceGaps.push({
+  id: 'field:public-transport', severity: 'high',
+  verdict: fieldTransport.transportVerdict,
+  evidence: fieldTransport.reason,
+  requiredAction: 'Corroborate public transport and the served release; do not mutate code on the basis of an unavailable or stale deployment alone',
+});
+if (fieldTransport.fullFieldAssurance !== 'PASS') assuranceGaps.push({
+  id: 'field:not-assured', severity: 'high', verdict: 'ABSTAIN',
+  evidence: 'Authenticated rendered field, domain observations and deployed source identity are not established by public HTTP transport',
+  requiredAction: 'Obtain authorized release-specific browser and data assurance before claiming field production readiness',
+});
 
 // Human ingress is a reachable interaction + authoritative writer contract.
 // Copy, labels or route presence alone are insufficient.
@@ -166,6 +181,7 @@ if (exists('src/root/selfReconstruction.ts')) {
 // Run cheap deterministic repository verification and preserve output as evidence.
 const commands = [
   ['npm', ['run', 'typecheck']],
+  ['node', ['--test', 'scripts/verification/self-development-field-assurance.test.mjs']],
 ];
 const commandResults = [];
 for (const [cmd, args] of commands) {
@@ -232,12 +248,15 @@ const report = {
   generatedAt: now,
   epistemicState: 'OBSERVED_REPOSITORY_STATE',
   rootGateRule: 'ROOT approval is required only to ADD/PROMOTE a verified institutional mutation; observation, reconstruction, analysis, bounded repair, verification, RETURN and learning-candidate generation do not require ROOT.',
-  health: findings.some(f => f.severity === 'critical') ? 'CRITICAL' : findings.length || programIntegrityDefect || programIntegrityUnobserved ? 'DEGRADED' : 'PASS',
+  health: findings.some(f => f.severity === 'critical') ? 'CRITICAL' : findings.length || assuranceGaps.length || programIntegrityDefect || programIntegrityUnobserved ? 'DEGRADED' : 'PASS',
   programIntegrityUnobserved,
   programBacklogOpen,
   programIntegrityDefect,
   operationalAssuranceBoundary,
   findings,
+  assuranceGaps,
+  fieldTransport,
+  fieldAssuranceAction: assuranceGaps.length ? 'VERIFY_FIELD_PRODUCTION_ASSURANCE' : null,
   verification: commandResults,
   agentAudit,
   institutionalProgram,
@@ -246,11 +265,12 @@ const report = {
     : programIntegrityDefect ? 'REPAIR_CANONICAL_PROGRAM_INTEGRITY'
     : programIntegrityUnobserved ? 'RECONCILE_COMPLETION_RECEIPTS_BEFORE_HEALTH_PASS'
     : programBacklogOpen !== false ? 'CONTINUE_CANONICAL_COMPLETION_OWNER_DISPATCH'
+    : assuranceGaps.length ? 'VERIFY_FIELD_PRODUCTION_ASSURANCE'
     : 'CONTINUE_OBSERVATION',
 };
 fs.writeFileSync(path.join(outDir, 'report.json'), JSON.stringify(report, null, 2));
 
-const md = `# SFI · Institutional Self-Development Report\n\n**Contract:** SFI-SELF-DEVELOPMENT-1.0  \n**Generated:** ${now}  \n**State:** ${report.health}  \n**Epistemic class:** OBSERVED_REPOSITORY_STATE\n\n## OBSERVATION\n${findings.length ? findings.map(f => `- **${f.severity.toUpperCase()} · ${f.kind} · ${f.id}** — ${f.evidence}\n  - Required action: ${f.requiredAction}`).join('\n') : '- No deterministic defect was observed by this run.'}\n\n## PROGRAM COMPLETION (READ-ONLY)
+const md = `# SFI · Institutional Self-Development Report\n\n**Contract:** SFI-SELF-DEVELOPMENT-1.0  \n**Generated:** ${now}  \n**State:** ${report.health}  \n**Epistemic class:** OBSERVED_REPOSITORY_STATE\n\n## OBSERVATION\n${findings.length ? findings.map(f => `- **${f.severity.toUpperCase()} · ${f.kind} · ${f.id}** — ${f.evidence}\n  - Required action: ${f.requiredAction}`).join('\n') : '- No deterministic defect was observed by this run.'}\n\n## FIELD ASSURANCE (READ-ONLY)\n- Public HTTP transport: ${fieldTransport.transportVerdict} (${fieldTransport.reason})\n- Alias status: ${fieldTransport.aliasStatus ?? 'NOT_OBSERVED'}; canonical status: ${fieldTransport.canonicalStatus ?? 'NOT_OBSERVED'}\n- Canonical response SHA-256: ${fieldTransport.canonicalBodySha256 ?? 'NOT_OBSERVED'}\n- Observed at: ${fieldTransport.observedAt}\n- Authenticated rendering and deployed source identity: NOT_OBSERVED\n${assuranceGaps.map(g=>`- **${g.id} · ${g.verdict}** — ${g.evidence}\n  - Required action: ${g.requiredAction}`).join('\n')}\n- These are open assurance gaps, not scoped model repair candidates.\n\n## PROGRAM COMPLETION (READ-ONLY)
 - Canonical matrix observed: ${institutionalProgram.observed}
 - Program requirements: ${institutionalProgram.requirementCount}
 - Reconciliation: ${institutionalProgram.reconciliationState}
@@ -267,5 +287,5 @@ const md = `# SFI · Institutional Self-Development Report\n\n**Contract:** SFI-
 
 ## AGENT RUNTIME AUDIT\n- Runtime registry owner: ${agentAudit.runtimeRegistryOwner}\n- Runtime execution owner: ${agentAudit.runtimeExecutionOwner}\n- Runtime passport owner: ${agentAudit.runtimePassportOwner}\n- Runtime registered: ${agentAudit.runtimeRegisteredIds.length}\n- Runtime executable: ${agentAudit.runtimeExecutableIds.length}\n- Runtime missing executor: ${agentAudit.runtimeMissingExecutor.length}\n- Runtime modes excluded from agent count: ${agentAudit.runtimeModePlaneExcludedFromAgentCount}\n- Repository operator/development declarations: ${agentAudit.declarationCount}\n- Declaration-only IDs: ${agentAudit.declarationOnlyIds.length}\n\n## EVIDENCE\n${commandResults.map(r => `- ${r.command}: ${r.ok ? 'PASS' : 'FAIL'}`).join('\n')}\n\n## HYPOTHESES / RIVAL / COUNTERFACTUAL\n- HYPOTHESIS: each finding represents a real implementation, wiring, operability, authority or assurance gap.\n- RIVAL: a finding may be a detector limitation; repair must prove the condition against executable state before mutation.\n- COUNTERFACTUAL: if the capability were fully operational, the corresponding deterministic detector and end-to-end assurance should pass without founder intervention.\n\n## ANALYSIS → RETURN → LEARN\n- Findings are candidates, never canon by inference.\n- A repair must be bounded, tested and independently observable.\n- Failed repair attempts remain evidence and must not be silently discarded.\n- Repository operator/development prompt files do not count as runtime implementation evidence.\n- Runtime modes do not count as runtime agents.\n\n## ADD\n${mutationCandidates.length ? mutationCandidates.map(f => `- ROOT REVIEW REQUIRED AFTER VERIFIED REPAIR: ${f.id} — ${f.requiredAction}`).join('\n') : '- No institutional mutation is ready for ROOT.'}\n\n## AUTHORITY\nObservation, reconstruction, analysis, repair attempts, verification and report generation require **no ROOT gate**. Only verified **ADD/PROMOTE** mutations are presented to ROOT for ACCEPT / DENY / REQUIRE MORE EVIDENCE.\n`;
 fs.writeFileSync(path.join(outDir, 'report.md'), md);
-console.log(JSON.stringify({ ok: true, health: report.health, findings: findings.length, mutationCandidates: mutationCandidates.length, runtimeRegistered: agentAudit.runtimeRegisteredIds.length, runtimeMissingExecutor: agentAudit.runtimeMissingExecutor.length, report: 'artifacts/self-development/report.json' }));
+console.log(JSON.stringify({ ok: true, health: report.health, findings: findings.length, assuranceGaps: assuranceGaps.length, fieldTransport: fieldTransport.transportVerdict, mutationCandidates: mutationCandidates.length, runtimeRegistered: agentAudit.runtimeRegisteredIds.length, runtimeMissingExecutor: agentAudit.runtimeMissingExecutor.length, report: 'artifacts/self-development/report.json' }));
 process.exitCode = commandResults.some(r => !r.ok) ? 2 : 0;
