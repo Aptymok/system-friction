@@ -38,6 +38,7 @@ type Projection = {
   privacyBoundary: string;
   authorityBoundary: string;
   observationBoundary: string;
+  sftCatalog?:{sourceHash:string;hypotheses:Array<{id:string;metric:string;equation:string;requiredControls:string[];refutation:string;status:string}>;epistemicStatus:string;empiricalValidation:false};
   cases: Row[];
   evidence: Row[];
   twinStates: Row[];
@@ -143,6 +144,7 @@ export function MethodLabExperimentWorkbench() {
   const [expectedSignal, setExpectedSignal] = useState('A measurable difference appears under the declared experimental variation.');
   const [measureText, setMeasureText] = useState(REENTRY_DIMENSIONS.map(([, label]) => label).join('\n'));
   const [groundingPlanText,setGroundingPlanText]=useState('');
+  const [sftPlanText,setSftPlanText]=useState('');
   const [falsification, setFalsification] = useState('The expected signal does not appear under the preregistered comparison.');
   const [stoppingRule, setStoppingRule] = useState('Stop after the preregistered executions are complete.');
   const [maxExecutions, setMaxExecutions] = useState('2');
@@ -205,6 +207,7 @@ export function MethodLabExperimentWorkbench() {
     await execute(() => api({
       operation: 'preregister',
       ...(groundingPlanText.trim()?{realityGroundingPlan:JSON.parse(groundingPlanText)}:{}),
+      ...(sftPlanText.trim()?{sftContrastPlan:JSON.parse(sftPlanText)}:{}),
       experimentId,
       experimentType,
       caseRef,
@@ -239,6 +242,8 @@ export function MethodLabExperimentWorkbench() {
   const canExecute = experimentType === 'SIMULATION' && Boolean(preregistered);
   const inspectedDomain=record(record(inspectedRun?.realityGrounding).domainResearch);
   const registeredGrounding=record(record(preregistered?.preregistration).REALITY_GROUNDING);
+  const registeredSft=record(record(preregistered?.preregistration).SFT_CONTRAST);
+  const inspectedSft=record(inspectedRun?.sftContrast);
   const registeredDomain=record(registeredGrounding.domainResearch);
   const selectedCaseDomain=text((projection?.cases??[]).find(item=>String(item.id)===caseRef)?.domain);
   function addDomainDesignTemplate(){
@@ -324,6 +329,14 @@ export function MethodLabExperimentWorkbench() {
               {preregistered&&<div style={mono}>Frozen domain: {text(registeredDomain.domain)||'NOT_DECLARED'} · {Object.keys(registeredDomain).length?'DECLARED DESIGN · NO CALIBRATION CLAIM':'Legacy/exploratory registration'}</div>}
 
             </details>
+            <details><summary>System Friction Theory · H1–H13 scoped contrast</summary>
+              <p>Candidate equations and refutation conditions from SFT-0.3; not empirically validated. The neutral control, independent measurement, uncertainty, declared thresholds and RETURN remain mandatory. No external preregistration or authority is implied.</p>
+              <p style={mono}>Source SHA-256: {projection?.sftCatalog?.sourceHash??'NOT AVAILABLE'}</p>
+              {projection?.sftCatalog?.hypotheses.map(h=><details key={h.id}><summary>{h.id} · {h.metric}</summary><div style={mono}>{h.equation}</div><p>Refutation: {h.refutation}</p><p>Required controls: {h.requiredControls.join(' · ')}</p><small>{h.status}</small></details>)}
+              <label>Scoped SFT draft JSON (optional; server records actual freeze)<textarea style={{...input,minHeight:105}} value={sftPlanText} disabled={Boolean(preregistered)} onChange={e=>setSftPlanText(e.target.value)} /></label>
+              <p style={mono}>Fields: id, version (SFT-0.3), sourceHash, metric, scope, unit, effectThreshold, comparison (H4 AT_MOST; others AT_LEAST/default), uncertaintyMethod, controlRefs[], returnMeasure, expectedReturnAt. Do not send frozenAt. H6 additionally requires criticalLimits and expectedSamples; H13 additionally requires secondaryEffectThreshold and secondaryReturnMeasure. Each measure must match the independent grounding plan and its type/unit.</p>
+              {preregistered&&<div style={mono}>Registered contrast: {text(registeredSft.id)||'NOT_DECLARED'} · {text(registeredSft.metric)||'—'} · no external freeze or empirical validation.</div>}
+            </details>
             <label>Stopping rule<textarea style={{ ...input, minHeight: 56 }} value={stoppingRule} onChange={(event) => setStoppingRule(event.target.value)} /></label>
             <label>Max executions<input style={input} inputMode="numeric" value={maxExecutions} onChange={(event) => setMaxExecutions(event.target.value)} /></label>
             <label>RETURN opens<input type="datetime-local" style={input} value={returnOpensAt} onChange={(event) => setReturnOpensAt(event.target.value)} /></label>
@@ -366,6 +379,9 @@ export function MethodLabExperimentWorkbench() {
             <div style={mono}>Identifiability: {text(record(record(inspectedRun?.realityGrounding).identifiability).status)||'UNASSESSED'} · not independent calibration</div>
             <details><summary>Reality Grounding · {text(record(inspectedRun?.realityGrounding).status)||'UNASSESSED'}</summary>
               <pre style={{...mono,whiteSpace:'pre-wrap',maxHeight:260,overflow:'auto'}}>{inspectedRun?.realityGrounding?JSON.stringify(inspectedRun.realityGrounding,null,2):'No evaluated grounding dossier for this record. No measurement or causal validation inferred.'}</pre>
+            </details>
+            <details><summary>SFT contrast · {text(inspectedSft.status)||'NOT_DECLARED'}</summary>
+              {Object.keys(inspectedSft).length?<pre style={{...mono,whiteSpace:'pre-wrap',maxHeight:260,overflow:'auto'}}>{JSON.stringify(inspectedSft,null,2)}</pre>:<p>No scoped SFT contrast linked to this run. No result or validation inferred.</p>}
             </details>
             <details><summary>Domain research · {text(inspectedDomain.status)||'NOT_DECLARED'}</summary>
               {Object.keys(inspectedDomain).length?<div style={{...mono,display:'grid',gap:6}}>

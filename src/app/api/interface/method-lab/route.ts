@@ -148,6 +148,7 @@ export async function POST(request: Request) {
       experimentId: requiredText(body.experimentId),
       experimentType: type,
       ...(body.realityGroundingPlan!==undefined?{realityGroundingPlan:body.realityGroundingPlan}:{}),
+      ...(body.sftContrastPlan!==undefined?{sftContrastPlan:body.sftContrastPlan}:{}),
       caseRef: requiredText(body.caseRef),
       evidenceRefs: strings(body.evidenceRefs),
       twinStateRef: optionalText(body.twinStateRef),

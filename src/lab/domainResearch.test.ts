@@ -159,3 +159,14 @@ test('native preregistration freezes the scoped SFT candidate and exports its ex
  const e2=buildMethodLabPreregistrationExport({preregistration:{...prereg,SFT_CONTRAST:{...sft,effectThreshold:2}},definitionHash:'c'.repeat(64)});
  assert.notEqual(e.exportHash,e2.exportHash);
 });
+
+test('owner UI SFT draft binds a server freeze and cannot supply or backdate its own freeze',async()=>{
+ const {prepareSftUiContrastDraft}=await import('./uiProjection') as any;
+ const p={id:'H1',version:'SFT-0.3',sourceHash:'77e4ff96f6aedeec283d906a6e732d069921238b9e1d200a88fb8d13593e425f',metric:'LOSS_GAP',scope:'TEST cohort',unit:'MW',effectThreshold:1,uncertaintyMethod:'TEST independent interval',controlRefs:['strong-present-state','chronological-holdout','history-ablation','order-permutation'],returnMeasure:'target',expectedReturnAt:'2026-11-03T00:00:00Z'};
+ const server='2026-11-01T00:00:00Z';
+ assert.deepEqual(prepareSftUiContrastDraft(p,server),{...p,frozenAt:server});
+ assert.equal(prepareSftUiContrastDraft(undefined,server),null);
+ for(const bad of [{...p,frozenAt:'2026-10-01T00:00:00Z'},{...p,expectedReturnAt:'2026-10-01T00:00:00Z'},{...p,privatePayload:'TEST'},{...p,effectThreshold:null}]){
+  assert.throws(()=>prepareSftUiContrastDraft(bad,server),/METHOD_LAB_UI_SFT_CONTRAST_DRAFT_INVALID/);
+ }
+});

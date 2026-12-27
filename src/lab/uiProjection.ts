@@ -1,4 +1,5 @@
 import 'server-only';
+import { SFT_CANON_SHA256,SFT_HYPOTHESES,parseSftContrastPlan } from './sftHypothesisContrast';
 import { parseHypothesisTestContract } from '@/world/observatory/hypothesisTestContract';
 
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
@@ -23,6 +24,7 @@ export type MethodLabUiPreregistrationInput = {
   experimentType: MethodLabExperimentType;
   hypothesisTestContract?: unknown;
   realityGroundingPlan?:unknown;
+  sftContrastPlan?:unknown;
   caseRef: string;
   evidenceRefs: string[];
   twinStateRef: string | null;
@@ -128,6 +130,15 @@ async function requireOwnedTwinState(ownerId: string, twinStateRef: string | nul
   return result.data as Row;
 }
 
+/** A UI draft has no historical freeze authority. Server supplies only its
+ * actual registration time; client-supplied freeze is rejected, never shifted. */
+export function prepareSftUiContrastDraft(value:unknown,registeredAt:string){
+ if(value===undefined)return null;
+ if(!value||typeof value!=='object'||Array.isArray(value)||Object.hasOwn(value,'frozenAt'))throw new Error('METHOD_LAB_UI_SFT_CONTRAST_DRAFT_INVALID');
+ const plan=parseSftContrastPlan({...value,frozenAt:registeredAt});
+ if(!plan)throw new Error('METHOD_LAB_UI_SFT_CONTRAST_DRAFT_INVALID');
+ return plan;
+}
 function projectExperimentAnalysis(item: Row) {
   const raw = row(item.raw_analysis);
   const preregistration = row(raw.preregistration);
@@ -176,11 +187,11 @@ export async function readMethodLabUiProjection(ownerId: string, caseId?:string)
     if(!plan?.preregistration||!x.run)return {...x,realityGrounding:null,reconstruction:null,reconstructionStatus:'PREREGISTRATION_OR_RUN_NOT_IN_BOUNDED_READ'};
     try{
       const definition=plan.preregistration as MethodLabExperimentPreregistration,run=x.run as MethodLabExperimentRun;
-      const realityGrounding=projectMethodLabMethodResult(definition,run).realityGrounding;
+      const methodResult=projectMethodLabMethodResult(definition,run),realityGrounding=methodResult.realityGrounding;
       if(!plan.createdAt||!x.createdAt||!x.caseId||x.caseId!==plan.caseId)return {...x,realityGrounding,reconstruction:null,reconstructionStatus:'CASE_OR_RECORD_CLOCK_UNRESOLVED'};
       const reconstruction=previewMethodLabExperimentReconstruction({plan:definition,run,planRecordId:plan.id,planRecordedAt:plan.createdAt,
         runRecordId:x.id,runRecordedAt:x.createdAt,caseId:x.caseId,ownedEvidence:rows(evidence.data).map(e=>({id:text(e.id),caseId:text(e.case_id),createdAt:text(e.created_at),observedAt:text(e.observed_at)||null}))});
-      return {...x,realityGrounding,reconstruction,reconstructionStatus:'BOUNDED_READ_ONLY_PROJECTION'};
+      return {...x,realityGrounding,sftContrast:methodResult.sftContrast??null,reconstruction,reconstructionStatus:'BOUNDED_READ_ONLY_PROJECTION'};
     }catch{return {...x,realityGrounding:null,reconstruction:null,reconstructionStatus:'INVALID_OR_UNRECONSTRUCTABLE_RUN'};}
   });
   return {
@@ -193,6 +204,7 @@ export async function readMethodLabUiProjection(ownerId: string, caseId?:string)
     privacyBoundary: 'PRIVATE_TWIN_CASE_STATE_REQUIRES_OWNER_ID_MATCH',
     authorityBoundary: 'UI_ACTION_NEVER_PROMOTES_CANON',
     observationBoundary: 'SIMULATION_AND_REENTRY_NEVER_INHERIT_OBSERVED',
+    sftCatalog:{sourceHash:SFT_CANON_SHA256,hypotheses:SFT_HYPOTHESES,epistemicStatus:'PROPOSED_NOT_FROZEN',empiricalValidation:false},
     cases: cases.data ?? [],
     evidence: evidence.data ?? [],
     twinStates: twinStates.data ?? [],
@@ -252,6 +264,8 @@ export async function persistMethodLabUiPreregistration(input: {
 
   const twinStateRef = definition.twinStateRef?.trim() || null;
   const frozenInputRefs = unique([caseRef, ...evidenceRefs, ...(twinStateRef ? [twinStateRef] : [])]);
+  const preregisteredAt=new Date().toISOString();
+  const sftPlan=prepareSftUiContrastDraft(definition.sftContrastPlan,preregisteredAt);
   const preregistration: MethodLabExperimentPreregistration = {
     contractVersion: METHOD_LAB_EXPERIMENT_CONTRACT_VERSION,
     experimentId,
@@ -310,7 +324,8 @@ export async function persistMethodLabUiPreregistration(input: {
       required: definition.returnWindow.required,
     },
     ...(groundingPlan?{REALITY_GROUNDING:groundingPlan}:{}),
-    preregisteredAt: new Date().toISOString(),
+    ...(sftPlan?{SFT_CONTRAST:sftPlan}:{}),
+    preregisteredAt,
     preregisteredBy: input.ownerId,
     canonicalMutation: false,
   };
