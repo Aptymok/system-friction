@@ -160,6 +160,17 @@ export const SFI_PUBLIC_CONCEPTS = Object.freeze([
     ]
   },
   {
+    "key": "RECONSTRUCTION_HORIZON",
+    "name": "Reconstruction Horizon",
+    "definition": "The boundary at which an episode can no longer be reconstructed from recoverable and verifiable evidence. SFI's optional case episode reconstruction exposes current retained records, source verification, missing references and removal receipts; it does not infer an exact loss time or historic actor access. A client can explicitly deposit private source material and request REBUILD without rewriting earlier knowledge. MISSING remains explicit when evidence cannot be recovered.",
+    "epistemicState": "DECLARED",
+    "sourceRefs": [
+      "src/core/case-platform/temporalProvenance.ts",
+      "src/core/case-platform/episodeReconstruction.ts",
+      "src/core/case-platform/episodeSourceDeposit.ts"
+    ]
+  },
+  {
     "key": "MCDC",
     "name": "MCDC",
     "definition": null,

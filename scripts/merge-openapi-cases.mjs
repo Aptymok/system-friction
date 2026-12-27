@@ -10,7 +10,7 @@ if (!canonicalVersion || !/^\d+\.\d+\.\d+$/.test(canonicalVersion)) {
 }
 api.info ??= {};
 api.info.version = canonicalVersion;
-api.info['x-sfi-action-revision'] = 'case-lifecycle-actions-v6';
+api.info['x-sfi-action-revision'] = 'case-lifecycle-actions-v7';
 const oauth = api.components?.securitySchemes?.sfiOAuth?.flows?.authorizationCode;
 if (!oauth?.scopes) throw new Error('SFI_OPENAPI_OAUTH_SCOPES_MISSING');
 api.components ??= {};
@@ -27,7 +27,7 @@ api.components.schemas.CaseWorkspaceRequest = {
   properties: {
     operation: {
       type: 'string',
-      enum: ['list', 'read', 'intake_plan', 'create', 'add_source', 'add_object', 'transition', 'reports'],
+      enum: ['list', 'read', 'intake_plan', 'create', 'add_source', 'add_object', 'transition', 'reports', 'reconstruct_episode', 'deposit_episode_source', 'read_episode_source', 'rebuild_episode'],
     },
     draft: {
       type: 'object',
@@ -35,6 +35,19 @@ api.components.schemas.CaseWorkspaceRequest = {
       description: 'Pre-case draft used by intake_plan. SFI returns only unresolved questions and does not create a case.',
     },
     caseId: { type: 'string' },
+    includeRealityChain: { type: 'boolean' },
+    horizonAt: { type: 'string', description: 'Optional exact timestamp cursor for current retained Horizon inventory; not complete historical access.' },
+    horizonOffset: { type: 'integer', minimum: 0 },
+    previousInputHash: { type: 'string', pattern: '^[a-f0-9]{64}$', description: 'Required for rebuild_episode; caller-declared prior reconstruction digest, not an authenticated prior snapshot.' },
+    retainedSourceRefId: { type: 'string', pattern: '^case-source:episode-copy:[a-f0-9]{64}$', description: 'Required by read_episode_source, authorized verified-email owner/admin/auditor only.' },
+    filename: { type: 'string' },
+    sourceType: { type: 'string' },
+    originRef: { type: 'string', maxLength: 2000, description: 'Source provenance as declared by the depositor. Not fetched automatically.' },
+    contentType: { type: 'string' },
+    contentBase64: { type: 'string', maxLength: 2666668, description: 'Explicit private deposit: canonical base64, maximum 2,000,000 decoded bytes. Never submit material without authority.' },
+    contentHash: { type: 'string', pattern: '^[a-f0-9]{64}$' },
+    claimedEventAt: { type: 'string', description: 'Declared historical event date, distinct from the actual registration timestamp.' },
+    relatedGapCodes: { type: 'array', maxItems: 30, items: { type: 'string', maxLength: 500 } },
     tenantId: { type: ['string', 'null'] },
     clientId: { type: ['string', 'null'] },
     serviceProfileId: { type: 'string' },
@@ -190,7 +203,7 @@ api.paths['/api/external/v1/cases'] = {
   post: {
     operationId: 'operateSfiCaseWorkspace',
     summary: 'Plan, read, create and populate tenant-scoped SFI Case Platform cases',
-    description: 'OAuth Case Platform adapter. Prefer flat systemBoundary*, temporal* and canonicalRef* transport fields. Cannot admit evidence, govern, intervene, record RETURN, or create truth claims.',
+    description: 'OAuth Case Platform: optional reconstruct_episode, deposit_episode_source, read_episode_source and rebuild_episode. Deposited SOURCE is not evidence. Prefer flat systemBoundary*, temporal* and canonicalRef* fields. No evidence admission, governance, intervention, RETURN or truth claims.',
     security: [{ sfiOAuth: [] }],
     requestBody: {
       required: true,

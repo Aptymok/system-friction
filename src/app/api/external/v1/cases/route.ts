@@ -18,6 +18,8 @@ import {
   transitionOperationalCase,
 } from '@/core/case-platform/repository';
 import { sfiCaseApiFailure } from '@/core/case-platform/http';
+import { projectEpisodeReconstruction } from '@/core/case-platform/episodeReconstruction';
+import { depositEpisodeSource, readEpisodeSource } from '@/core/case-platform/episodeSourceDeposit';
 import {
   SFI_EXTERNAL_CASE_RESERVED_TRANSITIONS,
   SFI_EXTERNAL_CASE_TRANSITION_SET,
@@ -163,6 +165,36 @@ export async function POST(request: Request) {
         : await readOperationalCase(caseId, userId);
       return NextResponse.json({ ok: true, operation, ...result }, {
         headers: { 'Cache-Control': 'private, no-store' },
+      });
+    }
+
+    if (operation === 'reconstruct_episode' || operation === 'rebuild_episode') {
+      const caseId = requireCaseId(body);
+      const prior = operation === 'rebuild_episode' ? text(body.previousInputHash) : undefined;
+      if (operation === 'rebuild_episode' && !/^[a-f0-9]{64}$/.test(prior??'')) {
+        throw new Error('SFI_EPISODE_PREVIOUS_HASH_REQUIRED_OR_INVALID');
+      }
+      const horizonAt = nullableText(body.horizonAt);
+      const horizonOffset = body.horizonOffset;
+      if(horizonOffset!==undefined&&(typeof horizonOffset!=='number'||!Number.isSafeInteger(horizonOffset)||horizonOffset<0))
+        throw new Error('SFI_HORIZON_OFFSET_INVALID');
+      const envelope = await readOperationalRealityChain(caseId,userId,{horizonAt,horizonOffset:horizonOffset as number|undefined});
+      return NextResponse.json({ok:true,operation,...projectEpisodeReconstruction(envelope,prior)},{
+        headers:{'Cache-Control':'private, no-store'},
+      });
+    }
+
+    if (operation === 'read_episode_source') {
+      const caseId = requireCaseId(body);
+      const source = await readEpisodeSource(caseId,userId,text(body.retainedSourceRefId));
+      return NextResponse.json({ok:true,operation,caseId,...source},{headers:{'Cache-Control':'private, no-store'}});
+    }
+
+    if (operation === 'deposit_episode_source') {
+      const caseId = requireCaseId(body);
+      const deposit = await depositEpisodeSource(caseId,userId,body);
+      return NextResponse.json({ok:true,operation,caseId,...deposit},{
+        status:201,headers:{'Cache-Control':'private, no-store'},
       });
     }
 
