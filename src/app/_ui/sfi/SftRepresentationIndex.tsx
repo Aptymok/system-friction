@@ -1,4 +1,5 @@
 'use client';
+import { SFI_RESEARCH_HUB } from '@/app/_shared/public/researchHubLinks';
 import Link from 'next/link';
 
 type Surface='FIELD'|'WORLD'|'CHAIN'|'TIMELINE'|'CONDITIONAL'|'LAB'|'STUDIO'|'REPOSITORY';
@@ -68,7 +69,7 @@ const DISPOSITION:Record<Disposition,string>={
 };
 const SURFACES:Record<Exclude<Surface,'WORLD'>,{label:string;href:string|null;access:'public'|'signed'|'institutional'}>={
  FIELD:{label:'Current field',href:null,access:'public'},
- REPOSITORY:{label:'Research repository',href:'/repository',access:'public'},
+ REPOSITORY:{label:'Research Hub · public programme',href:SFI_RESEARCH_HUB.programme,access:'public'},
  CHAIN:{label:'Reality Chain · Passport · Horizon',href:'/reality-chain',access:'signed'},
  TIMELINE:{label:'Registered timeline',href:'/timeline',access:'signed'},
  CONDITIONAL:{label:'Conditional trajectories',href:'/timeline#conditional-projection',access:'signed'},
@@ -94,7 +95,7 @@ export function SftRepresentationIndex({signedIn,institutionalAccess,caseId,nati
      <div className="sfiSftIndexMeta"><small>p.{String(item.page).padStart(2,'0')} · {item.id}</small><small>{DISPOSITION[item.type]}</small></div>
      <h3>{item.title}</h3><p>{item.boundary}</p>
      {item.subfigures&&<ul className="sfiSftIndexSubfigures">{item.subfigures.map(sub=><li key={sub.id} data-subfigure={sub.id}><small>{sub.id}</small> {sub.title}</li>)}</ul>}
-     {allowed?(href?<Link href={href} prefetch={false}>{surface.label} ↗</Link>:<small>Present field · no new plot generated</small>):<small>{surface.label} · authorization required</small>}
+     {allowed?(href?(item.surface==='REPOSITORY'?<a href={href} rel="noreferrer">{surface.label} ↗</a>:<Link href={href} prefetch={false}>{surface.label} ↗</Link>):<small>Present field · no new plot generated</small>):<small>{surface.label} · authorization required</small>}
     </li>;
    })}</ol>
   </div>

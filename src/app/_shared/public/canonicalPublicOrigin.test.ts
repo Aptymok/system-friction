@@ -115,3 +115,42 @@ test('public machine routes preserve the approved institutional identity and his
   assert.equal(historical.previousEpistemicClass,'OBSERVED');
   assert.equal(historical.verifiedAt,undefined);
 });
+
+test('public research surfaces expose the external public Method Lab programme without confusing it with institutional access or publications', async()=>{
+ const {GET:shortMachine}=await import('../../llms.txt/route');
+ const {GET:fullMachine}=await import('../../llms-full.txt/route');
+ const hub='https://research.systemfriction.org/';
+ for (const route of [shortMachine,fullMachine]) {
+   const body=await(await route()).text();
+   assert(body.includes(hub+'program/'));
+   assert(body.includes(hub+'methodology/'));
+   assert(body.includes(origin+'/repository'));
+   assert.match(body,/Method Lab.{0,140}(authenticated|governed|internal)/i);
+ }
+ const entity=await(await publicEntity()).json();
+ const {GET:aiIndex}=await import('../../ai-index.json/route');
+ const index=await(await aiIndex()).json();
+ assert.equal(index.research_hub.home,hub);
+ assert.equal(index.research_hub.programme,hub+'program/');
+ assert(index.start_here.human.includes(hub));
+ assert(index.start_here.human.includes(origin+'/publications'));
+ const fallback=JSON.parse(readFileSync('public/ai-index.json','utf8'));
+ assert.equal(fallback.research_hub.home,hub);
+ assert.equal(fallback.research_hub.programme,hub+'program/');
+ for(const file of ['public/llms.txt','public/llms-full.txt'])assert(readFileSync(file,'utf8').includes(hub+'program/'),file);
+ const {GET:profile}=await import('../../api/public/institution/route');
+ assert.equal((await(await profile()).json()).data.researchHub.programme,hub+'program/');
+ assert.equal(entity.data.resources.researchHub,hub);
+ assert.equal(entity.data.resources.researchProgramme,hub+'program/');
+ assert.equal(entity.data.resources.researchMethods,hub+'methodology/');
+ assert.equal(entity.data.resources.publications,origin+'/publications');
+ const page=readFileSync('src/app/institution/page.tsx','utf8');
+ assert.match(page,/Research &amp; Methods|Research & Methods/);
+ assert.match(page,/Method Lab Program/);
+ assert.doesNotMatch(page,/programme\.entries\.map/,'current public catalogue belongs to the Hub, not a copied programme list');
+ const nav=readFileSync('src/app/_ui/sfi/SfiGenerativeDay.tsx','utf8');
+ assert.match(nav,/label:'Research & Methods \(Hub\)'/);
+ assert.match(nav,/label:'Method Lab Program'/);
+ assert.match(nav,/label:'Publications & records',href:'\/repository'/);
+ assert.match(nav,/href:'\/method-lab',access:'signed-in'/);
+});

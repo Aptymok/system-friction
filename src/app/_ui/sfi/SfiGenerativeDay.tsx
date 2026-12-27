@@ -1,4 +1,5 @@
 'use client';
+import { SFI_RESEARCH_HUB } from '@/app/_shared/public/researchHubLinks';
 import Link from 'next/link';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type CSSProperties } from 'react';
 import { projectCaseLabel } from '@/root/caseDisplayName';
@@ -17,9 +18,9 @@ type FunctionLink={label:string;href:string;access?:'signed-in'|'root'|'guest'};
 type FunctionGroup={label:string;links:FunctionLink[]};
 const FUNCTIONS:FunctionGroup[]=[
   {label:'Observe',links:[{label:'World readings & sources',href:'/observatory'},{label:'History & temporal reconstruction',href:'/timeline',access:'signed-in'},{label:'Published observations',href:'/observatory/reports'}]},
-  {label:'Investigate',links:[{label:'Hypotheses, experiments & projection',href:'/method-lab',access:'signed-in'},{label:'Material & media analysis',href:'/studio',access:'signed-in'}]},
+  {label:'Investigate',links:[{label:'Method Lab Program',href:SFI_RESEARCH_HUB.programme},{label:'Hypotheses, experiments & projection',href:'/method-lab',access:'signed-in'},{label:'Material & media analysis',href:'/studio',access:'signed-in'}]},
   {label:'Apply',links:[{label:'Explore capabilities',href:'/servicios'},{label:'Describe a problem',href:'/servicios/solicitar'},{label:'Projects · tasks · evidence',href:'/reality-chain',access:'signed-in'},{label:'Create a project or task',href:'/cases/new',access:'signed-in'}]},
-  {label:'Knowledge',links:[{label:'Research, methods & publications',href:'/repository'},{label:'Institutional record',href:'/history/mutations',access:'signed-in'}]},
+  {label:'Knowledge',links:[{label:'Research & Methods (Hub)',href:SFI_RESEARCH_HUB.home},{label:'Publications & records',href:'/repository'},{label:'Institutional record',href:'/history/mutations',access:'signed-in'}]},
   {label:'Institute',links:[{label:'About the institute',href:'/institution'},{label:'Founder',href:'/juan'},{label:'Contact & collaboration',href:'/contact'},{label:'Accessibility',href:'/accessibility'},{label:'Privacy',href:'/privacy'},{label:'Terms',href:'/terms'}]},
   {label:'Govern',links:[{label:'Authority & decisions',href:'/root',access:'root'},{label:'Agents & delegated work',href:'/governance',access:'signed-in'},{label:'Learning & continuity',href:'/twin/learning',access:'root'},{label:'Evidence & reconstruction',href:'/root/evidence-review',access:'root'},{label:'Discovery & propagation',href:'/root/discovery',access:'root'},{label:'Register a signal',href:'/signal/new',access:'signed-in'}]},
   {label:'Access',links:[{label:'Sign in',href:'/login',access:'guest'},{label:'Create account',href:'/signup',access:'guest'},{label:'Security',href:'/account/security',access:'signed-in'},{label:'Connections',href:'/integrations',access:'signed-in'},{label:'Access administration',href:'/root/access',access:'root'}]},
@@ -62,8 +63,8 @@ const FUNCTION_PURPOSE:Record<string,readonly [string,string]>={
     "Describe the desired outcome or the question you want to investigate."
   ],
   "/repository": [
-    "What has SFI developed?",
-    "Find research and publications, open their supporting records and check what remains unverified."
+    "What has SFI published?",
+    "Inspect SFI publications and their record passports. The public research programme, methods and experiments are presented in the Research Hub."
   ],
   "/history/mutations": [
     "What changed in SFI?",
@@ -822,7 +823,7 @@ export function SfiGenerativeDay({children}:{children:ReactNode}){
     </section>}
     {path==='/reality-chain' &&projectFocus&&<div className="sfiFieldProjectFocus" aria-label="Project in focus"><small>PROJECT IN FOCUS</small><strong>{projectFocus.project}</strong>{projectFocus.task&&<span>{projectFocus.task}</span>}{projectFocus.cutoff&&<small>Case as of {projectFocus.cutoff}</small>}<small>Current world context · project effect not inferred</small></div>}
     {!identityGate&&<nav className="sfiFieldNav" aria-label="Institutional navigation">
-      {nav&&<div className="sfiFieldSubnav" id="sfi-field-subnav"><h2>{nav.label}</h2>{nav.links.map(({label,href})=><Link key={href} href={href} prefetch={false} aria-current={currentFunction?.href===href?'page':undefined} onClick={()=>setMenu(null)}>{label}<span aria-hidden="true">↗</span></Link>)}{nav.label==='Access'&&signedIn&&<form action="/logout" method="post"><button type="submit">Sign out</button></form>}</div>}
+      {nav&&<div className="sfiFieldSubnav" id="sfi-field-subnav"><h2>{nav.label}</h2>{nav.links.map(({label,href})=>href.startsWith('https://')?<a key={href} href={href} rel="noreferrer" onClick={()=>setMenu(null)}>{label}<span aria-hidden="true">↗</span></a>:<Link key={href} href={href} prefetch={false} aria-current={currentFunction?.href===href?'page':undefined} onClick={()=>setMenu(null)}>{label}<span aria-hidden="true">↗</span></Link>)}{nav.label==='Access'&&signedIn&&<form action="/logout" method="post"><button type="submit">Sign out</button></form>}</div>}
       <div className="sfiFieldRail"><Link href="/" aria-current={home?'page':undefined}><i/>Field</Link>{groups.map(item=><button type="button" key={item.label} onClick={()=>setMenu(menu===item.label?null:item.label)} onKeyDown={e=>{if(e.key==='Escape')setMenu(null)}} data-active={currentFunction?.group===item.label} aria-expanded={menu===item.label} aria-controls={menu===item.label?'sfi-field-subnav':undefined}><i/>{item.label}</button>)}</div>
     </nav>}
     <footer className="sfiDayHud">

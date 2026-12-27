@@ -1,4 +1,5 @@
 'use client';
+import { SFI_RESEARCH_HUB } from '@/app/_shared/public/researchHubLinks';
 
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import type { PublicPassportReading } from '@/memory/repository/publicPassportProjection';
@@ -135,9 +136,10 @@ export function RepositoryConsole({objects,initialObject,discovery,publicReading
   const selectedTemporal=selection.kind==='object'?temporal.find(t=>t.id===selection.id):null;
   return <main className="repositoryShell repoLiveV2">
     <div className="repoToolbar">
-      <span className="repoToolbarIdentity">REPOSITORY <small>Public archive · Record passport</small></span>
+      <span className="repoToolbarIdentity">PUBLICATIONS <small>SFI public archive · Record passport</small></span>
+      <a href={SFI_RESEARCH_HUB.home} rel="noreferrer" className="repoLabAccess" title="Open the public research and methods catalogue">Research &amp; Methods (Hub) ↗</a>
       <a href="/method-lab" className="repoLabAccess" title="Open the authenticated research workspace; access requires permission">Method Lab · Internal access</a>
-      <label className="repoQuery"><span aria-hidden="true">⌕</span><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search publications, methods, sources and evidence…" aria-label="Search records"/></label>
+      <label className="repoQuery"><span aria-hidden="true">⌕</span><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search SFI publications and public records…" aria-label="Search records"/></label>
       <select aria-label="Filter by platform" value={platform} onChange={e=>setPlatform(e.target.value)}><option value="ALL">All platforms</option><option value="SFI">SFI</option><option value="MEDIUM">Medium</option></select>
       <select aria-label="Sort records" value={order} onChange={e=>setOrder(e.target.value as 'new'|'old'|'name')}><option value="new">Newest first</option><option value="old">Oldest first</option><option value="name">Title A–Z</option></select>
       <button type="button" onClick={()=>setView(view==='cards'?'graph':'cards')} aria-pressed={view==='graph'}>{view==='cards'?'View connections':'View records'}</button>

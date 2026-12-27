@@ -22,7 +22,10 @@ SFI means System Friction Institute at https://www.systemfriction.org. It is not
 - Home: https://www.systemfriction.org/
 - Founder: https://www.systemfriction.org/juan
 - Observatory: https://www.systemfriction.org/observatory
-- Repository: https://www.systemfriction.org/repository
+- SFI publications and public records: https://www.systemfriction.org/repository
+- Research & Methods (Hub): https://research.systemfriction.org/
+- Research methods: https://research.systemfriction.org/methodology/
+- Method Lab Program: https://research.systemfriction.org/program/ (public research; operational Method Lab is authenticated and governed)
 - Public entity record: https://www.systemfriction.org/api/public
 - Institutional profile: https://www.systemfriction.org/api/public/institution
 - Public history: https://www.systemfriction.org/api/public/history

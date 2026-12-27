@@ -141,6 +141,13 @@ Founder: Juan Antonio Marín Liera — https://www.systemfriction.org/juan
 Controlled software source asset: https://github.com/Aptymok/system-friction. Repository control is not institutional identity equivalence and does not make the repository an institutional sameAs node.
 Primary working paper: Institutional Reality as a Correctible Evidence Chain — https://doi.org/10.5281/zenodo.24298387. Author-approved working paper, not peer reviewed; H1–H4 and independent external empirical RETURN are not observed.
 
+## Public research and methods
+
+Research & Methods (Hub): https://research.systemfriction.org/
+Methodology: https://research.systemfriction.org/methodology/
+Method Lab Program: https://research.systemfriction.org/program/
+The Hub presents public research, evidence and results. The operational Method Lab remains authenticated and governed. SFI publications and public record passports remain at https://www.systemfriction.org/repository.
+
 ## Canonical concepts
 
 - MIHM — Multinode Homeostatic Integral Model: structural representation of nodes, relations, capacity, friction, homeostatic conditions and explicitly missing variables.

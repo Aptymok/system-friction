@@ -1,20 +1,22 @@
 {
   "schema": "SFI-PUBLIC-RESEARCH-CATALOGUE-1.0",
-  "catalogue_id": "SFI-PUBLIC-RESEARCH-CATALOGUE-2026-12-27",
+  "catalogue_id": "SFI-PUBLIC-RESEARCH-CATALOGUE-2026-12-27-R2",
   "as_of": "2026-12-27",
   "source_basis": {
     "sfi_commit": "cc3eb4efd1b34695205fe3e030d8f1ec36836733",
     "hub_commit": "53a6091e5a4a07cf1edf30aa1650a847c0f40876",
-    "scope": "Publicly attributable research records, editorial portfolio and bounded reproducibility results; not the private or complete live Method Lab ledger."
+    "scope": "Publicly attributable research records, editorial portfolio and bounded reproducibility results; not the private or complete live Method Lab ledger.",
+    "prior_catalogue_sha256": "97a4f9b5b9f1fc7d3f939aeaf6ed5fe9bbd264adf89348269ec042176e1c3639"
   },
   "governance": {
     "method_lab_authority": "Method Lab event ledger; ROOT exact public package authorization",
     "hub_role": "Versioned public derivative and scholarly catalogue",
-    "same_record_rule": "Identical catalogue bytes on both surfaces; never automatically upgrade epistemic/publication states or copy restricted raw data.",
+    "same_record_rule": "Identical canonical catalogue bytes on SFI and Hub; Method Lab is the authoritative operational ledger. A separately authorized public bibliographic projection never auto-promotes a scientific claim or copies restricted raw data.",
     "evidence_linkage": "Related source/results are not evidence-for or evidence-against adjudications in the frozen hypothesis ledger. A candidate must match hypothesis ID, version, estimand, admissibility and review before formal linkage.",
     "review_boundary": "Independent human scholarly review, automated checks, internal reproducibility, external observations and publication authorization are distinct.",
-    "privacy_boundary": "Private and unknown-disclosure research is not enumerated or automatically exported.",
-    "portfolio_boundary": "Editorial IDs describe manuscript opportunities and future research, not new Method Lab objects or proof of completed articles."
+    "privacy_boundary": "No private event identifiers or unapproved documents or raw evidence are exposed; existing private object's internal versions are withheld.",
+    "portfolio_boundary": "Editorial IDs describe manuscript opportunities and future research, not new Method Lab objects or proof of completed articles.",
+    "method_lab_linkage": "All public research lines and receipt identifiers in this catalogue were reconciled with the authenticated Method Lab report on 2026-12-27. Registration is not a new experiment, independent review, or formal package promotion."
   },
   "research_objects": [
     {
@@ -57,7 +59,13 @@
           "url": "https://github.com/Aptymok/SFI-RESEARCH-HUB/blob/53a6091e5a4a07cf1edf30aa1650a847c0f40876/01_INDIVIDUATION/protocols/PROTOCOL-A-AI-PRIMARY-001.md"
         }
       ],
-      "claim_boundary": "Working manuscripts and method source; empirical identity discrimination not established. Biological transfer remains distinct."
+      "claim_boundary": "Working manuscripts and method source; empirical identity discrimination not established. Biological transfer remains distinct.",
+      "method_lab_registration": {
+        "object_id": "SFI-A",
+        "registration_state": "REGISTERED",
+        "record_version": "0.4",
+        "meaning": "Existing or retrospectively registered Method Lab object; no scientific promotion implied."
+      }
     },
     {
       "id": "SFI-B",
@@ -91,7 +99,13 @@
           "url": "https://github.com/Aptymok/SFI-RESEARCH-HUB/blob/53a6091e5a4a07cf1edf30aa1650a847c0f40876/02_AI_OBSERVABILITY/protocols/PROTOCOL-B-001.md"
         }
       ],
-      "claim_boundary": "External benchmark candidate and two-stage protocol; matched human-AI empirical contrast remains pending."
+      "claim_boundary": "External benchmark candidate and two-stage protocol; matched human-AI empirical contrast remains pending.",
+      "method_lab_registration": {
+        "object_id": "SFI-B",
+        "registration_state": "REGISTERED",
+        "record_version": "0.4",
+        "meaning": "Existing or retrospectively registered Method Lab object; no scientific promotion implied."
+      }
     },
     {
       "id": "SFI-C0",
@@ -117,7 +131,13 @@
           "url": "https://github.com/Aptymok/SFI-RESEARCH-HUB/blob/53a6091e5a4a07cf1edf30aa1650a847c0f40876/03_SYSTEM_FRICTION_THEORY/protocols/PROTOCOL-C0-001.md"
         }
       ],
-      "claim_boundary": "Prospective hypothesis specification, not validated theory; preserve this version and its falsifiers."
+      "claim_boundary": "Prospective hypothesis specification, not validated theory; preserve this version and its falsifiers.",
+      "method_lab_registration": {
+        "object_id": "SFI-C0",
+        "registration_state": "REGISTERED",
+        "record_version": "0.1",
+        "meaning": "Existing or retrospectively registered Method Lab object; no scientific promotion implied."
+      }
     },
     {
       "id": "SFI-C1",
@@ -135,7 +155,13 @@
           "url": "https://github.com/Aptymok/SFI-RESEARCH-HUB/blob/53a6091e5a4a07cf1edf30aa1650a847c0f40876/00_REGISTRY/research_registry.yaml"
         }
       ],
-      "claim_boundary": "Theoretical synthesis depends on prospective and adversarial evidence; no release or validation claimed."
+      "claim_boundary": "Theoretical synthesis depends on prospective and adversarial evidence; no release or validation claimed.",
+      "method_lab_registration": {
+        "object_id": "SFI-C1",
+        "registration_state": "REGISTERED",
+        "record_version": null,
+        "meaning": "Existing or retrospectively registered Method Lab object; no scientific promotion implied."
+      }
     },
     {
       "id": "SFI-CHI27",
@@ -153,7 +179,13 @@
           "url": "https://github.com/Aptymok/SFI-RESEARCH-HUB/blob/53a6091e5a4a07cf1edf30aa1650a847c0f40876/04_CHI_2027/README.md"
         }
       ],
-      "claim_boundary": "Venue-specific method and empirical evidence derivative. Separate anonymous submission from public identity; no submission or acceptance asserted."
+      "claim_boundary": "Venue-specific method and empirical evidence derivative. Separate anonymous submission from public identity; no submission or acceptance asserted.",
+      "method_lab_registration": {
+        "object_id": "SFI-CHI27",
+        "registration_state": "REGISTERED",
+        "record_version": null,
+        "meaning": "Existing or retrospectively registered Method Lab object; no scientific promotion implied."
+      }
     },
     {
       "id": "SFI-MIHM-FOUNDATION-001",
@@ -187,7 +219,13 @@
           "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/docs/canon/05_MIHM_METHOD_SELECTION.md"
         }
       ],
-      "claim_boundary": "Proposed representation and implemented methodological grammar; not independently validated universal model."
+      "claim_boundary": "Proposed representation and implemented methodological grammar; not independently validated universal model.",
+      "method_lab_registration": {
+        "object_id": "SFI-MIHM-FOUNDATION-001",
+        "registration_state": "REGISTERED",
+        "record_version": null,
+        "meaning": "Existing or retrospectively registered Method Lab object; no scientific promotion implied."
+      }
     },
     {
       "id": "SFI-MIHM-T-EXP-001",
@@ -205,7 +243,13 @@
           "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/docs/research/SFI-MIHM-T-EXP-001-PREREGISTRATION.md"
         }
       ],
-      "claim_boundary": "No external preregistration, frozen confirmatory cohort or empirical execution claimed by this protocol."
+      "claim_boundary": "No external preregistration, frozen confirmatory cohort or empirical execution claimed by this protocol.",
+      "method_lab_registration": {
+        "object_id": "SFI-MIHM-T-EXP-001",
+        "registration_state": "REGISTERED",
+        "record_version": "0.1.0",
+        "meaning": "Existing or retrospectively registered Method Lab object; no scientific promotion implied."
+      }
     },
     {
       "id": "SFI-MIHM-EXP001-SFI-G2-001",
@@ -231,7 +275,13 @@
           "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/scripts/research/mihm-exp001-sfi-feasibility.mjs"
         }
       ],
-      "claim_boundary": "Feasibility audit, not prospective prediction or model-fit outcome."
+      "claim_boundary": "Feasibility audit, not prospective prediction or model-fit outcome.",
+      "method_lab_registration": {
+        "object_id": "SFI-MIHM-EXP001-SFI-G2-001",
+        "registration_state": "REGISTERED",
+        "record_version": "0.1.0",
+        "meaning": "Existing or retrospectively registered Method Lab object; no scientific promotion implied."
+      }
     },
     {
       "id": "SFI-RESEARCH-CONVERGENCE-LCI-DT-MIHMT-001",
@@ -249,7 +299,13 @@
           "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/docs/research/SFI-THREE-EXPERIMENTS-CONVERGENCE.md"
         }
       ],
-      "claim_boundary": "Distinct experiments retain separate owners, units, endpoints and review gates; convergence is a tracking record not validation."
+      "claim_boundary": "Distinct experiments retain separate owners, units, endpoints and review gates; convergence is a tracking record not validation.",
+      "method_lab_registration": {
+        "object_id": "SFI-RESEARCH-CONVERGENCE-LCI-DT-MIHMT-001",
+        "registration_state": "REGISTERED",
+        "record_version": "0.1.0",
+        "meaning": "Existing or retrospectively registered Method Lab object; no scientific promotion implied."
+      }
     },
     {
       "id": "SFI-KNIGHT-2012-TRIPLE-RESEARCH-001",
@@ -283,7 +339,13 @@
           "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/docs/research/cases/SFI-MIHMT-KNIGHT-2012-OFFICIAL-CASE.md"
         }
       ],
-      "claim_boundary": "Hub package version 0.4.0 actually present. Later institutional versions require separate exact-package reconciliation; no prediction or independent confirmation."
+      "claim_boundary": "Hub package version 0.4.0 actually present. Later institutional versions require separate exact-package reconciliation; no prediction or independent confirmation.",
+      "method_lab_registration": {
+        "object_id": "SFI-KNIGHT-2012-TRIPLE-RESEARCH-001",
+        "registration_state": "REGISTERED",
+        "record_version": "0.5.0",
+        "meaning": "Existing or retrospectively registered Method Lab object; no scientific promotion implied."
+      }
     },
     {
       "id": "SFI-RC-2026-METHOD-001",
@@ -319,7 +381,13 @@
           "role": "Registration metadata; deposited byte identity distinct"
         }
       ],
-      "claim_boundary": "Public repository article and DOI are distinct artifacts. Not peer reviewed; H1–H4 independent comparison pending."
+      "claim_boundary": "Public repository article and DOI are distinct artifacts. Not peer reviewed; H1–H4 independent comparison pending.",
+      "method_lab_registration": {
+        "object_id": "SFI-RC-2026-METHOD-001",
+        "registration_state": "REGISTERED",
+        "record_version": "0.2.0",
+        "meaning": "Existing or retrospectively registered Method Lab object; no scientific promotion implied."
+      }
     },
     {
       "id": "SFI-RC-H1-001",
@@ -361,7 +429,13 @@
           "url": "https://github.com/Aptymok/SFI-RESEARCH-HUB/blob/53a6091e5a4a07cf1edf30aa1650a847c0f40876/06_EVALUATIONS/SFI-RC-H1-001/INDEPENDENT_TRIAL_PROTOCOL.md"
         }
       ],
-      "claim_boundary": "Deterministic retrospective source-eligibility test, not independent comparative H1 experiment."
+      "claim_boundary": "Deterministic retrospective source-eligibility test, not independent comparative H1 experiment.",
+      "method_lab_registration": {
+        "object_id": "SFI-RC-H1-001",
+        "registration_state": "REGISTERED",
+        "record_version": "0.1.0",
+        "meaning": "Existing or retrospectively registered Method Lab object; no scientific promotion implied."
+      }
     },
     {
       "id": "WS-HORIZON",
@@ -388,7 +462,13 @@
           "url": "https://github.com/Aptymok/SFI-RESEARCH-HUB/blob/53a6091e5a4a07cf1edf30aa1650a847c0f40876/06_EVALUATIONS/SFI-RC-H1-001/INDEPENDENT_TRIAL_PROTOCOL.md"
         }
       ],
-      "claim_boundary": "Historical trace, optional custody and reconstruction; no universal guarantee or human peer review."
+      "claim_boundary": "Historical trace, optional custody and reconstruction; no universal guarantee or human peer review.",
+      "method_lab_registration": {
+        "object_id": "WS-HORIZON",
+        "registration_state": "REGISTERED",
+        "record_version": "0.1.0",
+        "meaning": "Existing or retrospectively registered Method Lab object; no scientific promotion implied."
+      }
     },
     {
       "id": "WS-PTE",
@@ -423,7 +503,13 @@
           "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/lab/formal-return/pte-pilot.py"
         }
       ],
-      "claim_boundary": "Pilot evidence distinct from H1/H2 confirmation; state/cache confounding remains."
+      "claim_boundary": "Pilot evidence distinct from H1/H2 confirmation; state/cache confounding remains.",
+      "method_lab_registration": {
+        "object_id": "WS-PTE",
+        "registration_state": "REGISTERED",
+        "record_version": "0.1.0",
+        "meaning": "Existing or retrospectively registered Method Lab object; no scientific promotion implied."
+      }
     },
     {
       "id": "WS-MANHATTAN",
@@ -450,7 +536,13 @@
           "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/docs/research/evidence/MIHM-MANHATTAN-G2B-LAG2-RETROSPECTIVE-2026-10-28.json"
         }
       ],
-      "claim_boundary": "Preserve failed comparators and historical availability boundary; no prospective prediction inferred."
+      "claim_boundary": "Preserve failed comparators and historical availability boundary; no prospective prediction inferred.",
+      "method_lab_registration": {
+        "object_id": "WS-MANHATTAN",
+        "registration_state": "REGISTERED",
+        "record_version": "0.1.0",
+        "meaning": "Existing or retrospectively registered Method Lab object; no scientific promotion implied."
+      }
     },
     {
       "id": "WS-WORLDSPECT",
@@ -477,7 +569,13 @@
           "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/docs/research/SFI-MIHM-TYPED-FIELD-CYCLE-ATTRACTION-2026-10-28.md"
         }
       ],
-      "claim_boundary": "Native dimensions and units remain distinct; improvement in one resource does not certify whole-system viability or causation."
+      "claim_boundary": "Native dimensions and units remain distinct; improvement in one resource does not certify whole-system viability or causation.",
+      "method_lab_registration": {
+        "object_id": "WS-WORLDSPECT",
+        "registration_state": "REGISTERED",
+        "record_version": "0.1.0",
+        "meaning": "Existing or retrospectively registered Method Lab object; no scientific promotion implied."
+      }
     },
     {
       "id": "WS-COGNITIVE-TWIN",
@@ -512,7 +610,13 @@
           "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/docs/research/decision-transfer/SFI-DT-EXP-001-FREEZE-CURRENT.md"
         }
       ],
-      "claim_boundary": "Do not equate capability continuity or structural prediction with consciousness, human identity or authority."
+      "claim_boundary": "Do not equate capability continuity or structural prediction with consciousness, human identity or authority.",
+      "method_lab_registration": {
+        "object_id": "WS-COGNITIVE-TWIN",
+        "registration_state": "REGISTERED",
+        "record_version": "0.1.0",
+        "meaning": "Existing or retrospectively registered Method Lab object; no scientific promotion implied."
+      }
     },
     {
       "id": "WS-FELT-WORLD",
@@ -536,7 +640,13 @@
           "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/docs/research/THE-FELT-WORLD-EVIDENCE-APPLICATION-001.md"
         }
       ],
-      "claim_boundary": "Distinct artistic/methodological research, not validation of subjective experience. Preserve coauthor attribution and rights."
+      "claim_boundary": "Distinct artistic/methodological research, not validation of subjective experience. Preserve coauthor attribution and rights.",
+      "method_lab_registration": {
+        "object_id": "WS-FELT-WORLD",
+        "registration_state": "REGISTERED",
+        "record_version": "0.1.0",
+        "meaning": "Existing or retrospectively registered Method Lab object; no scientific promotion implied."
+      }
     },
     {
       "id": "WS-LCI",
@@ -563,7 +673,13 @@
           "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/docs/research/SFI-THREE-EXPERIMENTS-CONVERGENCE.md"
         }
       ],
-      "claim_boundary": "Internally registered experimental controls; no externally validated identity relation."
+      "claim_boundary": "Internally registered experimental controls; no externally validated identity relation.",
+      "method_lab_registration": {
+        "object_id": "WS-LCI",
+        "registration_state": "REGISTERED",
+        "record_version": "0.1.0",
+        "meaning": "Existing or retrospectively registered Method Lab object; no scientific promotion implied."
+      }
     },
     {
       "id": "WS-DT",
@@ -582,7 +698,13 @@
           "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/docs/research/decision-transfer/SFI-DT-EXP-001-FREEZE-CURRENT.md"
         }
       ],
-      "claim_boundary": "Only a truly future, registered, blinded naturalistic decision may support its specified endpoint. Never publish private participant records."
+      "claim_boundary": "Only a truly future, registered, blinded naturalistic decision may support its specified endpoint. Never publish private participant records.",
+      "method_lab_registration": {
+        "object_id": "WS-DT",
+        "registration_state": "REGISTERED",
+        "record_version": "0.1.0",
+        "meaning": "Existing or retrospectively registered Method Lab object; no scientific promotion implied."
+      }
     },
     {
       "id": "WS-FORMAL",
@@ -638,7 +760,178 @@
           "role": "Successful isolated formal-obligation CI run"
         }
       ],
-      "claim_boundary": "Verifier checks scoped logical conditions; no proof of source truth, production execution, scientific validity or independent peer review."
+      "claim_boundary": "Verifier checks scoped logical conditions; no proof of source truth, production execution, scientific validity or independent peer review.",
+      "method_lab_registration": {
+        "object_id": "WS-FORMAL",
+        "registration_state": "REGISTERED",
+        "record_version": "0.1.0",
+        "meaning": "Existing or retrospectively registered Method Lab object; no scientific promotion implied."
+      }
+    },
+    {
+      "id": "SFI-FB-PS-2026-09-001",
+      "title": "AI Governance and the Problem of Institutional Reality",
+      "record_type": "research_document_or_bounded_evaluation",
+      "scientific_state": "PUBLIC_METHOD_DOCUMENT",
+      "source_version": "Exact source rendition(s), 2026; Method Lab bibliographic record 1.0.0",
+      "sources": [
+        {
+          "source_kind": "public_document",
+          "path": "05_RESEARCH_OBJECTS/SFI-FB-PS-2026-09-001/AI_Governance_ES.pdf",
+          "sha256": "9a4a3eb27c1c10a53544e3c3cde13edc4436204704ab1d062334a2868e836309",
+          "url": "https://research.systemfriction.org/documents/05_RESEARCH_OBJECTS/SFI-FB-PS-2026-09-001/AI_Governance_ES.pdf",
+          "role": "Gobernanza de IA y el problema de la realidad institucional"
+        },
+        {
+          "source_kind": "public_document",
+          "path": "05_RESEARCH_OBJECTS/SFI-FB-PS-2026-09-001/AI_Governance_EN.pdf",
+          "sha256": "bd5035ed8552b651fe45135a533435a7ed879599fb5df1285a7f750c3afb5802",
+          "url": "https://research.systemfriction.org/documents/05_RESEARCH_OBJECTS/SFI-FB-PS-2026-09-001/AI_Governance_EN.pdf",
+          "role": "AI Governance and the Problem of Institutional Reality"
+        }
+      ],
+      "claim_boundary": "Public bounded institutional position note, not empirical certification or legal advice. Spanish public edition and English author-directed public rendition; publication here does not establish an earlier release date for the English rendition.",
+      "method_lab_registration": {
+        "object_id": "SFI-FB-PS-2026-09-001",
+        "registration_state": "REGISTERED",
+        "record_version": "1.0.0",
+        "meaning": "Retrospective registration of exact public documentary material; not empirical validation."
+      },
+      "registered_at": "2026-09-18"
+    },
+    {
+      "id": "SFI-PUB-FB-002",
+      "title": "The Reality Chain — Public-Source Friction Brief",
+      "record_type": "research_document_or_bounded_evaluation",
+      "scientific_state": "PUBLIC_METHOD_DOCUMENT",
+      "source_version": "Exact source rendition(s), 2026; Method Lab bibliographic record 1.0.0",
+      "sources": [
+        {
+          "source_kind": "public_document",
+          "path": "05_RESEARCH_OBJECTS/SFI-PUB-FB-002/The_Reality_Chain_EN.pdf",
+          "sha256": "43b87e0ba2c013e2c8c676993410fe87baa20badf21914810bda318f36ea123a",
+          "url": "https://research.systemfriction.org/documents/05_RESEARCH_OBJECTS/SFI-PUB-FB-002/The_Reality_Chain_EN.pdf",
+          "role": "The Reality Chain — September public rendition"
+        }
+      ],
+      "claim_boundary": "September public-source brief, distinct from the November DOI working paper. This exact archived rendition differs from the previously identified but unavailable PDF (SHA-256 c169d7674b2934083c26e1fd1b7f33eaecf13fbd3ab1588f068471c9a3cbacae). No original record is overwritten.",
+      "method_lab_registration": {
+        "object_id": "SFI-PUB-FB-002",
+        "registration_state": "REGISTERED",
+        "record_version": "1.0.0",
+        "meaning": "Retrospective registration of exact public documentary material; not empirical validation."
+      },
+      "registered_at": "2026-09-20"
+    },
+    {
+      "id": "SFI-DISCOVERY-MESH-METHOD-2026-09-29",
+      "title": "Publishing Is Not Being Found — Discovery Mesh",
+      "record_type": "research_document_or_bounded_evaluation",
+      "scientific_state": "PUBLIC_METHOD_DOCUMENT",
+      "source_version": "Exact source rendition(s), 2026; Method Lab bibliographic record 1.0.0",
+      "sources": [
+        {
+          "source_kind": "public_document",
+          "path": "05_RESEARCH_OBJECTS/SFI-DISCOVERY-MESH-METHOD-2026-09-29/Discovery_Mesh.pdf",
+          "sha256": "2a96296275569ca20eee895e3f35ae079f7321a6da5677d679b1a2585bf6cb10",
+          "url": "https://research.systemfriction.org/documents/05_RESEARCH_OBJECTS/SFI-DISCOVERY-MESH-METHOD-2026-09-29/Discovery_Mesh.pdf",
+          "role": "Discovery Mesh"
+        }
+      ],
+      "claim_boundary": "Derived architectural synthesis; no external validation. Original document retains printed legacy identifier SFI-PUB-OBS-014, which conflicts with a different SFI editorial record. The Hub uses a distinct identifier without altering the original bytes.",
+      "method_lab_registration": {
+        "object_id": "SFI-DISCOVERY-MESH-METHOD-2026-09-29",
+        "registration_state": "REGISTERED",
+        "record_version": "1.0.0",
+        "meaning": "Retrospective registration of exact public documentary material; not empirical validation."
+      },
+      "registered_at": "2026-09-29"
+    },
+    {
+      "id": "SFI-BMK-RC006-001",
+      "title": "Comparative Reconstruction Benchmark — Same Record, Different Epistemic State",
+      "record_type": "research_document_or_bounded_evaluation",
+      "scientific_state": "BOUNDED_COMPARATIVE_EXERCISE",
+      "source_version": "Exact source rendition(s), 2026; Method Lab bibliographic record 1.0.0",
+      "sources": [
+        {
+          "source_kind": "public_document",
+          "path": "06_EVALUATIONS/SFI-BMK-RC006-001/Comparative_Reconstruction_Benchmark.pdf",
+          "sha256": "4ba431e7fedde3da526195b7f87678a4ec155d6ee4ccecdb28715b68a72e9ed9",
+          "url": "https://research.systemfriction.org/documents/06_EVALUATIONS/SFI-BMK-RC006-001/Comparative_Reconstruction_Benchmark.pdf",
+          "role": "Comparative reconstruction benchmark"
+        },
+        {
+          "source_kind": "public_document",
+          "path": "06_EVALUATIONS/SFI-BMK-RC006-001/Participant_Casebook.pdf",
+          "sha256": "8dc2404294f01bf95a7697b8fc0025765caa32333f20ce973adbc5b3f06f6a42",
+          "url": "https://research.systemfriction.org/documents/06_EVALUATIONS/SFI-BMK-RC006-001/Participant_Casebook.pdf",
+          "role": "Participant casebook (input)"
+        },
+        {
+          "source_kind": "public_document",
+          "path": "06_EVALUATIONS/SFI-BMK-RC006-001/Participant_Reconstruction_Worksheet.pdf",
+          "sha256": "86ac95c6500955345dc4d758f1334575d749f71978637705a2f2a20a24d5d177",
+          "url": "https://research.systemfriction.org/documents/06_EVALUATIONS/SFI-BMK-RC006-001/Participant_Reconstruction_Worksheet.pdf",
+          "role": "Participant reconstruction worksheet (input)"
+        }
+      ],
+      "claim_boundary": "Single bounded comparison, using model labels reported by operator and asymmetric follow-up. Not a model leaderboard, independent replication, empirical generalization, or evidence of the external event's truth.",
+      "method_lab_registration": {
+        "object_id": "SFI-BMK-RC006-001",
+        "registration_state": "REGISTERED",
+        "record_version": "1.0.0",
+        "meaning": "Retrospective registration of exact public documentary material; not empirical validation."
+      },
+      "registered_at": "2026-10-06"
+    },
+    {
+      "id": "SFI-PSB-001",
+      "title": "Evidence · Authority · Intervention · RETURN",
+      "record_type": "research_document_or_bounded_evaluation",
+      "scientific_state": "PUBLIC_METHOD_DOCUMENT",
+      "source_version": "Exact source rendition(s), 2026; Method Lab bibliographic record 1.0.0",
+      "sources": [
+        {
+          "source_kind": "public_document",
+          "path": "05_RESEARCH_OBJECTS/SFI-PSB-001/Evidence_Authority_Intervention_RETURN.pdf",
+          "sha256": "c3bccfbbba22c992a8353ba5b9b12161bb5ce66381e1a9337934bdd003dfcb5c",
+          "url": "https://research.systemfriction.org/documents/05_RESEARCH_OBJECTS/SFI-PSB-001/Evidence_Authority_Intervention_RETURN.pdf",
+          "role": "Evidence · Authority · Intervention · RETURN"
+        }
+      ],
+      "claim_boundary": "Candidate field test; fail if no added reconstructive value. Public-safe scope, no completed validation asserted.",
+      "method_lab_registration": {
+        "object_id": "SFI-PSB-001",
+        "registration_state": "REGISTERED",
+        "record_version": "1.0.0",
+        "meaning": "Retrospective registration of exact public documentary material; not empirical validation."
+      },
+      "registered_at": "2026-09-08"
+    },
+    {
+      "id": "SFI-PSB-002",
+      "title": "What Counts as Evidence After an AI Pilot?",
+      "record_type": "research_document_or_bounded_evaluation",
+      "scientific_state": "PUBLIC_METHOD_DOCUMENT",
+      "source_version": "Exact source rendition(s), 2026; Method Lab bibliographic record 1.0.0",
+      "sources": [
+        {
+          "source_kind": "public_document",
+          "path": "05_RESEARCH_OBJECTS/SFI-PSB-002/What_Counts_As_Evidence_After_AI_Pilot.pdf",
+          "sha256": "3390a5b3a1f5317329c29420f24bcf2b36d448606e6992570553ec63c7da3c90",
+          "url": "https://research.systemfriction.org/documents/05_RESEARCH_OBJECTS/SFI-PSB-002/What_Counts_As_Evidence_After_AI_Pilot.pdf",
+          "role": "What Counts as Evidence After an AI Pilot?"
+        }
+      ],
+      "claim_boundary": "Proposed observation against predeclared baseline, authority and expected/observed RETURN. No general evidence of AI efficacy or completed experiment.",
+      "method_lab_registration": {
+        "object_id": "SFI-PSB-002",
+        "registration_state": "REGISTERED",
+        "record_version": "1.0.0",
+        "meaning": "Retrospective registration of exact public documentary material; not empirical validation."
+      },
+      "registered_at": "2026-09-08"
     }
   ],
   "editorial_outputs": [
@@ -670,7 +963,7 @@
         "SFI-MIHM-FOUNDATION-001"
       ],
       "related_evidence_ids": [],
-      "next_scientific_gate": "Reconcile contribution title, authors, archival version and proceedings record before asserting a published article; MIHM 002-C DOI identifies a commitment receipt, not the contribution.",
+      "next_scientific_gate": "Official CIMPS programme confirms scheduled contribution; independently verify presentation, proceedings and publication rights before redistributing camera-ready PDF.",
       "evidence_relationship": "Contextual results for planning and inspection, not direct empirical support or refutation of this manuscript or future study."
     },
     {
@@ -970,7 +1263,13 @@
           "url": "https://github.com/Aptymok/SFI-RESEARCH-HUB/blob/53a6091e5a4a07cf1edf30aa1650a847c0f40876/06_EVALUATIONS/SFI-RC-H1-001/INDEPENDENT_TRIAL_PROTOCOL.md"
         }
       ],
-      "review_status": "Independent empirical adjudication not established in this record."
+      "review_status": "Independent empirical adjudication not established in this record.",
+      "method_lab_registration": {
+        "object_id": "SFI-RECEIPT-RC-DOC-001",
+        "registration_state": "REGISTERED",
+        "record_version": "0.1.0",
+        "meaning": "Retrospective result receipt; no new experiment or empirical adjudication."
+      }
     },
     {
       "id": "NYC311-365D-001",
@@ -1015,7 +1314,13 @@
           "role": "Recorded CI run and reproducibility provenance"
         }
       ],
-      "review_status": "Independent empirical adjudication not established in this record."
+      "review_status": "Independent empirical adjudication not established in this record.",
+      "method_lab_registration": {
+        "object_id": "SFI-RECEIPT-NYC311-365D-001",
+        "registration_state": "REGISTERED",
+        "record_version": "0.1.0",
+        "meaning": "Retrospective result receipt; no new experiment or empirical adjudication."
+      }
     },
     {
       "id": "PTE-EXPLORATORY-001",
@@ -1063,7 +1368,13 @@
           "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/lab/formal-return/pte-intake.py"
         }
       ],
-      "review_status": "Local receipt validation; not independent scientific review."
+      "review_status": "Local receipt validation; not independent scientific review.",
+      "method_lab_registration": {
+        "object_id": "SFI-RECEIPT-PTE-EXPLORATORY-001",
+        "registration_state": "REGISTERED",
+        "record_version": "0.1.0",
+        "meaning": "Retrospective result receipt; no new experiment or empirical adjudication."
+      }
     },
     {
       "id": "FORMAL-RETURN-001",
@@ -1125,7 +1436,13 @@
           "role": "Successful formal CI run"
         }
       ],
-      "review_status": "Machine verification (Lean/CI), not human peer review."
+      "review_status": "Machine verification (Lean/CI), not human peer review.",
+      "method_lab_registration": {
+        "object_id": "SFI-RECEIPT-FORMAL-RETURN-001",
+        "registration_state": "REGISTERED",
+        "record_version": "0.1.0",
+        "meaning": "Retrospective result receipt; no new experiment or empirical adjudication."
+      }
     },
     {
       "id": "ENG-EPISODE-001",
@@ -1153,7 +1470,13 @@
           "url": "https://github.com/Aptymok/system-friction/blob/cc3eb4efd1b34695205fe3e030d8f1ec36836733/docs/engineering/reality-reconstruction-release.md"
         }
       ],
-      "review_status": "Independent AI code review and local tests, not scientific peer review."
+      "review_status": "Independent AI code review and local tests, not scientific peer review.",
+      "method_lab_registration": {
+        "object_id": "SFI-RECEIPT-ENG-EPISODE-001",
+        "registration_state": "REGISTERED",
+        "record_version": "0.1.0",
+        "meaning": "Retrospective result receipt; no new experiment or empirical adjudication."
+      }
     },
     {
       "id": "EIA930-RECIPROCAL-20261226",
@@ -1187,7 +1510,13 @@
         "result_receipt_sha256": "02f8d3c613d6f86468d4d1337eda2b5dce3cb522551a558eb2659a3425f65f6d",
         "receipt_identity_scope": "Institutionally retained receipt bytes checked; public aggregate and source scripts are distinct from raw input data."
       },
-      "execution": "Create /tmp/sfi-eia-paired; run exact pair.py with Python standard library. Reads full public stream (~104 MB); compare contemporary digest and preserve any source revision."
+      "execution": "Create /tmp/sfi-eia-paired; run exact pair.py with Python standard library. Reads full public stream (~104 MB); compare contemporary digest and preserve any source revision.",
+      "method_lab_registration": {
+        "object_id": "SFI-RECEIPT-EIA930-RECIPROCAL-20261226",
+        "registration_state": "REGISTERED",
+        "record_version": "0.1.0",
+        "meaning": "Retrospective result receipt; no new experiment or empirical adjudication."
+      }
     },
     {
       "id": "LL84-RESOURCE-DISCORDANCE-20261226",
@@ -1238,7 +1567,13 @@
         "result_receipt_sha256": "7920420ea946449a170908d1a5640db9d8149c6b8b070cbd9b0ffd2e6cc7721d",
         "receipt_identity_scope": "Institutionally retained receipt bytes checked; public aggregate and source scripts are distinct from raw input data."
       },
-      "execution": "Create /tmp/sfi-ll84-exchange; execute get.py then analyze.py. Exact query encoded in source. Later public data may revise; raw inputs remain local."
+      "execution": "Create /tmp/sfi-ll84-exchange; execute get.py then analyze.py. Exact query encoded in source. Later public data may revise; raw inputs remain local.",
+      "method_lab_registration": {
+        "object_id": "SFI-RECEIPT-LL84-RESOURCE-DISCORDANCE-20261226",
+        "registration_state": "REGISTERED",
+        "record_version": "0.1.0",
+        "meaning": "Retrospective result receipt; no new experiment or empirical adjudication."
+      }
     },
     {
       "id": "NYC-LOAD-THERMAL-HISTORY-20261226",
@@ -1282,7 +1617,13 @@
         "result_receipt_sha256": "9f6cc3c2cd4ca4e47952c1962e31b0c4fa63d364e2980b05127af3f0c6875a64",
         "receipt_identity_scope": "Institutionally retained receipt bytes checked; public aggregate and source scripts are distinct from raw input data."
       },
-      "execution": "Original pilot.py consumes source archives in the script directory (ghcnh_2024.psv, ghcnh_2025.psv and NYISO monthly ZIPs named nyiso_YYYYMM.zip). Obtain official files independently and preserve vintages; no raw redistribution."
+      "execution": "Original pilot.py consumes source archives in the script directory (ghcnh_2024.psv, ghcnh_2025.psv and NYISO monthly ZIPs named nyiso_YYYYMM.zip). Obtain official files independently and preserve vintages; no raw redistribution.",
+      "method_lab_registration": {
+        "object_id": "SFI-RECEIPT-NYC-LOAD-THERMAL-HISTORY-20261226",
+        "registration_state": "REGISTERED",
+        "record_version": "0.1.0",
+        "meaning": "Retrospective result receipt; no new experiment or empirical adjudication."
+      }
     },
     {
       "id": "UMASS-SMARTSTAR-TRANSFER-20261226",
@@ -1336,7 +1677,13 @@
         "result_receipt_sha256": "8ced4c298383eab43445d40bdb7aade093f0bcd4bb98892cd54316b4f47225a2",
         "receipt_identity_scope": "Institutionally retained receipt bytes checked; public aggregate and source scripts are distinct from raw input data."
       },
-      "execution": "Obtain the three named source archives separately in analysis directory. OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 python transfer.py > rerun.json. Script checks source hashes; compare outputs excluding execution time."
+      "execution": "Obtain the three named source archives separately in analysis directory. OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 python transfer.py > rerun.json. Script checks source hashes; compare outputs excluding execution time.",
+      "method_lab_registration": {
+        "object_id": "SFI-RECEIPT-UMASS-SMARTSTAR-TRANSFER-20261226",
+        "registration_state": "REGISTERED",
+        "record_version": "0.1.0",
+        "meaning": "Retrospective result receipt; no new experiment or empirical adjudication."
+      }
     },
     {
       "id": "ASHRAE-THERMAL-SENSATION-20261226",
@@ -1375,7 +1722,13 @@
         "result_receipt_sha256": "78a7f99a1751ccd10a6e2525b93b48ea0fadc7679a3d57a1f2de135119386752",
         "receipt_identity_scope": "Institutionally retained receipt bytes checked; public aggregate and source scripts are distinct from raw input data."
       },
-      "execution": "Download db_measurements_v2.1.0.csv.gz and db_metadata.csv from exact commit v2.1.0 directory. OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 python comfort.py > rerun.json. Script checks source hashes."
+      "execution": "Download db_measurements_v2.1.0.csv.gz and db_metadata.csv from exact commit v2.1.0 directory. OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 python comfort.py > rerun.json. Script checks source hashes.",
+      "method_lab_registration": {
+        "object_id": "SFI-RECEIPT-ASHRAE-THERMAL-SENSATION-20261226",
+        "registration_state": "REGISTERED",
+        "record_version": "0.1.0",
+        "meaning": "Retrospective result receipt; no new experiment or empirical adjudication."
+      }
     },
     {
       "id": "NYC-MANHATTAN-SOURCE-VINTAGE-20261226",
@@ -1419,7 +1772,13 @@
         "result_receipt_sha256": "4717cb4bd7556bf9fbbca7eee9ac44589345cf4f0ac783905529bd35d37a7939",
         "receipt_identity_scope": "Institutionally retained receipt bytes checked; public aggregate and source scripts are distinct from raw input data."
       },
-      "execution": "replay.py references retained archive_unchanged.json; institutional historical archive identity is not substituted with new data. Reread official sources and record revised vintage; exact original archive not redistributed."
+      "execution": "replay.py references retained archive_unchanged.json; institutional historical archive identity is not substituted with new data. Reread official sources and record revised vintage; exact original archive not redistributed.",
+      "method_lab_registration": {
+        "object_id": "SFI-RECEIPT-NYC-MANHATTAN-SOURCE-VINTAGE-20261226",
+        "registration_state": "REGISTERED",
+        "record_version": "0.1.0",
+        "meaning": "Retrospective result receipt; no new experiment or empirical adjudication."
+      }
     },
     {
       "id": "NYC-MANHATTAN-HOLIDAY-SENSITIVITY-20261226",
@@ -1463,7 +1822,13 @@
         "result_receipt_sha256": "9858df420877fd6be08076888d704dc925359d56a71d1aacc1b8c840272dd3d3",
         "receipt_identity_scope": "Institutionally retained receipt bytes checked; public aggregate and source scripts are distinct from raw input data."
       },
-      "execution": "Exact original script preserves prior local archive paths; historical input vintages are institutional receipts, not automatically obtainable from a current API. Adapt input paths explicitly and version any adaptation."
+      "execution": "Exact original script preserves prior local archive paths; historical input vintages are institutional receipts, not automatically obtainable from a current API. Adapt input paths explicitly and version any adaptation.",
+      "method_lab_registration": {
+        "object_id": "SFI-RECEIPT-NYC-MANHATTAN-HOLIDAY-SENSITIVITY-20261226",
+        "registration_state": "REGISTERED",
+        "record_version": "0.1.0",
+        "meaning": "Retrospective result receipt; no new experiment or empirical adjudication."
+      }
     },
     {
       "id": "MIAA-WATER-REPORT-CONTRAST-20261227",
@@ -1493,6 +1858,12 @@
       "receipt_integrity": {
         "report_sha256": "23b0bc35059e023603b9706e9a237e36fc30558930e636ee80f82b7dc1f023db",
         "receipt_identity_scope": "Institutional bounded report verified; only aggregate documentary findings exported."
+      },
+      "method_lab_registration": {
+        "object_id": "SFI-RECEIPT-MIAA-WATER-REPORT-CONTRAST-20261227",
+        "registration_state": "REGISTERED",
+        "record_version": "0.1.0",
+        "meaning": "Retrospective result receipt; no new experiment or empirical adjudication."
       }
     },
     {
@@ -1523,6 +1894,12 @@
       "receipt_integrity": {
         "receipt_sha256": "81037a39679b3220a7fba4d4d37d6c1b26e7ad90ff6819c553b4410989b7520f",
         "receipt_identity_scope": "Exact source response verified; aggregate discrepancy only public."
+      },
+      "method_lab_registration": {
+        "object_id": "SFI-RECEIPT-CONAGUA-METER-CONTRAST-20261227",
+        "registration_state": "REGISTERED",
+        "record_version": "0.1.0",
+        "meaning": "Retrospective result receipt; no new experiment or empirical adjudication."
       }
     },
     {
@@ -1561,6 +1938,57 @@
         "august_pdf_sha256": "1219bf49c41b3690953ab1ebdcb2ac62cb97a8b1b70fd20795abebc20cacdac0",
         "contract_pdf_sha256": "f482753fb02013c9ed849e7cb0ad9a4ef6634a9e4aeab41d49457ab22cc3c66a",
         "receipt_identity_scope": "Official PDFs retrieved and archived institutionally; aggregate public facts only."
+      },
+      "method_lab_registration": {
+        "object_id": "SFI-RECEIPT-MIAA-PERIODISTAS-DOCUMENTARY-20261227",
+        "registration_state": "REGISTERED",
+        "record_version": "0.1.0",
+        "meaning": "Retrospective result receipt; no new experiment or empirical adjudication."
+      }
+    },
+    {
+      "id": "RC006-BENCHMARK-20261006",
+      "related_research_objects": [
+        "SFI-BMK-RC006-001",
+        "SFI-RC-H1-001",
+        "SFI-B",
+        "WS-HORIZON"
+      ],
+      "date": "2026-10-06",
+      "evidence_class": "PUBLIC_BOUNDED_COMPARATIVE_EXERCISE",
+      "dataset_or_input": "RC-CASE-006 participant casebook and reconstruction worksheet; two model outputs as described by the operator.",
+      "method_and_comparator": "Compare epistemic boundary preservation in responses to the same bounded packet; follow-up challenge provided to only one model.",
+      "observed_or_derived_result": "Report describes differences in separating packet assertions from world observations and absence of evidence from evidence of absence. Both systems distinguished some inference, with different granularity. Findings are documentary, not a general model ranking.",
+      "claim_boundary": "Single bounded comparison, using model labels reported by operator and asymmetric follow-up. Not a model leaderboard, independent replication, empirical generalization, or evidence of the external event's truth.",
+      "sources": [
+        {
+          "source_kind": "public_document",
+          "path": "06_EVALUATIONS/SFI-BMK-RC006-001/Comparative_Reconstruction_Benchmark.pdf",
+          "sha256": "4ba431e7fedde3da526195b7f87678a4ec155d6ee4ccecdb28715b68a72e9ed9",
+          "url": "https://research.systemfriction.org/documents/06_EVALUATIONS/SFI-BMK-RC006-001/Comparative_Reconstruction_Benchmark.pdf",
+          "role": "Comparative reconstruction benchmark"
+        },
+        {
+          "source_kind": "public_document",
+          "path": "06_EVALUATIONS/SFI-BMK-RC006-001/Participant_Casebook.pdf",
+          "sha256": "8dc2404294f01bf95a7697b8fc0025765caa32333f20ce973adbc5b3f06f6a42",
+          "url": "https://research.systemfriction.org/documents/06_EVALUATIONS/SFI-BMK-RC006-001/Participant_Casebook.pdf",
+          "role": "Participant casebook (input)"
+        },
+        {
+          "source_kind": "public_document",
+          "path": "06_EVALUATIONS/SFI-BMK-RC006-001/Participant_Reconstruction_Worksheet.pdf",
+          "sha256": "86ac95c6500955345dc4d758f1334575d749f71978637705a2f2a20a24d5d177",
+          "url": "https://research.systemfriction.org/documents/06_EVALUATIONS/SFI-BMK-RC006-001/Participant_Reconstruction_Worksheet.pdf",
+          "role": "Participant reconstruction worksheet (input)"
+        }
+      ],
+      "review_status": "Operator-reported bounded comparison. No symmetric independent replication.",
+      "method_lab_registration": {
+        "object_id": "SFI-BMK-RC006-001",
+        "registration_state": "REGISTERED",
+        "record_version": "1.0.0",
+        "meaning": "Existing bounded benchmark document registered as a derivative, not a new execution."
       }
     }
   ],
@@ -1574,6 +2002,330 @@
         "WS-WORLDSPECT"
       ],
       "boundary": "A prospective commitment receipt is not a research manuscript or observed outcome."
+    }
+  ],
+  "public_documents": [
+    {
+      "id": "SFI-FB-PS-2026-09-001",
+      "title": "AI Governance and the Problem of Institutional Reality",
+      "related_research_objects": [
+        "SFI-B",
+        "WS-HORIZON"
+      ],
+      "language": "en, es",
+      "date": "2026-09-18",
+      "document_class": "Institutional position note",
+      "files": [
+        {
+          "path": "05_RESEARCH_OBJECTS/SFI-FB-PS-2026-09-001/AI_Governance_ES.pdf",
+          "sha256": "9a4a3eb27c1c10a53544e3c3cde13edc4436204704ab1d062334a2868e836309",
+          "bytes": 555651,
+          "title": "Gobernanza de IA y el problema de la realidad institucional",
+          "media_type": "application/pdf"
+        },
+        {
+          "path": "05_RESEARCH_OBJECTS/SFI-FB-PS-2026-09-001/AI_Governance_EN.pdf",
+          "sha256": "bd5035ed8552b651fe45135a533435a7ed879599fb5df1285a7f750c3afb5802",
+          "bytes": 546742,
+          "title": "AI Governance and the Problem of Institutional Reality",
+          "media_type": "application/pdf"
+        }
+      ],
+      "claim_boundary": "Public bounded institutional position note, not empirical certification or legal advice. Spanish public edition and English author-directed public rendition; publication here does not establish an earlier release date for the English rendition.",
+      "method_lab_registration": {
+        "object_id": "SFI-FB-PS-2026-09-001",
+        "registration_state": "REGISTERED",
+        "record_version": "1.0.0",
+        "meaning": "Retrospective registration of exact public documentary material; not empirical validation."
+      }
+    },
+    {
+      "id": "SFI-PUB-FB-002",
+      "title": "The Reality Chain — Public-Source Friction Brief",
+      "related_research_objects": [
+        "SFI-RC-2026-METHOD-001",
+        "WS-HORIZON"
+      ],
+      "language": "en",
+      "date": "2026-09-20",
+      "document_class": "Public-source methodological brief",
+      "files": [
+        {
+          "path": "05_RESEARCH_OBJECTS/SFI-PUB-FB-002/The_Reality_Chain_EN.pdf",
+          "sha256": "43b87e0ba2c013e2c8c676993410fe87baa20badf21914810bda318f36ea123a",
+          "bytes": 15489075,
+          "title": "The Reality Chain — September public rendition",
+          "media_type": "application/pdf",
+          "parts": [
+            {
+              "path": "05_RESEARCH_OBJECTS/SFI-PUB-FB-002/The_Reality_Chain_EN.pdf.part01",
+              "sha256": "ad7c8c0661b4ea2360b285fe6a39e7c7e8fbe6abfce3f0cde3708c579942d083",
+              "bytes": 7744538
+            },
+            {
+              "path": "05_RESEARCH_OBJECTS/SFI-PUB-FB-002/The_Reality_Chain_EN.pdf.part02",
+              "sha256": "cbe2a85d102d2339678329543979eb0728bd12dbfb4653df6d17de4dab47c977",
+              "bytes": 7744537
+            }
+          ]
+        }
+      ],
+      "external_links": [
+        {
+          "url": "https://systemfriction.org/publications/the-reality-chain",
+          "label": "SFI institutional publication"
+        }
+      ],
+      "claim_boundary": "September public-source brief, distinct from the November DOI working paper. This exact archived rendition differs from the previously identified but unavailable PDF (SHA-256 c169d7674b2934083c26e1fd1b7f33eaecf13fbd3ab1588f068471c9a3cbacae). No original record is overwritten.",
+      "method_lab_registration": {
+        "object_id": "SFI-PUB-FB-002",
+        "registration_state": "REGISTERED",
+        "record_version": "1.0.0",
+        "meaning": "Retrospective registration of exact public documentary material; not empirical validation."
+      }
+    },
+    {
+      "id": "SFI-DISCOVERY-MESH-METHOD-2026-09-29",
+      "title": "Publishing Is Not Being Found — Discovery Mesh",
+      "related_research_objects": [
+        "WS-HORIZON",
+        "SFI-B"
+      ],
+      "language": "en",
+      "date": "2026-09-29",
+      "document_class": "Public method note",
+      "files": [
+        {
+          "path": "05_RESEARCH_OBJECTS/SFI-DISCOVERY-MESH-METHOD-2026-09-29/Discovery_Mesh.pdf",
+          "sha256": "2a96296275569ca20eee895e3f35ae079f7321a6da5677d679b1a2585bf6cb10",
+          "bytes": 54279,
+          "title": "Discovery Mesh",
+          "media_type": "application/pdf"
+        }
+      ],
+      "claim_boundary": "Derived architectural synthesis; no external validation. Original document retains printed legacy identifier SFI-PUB-OBS-014, which conflicts with a different SFI editorial record. The Hub uses a distinct identifier without altering the original bytes.",
+      "method_lab_registration": {
+        "object_id": "SFI-DISCOVERY-MESH-METHOD-2026-09-29",
+        "registration_state": "REGISTERED",
+        "record_version": "1.0.0",
+        "meaning": "Retrospective registration of exact public documentary material; not empirical validation."
+      }
+    },
+    {
+      "id": "SFI-BMK-RC006-001",
+      "title": "Comparative Reconstruction Benchmark — Same Record, Different Epistemic State",
+      "related_research_objects": [
+        "SFI-RC-H1-001",
+        "WS-HORIZON",
+        "SFI-B"
+      ],
+      "language": "en",
+      "date": "2026-10-06",
+      "document_class": "Bounded comparative reconstruction exercise",
+      "files": [
+        {
+          "path": "06_EVALUATIONS/SFI-BMK-RC006-001/Comparative_Reconstruction_Benchmark.pdf",
+          "sha256": "4ba431e7fedde3da526195b7f87678a4ec155d6ee4ccecdb28715b68a72e9ed9",
+          "bytes": 126073,
+          "title": "Comparative reconstruction benchmark",
+          "media_type": "application/pdf"
+        },
+        {
+          "path": "06_EVALUATIONS/SFI-BMK-RC006-001/Participant_Casebook.pdf",
+          "sha256": "8dc2404294f01bf95a7697b8fc0025765caa32333f20ce973adbc5b3f06f6a42",
+          "bytes": 122718,
+          "title": "Participant casebook (input)",
+          "media_type": "application/pdf"
+        },
+        {
+          "path": "06_EVALUATIONS/SFI-BMK-RC006-001/Participant_Reconstruction_Worksheet.pdf",
+          "sha256": "86ac95c6500955345dc4d758f1334575d749f71978637705a2f2a20a24d5d177",
+          "bytes": 100557,
+          "title": "Participant reconstruction worksheet (input)",
+          "media_type": "application/pdf"
+        }
+      ],
+      "claim_boundary": "Single bounded comparison, using model labels reported by operator and asymmetric follow-up. Not a model leaderboard, independent replication, empirical generalization, or evidence of the external event's truth.",
+      "method_lab_registration": {
+        "object_id": "SFI-BMK-RC006-001",
+        "registration_state": "REGISTERED",
+        "record_version": "1.0.0",
+        "meaning": "Retrospective registration of exact public documentary material; not empirical validation."
+      }
+    },
+    {
+      "id": "SFI-RC-2026-METHOD-001-ARTICLE",
+      "title": "Institutional Reality as a Correctible Evidence Chain",
+      "related_research_objects": [
+        "SFI-RC-2026-METHOD-001",
+        "SFI-RC-H1-001",
+        "WS-HORIZON"
+      ],
+      "language": "en",
+      "date": "2026-11-16",
+      "document_class": "Working paper",
+      "files": [
+        {
+          "path": "05_RESEARCH_OBJECTS/SFI-RC-2026-METHOD-001/Reality_Chain.pdf",
+          "sha256": "451de9dc2feceebb8cd554e400f2c120172bb66cb0b1a56eba97a4f63f1da7ae",
+          "bytes": 176049,
+          "title": "Institutional PDF",
+          "media_type": "application/pdf"
+        }
+      ],
+      "external_links": [
+        {
+          "url": "https://doi.org/10.5281/zenodo.24298387",
+          "label": "Registered DOI (DataCite verified)"
+        }
+      ],
+      "claim_boundary": "Not peer reviewed; DOI registration and exact Hub PDF are distinct. Zenodo file-byte identity remains unverified.",
+      "method_lab_registration": {
+        "object_id": "SFI-RC-2026-METHOD-001",
+        "registration_state": "REGISTERED",
+        "record_version": "0.2.0",
+        "meaning": "Associated Method Lab research record; document is separately identified."
+      }
+    },
+    {
+      "id": "SFI-MIHM-CIMPS-2026",
+      "title": "Multinode Homeostatic Integral Model for Systemic Observability through an Evidence Core: Experimental Validation of Heterogeneous Signals through the KXTXR + REM618 Case",
+      "related_research_objects": [
+        "SFI-MIHM-FOUNDATION-001"
+      ],
+      "language": "en",
+      "date": "2026-11-18",
+      "document_class": "Conference programme contribution",
+      "files": [],
+      "external_links": [
+        {
+          "url": "https://register.cimps.org/schedulePublic/",
+          "label": "Official CIMPS public programme"
+        }
+      ],
+      "claim_boundary": "Programme lists Juan Antonio Marín Liera and Edgar Oswaldo Díaz. Final proceedings, presentation occurrence and redistribution rights for the camera-ready PDF are not independently established. No PDF copied.",
+      "method_lab_registration": {
+        "object_id": "SFI-MIHM-FOUNDATION-001",
+        "registration_state": "REGISTERED",
+        "record_version": null,
+        "meaning": "Associated Method Lab research record; document is separately identified."
+      }
+    },
+    {
+      "id": "SFI-THE-FELT-WORLD-2026",
+      "title": "The Felt World: The Power of the Unseen",
+      "related_research_objects": [
+        "WS-FELT-WORLD"
+      ],
+      "language": "en",
+      "date": "2026-12-18",
+      "document_class": "Artistic research report",
+      "files": [],
+      "external_links": [
+        {
+          "url": "https://doi.org/10.5281/zenodo.25371366",
+          "label": "Registered public report DOI"
+        },
+        {
+          "url": "https://api.datacite.org/dois/10.5281/zenodo.25371366",
+          "label": "DataCite bibliographic record"
+        }
+      ],
+      "claim_boundary": "Juan Antonio Marín Liera and Edwing Peredo Guadarrama, original text and figures CC BY 4.0, third-party material and marks excluded. Exact deposited bytes were not independently retrieved; link to the registered edition.",
+      "method_lab_registration": {
+        "object_id": "WS-FELT-WORLD",
+        "registration_state": "REGISTERED",
+        "record_version": "0.1.0",
+        "meaning": "Associated Method Lab research record; document is separately identified."
+      }
+    },
+    {
+      "id": "SFI-RECONSTRUCTION-HORIZON-METHOD",
+      "title": "Reconstruction Horizon — evidence, temporal limits and reconstructability",
+      "related_research_objects": [
+        "WS-HORIZON",
+        "SFI-RC-2026-METHOD-001"
+      ],
+      "language": "en",
+      "date": "2026-12-27",
+      "document_class": "Methodological reference",
+      "files": [],
+      "external_links": [
+        {
+          "url": "https://systemfriction.org/institution",
+          "label": "Institutional framework"
+        },
+        {
+          "url": "https://github.com/Aptymok/system-friction/blob/debc2d1393c50bd54a6f1d69aa39ab0e87698fc7/docs/engineering/reality-reconstruction-release.md",
+          "label": "SFI engineering specification (source repository)"
+        },
+        {
+          "url": "https://github.com/Aptymok/system-friction/blob/debc2d1393c50bd54a6f1d69aa39ab0e87698fc7/docs/architecture/sfi/SFI-REALITY-PASSPORT-INTEGRAL-HISTORICAL-RECONSTRUCTION-REQUIREMENTS.md",
+          "label": "SFI reconstruction requirements (source repository)"
+        }
+      ],
+      "claim_boundary": "Methodological reference built from existing public SFI requirements and engineering records. No previously published standalone Horizon PDF was located; this is not the UN communication or a substitute for an original manuscript.",
+      "abstract": "The Reconstruction Horizon is the boundary after which a specified decision or episode can no longer be reconstructed from the evidence legitimately retrievable for that episode. Reality Chain separates observation, interpretation, authority, action and what was subsequently observed. Reality Passport binds evidence, provenance, dates and missingness to a reconstructable record. The Horizon is scoped to the available evidence, access and time; a missing local copy does not prove global loss. Recording a hash verifies byte identity, not the truth of a proposition. Later discoveries are marked as retrospective, never backdated into the original decision context. If evidence is missing, mark MISSING and REBUILD: preserve the original record, recover authorized sources and produce a linked reconstruction that identifies what remains unresolved. The exact engineering tests and outstanding production proof are separate from scientific validation.",
+      "method_lab_registration": {
+        "object_id": "WS-HORIZON",
+        "registration_state": "REGISTERED",
+        "record_version": "0.1.0",
+        "meaning": "Associated Method Lab research record; document is separately identified."
+      }
+    },
+    {
+      "id": "SFI-PSB-001",
+      "title": "Evidence · Authority · Intervention · RETURN",
+      "related_research_objects": [
+        "WS-HORIZON",
+        "SFI-B"
+      ],
+      "language": "en",
+      "date": "2026-09-08",
+      "document_class": "Public-safe methodological field-test brief",
+      "files": [
+        {
+          "path": "05_RESEARCH_OBJECTS/SFI-PSB-001/Evidence_Authority_Intervention_RETURN.pdf",
+          "sha256": "c3bccfbbba22c992a8353ba5b9b12161bb5ce66381e1a9337934bdd003dfcb5c",
+          "bytes": 20997,
+          "title": "Evidence · Authority · Intervention · RETURN",
+          "media_type": "application/pdf"
+        }
+      ],
+      "claim_boundary": "Candidate field test; fail if no added reconstructive value. Public-safe scope, no completed validation asserted.",
+      "method_lab_registration": {
+        "object_id": "SFI-PSB-001",
+        "registration_state": "REGISTERED",
+        "record_version": "1.0.0",
+        "meaning": "Retrospective registration of exact public documentary material; not empirical validation."
+      }
+    },
+    {
+      "id": "SFI-PSB-002",
+      "title": "What Counts as Evidence After an AI Pilot?",
+      "related_research_objects": [
+        "WS-HORIZON",
+        "SFI-B"
+      ],
+      "language": "en",
+      "date": "2026-09-08",
+      "document_class": "Public-safe experimental protocol brief",
+      "files": [
+        {
+          "path": "05_RESEARCH_OBJECTS/SFI-PSB-002/What_Counts_As_Evidence_After_AI_Pilot.pdf",
+          "sha256": "3390a5b3a1f5317329c29420f24bcf2b36d448606e6992570553ec63c7da3c90",
+          "bytes": 21341,
+          "title": "What Counts as Evidence After an AI Pilot?",
+          "media_type": "application/pdf"
+        }
+      ],
+      "claim_boundary": "Proposed observation against predeclared baseline, authority and expected/observed RETURN. No general evidence of AI efficacy or completed experiment.",
+      "method_lab_registration": {
+        "object_id": "SFI-PSB-002",
+        "registration_state": "REGISTERED",
+        "record_version": "1.0.0",
+        "meaning": "Retrospective registration of exact public documentary material; not empirical validation."
+      }
     }
   ]
 }

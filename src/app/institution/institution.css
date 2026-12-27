@@ -42,16 +42,8 @@
 .sfiEditorialLead{font:400 clamp(16px,1.5vw,20px)/1.55 Georgia,serif;max-width:900px;margin:0 0 20px;color:#e8dfd0}
 .sfiEditorialMetaLine{font:400 12px/1.65 system-ui,sans-serif;color:#c9c1b3;overflow-wrap:anywhere}
 .sfiEditorialMetaLine a,.sfiEditorialCitationList a{color:#e6cf9c;text-decoration:underline;text-underline-offset:4px;overflow-wrap:anywhere}
-.sfiEditorialProgrammeGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin:28px 0 0}
-.sfiEditorialProgrammeCard{border-top:1px solid var(--editorial-gold);background:linear-gradient(140deg,#15120f,#0d0c0b);padding:clamp(18px,3vw,36px);min-width:0;display:flex;flex-direction:column}
-.sfiEditorialProgrammeCard>.sfiEditorialMetadata{margin:0 0 14px}
-.sfiEditorialProgrammeCard h3,.sfiEditorialTimeline h3{font:400 clamp(23px,2.3vw,32px)/1.25 Georgia,serif;margin:0 0 12px;color:var(--editorial-cream)}
-.sfiEditorialProgrammeQuestion{font:400 18px/1.5 Georgia,serif;color:#e3c78b;margin:0 0 6px}
-.sfiEditorialInstrumentList,.sfiEditorialCitationList{padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:6px 10px;margin:10px 0 18px}
-.sfiEditorialInstrumentList li{border:1px solid #c5aa7050;padding:5px 8px;color:#e6cf9c;font:400 11px/1.5 ui-monospace,monospace;max-width:100%;overflow-wrap:anywhere}
-.sfiEditorialProgrammeCard dl{margin:0 0 12px}
-.sfiEditorialProgrammeCard dt{color:#e6cf9c;font:500 11px/1.5 ui-monospace,monospace;letter-spacing:.09em;text-transform:uppercase;margin:14px 0 4px}
-.sfiEditorialProgrammeCard dd{margin:0;color:#e3dbce;font:400 14px/1.65 system-ui,sans-serif}
+.sfiEditorialTimeline h3{font:400 clamp(23px,2.3vw,32px)/1.25 Georgia,serif;margin:0 0 12px;color:var(--editorial-cream)}
+.sfiEditorialCitationList{padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:6px 10px;margin:10px 0 18px}
 .sfiEditorialCitationList{font:400 12px/1.5 system-ui,sans-serif;border-top:1px solid #c5aa7040;margin:auto 0 0;padding-top:15px}
 .sfiEditorialHorizon{border:1px solid #c5aa7060;padding:clamp(18px,3vw,34px);background:#14110f;margin:28px 0}
 .sfiEditorialHorizon>.sfiEditorialMetadata{margin:0 0 20px}
@@ -67,5 +59,5 @@
 .sfiEditorialTimeline article>.sfiEditorialMetaLine{margin:5px 0}
 .sfiEditorialHistoryDetails{border-top:1px solid var(--editorial-gold);padding:18px 0;max-width:100%}
 .sfiEditorialHistoryDetails summary{font:500 13px/1.5 ui-monospace,monospace;color:#e6cf9c;cursor:pointer;outline-offset:4px}
-@media(max-width:780px){.sfiEditorialProgrammeGrid{grid-template-columns:1fr}.sfiEditorialTimeline>li{grid-template-columns:1fr;gap:10px}.sfiEditorialTimelineDate{flex-direction:row;align-items:center;flex-wrap:wrap}}
+@media(max-width:780px){.sfiEditorialTimeline>li{grid-template-columns:1fr;gap:10px}.sfiEditorialTimelineDate{flex-direction:row;align-items:center;flex-wrap:wrap}}
 @media(max-width:480px){.sfiEditorialHorizonGrid{grid-template-columns:1fr;gap:18px}.sfiEditorialHorizonGrid>div{display:grid;grid-template-columns:60px 1fr;align-items:center;gap:8px}.sfiEditorialHorizonGrid small{margin-top:0}}

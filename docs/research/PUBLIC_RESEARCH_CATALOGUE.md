@@ -1,10 +1,10 @@
 # System Friction Institute — public research catalogue
 
-**Catalogue:** SFI-PUBLIC-RESEARCH-CATALOGUE-2026-12-27 · **Registered date:** 2026-12-27
+**Catalogue:** SFI-PUBLIC-RESEARCH-CATALOGUE-2026-12-27-R2 · **Registered date:** 2026-12-27
 
 The [machine-readable catalogue](PUBLIC_RESEARCH_CATALOGUE.json) records the public research portfolio, the editorial roadmap and bounded experiment receipts. Both SFI and Research Hub contain the same catalogue bytes.
 
-**SHA-256 of catalogue:** 97a4f9b5b9f1fc7d3f939aeaf6ed5fe9bbd264adf89348269ec042176e1c3639
+**SHA-256 of catalogue:** 3feb480603e4aee100ac53b369cbe4a33bab79070be5cf9b88342047277d4e44
 
 Keep the original foundational registry, frozen hypothesis ledger and transferred-object inventory unchanged. The portfolio records related evidence and dependencies; it does not declare every study or paper published, change any falsifier, or imply proof of SFT. Private research remains in Method Lab.
 
@@ -33,6 +33,13 @@ Keep the original foundational registry, frozen hypothesis ledger and transferre
 | WS-LCI | LCI — longitudinal operational individuation | EXPERIMENTAL_PREREGISTRATION_CANDIDATE |
 | WS-DT | Decision Transfer EXP-001 | EXPERIMENTALLY_FROZEN_AWAITING_NATURALISTIC_TARGET |
 | WS-FORMAL | Formal RETURN verification and bounded logic | SCOPED_MACHINE_VERIFICATION |
+
+| SFI-FB-PS-2026-09-001 | AI Governance and the Problem of Institutional Reality | PUBLIC_METHOD_DOCUMENT |
+| SFI-PUB-FB-002 | The Reality Chain — Public-Source Friction Brief | PUBLIC_METHOD_DOCUMENT |
+| SFI-DISCOVERY-MESH-METHOD-2026-09-29 | Publishing Is Not Being Found — Discovery Mesh | PUBLIC_METHOD_DOCUMENT |
+| SFI-BMK-RC006-001 | Comparative Reconstruction Benchmark — Same Record, Different Epistemic State | BOUNDED_COMPARATIVE_EXERCISE |
+| SFI-PSB-001 | Evidence · Authority · Intervention · RETURN | PUBLIC_METHOD_DOCUMENT |
+| SFI-PSB-002 | What Counts as Evidence After an AI Pilot? | PUBLIC_METHOD_DOCUMENT |
 
 ## Editorial portfolio
 
@@ -80,6 +87,8 @@ Every row identifies its dataset/input, method/comparator, finding, limitations,
 | CONAGUA-METER-CONTRAST-20261227 | 2026-12-27 | PUBLIC_SOURCE_FIELD_CONSISTENCY_CONTRAST | All reported daily Volumen/Gasto fields zero; cumulative reading differences total 264700.591 in unknown native units, 116 positive adjacent intervals. | Unknown native units, lag/zero semantics and independent metrology. Not proof of actual zero pumping or physical extracted volume. No raw meter serials, coordinates or individual records republished. |
 | MIAA-PERIODISTAS-DOCUMENTARY-20261227 | 2026-12-27 | PUBLIC_PROJECT_DOCUMENTARY_RECONSTRUCTION | First reported 100% physical progress August 2026; reported 100% financial progress September. June original appropriation MXN 8,807,039.58; August modified appropriation MXN 9,663,556; signed contract MXN 8,120,635.69 incl. VAT. Reported scope 2,066 metres, target beneficiaries 1,911. | Amounts have distinct accounting meanings; not evidence of overrun. Published completion and target population do not establish commissioned service, measured losses, water quality or household outcomes. No field-verified RETURN, no private records disclosed. |
 
+| RC006-BENCHMARK-20261006 | 2026-10-06 | PUBLIC_BOUNDED_COMPARATIVE_EXERCISE | Report describes differences in separating packet assertions from world observations and absence of evidence from evidence of absence. Both systems distinguished some inference, with different granularity. Findings are documentary, not a general model ranking. | Single bounded comparison, using model labels reported by operator and asymmetric follow-up. Not a model leaderboard, independent replication, empirical generalization, or evidence of the external event's truth. |
+
 ## Citation and preservation
 
 - Reality Chain working paper: [10.5281/zenodo.24298387](https://doi.org/10.5281/zenodo.24298387).
@@ -87,3 +96,132 @@ Every row identifies its dataset/input, method/comparator, finding, limitations,
 - MIHM 002-C prospective commitment: [10.5281/zenodo.25615421](https://doi.org/10.5281/zenodo.25615421), a commitment receipt, not an article.
 
 Repository commits, research objects, manuscript readiness, formal verification, independent peer review, releases and DOI registration remain separate. The archive does not mirror raw protected or undisclosed datasets.
+
+## Method Lab registration and public documentary archive — 27 December 2026
+
+The authenticated Method Lab projection was read back. All 27 catalogue research objects and 16 result records now have explicit institutional registrations. Registration is not a new execution, empirical adjudication, formal research-package promotion, or peer review. Operational record versions may be withheld where associated research remains private.
+
+| Object | Method Lab identifier | Record version |
+|---|---|---|
+| Individuation as a Measurement Problem | `SFI-A` | 0.4 |
+| From AI Governance to AI Observability | `SFI-B` | 0.4 |
+| System Friction Theory — Initial Falsifiable Specification | `SFI-C0` | 0.1 |
+| System Friction Theory synthesis | `SFI-C1` | Not disclosed |
+| CHI 2027 review route | `SFI-CHI27` | Not disclosed |
+| MIHM — Independent Foundational Scientific Research Program | `SFI-MIHM-FOUNDATION-001` | Not disclosed |
+| MIHM-T temporal friction and intervention comparison | `SFI-MIHM-T-EXP-001` | 0.1.0 |
+| MIHM-EXP-001 — SFI GitHub historical observation | `SFI-MIHM-EXP001-SFI-G2-001` | 0.1.0 |
+| Three-Experiment Research Convergence — LCI, Decision Transfer, MIHM-T | `SFI-RESEARCH-CONVERGENCE-LCI-DT-MIHMT-001` | 0.1.0 |
+| Knight Capital 2012: Evidence-Bounded Retrolongitudinal Reconstruction | `SFI-KNIGHT-2012-TRIPLE-RESEARCH-001` | 0.5.0 |
+| Institutional Reality as a Correctible Evidence Chain | `SFI-RC-2026-METHOD-001` | 0.2.0 |
+| Reality Chain H1 — documentary vintage stress test | `SFI-RC-H1-001` | 0.1.0 |
+| Reality Chain, Reality Passport and Reconstruction Horizon | `WS-HORIZON` | 0.1.0 |
+| SFT PTE — paired compute trajectories | `WS-PTE` | 0.1.0 |
+| MIHM Manhattan retrospective | `WS-MANHATTAN` | 0.1.0 |
+| WorldSpect and MIHM — typed resource discordance and minimum perturbation | `WS-WORLDSPECT` | 0.1.0 |
+| Cognitive Twin and governed agent authority | `WS-COGNITIVE-TWIN` | 0.1.0 |
+| The Felt World — evidence application | `WS-FELT-WORLD` | 0.1.0 |
+| LCI — longitudinal operational individuation | `WS-LCI` | 0.1.0 |
+| Decision Transfer EXP-001 | `WS-DT` | 0.1.0 |
+| Formal RETURN verification and bounded logic | `WS-FORMAL` | 0.1.0 |
+| AI Governance and the Problem of Institutional Reality | `SFI-FB-PS-2026-09-001` | 1.0.0 |
+| The Reality Chain — Public-Source Friction Brief | `SFI-PUB-FB-002` | 1.0.0 |
+| Publishing Is Not Being Found — Discovery Mesh | `SFI-DISCOVERY-MESH-METHOD-2026-09-29` | 1.0.0 |
+| Comparative Reconstruction Benchmark — Same Record, Different Epistemic State | `SFI-BMK-RC006-001` | 1.0.0 |
+| Evidence · Authority · Intervention · RETURN | `SFI-PSB-001` | 1.0.0 |
+| What Counts as Evidence After an AI Pilot? | `SFI-PSB-002` | 1.0.0 |
+
+### Public documents
+
+#### AI Governance and the Problem of Institutional Reality
+
+Institutional position note · 2026-09-18 · en, es
+
+Public bounded institutional position note, not empirical certification or legal advice. Spanish public edition and English author-directed public rendition; publication here does not establish an earlier release date for the English rendition.
+
+- [Gobernanza de IA y el problema de la realidad institucional](https://research.systemfriction.org/documents/05_RESEARCH_OBJECTS/SFI-FB-PS-2026-09-001/AI_Governance_ES.pdf) — 555,651 bytes; SHA-256 `9a4a3eb27c1c10a53544e3c3cde13edc4436204704ab1d062334a2868e836309`.
+- [AI Governance and the Problem of Institutional Reality](https://research.systemfriction.org/documents/05_RESEARCH_OBJECTS/SFI-FB-PS-2026-09-001/AI_Governance_EN.pdf) — 546,742 bytes; SHA-256 `bd5035ed8552b651fe45135a533435a7ed879599fb5df1285a7f750c3afb5802`.
+
+#### The Reality Chain — Public-Source Friction Brief
+
+Public-source methodological brief · 2026-09-20 · en
+
+September public-source brief, distinct from the November DOI working paper. This exact archived rendition differs from the previously identified but unavailable PDF (SHA-256 c169d7674b2934083c26e1fd1b7f33eaecf13fbd3ab1588f068471c9a3cbacae). No original record is overwritten.
+
+- [The Reality Chain — September public rendition](https://research.systemfriction.org/documents/05_RESEARCH_OBJECTS/SFI-PUB-FB-002/The_Reality_Chain_EN.pdf) — 15,489,075 bytes; SHA-256 `43b87e0ba2c013e2c8c676993410fe87baa20badf21914810bda318f36ea123a`.
+- [SFI institutional publication](https://systemfriction.org/publications/the-reality-chain).
+
+#### Publishing Is Not Being Found — Discovery Mesh
+
+Public method note · 2026-09-29 · en
+
+Derived architectural synthesis; no external validation. Original document retains printed legacy identifier SFI-PUB-OBS-014, which conflicts with a different SFI editorial record. The Hub uses a distinct identifier without altering the original bytes.
+
+- [Discovery Mesh](https://research.systemfriction.org/documents/05_RESEARCH_OBJECTS/SFI-DISCOVERY-MESH-METHOD-2026-09-29/Discovery_Mesh.pdf) — 54,279 bytes; SHA-256 `2a96296275569ca20eee895e3f35ae079f7321a6da5677d679b1a2585bf6cb10`.
+
+#### Comparative Reconstruction Benchmark — Same Record, Different Epistemic State
+
+Bounded comparative reconstruction exercise · 2026-10-06 · en
+
+Single bounded comparison, using model labels reported by operator and asymmetric follow-up. Not a model leaderboard, independent replication, empirical generalization, or evidence of the external event's truth.
+
+- [Comparative reconstruction benchmark](https://research.systemfriction.org/documents/06_EVALUATIONS/SFI-BMK-RC006-001/Comparative_Reconstruction_Benchmark.pdf) — 126,073 bytes; SHA-256 `4ba431e7fedde3da526195b7f87678a4ec155d6ee4ccecdb28715b68a72e9ed9`.
+- [Participant casebook (input)](https://research.systemfriction.org/documents/06_EVALUATIONS/SFI-BMK-RC006-001/Participant_Casebook.pdf) — 122,718 bytes; SHA-256 `8dc2404294f01bf95a7697b8fc0025765caa32333f20ce973adbc5b3f06f6a42`.
+- [Participant reconstruction worksheet (input)](https://research.systemfriction.org/documents/06_EVALUATIONS/SFI-BMK-RC006-001/Participant_Reconstruction_Worksheet.pdf) — 100,557 bytes; SHA-256 `86ac95c6500955345dc4d758f1334575d749f71978637705a2f2a20a24d5d177`.
+
+#### Institutional Reality as a Correctible Evidence Chain
+
+Working paper · 2026-11-16 · en
+
+Not peer reviewed; DOI registration and exact Hub PDF are distinct. Zenodo file-byte identity remains unverified.
+
+- [Institutional PDF](https://research.systemfriction.org/documents/05_RESEARCH_OBJECTS/SFI-RC-2026-METHOD-001/Reality_Chain.pdf) — 176,049 bytes; SHA-256 `451de9dc2feceebb8cd554e400f2c120172bb66cb0b1a56eba97a4f63f1da7ae`.
+- [Registered DOI (DataCite verified)](https://doi.org/10.5281/zenodo.24298387).
+
+#### Multinode Homeostatic Integral Model for Systemic Observability through an Evidence Core: Experimental Validation of Heterogeneous Signals through the KXTXR + REM618 Case
+
+Conference programme contribution · 2026-11-18 · en
+
+Programme lists Juan Antonio Marín Liera and Edgar Oswaldo Díaz. Final proceedings, presentation occurrence and redistribution rights for the camera-ready PDF are not independently established. No PDF copied.
+
+
+- [Official CIMPS public programme](https://register.cimps.org/schedulePublic/).
+
+#### The Felt World: The Power of the Unseen
+
+Artistic research report · 2026-12-18 · en
+
+Juan Antonio Marín Liera and Edwing Peredo Guadarrama, original text and figures CC BY 4.0, third-party material and marks excluded. Exact deposited bytes were not independently retrieved; link to the registered edition.
+
+
+- [Registered public report DOI](https://doi.org/10.5281/zenodo.25371366).
+- [DataCite bibliographic record](https://api.datacite.org/dois/10.5281/zenodo.25371366).
+
+#### Reconstruction Horizon — evidence, temporal limits and reconstructability
+
+Methodological reference · 2026-12-27 · en
+
+Methodological reference built from existing public SFI requirements and engineering records. No previously published standalone Horizon PDF was located; this is not the UN communication or a substitute for an original manuscript.
+
+
+- [Institutional framework](https://systemfriction.org/institution).
+- [SFI engineering specification (source repository)](https://github.com/Aptymok/system-friction/blob/debc2d1393c50bd54a6f1d69aa39ab0e87698fc7/docs/engineering/reality-reconstruction-release.md).
+- [SFI reconstruction requirements (source repository)](https://github.com/Aptymok/system-friction/blob/debc2d1393c50bd54a6f1d69aa39ab0e87698fc7/docs/architecture/sfi/SFI-REALITY-PASSPORT-INTEGRAL-HISTORICAL-RECONSTRUCTION-REQUIREMENTS.md).
+
+The Reconstruction Horizon is the boundary after which a specified decision or episode can no longer be reconstructed from the evidence legitimately retrievable for that episode. Reality Chain separates observation, interpretation, authority, action and what was subsequently observed. Reality Passport binds evidence, provenance, dates and missingness to a reconstructable record. The Horizon is scoped to the available evidence, access and time; a missing local copy does not prove global loss. Recording a hash verifies byte identity, not the truth of a proposition. Later discoveries are marked as retrospective, never backdated into the original decision context. If evidence is missing, mark MISSING and REBUILD: preserve the original record, recover authorized sources and produce a linked reconstruction that identifies what remains unresolved. The exact engineering tests and outstanding production proof are separate from scientific validation.
+
+#### Evidence · Authority · Intervention · RETURN
+
+Public-safe methodological field-test brief · 2026-09-08 · en
+
+Candidate field test; fail if no added reconstructive value. Public-safe scope, no completed validation asserted.
+
+- [Evidence · Authority · Intervention · RETURN](https://research.systemfriction.org/documents/05_RESEARCH_OBJECTS/SFI-PSB-001/Evidence_Authority_Intervention_RETURN.pdf) — 20,997 bytes; SHA-256 `c3bccfbbba22c992a8353ba5b9b12161bb5ce66381e1a9337934bdd003dfcb5c`.
+
+#### What Counts as Evidence After an AI Pilot?
+
+Public-safe experimental protocol brief · 2026-09-08 · en
+
+Proposed observation against predeclared baseline, authority and expected/observed RETURN. No general evidence of AI efficacy or completed experiment.
+
+- [What Counts as Evidence After an AI Pilot?](https://research.systemfriction.org/documents/05_RESEARCH_OBJECTS/SFI-PSB-002/What_Counts_As_Evidence_After_AI_Pilot.pdf) — 21,341 bytes; SHA-256 `3390a5b3a1f5317329c29420f24bcf2b36d448606e6992570553ec63c7da3c90`.

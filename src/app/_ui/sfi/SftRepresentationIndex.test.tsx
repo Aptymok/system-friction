@@ -42,3 +42,14 @@ test('home entry renders dedicated index outside collapsed work panel and select
  assert.match(css,/@media\(max-width:850px\)\{\.sfiFieldTop>\.sfiFieldState\{min-width:0/);
  assert.match(css,/max-height:calc\(100dvh - 170px\)/);
 });
+
+test('public programme readings use the fixed Research Hub URL without leaking selected case context',()=>{
+ const hub='https://research.systemfriction.org/program/';
+ const html=render({signedIn:true,institutionalAccess:true,caseId:'private-program-case-123',nativeContextCount:0});
+ assert.match(html,/href="https:\/\/research\.systemfriction\.org\/program\/"[^>]*rel="noreferrer"/);
+ const hubHrefs=[...html.matchAll(/href="(https:\/\/research\.systemfriction\.org\/[^"]+)"/g)].map(m=>m[1]);
+ assert(hubHrefs.length>0);
+ assert(hubHrefs.every(href=>href===hub));
+ assert.match(html,/href="\/reality-chain\?case=private-program-case-123"/);
+ assert.match(html,/href="\/method-lab"/);
+});

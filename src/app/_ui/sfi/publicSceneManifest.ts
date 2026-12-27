@@ -1,3 +1,4 @@
+import { SFI_RESEARCH_HUB } from '@/app/_shared/public/researchHubLinks';
 export type SceneFrame = {
   label: string;
   title: string;
@@ -94,7 +95,7 @@ export const SCENES: readonly Scene[] = [
     ],
     actions:[{label:'Enter Observatory',href:'/observatory',kind:'primary'}],
     tiles:[
-      {label:'REGISTRY',title:'Institutional registry',description:'Methods, records, publications and Discovery Mesh.',image:'/sfi/nyc/runtime/structure.avif',href:'/repository'},
+      {label:'RESEARCH',title:'Research & Methods (Hub)',description:'Public Method Lab research programme, methods, evidence and results.',image:'/sfi/nyc/runtime/structure.avif',href:SFI_RESEARCH_HUB.home},
       {label:'AI WEEK NYC 2026',title:'October 8 · 7:00 PM ET',description:'After AI Governance: Evidence, Authority & RETURN in Real Institutions.',image:'/sfi/nyc/runtime/earth.avif',href:'https://gomry.com/l/Kzcb3xl'},
       {label:'FRICTION NOTES',title:'Field notes',description:'Short-form institutional observations on friction, evidence and consequence.',image:'/sfi/nyc/runtime/lines.avif',href:'/repository'},
       {label:'OBSERVATORY',title:'World & institutional state',description:'Satellite, hypotheses, trajectory, RETURN and live sources.',image:'/sfi/nyc/runtime/moon.avif',href:'/observatory'},
@@ -199,7 +200,7 @@ export const SCENES: readonly Scene[] = [
       {label:'HASHES',title:'A result remains content-addressable.',text:'Data, configuration, code and result hashes preserve reproducibility and provenance.'},
       {label:'RESULTS',title:'Results remain separate from real-world RETURN.',text:'A run may complete while external reality has not yet answered.'},
     ],
-    actions:[{label:'Enter Method Lab',href:'/method-lab',kind:'primary'}],
+    actions:[{label:'Method Lab Program',href:SFI_RESEARCH_HUB.programme,kind:'primary'},{label:'Authenticated Method Lab workspace',href:'/method-lab',kind:'secondary'}],
   },
   {
     id:'repository',

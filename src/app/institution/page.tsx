@@ -1,3 +1,4 @@
+import { SFI_RESEARCH_HUB } from '@/app/_shared/public/researchHubLinks';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SFI_PUBLIC_PROFILE } from '@/app/_shared/public/institutionProfile';
@@ -15,24 +16,13 @@ export const metadata: Metadata = {
 
 const sections = [
   { name: 'Services', href: '/servicios', description: 'Bring a question, decision or complex system.' },
-  { name: 'Research & publications', href: '/repository', description: 'Examine the institutional record and research.' },
+  { name: 'Research & Methods (Hub)', href: SFI_RESEARCH_HUB.home, description: 'Read the public scientific record, methods, evidence and experiments.' },
+  { name: 'Publications & records', href: '/repository', description: 'Examine SFI publications and their record passports.' },
   { name: 'Observatory', href: '/observatory', description: 'Explore the world field and its recorded trajectories.' },
-  { name: 'Method Lab', href: '/method-lab', description: 'Understand how hypotheses and methods are examined.' },
+  { name: 'Method Lab Program', href: SFI_RESEARCH_HUB.programme, description: 'Examine registered public research questions, protocols, evidence and limitations.' },
   { name: 'Reality Chain', href: '/reality-chain', description: 'Trace evidence, authority and observed consequences.' },
   { name: 'Institutional timeline', href: '/timeline', description: 'Sign in to examine the recorded institutional history.' },
 ] as const;
-
-function citationLabel(href: string) {
-  const url = new URL(href);
-  if (url.hostname === 'doi.org') return 'DOI · ' + url.pathname.slice(1);
-  if (url.hostname === 'github.com') {
-    if (url.pathname.includes('/blob/')) return url.pathname.split('/').at(-1) ?? url.hostname;
-    if (url.pathname.includes('/commit/')) return 'Commit · ' + url.pathname.split('/').at(-1)?.slice(0, 8);
-    if (url.pathname.includes('/actions/runs/')) return 'Formal run · ' + url.pathname.split('/').at(-1);
-    if (url.pathname.includes('/issues/')) return 'Issue · #' + url.pathname.split('/').at(-1) + (url.hash ? ' · source note' : '');
-  }
-  return url.hostname;
-}
 
 type HistoryEntry = ReturnType<typeof projectSfiInstitutionHistory>['entries'][number];
 
@@ -96,33 +86,20 @@ export default function InstitutionPage() {
     </section>
 
     <section className="sfiEditorialIndex" aria-labelledby="institution-programme-heading">
-      <p className="sfiEditorialMetadata">02 / DOCUMENTARY RESEARCH PROGRAMME</p>
-      <h2 id="institution-programme-heading">An observable work programme.</h2>
-      <p className="sfiEditorialLead">Questions, source evidence and the next observable tests. No current production operation or external empirical validation is established by this source inventory.</p>
-      <p className="sfiEditorialMetaLine">
-        Source snapshot <time dateTime={programme.asOf}>{programme.asOf}</time> · Revision <code>{programme.sourceHead.slice(0, 12)}</code> · {programme.authority}
-      </p>
-      <p className="sfiEditorialMetaLine">{programme.statusRule} <a href={programme.programme}>Master programme ↗</a> · <a href={programme.queue}>Reconciliation queue ↗</a></p>
-      <div className="sfiEditorialProgrammeGrid">
-        {programme.entries.map((entry, index) => <article className="sfiEditorialProgrammeCard" key={entry.title}>
-          <p className="sfiEditorialMetadata">{String(index + 1).padStart(2, '0')} / RESEARCH LINE</p>
-          <h3>{entry.title}</h3>
-          <p className="sfiEditorialProgrammeQuestion">{entry.question}</p>
-          <p className="sfiEditorialMetaLine">{entry.owner}</p>
-          <ul className="sfiEditorialInstrumentList" aria-label="Instruments">
-            {entry.instruments.map(instrument => <li key={instrument}>{instrument}</li>)}
-          </ul>
-          <dl>
-            <dt>Documentary status</dt><dd>{entry.status}</dd>
-            <dt>Observable evidence</dt><dd>{entry.observableEvidence}</dd>
-            <dt>Next test</dt><dd>{entry.nextTest}</dd>
-            <dt>Abstention boundary</dt><dd>{entry.stopOrAbstain}</dd>
-          </dl>
-          <ul className="sfiEditorialCitationList" aria-label="Source references">
-            {entry.sources.map(href => <li key={href}><a href={href}>{citationLabel(href)} ↗</a></li>)}
-          </ul>
-        </article>)}
-      </div>
+      <p className="sfiEditorialMetadata">02 / RESEARCH &amp; METHODS</p>
+      <h2 id="institution-programme-heading">Method Lab Program.</h2>
+      <p className="sfiEditorialLead">The Research Hub is the public scholarly face of Method Lab. Read the research questions, methodology, hypotheses, experiment results, evidence and limitations in their own public record.</p>
+      <nav aria-label="Public research">
+        <a href={SFI_RESEARCH_HUB.home} rel="noreferrer"><span className="sfiEditorialDot" aria-hidden="true"/><span><strong>Research &amp; Methods (Hub)</strong><small>The scientific record of the Institute.</small></span><span aria-hidden="true">↗</span></a>
+        <a href={SFI_RESEARCH_HUB.programme} rel="noreferrer"><span className="sfiEditorialDot" aria-hidden="true"/><span><strong>Method Lab Program</strong><small>Research objects, editorial portfolio and chronological results.</small></span><span aria-hidden="true">↗</span></a>
+        <a href={SFI_RESEARCH_HUB.methodology} rel="noreferrer"><span className="sfiEditorialDot" aria-hidden="true"/><span><strong>Methodology</strong><small>Scientific approach and reproducibility boundaries.</small></span><span aria-hidden="true">↗</span></a>
+        <Link href="/method-lab"><span className="sfiEditorialDot" aria-hidden="true"/><span><strong>Method Lab workspace</strong><small>Authenticated study and experimental records; authorization required.</small></span><span aria-hidden="true">↗</span></Link>
+      </nav>
+      <aside className="sfiEditorialDistinction" aria-label="Historical research programme snapshot">
+        <p className="sfiEditorialMetadata">HISTORICAL DOCUMENTARY SNAPSHOT</p>
+        <p>Source snapshot <time dateTime={programme.asOf}>{programme.asOf}</time> · Revision <code>{programme.sourceHead.slice(0, 12)}</code> · {programme.authority}. No current production operation or external empirical validation is established by this source inventory.</p>
+        <p className="sfiEditorialMetaLine"><a href={programme.programme}>Archived master programme ↗</a> · <a href={programme.queue}>Reconciliation queue ↗</a></p>
+      </aside>
     </section>
 
     <section className="sfiEditorialIndex" aria-labelledby="institution-history-heading">
@@ -150,11 +127,10 @@ export default function InstitutionPage() {
     <section className="sfiEditorialIndex" aria-label="Explore the institute">
       <p className="sfiEditorialMetadata">04 / EXPLORE</p>
       <h2>Explore the institute.</h2>
-      <nav>{sections.map(section=><Link href={section.href} key={section.href}>
-        <span className="sfiEditorialDot" aria-hidden="true"/>
-        <span><strong>{section.name}</strong><small>{section.description}</small></span>
-        <span aria-hidden="true">↗</span>
-      </Link>)}</nav>
+      <nav>{sections.map(section=>{
+        const content=<><span className="sfiEditorialDot" aria-hidden="true"/><span><strong>{section.name}</strong><small>{section.description}</small></span><span aria-hidden="true">↗</span></>;
+        return section.href.startsWith('https://')?<a href={section.href} key={section.href} rel="noreferrer">{content}</a>:<Link href={section.href} key={section.href}>{content}</Link>;
+      })}</nav>
       <footer><Link href="/servicios/solicitar">Discuss a project with SFI ↗</Link><Link href="/login">Institutional access ↗</Link><Link href="/">Return to the field ↗</Link></footer>
     </section>
   </main>;

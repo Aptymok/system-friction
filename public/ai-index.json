@@ -2,6 +2,12 @@
   "name": "System Friction Institute",
   "abbreviation": "SFI",
   "canonical_url": "https://www.systemfriction.org",
+  "research_hub": {
+    "home": "https://research.systemfriction.org/",
+    "methodology": "https://research.systemfriction.org/methodology/",
+    "programme": "https://research.systemfriction.org/program/",
+    "scope": "Public research and methods; the operational Method Lab remains authenticated and governed."
+  },
   "language": "en",
   "version": "SFI Public Machine Index v2.5.0",
   "updated_at": "2026-12-25",

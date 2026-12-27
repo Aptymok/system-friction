@@ -1,3 +1,4 @@
+import { SFI_RESEARCH_HUB } from '@/app/_shared/public/researchHubLinks';
 import { SFI_PUBLIC_CONCEPTS, SFI_PUBLIC_FOUNDER, SFI_PUBLIC_PROFILE } from '@/app/_shared/public/institutionProfile';
 
 export async function GET() {
@@ -49,7 +50,10 @@ URL, web page, text, audio, video, image, document, dataset, JSON, CSV, conversa
 ## PUBLIC HUMAN SURFACES
 ${baseUrl}/ — institutional entry and seven-instrument public journey
 ${baseUrl}/observatory — canonical public observation surface
-${baseUrl}/repository — canonical public repository: objects, publications, provenance and Discovery Mesh
+${baseUrl}/repository — SFI publications, public record passports and provenance
+${SFI_RESEARCH_HUB.home} — Research & Methods (Hub), public scholarly face of Method Lab
+${SFI_RESEARCH_HUB.methodology} — methods and reproducibility boundaries
+${SFI_RESEARCH_HUB.programme} — Method Lab Program, public studies and evidence; Method Lab itself remains authenticated and governed.
 ${baseUrl}/privacy — public privacy policy
 ${baseUrl}/terms — public terms
 ${baseUrl}/accessibility — public accessibility statement

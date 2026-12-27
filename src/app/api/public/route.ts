@@ -1,3 +1,4 @@
+import { SFI_RESEARCH_HUB } from '@/app/_shared/public/researchHubLinks';
 import { NextResponse } from 'next/server';
 import { SFI_PUBLIC_CONCEPTS, SFI_PUBLIC_FOUNDER, SFI_PUBLIC_PROFILE, SFI_PUBLICATION_ARTICLE, SFI_EXTERNAL_IDENTITY_NODES } from '@/app/_shared/public/institutionProfile';
 export const dynamic = 'force-dynamic';
@@ -29,10 +30,11 @@ export async function GET() {
     },
     founder: SFI_PUBLIC_FOUNDER,
     observableProgramme: SFI_PUBLIC_PROFILE.observableProgramme,
+    researchHub: SFI_RESEARCH_HUB,
     concepts: SFI_PUBLIC_CONCEPTS.map((concept) => ({ ...concept, sourceRefs: concept.sourceRefs.map((path) => 'https://github.com/Aptymok/system-friction/blob/main/' + path) })),
     publication: SFI_PUBLICATION_ARTICLE,
     controlledAssets: SFI_EXTERNAL_IDENTITY_NODES.filter((node) => node.state === 'VERIFIED').map((node) => ({ name: node.key, url: node.url, relationship: node.relationship, epistemicState: 'OBSERVED', sameAsEligible: false })),
-    resources: { publicEntity: BASE + '/api/public', institutionalProfile: BASE + '/api/public/institution', publicHistory: BASE + '/api/public/history', llms: BASE + '/llms.txt', llmsFull: BASE + '/llms-full.txt', aiIndex: BASE + '/ai-index.json', sitemap: BASE + '/sitemap.xml', robots: BASE + '/robots.txt', openapi: BASE + '/openapi.json', repository: 'https://github.com/Aptymok/system-friction' },
+    resources: { researchHub: SFI_RESEARCH_HUB.home, researchProgramme: SFI_RESEARCH_HUB.programme, researchMethods: SFI_RESEARCH_HUB.methodology, publications: BASE + '/publications', publicEntity: BASE + '/api/public', institutionalProfile: BASE + '/api/public/institution', publicHistory: BASE + '/api/public/history', llms: BASE + '/llms.txt', llmsFull: BASE + '/llms-full.txt', aiIndex: BASE + '/ai-index.json', sitemap: BASE + '/sitemap.xml', robots: BASE + '/robots.txt', openapi: BASE + '/openapi.json', repository: 'https://github.com/Aptymok/system-friction' },
     epistemicPolicy: SFI_PUBLIC_PROFILE.invariants,
     boundaries: { repositoryControlIsNotInstitutionalSameAs: true, publicationIsNotPeerReview: true, runtimeCapabilityIsNotExternalValidation: true, mcdcDefinitionNotObserved: true, missingDefinitionsMustNotBeInferred: true },
   };

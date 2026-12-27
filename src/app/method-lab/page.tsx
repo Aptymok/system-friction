@@ -1,3 +1,4 @@
+import { SFI_RESEARCH_HUB } from '@/app/_shared/public/researchHubLinks';
 import { redirect } from 'next/navigation';
 import './labInstitutional.css';
 import { MethodLabNativeHub } from '@/lab/ui/MethodLabNativeHub';
@@ -115,9 +116,9 @@ export default async function MethodLabPage() {
   return (
     <>
       <header className="sfi-lab-page-head">
-        <small>METHOD LAB · SFI RESEARCH</small>
-        <h1>Research library</h1>
-        <p>Choose a study to examine its findings, sources, provenance and limitations. You do not need to create a study to read one.</p>
+        <small>METHOD LAB · INSTITUTIONAL WORKSPACE</small>
+        <h1>Research and experiment records</h1>
+        <p>Choose a study to examine its findings, sources, provenance and limitations. You do not need to create a study to read one. Public research and methods are presented separately in the <a href={SFI_RESEARCH_HUB.programme} rel="noreferrer">Research Hub · Method Lab Program ↗</a>. This authenticated workspace remains the operational record.</p>
         <div className="sfi-lab-page-facts"><span>{research.objects.length} registered records</span><span>{evidence.options.length} references in the queried inventory</span><span>{research.warnings.length} warnings</span></div>
       </header>
       <MethodLabResearchReview research={research} evidenceInventory={evidence.options} publicRepositoryObjects={publicRepositoryObjects} />

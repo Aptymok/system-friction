@@ -1,3 +1,4 @@
+import { SFI_RESEARCH_HUB } from '@/app/_shared/public/researchHubLinks';
 export const SFI_ENTITY_COHERENCE_CONTRACT = 'SFI-ENTITY-COHERENCE-1.0' as const;
 
 export const SFI_CANONICAL_IDENTITY_FINGERPRINT = Object.freeze({
@@ -210,7 +211,8 @@ export const SFI_PUBLIC_PROFILE = {
     operationalDefinition: 'SFI develops evidence-governed instruments for observing signals within changing fields, testing bounded interventions and contrasting documented outcomes with predictions.',
     canonicalQuestion: 'What structural configuration of a signal, under what world state and field conditions, produces particular patterns of propagation, persistence, transformation or disappearance?',
   },
-  /** Public documentary overview; not a registry of live runtime results. */
+  researchHub: SFI_RESEARCH_HUB,
+  /** Historical public documentary overview; not the current public research catalogue or a registry of live runtime results. */
   observableProgramme: {
     "title": "An observable research and institutional work programme",
     "authority": "SFI-00 · Control Room; existing workstream owners. SFI-08 is designated to provide independent assurance; no independent sign-off is inferred here.",

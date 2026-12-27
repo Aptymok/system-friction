@@ -1,3 +1,4 @@
+import { SFI_RESEARCH_HUB } from '@/app/_shared/public/researchHubLinks';
 import { publicAgentSummary } from '@/agents/services/finalProductAgents';
 import { SFI_CANONICAL_IDENTITY_FINGERPRINT } from '@/app/_shared/public/institutionProfile';
 import { SFI_PUBLIC_CONCEPTS, SFI_PUBLIC_FOUNDER, SFI_PUBLIC_PROFILE, SFI_PUBLICATION_ARTICLE } from '@/app/_shared/public/institutionProfile';
@@ -29,6 +30,7 @@ export async function GET() {
     primary_working_paper: SFI_PUBLICATION_ARTICLE,
     verified_same_as: SFI_PUBLIC_PROFILE.institution.verifiedSameAs,
     canonical_hub: baseUrl,
+    research_hub: SFI_RESEARCH_HUB,
     architecture: 'SFI Institutional Surface Runtime v3',
     purpose: 'Longitudinal observation, evidence handling, falsification, governance and governed action across complex sociotechnical systems.',
     interface_model: 'One institutional public chrome spans bounded human surfaces; machine representations and governed operational interfaces remain separate layers.',
@@ -37,6 +39,9 @@ export async function GET() {
         `${baseUrl}/`,
         `${baseUrl}/observatory`,
         `${baseUrl}/publications`,
+        SFI_RESEARCH_HUB.home,
+        SFI_RESEARCH_HUB.methodology,
+        SFI_RESEARCH_HUB.programme,
         `${baseUrl}/privacy`,
         `${baseUrl}/terms`,
         `${baseUrl}/accessibility`,
