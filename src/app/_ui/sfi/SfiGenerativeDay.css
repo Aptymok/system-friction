@@ -284,11 +284,6 @@
 .sfiWorkNode[data-kind=hypothesis] i{width:9px;height:9px;border-radius:50%;border:1px solid #b8703a;background:transparent;box-shadow:none}.sfiWorkNode[data-kind=hypothesis] span{color:#e0b193}
 .sfiWorkOverlay path[data-link-kind=hypothesis]{stroke-opacity:.9}
 /* Ivory analytical surface; field stays warm black and declared gold. */
-.sfiRepresentationLenses{margin:9px 0 12px;padding:8px;border:1px solid #bfa15a65;background:#e8ddc3;color:#211a13;font:12px/1.4 system-ui,sans-serif}
-.sfiRepresentationLenses>summary{cursor:pointer;color:#352b1a;font:600 11px/1.45 var(--sfi-trace,monospace)}
-.sfiRepresentationLenses>section{display:grid;gap:3px;border-top:1px solid #b09a7455;padding:8px 0}
-.sfiRepresentationLenses p,.sfiRepresentationLenses small{color:#55483a;margin:3px 0;font:11px/1.4 system-ui,sans-serif}
-.sfiRepresentationLenses a{color:#4a5669!important;text-decoration:underline;text-underline-offset:3px}
 
 .sfiCaseRepresentationShell{margin:10px 0;padding:9px;border:1px solid #bfa15a65;background:#18150f;color:#e8ddc3;font:12px/1.5 system-ui,sans-serif;overflow-wrap:anywhere}
 .sfiCaseRepresentationShell>summary{cursor:pointer;color:#e9c97b;font-weight:600}
@@ -303,3 +298,26 @@
 .sfiAgentComponentsReading{display:grid;gap:8px;overflow-wrap:anywhere;font:12px/1.5 system-ui,sans-serif;color:var(--sfi-field-ink);min-width:0}.sfiAgentComponentsReading h2,.sfiAgentComponentsReading h3{color:var(--sfi-field-gold);margin:5px 0;font:500 14px/1.4 system-ui,sans-serif}.sfiAgentComponentsReading h3{font-size:11px;letter-spacing:.08em;text-transform:uppercase;border-top:1px solid var(--sfi-field-rule);padding-top:8px}.sfiAgentComponentsReading p{margin:4px 0}.sfiAgentComponentsReading small{opacity:.8;display:block}.sfiAgentComponentsReading details{border-bottom:1px solid var(--sfi-field-rule);padding:5px 0;min-width:0}.sfiAgentComponentsReading details details{margin-left:8px}.sfiAgentComponentsReading summary{cursor:pointer;padding:4px;color:var(--sfi-field-gold)}.sfiAgentComponentsReading summary span{font-weight:600}.sfiAgentComponentsReading summary small{display:inline;margin-left:5px}.sfiAgentComponentsReading dl{display:grid;grid-template-columns:minmax(85px,1fr) minmax(0,2fr);gap:4px 8px}.sfiAgentComponentsReading dt{opacity:.75}.sfiAgentComponentsReading dd{margin:0;min-width:0}.sfiAgentComponentsReading ul{padding-left:20px;margin:4px 0}.sfiAgentComponentsReading code{font-size:10px;overflow-wrap:anywhere}
 
 .sfiAgentQuestion textarea{width:100%;box-sizing:border-box;background:#0b0b0a;border:1px solid var(--sfi-field-rule);color:var(--sfi-field-ink);font:12px/1.4 system-ui,sans-serif;padding:5px}.sfiAgentQuestion form{display:grid;gap:6px}.sfiAgentQuestion button:disabled{opacity:.6;cursor:default}
+
+/* Canonical atlas: one persistent native disclosure, independent of work panel
+   collapse or observer selection. Content indexes concepts, never measurements. */
+.sfiSftIndex{pointer-events:auto;flex:none;letter-spacing:.03em}
+.sfiSftIndex>summary{display:flex;align-items:center;cursor:pointer;list-style:none;border:1px solid #bfa15a90;color:#eed49b;background:#15110de8;padding:7px 9px;min-height:30px;white-space:nowrap}
+.sfiSftIndex>summary::-webkit-details-marker{display:none}
+.sfiSftIndex>summary:after{content:'+';font-weight:600;margin-left:8px}
+.sfiSftIndex[open]>summary:after{content:'−'}
+.sfiSftIndex>summary:focus-visible,.sfiSftIndexPanel a:focus-visible{outline:2px solid #e9c97b;outline-offset:3px}
+.sfiSftIndexPanel{box-sizing:border-box;position:absolute;right:0;top:calc(100% + 9px);width:min(580px,calc(100vw - 2 * var(--sfi-editorial-left)));max-height:min(73vh,calc(100dvh - 148px));overflow:auto;overscroll-behavior:contain;padding:17px;border:1px solid #bfa15a80;background:#100e0bf5;color:#e8ddc3;box-shadow:0 12px 35px #0009;pointer-events:auto;font:13px/1.4 system-ui,sans-serif;letter-spacing:normal;z-index:79}
+.sfiSftIndexPanel header{border-bottom:1px solid #bfa15a65;padding-bottom:10px}
+.sfiSftIndexPanel h2{font:400 25px/1.2 Georgia,serif;letter-spacing:normal;color:#edcf8a;margin:5px 0}
+.sfiSftIndexPanel p{margin:5px 0;color:#d0c4ae}
+.sfiSftIndexPanel small{color:#bfa15a;font:11px/1.45 var(--sfi-trace,monospace)}
+.sfiSftIndexList{margin:0;padding:0;list-style:none}
+.sfiSftIndexList>li{border-bottom:1px solid #bfa15a45;padding:9px 0}
+.sfiSftIndexMeta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px}
+.sfiSftIndexList h3{font:600 14px/1.3 system-ui,sans-serif;margin:4px 0;color:#f2e8d1}
+.sfiSftIndexList>li>a{font:12px/1.4 system-ui,sans-serif;text-decoration:underline;text-underline-offset:3px;color:#e9c97b;letter-spacing:normal}
+.sfiSftIndexSubfigures{margin:5px 0 7px;padding-left:13px;list-style:square;color:#cfc2a8;font-size:12px}
+.sfiSftIndexSubfigures li{margin:2px 0}
+@media(max-width:850px){.sfiFieldTop>.sfiFieldState{min-width:0;overflow-wrap:anywhere}.sfiSftIndexWide{display:none}.sfiSftIndex>summary{min-height:30px;padding:5px;font-size:9px}.sfiSftIndex>summary:after{margin-left:3px}.sfiSftIndexPanel{position:fixed;top:calc(var(--sfi-editorial-top) + 66px);left:var(--sfi-editorial-left);right:var(--sfi-editorial-right);width:auto;max-height:calc(100dvh - 170px);padding:12px}}
+@media(max-width:380px){.sfiSftIndexPanel{left:8px;right:8px}.sfiSftIndex>summary{padding:4px}}

@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import type { AgentComponentsRead } from '@/agents/runtime/agentDossierRead';
+import {SignedExecutionLifecycleReading} from './SignedExecutionLifecycleReading';
 
 export function acceptAgentComponentsRead(value:unknown,owner:string):AgentComponentsRead|null {
  if(!value||typeof value!=='object')return null;
@@ -66,7 +67,8 @@ export function AgentComponentsContent({data}:{data:AgentComponentsRead}){
      <details><summary>Skills &amp; tools (declared)</summary><List values={a.skills}/></details>
      <details><summary>Permissions (declared)</summary><List values={a.permissions}/></details>
      <details><summary>Institutional duties</summary><List values={a.duties}/></details>
-     <details><summary>Observed work &amp; operational journal ({a.records.length})</summary>
+     <SignedExecutionLifecycleReading legacyReceipt={a.records.length>0}/>
+     <details><summary>Existing work &amp; operational journal ({a.records.length}) · signed lifecycle not verified</summary>
        {!a.records.length&&<p>NOT RECORDED in the verified institutional window. This is not evidence that the agent has never acted.</p>}
        {a.records.map(r=><details key={r.eventId}>
          <summary>{r.occurredAt} · {label(r.eventName)}</summary>
