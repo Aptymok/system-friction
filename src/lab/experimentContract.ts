@@ -1,5 +1,5 @@
-import { parseExplicitUtcInstant } from '../core/cycle/universalReturnContrastIdempotency';
-import { parseSftContrastPlan, type SftContrastPlan } from './sftHypothesisContrast';
+import { parseExplicitUtcInstant } from '../core/cycle/universalReturnContrastIdempotency.ts';
+import { parseSftContrastPlan, type SftContrastPlan } from './sftHypothesisContrast.ts';
 export const METHOD_LAB_EXPERIMENT_CONTRACT_VERSION = 'SFI-METHOD-LAB-EXPERIMENT-1.0' as const;
 
 export const METHOD_LAB_EXPERIMENT_TYPES = [

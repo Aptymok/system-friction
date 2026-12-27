@@ -1,4 +1,4 @@
-import { parseExplicitUtcInstant } from '../core/cycle/universalReturnContrastIdempotency';
+import { parseExplicitUtcInstant } from '../core/cycle/universalReturnContrastIdempotency.ts';
 /**
  * SFT-0.3 S03/S05/S14/S15/S15b/S17/S19-S21/S23.
  * Operational candidate definitions, NOT a frozen canon or empirical validation.
