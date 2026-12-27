@@ -3,12 +3,12 @@ import 'server-only';
 import { runNeuralGraphAgent } from '@/agents/services/neuralGraphAgent';
 import { readAmvOperationalMemory } from '@/agents/services/amvAgent';
 import { readRootNeuralGraphRuntime } from '@/root/neuralGraphRuntime';
-import { getWorldSpectPublicHistoryRead } from '@/world/spect/snapshotStore';
+import { isRegisteredWorldContext } from '@/world/spect/source-registry';
+import { getWorldSpectPublicHistoryRead, readWorldSpectContextAtCutoff } from '@/world/spect/snapshotStore';
 import { getPredictionRegistryHealth } from '@/methods/predictions/service';
 import { buildWorldVectorOperationalState } from '@/world/vector/operationalState';
 import type { WorldVectorDomainValue } from '@/world/vector/types';
 import { deriveCoreIndicators } from '@/methods/coreIndicators';
-import { readSnapshotNear24hAgo } from '@/methods/indicatorSnapshot';
 
 export type SfiWorldInterfaceNodeState = 'stable' | 'active' | 'elevated' | 'critical' | 'degraded' | 'unknown';
 
@@ -58,12 +58,15 @@ export type SfiWorldInterfaceState = {
     value: string;
     detail: string;
   };
+  measurementAdmission: 'WITHHELD_NO_ADMITTED_INSTITUTIONAL_MEASUREMENT';
+  worldNativeContext: Awaited<ReturnType<typeof readWorldSpectContextAtCutoff>> | null;
   coreIndicators: {
-    ihg: { value: number; delta24h: number | null };
-    nti: { value: number; delta24h: number | null };
-    ldi: { value: number; delta24h: number | null };
-    wsv: { value: number; delta24h: number | null };
+    ihg: { value: number|null; delta24h: number | null };
+    nti: { value: number|null; delta24h: number | null };
+    ldi: { value: number|null; delta24h: number | null };
+    wsv: { value: number|null; delta24h: number | null };
   };
+  visualDiagnostics: {measurementAdmission:'NOT_A_SCIENTIFIC_MEASUREMENT';composites:ReturnType<typeof deriveCoreIndicators>;sourceCoverage:number|null;sourceGap:number|null;operationalStrain:number|null;operationalIndex:number|null;boundary:string};
   indicatorHistory: {
     available: boolean;
     referenceCapturedAt: string | null;
@@ -156,8 +159,7 @@ function activeSourceCount(sources: unknown[]) {
   return sources.filter((source) => {
     if (!source || typeof source !== 'object' || Array.isArray(source)) return false;
     const record = source as Record<string, unknown>;
-    const status = String(record.status ?? record.sourceState ?? record.state ?? '').toLowerCase();
-    return status === '' || status === 'active' || status === 'observed' || status === 'healthy';
+    return isRegisteredWorldContext(record.key)&&record.status==='CONTEXT_ONLY';
   }).length;
 }
 
@@ -311,10 +313,10 @@ function resultWarning<T>(label: string, result: PromiseSettledResult<T>) {
 
 export async function buildSfiWorldInterfaceState(): Promise<SfiWorldInterfaceState> {
   const generatedAt = new Date().toISOString();
-  const [worldVectorResult, scheduleResult, amvResult, graphRuntimeResult, graphAgentResult, predictionResult, historyResult] = await Promise.allSettled([
+  const [worldVectorResult, scheduleResult, amvResult, graphRuntimeResult, graphAgentResult, predictionResult, nativeContextResult] = await Promise.allSettled([
     buildWorldVectorOperationalState(),
     readScheduleHealth(),
-    readAmvOperationalMemory({ query: 'SFI world interface live operating state', limit: 18, useEmbeddings: true }),
+    readAmvOperationalMemory({ query: 'SFI world interface live operating state', limit: 18, useEmbeddings: false }),
     readRootNeuralGraphRuntime(),
     runNeuralGraphAgent({
       query: 'SFI public world interface aggregate',
@@ -322,7 +324,7 @@ export async function buildSfiWorldInterfaceState(): Promise<SfiWorldInterfaceSt
       generateInterpretation: false,
     }),
     getPredictionRegistryHealth(),
-    readSnapshotNear24hAgo(),
+    readWorldSpectContextAtCutoff(generatedAt),
   ]);
 
   const worldVector = resultValue(worldVectorResult);
@@ -343,10 +345,10 @@ export async function buildSfiWorldInterfaceState(): Promise<SfiWorldInterfaceSt
   const graphRuntime = resultValue(graphRuntimeResult);
   const graphAgent = resultValue(graphAgentResult);
   const predictions = resultValue(predictionResult);
-  const history = resultValue(historyResult);
+  const worldNativeContext=resultValue(nativeContextResult);
 
   const worldObservation = worldVector?.today.observation ?? null;
-  const domainBreakdown: WorldVectorDomainValue[] = worldObservation?.domain_values ?? [];
+  const domainBreakdown: WorldVectorDomainValue[] = [];
   const rawWorldWarnings = unique([
     ...(worldVector?.agent_audit.warnings ?? []),
     ...(worldObservation?.warnings ?? []),
@@ -357,12 +359,12 @@ export async function buildSfiWorldInterfaceState(): Promise<SfiWorldInterfaceSt
     if (warning === 'worldspect_snapshot_missing' && (worldObservation?.observed_at || schedule.latestObservedAt)) return false;
     return true;
   });
-  const effectiveWorldStatus = worldObservation?.observed_at && schedule.status === 'healthy'
-    ? 'observed'
-    : worldObservation?.status ?? schedule.status;
-  const effectiveWorldInterpretation = effectiveWorldStatus === 'observed' && worldObservation?.status !== 'observed'
-    ? `Lectura observada para ${worldVector?.today.cycle_day.sectorLabel ?? 'el campo mundial'}; puede orientar interpretación operativa sin reclamar continuidad persistente.${worldObservation?.dominant_signal ? ` Dominante actual: ${worldObservation.dominant_signal}.` : ''}`
-    : worldObservation?.interpretation ?? null;
+  // A scheduled receipt is not a pressure observation, irrespective of its
+  // historical status. Current native context is retained separately.
+  const effectiveWorldStatus='pressure_withheld';
+  const effectiveWorldInterpretation=worldNativeContext?.sources.length
+    ? 'Contexto nativo registrado; presión del campo no admitida.'
+    : 'No se recuperó contexto nativo verificable; presión del campo no admitida.';
   const graphWarnings = unique([
     ...(graphAgent?.warnings ?? []),
     ...(graphAgent?.missing_context ?? []),
@@ -376,14 +378,13 @@ export async function buildSfiWorldInterfaceState(): Promise<SfiWorldInterfaceSt
     ? null
     : Math.min(1, predictions.entries_count / 24);
   const sfiIndexValue = average([
-    worldObservation?.confidence ?? null,
     schedule.sourceCoverage,
     graphConfidence,
     amvSignal,
     predictions?.ok ? 0.72 : predictions?.table_available ? 0.48 : null,
   ]);
 
-  const signalStatus = stateFromOperationalStatus(effectiveWorldStatus, worldWarnings);
+  const signalStatus = stateFromOperationalStatus(schedule.status, worldWarnings);
   const amvState = stateFromOperationalStatus(amv?.status, amvWarnings);
   const graphState = stateFromOperationalStatus(graphRuntime?.status ?? (graphAgent?.ok ? 'operational' : 'degraded'), graphWarnings);
   const predictionState = predictions?.ok
@@ -410,7 +411,7 @@ export async function buildSfiWorldInterfaceState(): Promise<SfiWorldInterfaceSt
       x: 51,
       y: 48,
       state: signalStatus,
-      intensity: worldObservation?.confidence ?? 0.42,
+      intensity: schedule.sourceCoverage ?? 0.42,
       interpretation: selectedInterpretation,
       invitation: invite,
     },
@@ -420,10 +421,8 @@ export async function buildSfiWorldInterfaceState(): Promise<SfiWorldInterfaceSt
       x: 48,
       y: 34,
       state: signalStatus,
-      intensity: worldObservation?.confidence ?? 0.36,
-      interpretation: publicInterpretation(worldObservation?.dominant_signal
-        ? `${worldObservation.dominant_signal}. ${worldObservation.interpretation}`
-        : effectiveWorldInterpretation),
+      intensity: schedule.sourceCoverage ?? 0.36,
+      interpretation: publicInterpretation(effectiveWorldInterpretation),
       invitation: `Próxima sincronización: ${schedule.nextSlotUtc}. Lecturas hoy: ${schedule.measurementsToday}/${schedule.expectedMeasurementsToday}.`,
     },
     {
@@ -433,7 +432,7 @@ export async function buildSfiWorldInterfaceState(): Promise<SfiWorldInterfaceSt
       y: 51,
       state: schedule.status === 'healthy' ? 'active' : stateFromOperationalStatus(schedule.status, schedule.warnings),
       intensity: schedule.sourceCoverage ?? 0.22,
-      interpretation: `Campo observado con cobertura ${percent(schedule.sourceCoverage)} y ${schedule.activeSources} fuentes activas. ${trendFromSchedule(schedule)}.`,
+      interpretation: `Registro operativo con cobertura de contexto ${percent(schedule.sourceCoverage)} y ${schedule.activeSources} fuentes de contexto; no mide presión. ${trendFromSchedule(schedule)}.`,
       invitation: 'Ir al Field para declarar un sistema atorado y convertirlo en lectura MOP-H mínima.',
     },
     {
@@ -500,7 +499,7 @@ export async function buildSfiWorldInterfaceState(): Promise<SfiWorldInterfaceSt
       x: 36,
       y: 35,
       state: schedule.status === 'failed' ? 'degraded' : 'active',
-      intensity: worldObservation?.confidence ?? 0.38,
+      intensity: schedule.sourceCoverage ?? 0.38,
       interpretation: 'ScoreFriction se alimenta de lectura de campo, World Vector, AMV y evidencia interna disponible.',
       invitation: 'Usa ScoreFriction para convertir fricción declarada en riesgo trazable y perturbación mínima.',
     },
@@ -559,14 +558,14 @@ export async function buildSfiWorldInterfaceState(): Promise<SfiWorldInterfaceSt
   ];
 
   const connections: SfiWorldInterfaceState['connections'] = [
-    { from: 'world-vector', to: 'sfi-hq', strength: worldObservation?.confidence ?? 0.36 },
+    { from: 'world-vector', to: 'sfi-hq', strength: schedule.sourceCoverage ?? 0.36 },
     { from: 'field', to: 'moph', strength: 0.72 },
     { from: 'moph', to: 'amv-memory', strength: amvSignal ?? 0.28 },
     { from: 'amv-memory', to: 'neural-graph', strength: amvSignal ?? 0.28 },
     { from: 'neural-graph', to: 'prediction-registry', strength: graphConfidence ?? 0.24 },
-    { from: 'world-vector', to: 'neural-graph', strength: worldObservation?.confidence ?? 0.32 },
+    { from: 'world-vector', to: 'neural-graph', strength: schedule.sourceCoverage ?? 0.32 },
     { from: 'scorefriction', to: 'field', strength: 0.62 },
-    { from: 'scorefriction', to: 'world-vector', strength: worldObservation?.confidence ?? 0.32 },
+    { from: 'scorefriction', to: 'world-vector', strength: schedule.sourceCoverage ?? 0.32 },
     { from: 'prediction-registry', to: 'approval-queue', strength: predictionSignal ?? 0.26 },
     { from: 'client-finder', to: 'approval-queue', strength: graphAgent?.evidence.length ? 0.76 : 0.25 },
     { from: 'market-opportunities', to: 'client-finder', strength: graphAgent?.nodes.length ? 0.68 : 0.2 },
@@ -578,7 +577,7 @@ export async function buildSfiWorldInterfaceState(): Promise<SfiWorldInterfaceSt
   const currentIndicators = deriveCoreIndicators({
     signalState: {
       status: effectiveWorldStatus,
-      value: percent(worldObservation?.confidence ?? schedule.sourceCoverage),
+      value: percent(schedule.sourceCoverage),
       detail: '',
     },
     frictionLevel: {
@@ -593,22 +592,16 @@ export async function buildSfiWorldInterfaceState(): Promise<SfiWorldInterfaceSt
     },
   });
 
-  const delta = (key: keyof typeof currentIndicators) =>
-    history ? Number((currentIndicators[key] - history[key]).toFixed(3)) : null;
 
   return {
     generatedAt,
     signalState: {
       status: effectiveWorldStatus,
-      value: percent(worldObservation?.confidence ?? schedule.sourceCoverage),
-      detail: worldObservation?.dominant_signal
-        ? `${worldObservation.dominant_signal} · ${schedule.measurementsToday}/${schedule.expectedMeasurementsToday} scheduled checks`
-        : `World Vector · ${schedule.measurementsToday}/${schedule.expectedMeasurementsToday} scheduled checks · ${schedule.nextSlotUtc}`,
+      value:'pending_source',
+      detail:`${effectiveWorldInterpretation} · ${schedule.measurementsToday}/${schedule.expectedMeasurementsToday} scheduled records · ${schedule.nextSlotUtc}`,
     },
     frictionLevel: {
-      status: strainState,
-      value: percent(sourceGap),
-      trend: sourceGap === null ? 'pending_source' : `derived_from_worldspect_source_gap · ${trendFromSchedule(schedule)}`,
+      status:effectiveWorldStatus,value:'pending_source',trend:'pressure_not_admitted; source gap is operational coverage only',
     },
     amvMemory: {
       status: amv?.status ?? 'degraded',
@@ -634,14 +627,10 @@ export async function buildSfiWorldInterfaceState(): Promise<SfiWorldInterfaceSt
         : 'Neural Graph aggregate unavailable',
     },
     fieldCoherence: {
-      status: effectiveWorldStatus,
-      value: percent(worldObservation?.confidence ?? schedule.sourceCoverage),
-      trend: trendFromSchedule(schedule),
+      status:effectiveWorldStatus,value:'pending_source',trend:'coherence_not_admitted; '+trendFromSchedule(schedule),
     },
     systemStrain: {
-      status: strainState,
-      value: percent(strainValue),
-      trend: strainValue === null ? 'pending_source' : 'derived_from_graph_ejector_pressure_and_source_gap',
+      status:effectiveWorldStatus,value:'pending_source',trend:'strain_not_admitted; operational graph and source diagnostics separate',
     },
     approvalState: {
       status: 'human_approval_required',
@@ -649,21 +638,12 @@ export async function buildSfiWorldInterfaceState(): Promise<SfiWorldInterfaceSt
       detail: 'No external actions automatically sent',
     },
     sfiIndex: {
-      value: sfiIndexValue === null ? 'manual_mode' : `${Number((sfiIndexValue * 100).toFixed(1))}`,
-      detail: sfiIndexValue === null
-        ? 'degraded/manual mode; insufficient public read model inputs'
-        : 'derived_from_public_read_model; not an external claim',
+      value:'manual_mode',detail:'institutional measurement not admitted; visual diagnostics available separately',
     },
-    coreIndicators: {
-      ihg: { value: currentIndicators.ihg, delta24h: delta('ihg') },
-      nti: { value: currentIndicators.nti, delta24h: delta('nti') },
-      ldi: { value: currentIndicators.ldi, delta24h: delta('ldi') },
-      wsv: { value: currentIndicators.wsv, delta24h: delta('wsv') },
-    },
-    indicatorHistory: {
-      available: history !== null,
-      referenceCapturedAt: history?.captured_at ?? null,
-    },
+    measurementAdmission:'WITHHELD_NO_ADMITTED_INSTITUTIONAL_MEASUREMENT',worldNativeContext,
+    coreIndicators:{ihg:{value:null,delta24h:null},nti:{value:null,delta24h:null},ldi:{value:null,delta24h:null},wsv:{value:null,delta24h:null}},
+    visualDiagnostics:{measurementAdmission:'NOT_A_SCIENTIFIC_MEASUREMENT',composites:currentIndicators,sourceCoverage:schedule.sourceCoverage,sourceGap,operationalStrain:strainValue,operationalIndex:sfiIndexValue,boundary:'Operational source coverage, graph structure and layout intensities only; no measured pressure, coherence, strain, stability or institutional indicator.'},
+    indicatorHistory:{available:false,referenceCapturedAt:null},
     domainBreakdown,
     nodes,
     connections,
@@ -678,6 +658,8 @@ export async function buildSfiWorldInterfaceState(): Promise<SfiWorldInterfaceSt
       ...amvWarnings,
       ...graphWarnings,
       ...predictionWarnings,
+      resultWarning('world_native_context',nativeContextResult),
+      'worldspect_pressure_admission_withheld',
       'visual_topology_represents_systemic_zones_not_geopolitical_claims',
       'all_external_actions_require_human_approval',
     ]),

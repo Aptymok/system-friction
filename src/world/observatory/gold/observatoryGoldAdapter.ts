@@ -239,6 +239,7 @@ export async function readObservatoryGoldState(): Promise<ObservatoryGoldState> 
         })
       : null;
 
+    if(interpretation?.degraded){degradedSources.push('worldspect_pressure_admission_withheld');limits.push('No admitted institutional or World pressure; internal Gold numeric layout placeholders are not measurements.');}
     const snapshot = record(vectorResult?.snapshot);
     const vectorsRaw = rows(snapshot.vectors);
     const activeVectorsRaw = vectorsRaw.filter((vector) => (numeric(vector.source_count) ?? 0) > 0);
