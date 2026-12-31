@@ -41,15 +41,15 @@ export async function verifyRetainedCaseSourceBytes(input:{caseId:string;tenantI
  }
  return verified;
 }
-export async function readCaseEvidenceSearchReceipts(caseId:string,tenantId:string){
- const result=await createServiceSupabaseClient().from('epistemic_events')
+export async function readCaseEvidenceSearchReceipts(caseId:string,tenantId:string,db=createServiceSupabaseClient()){
+ const result=await db.from('epistemic_events')
  .select('event_id,event_name,logbook_id,epistemic_class,schema_version,source,actor_id,confidence,payload,checksum,lineage,uncertainty,hash_prev,hash_self,occurred_at,created_at')
  .eq('logbook_id',logbook(caseId)).in('event_name',[EVENT,CLAIM]).order('sequence',{ascending:false}).limit(32);
  if(result.error)return {receipts:[] as Row[],pendingClaims:[] as Row[],warning:'CASE_SOURCE_REVIEW_READ_FAILED'};
  const valid=(result.data??[]).flatMap(value=>{
   const v=row(value),p=row(v.payload);
   if(!verifyCaseSearchEvent(v,caseId,tenantId))return [];
-  return [{...p,reviewEventId:v.event_id,reviewEventHash:v.hash_self,recordedAt:v.created_at,reviewEventName:v.event_name} as Row];
+  return [{...p,reviewEventId:v.event_id,reviewEventHash:v.hash_self,recordedAt:v.created_at,occurredAt:v.occurred_at,reviewEventName:v.event_name} as Row];
  });
  const receipts=valid.filter(v=>v.reviewEventName===EVENT),pendingClaims=valid.filter(v=>v.reviewEventName===CLAIM&&!receipts.some(r=>r.fingerprint===v.fingerprint));
  return {receipts,pendingClaims,warning:valid.length!==(result.data??[]).length?'CASE_SOURCE_REVIEW_HASH_VERIFICATION_FAILED':null};
@@ -67,24 +67,42 @@ export async function runCaseEvidenceSeeking(input:{limit?:number;now?:string}={
  append?:typeof appendEpistemicEvent;
 }={}){
  const db=deps.db??createServiceSupabaseClient(),now=input.now??new Date().toISOString(),day=now.slice(0,10);
- const cases=await db.from('sfi_cases').select('id,tenant_id,owner_id,status,updated_at').is('deleted_at',null).in('status',ACTIVE).order('updated_at',{ascending:true}).limit(50);
+ const cases=await db.from('sfi_cases').select('id,tenant_id,owner_id,status,updated_at').is('deleted_at',null).in('status',ACTIVE).order('updated_at',{ascending:true}).order('id',{ascending:true}).limit(50);
  if(cases.error)return {ok:false as const,state:'CASE_REVIEW_INVENTORY_UNAVAILABLE',processed:0,results:[]};
- const results:Row[]=[],max=Math.max(1,Math.min(2,input.limit??1));
+ const results:Row[]=[],historyWarnings:Row[]=[],max=Math.max(1,Math.min(2,input.limit??1));
  const inventory=(cases.data??[]) as Row[];
- const rotation=inventory.length?Math.floor(Date.parse(now)/3600000)%inventory.length:0;
- for(const item of [...inventory.slice(rotation),...inventory.slice(0,rotation)]){
+ // Oldest due first, not clock-hour modulo: a daily tick advances 24 hours
+ // and the old scheduler could permanently revisit the same index.
+ // Inspect only the bounded inventory, with small concurrent read batches.
+ // A verified incomplete claim also counts as a last attempt for fairness;
+ // it does not count as a completed review or permit duplicate egress.
+ const eligible:{item:Row;caseId:string;ownerId:string;tenantId:string;previous:Row;lastAttemptDay:string}[]=[];
+ const reviewDay=(v:Row)=>typeof v.day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v.day)&&v.day<=day?v.day:'';
+ for(let i=0;i<inventory.length;i+=5){
+  await Promise.all(inventory.slice(i,i+5).map(async item=>{
+   const caseId=text(item.id),ownerId=text(item.owner_id),tenantId=text(item.tenant_id);
+   if(!caseId||!ownerId||!tenantId)return;
+   try{
+    const history=await readCaseEvidenceSearchReceipts(caseId,tenantId,db);
+    if(history.warning){historyWarnings.push({caseId,state:history.warning});return;}
+    const previous=history.receipts[0]??{};
+    const attempts=[...history.receipts,...history.pendingClaims];
+    if(attempts.some(r=>!reviewDay(r))){historyWarnings.push({caseId,state:'REVIEW_HISTORY_CLOCK_UNAVAILABLE'});return;}
+    if(attempts.some(r=>r.day===day&&r.caseUpdatedAt===item.updated_at))return;
+    const lastAttemptDay=attempts.map(reviewDay).sort().at(-1)??'';
+    eligible.push({item,caseId,ownerId,tenantId,previous,lastAttemptDay});
+   }catch{historyWarnings.push({caseId,state:'REVIEW_HISTORY_UNAVAILABLE'});}
+  }));
+ }
+ eligible.sort((a,b)=>a.lastAttemptDay.localeCompare(b.lastAttemptDay)||a.caseId.localeCompare(b.caseId));
+ for(const {item,caseId,ownerId,tenantId,previous} of eligible){
   if(results.length>=max)break;
-  const caseId=text(item.id),ownerId=text(item.owner_id),tenantId=text(item.tenant_id);
-  if(!caseId||!ownerId||!tenantId)continue;
-  const history=await db.from('epistemic_events').select('event_id,payload').eq('logbook_id',logbook(caseId)).eq('event_name',EVENT).order('sequence',{ascending:false}).limit(1);
-  if(history.error){results.push({caseId,state:'REVIEW_HISTORY_UNAVAILABLE'});continue;}
-  const previous=row(history.data?.[0]?.payload);
-  // Bounded fairness: do not keep rechecking an unchanged case or retrigger
-  // remote fetch several times a day for a failed receipt.
-  if(previous.day===day&&previous.caseUpdatedAt===item.updated_at&&previous.tenantId===tenantId)continue;
+  // A case that cannot be re-read must not monopolize the next scheduled slot.
+  let envelope:Awaited<ReturnType<typeof readOperationalCase>>;
+  try{envelope=await (deps.readCase??readOperationalCase)(caseId,ownerId);}
+  catch{historyWarnings.push({caseId,state:'CASE_SCOPE_OR_READ_UNAVAILABLE'});continue;}
+  if(envelope.caseRecord.tenantId!==tenantId||!ACTIVE.includes(envelope.caseRecord.status))continue;
   try{
-   const envelope=await (deps.readCase??readOperationalCase)(caseId,ownerId);
-   if(envelope.caseRecord.tenantId!==tenantId||!ACTIVE.includes(envelope.caseRecord.status))continue;
    const plan=planCaseEvidenceReview({caseRecord:envelope.caseRecord,objects:envelope.objects,now,readiness:envelope.readiness,sourceProtocolReadiness:envelope.sourceProtocolReadiness});
    const fingerprint=caseReviewHash({caseId,tenantId,day,caseUpdatedAt:item.updated_at,plan});
    const eventId=caseReviewId([CASE_EVIDENCE_REVIEW,fingerprint]);
@@ -123,5 +141,5 @@ export async function runCaseEvidenceSeeking(input:{limit?:number;now?:string}={
    results.push({caseId,state:receipt.ok?state:'REVIEW_RECEIPT_WRITE_FAILED',attempted:retrievals.length,receiptId:receipt.ok?receipt.data.event_id:null});
   }catch{results.push({caseId,state:'CASE_SCOPE_OR_READ_UNAVAILABLE'});}
  }
- return {ok:results.every(r=>!['REVIEW_HISTORY_UNAVAILABLE','REVIEW_IDENTITY_UNAVAILABLE','REVIEW_RECEIPT_WRITE_FAILED','CASE_SCOPE_OR_READ_UNAVAILABLE'].includes(String(r.state))),state:'BOUNDED_READ_ONLY_CASE_REVIEW',processed:results.length,results,closureAuthorized:false,additionalModelCalls:0};
+ return {ok:historyWarnings.length===0&&results.every(r=>!['REVIEW_HISTORY_UNAVAILABLE','REVIEW_IDENTITY_UNAVAILABLE','REVIEW_RECEIPT_WRITE_FAILED','CASE_SCOPE_OR_READ_UNAVAILABLE'].includes(String(r.state))),state:'BOUNDED_READ_ONLY_CASE_REVIEW',processed:results.length,results,historyWarnings,inventorySize:inventory.length,inventoryLimit:50,closureAuthorized:false,additionalModelCalls:0};
 }

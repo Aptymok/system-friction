@@ -37,13 +37,23 @@ test('TEST documentary requirement matrix counts actual reviewed criteria, not U
  assert.equal(projectRequirementCoverage({...proven,objects:[declaration,s,...evidence,...assessments]}).closureAuthorized,false);
 });
 
+
+async function signedTestCaseReview(v:any,at:string){
+ const {hashEpistemicEvent}=await import('@/memory/events/eventStore');
+ const {canonicalizeEventPayload}=await import('../../../packages/events/src/schema');
+ const {createHash}=await import('node:crypto');
+ const checksum=createHash('sha256').update(JSON.stringify(canonicalizeEventPayload(v.payload))).digest('hex');
+ const material={eventId:v.eventId,eventName:v.eventName,logbookId:v.logbookId,epistemicClass:'derived' as const,schemaVersion:'2026-05-27.epistemic-events.v1',source:v.source,confidence:v.confidence,payload:v.payload,checksum,lineage:v.lineage??[],occurredAt:at,hashPrev:null,uncertainty:v.uncertainty??undefined};
+ return {event_id:v.eventId,event_name:v.eventName,logbook_id:v.logbookId,epistemic_class:'derived',schema_version:material.schemaVersion,source:v.source,actor_id:null,confidence:v.confidence,payload:v.payload,checksum,lineage:material.lineage,uncertainty:material.uncertainty??null,occurred_at:at,created_at:at,hash_prev:null,hash_self:hashEpistemicEvent(material)};
+}
+
 test('TEST worker invocation writes a scoped review receipt, never case status; packet-only makes zero external calls; retry skips',async()=>{
  const {runCaseEvidenceSeeking}=await import('./caseEvidenceSeeking');
  const caseId='test-case',tenantId='test-tenant',ownerId='test-owner';
  const current={id:caseId,tenant_id:tenantId,owner_id:ownerId,status:'OPEN',updated_at:'2026-12-25T00:00:00Z'};
  let written:any=null,fetches=0,discovery=0;
  const db={from(table:string){let idQuery=false;const q:any={select:()=>q,is:()=>q,in:()=>q,order:()=>q,limit:()=>q,eq:(key:string)=>{if(key==='event_id')idQuery=true;return q;},maybeSingle:async()=>({data:table==='sfi_cases'?current:idQuery?written:null,error:null}),then:(resolve:(v:unknown)=>unknown)=>Promise.resolve({data:table==='sfi_cases'?[current]:written?[written]:[],error:null}).then(resolve)};return q;}};
- const deps={db:db as never,readCase:async()=>({caseRecord:{...caseRecord,scope:'Strictly from the supplied packet. Do not import external facts.',status:'OPEN'},objects:[source],readiness:{missingSources:['SOURCE_A']}} as never),retrieve:async()=>{fetches++;throw Error('packet must not fetch')},discover:async()=>{discovery++;throw Error('packet must not discover')},append:async(v:any)=>{written={event_id:v.eventId,payload:v.payload};return {ok:true,data:{event_id:v.eventId}} as any}};
+ const deps={db:db as never,readCase:async()=>({caseRecord:{...caseRecord,scope:'Strictly from the supplied packet. Do not import external facts.',status:'OPEN'},objects:[source],readiness:{missingSources:['SOURCE_A']}} as never),retrieve:async()=>{fetches++;throw Error('packet must not fetch')},discover:async()=>{discovery++;throw Error('packet must not discover')},append:async(v:any)=>{written=await signedTestCaseReview(v,'2026-12-26T00:00:00Z');return {ok:true,data:{event_id:v.eventId}} as any}};
  const first=await runCaseEvidenceSeeking({now:'2026-12-26T00:00:00Z'},deps);
  assert.equal(first.results[0].state,'PACKET_ONLY_NO_EGRESS');assert.equal(fetches,0);assert.equal(discovery,0);assert.equal(written.payload.statusChanged,false);assert.equal(written.payload.closureAuthorized,false);
  assert.equal(written.payload.tenantId,tenantId);assert.equal(current.status,'OPEN');
@@ -60,7 +70,7 @@ test('TEST public retrieval records bytes as SOURCE capture only and never visit
  const db={from(table:string){let idQuery=false;const q:any={select:()=>q,is:()=>q,in:()=>q,order:()=>q,limit:()=>q,eq:(key:string)=>{if(key==='event_id')idQuery=true;return q;},maybeSingle:async()=>({data:table==='sfi_cases'?current:idQuery?written:null,error:null}),then:(resolve:(v:unknown)=>unknown)=>Promise.resolve({data:table==='sfi_cases'?[current]:written?[written]:[],error:null}).then(resolve)};return q;}};
  const deps={db:db as never,readCase:async()=>({caseRecord:{...caseRecord,status:'OPEN'},objects:[source],readiness:{missingSources:['SOURCE_A']}} as never),
  retrieve:async(url:string,host:string)=>{calls++;assert.equal(url,'https://www.example.gov/doc');assert.equal(host,'www.example.gov');return {status:'FETCHED_COMPLETE',reason:'TEST_ONLY_TRANSPORT',requestedUrl:url,finalUrl:url,sha256:'e'.repeat(64),retrievedAt:'2026-12-26T00:00:00Z',redirects:[]} as any;},
- discover:async()=>{throw Error('No declared public query')},append:async(v:any)=>{written={event_id:v.eventId,payload:v.payload};return {ok:true,data:{event_id:v.eventId}} as any}};
+ discover:async()=>{throw Error('No declared public query')},append:async(v:any)=>{written=await signedTestCaseReview(v,'2026-12-26T00:00:00Z');return {ok:true,data:{event_id:v.eventId}} as any}};
  const first=await runCaseEvidenceSeeking({now:'2026-12-26T00:00:00Z'},deps);
  assert.equal(calls,1);assert.equal(first.results[0].state,'SOURCE_BYTES_HASH_OBSERVED_NOT_RETAINED');
  assert.equal(written.payload.retrievals[0].sha256,'e'.repeat(64));assert.equal(written.payload.retrievals[0].comparison,'PREVIOUS_FULL_BYTES_NOT_AVAILABLE');
@@ -118,4 +128,40 @@ test('TEST actual publisher namespaces accepted only for bounded public resource
  const {publicOfficialUrl}=await import('./caseEvidenceReview');
  for(const url of ['https://open.spotify.com/album/7nJxUFeok11OGw5yaqesOW','https://miaa.mx/contabilidad/2026/3erTrimestre/programaticos/Indicadores-de-Resultados-ok.pdf','https://dof.gob.mx/abrirPDF.php?anio=2026&archivo=27022026-MAT.pdf&repo='])assert.ok(publicOfficialUrl(url));
  for(const url of ['https://open.spotify.com/user/private-account','https://miaa.mx/admin/private','https://dof.gob.mx/abrirPDF.php?anio=2026&archivo=27022026-MAT.pdf&repo=private','https://dof.gob.mx/abrirPDF.php?anio=2026&archivo=private.pdf&repo='])assert.equal(publicOfficialUrl(url),null);
+});
+
+test('daily single-case continuity heartbeat services all stable inventories of 8, 10 and 12 cases within one round',async()=>{
+ const {runCaseEvidenceSeeking}=await import('./caseEvidenceSeeking');
+ for(const count of [8,10,12]){
+  const cases=Array.from({length:count},(_,i)=>({id:'fair-case-'+String(i).padStart(2,'0'),tenant_id:'test-tenant',owner_id:'test-owner',status:'OPEN',updated_at:'2026-12-25T00:00:00Z'}));
+  const events:Record<string,unknown>[]=[];
+  const db={from(table:string){let data:Record<string,unknown>[]=table==='sfi_cases'?cases:[...events].reverse();const q:any={select:()=>q,is:()=>q,in:(key:string,v:unknown[])=>{data=data.filter(r=>v.includes(r[key]));return q},order:()=>q,limit:(n:number)=>{data=data.slice(0,n);return q},eq:(key:string,v:unknown)=>{data=data.filter(r=>r[key]===v);return q},maybeSingle:async()=>({data:data[0]??null,error:null}),then:(resolve:(v:unknown)=>unknown)=>Promise.resolve({data,error:null}).then(resolve)};return q}};
+  let tick='';
+  const deps={db:db as never,readCase:async(id:string)=>({caseRecord:{...caseRecord,id,scope:'Strictly from the supplied packet. Do not import external facts.',status:'OPEN'},objects:[source],readiness:{missingSources:['SOURCE_A']}} as never),retrieve:async()=>{throw Error('packet must not fetch')},discover:async()=>{throw Error('packet must not discover')},append:async(v:any)=>{
+    events.push(await signedTestCaseReview(v,tick));
+    return {ok:true,data:{event_id:v.eventId}} as any;
+  }};
+  for(let round=0;round<2;round++){
+   const serviced=new Set<string>();
+   for(let i=0;i<count;i++){
+    tick=new Date(Date.UTC(2026,11,26+round*count+i,7,15)).toISOString();
+    const result=await runCaseEvidenceSeeking({limit:1,now:tick},deps);
+    assert.equal(result.ok,true);
+    assert.equal(result.processed,1,`day ${i}, inventory ${count}`);
+    serviced.add(String(result.results[0].caseId));
+   }
+   assert.equal(serviced.size,count,`all ${count} cases must be serviced by ${count} daily ticks in round ${round}`);
+  }
+  // A broken history must not authorize a repeat fetch, nor monopolize the
+  // next slot. The receipt remains immutable; this only exercises a bad read.
+  const firstId=cases[0].id;
+  const firstReceipt=events.find(event=>(event.payload as any)?.caseId===firstId)!;
+  firstReceipt.hash_self='unverified';
+  tick=new Date(Date.UTC(2026,11,26+2*count,7,15)).toISOString();
+  const result=await runCaseEvidenceSeeking({limit:1,now:tick},deps);
+  assert.equal(result.ok,false);
+  assert.equal(result.processed,1);
+  assert.notEqual(result.results[0].caseId,firstId);
+  assert.ok('historyWarnings' in result&&result.historyWarnings?.some(w=>w.caseId===firstId&&w.state==='CASE_SOURCE_REVIEW_HASH_VERIFICATION_FAILED'));
+ }
 });
