@@ -197,3 +197,36 @@ test('reality calibration never equates an evidence confidence with observed pre
  assert.equal(r.evaluated,0);assert.equal(r.adjustmentsRequired,0);assert.equal(r.linkedObservedReturnCandidates,1);
  assert.equal(r.learningTransferStatus,'NOT_ESTABLISHED');
 });
+
+test('missing field measurements remain null even when unrelated material contains every lexical token',()=>{
+ const roles=['social_field_simulator','cultural_simulator','psychological_simulator','policy_simulator','multi_stakeholder_bootstrap','friction_field_simulator'];
+ for(const role of roles){
+  const context:KernelContext={cycleId:'test-only',logbookId:'test-only',currentEvent:'test-only',evidence:[{id:'fixture',source:'test-only',confidence:1,payload:{epistemicClass:'OBSERVED',text:'población confianza legitimidad comunidad cultura narrativa símbolo significado atención interacción deseo miedo memoria recompensa política ley gobierno auditoría operador participante sistema'}}],hypotheses:[],contradictions:[],simulations:[],predictions:[],risks:[],opportunities:[],metadata:{}};
+  SFI_AGENT_EXECUTION_MAP[role](context);
+  const result=context.simulations[0].output as any;
+  assert.equal(result.status,'ABSTAIN',role);
+  assert.equal(result.measurementStatus??'NOT_OBSERVED','NOT_OBSERVED',role);
+  const indexValues=['stabilityIndex','culturalPropagationIndex','psychologicalTensionIndex','policyStabilityIndex','divergenceIndex','totalFrictionIndex'].filter(k=>k in result).map(k=>result[k]);
+  assert.deepEqual(indexValues,[null],role);
+ }
+});
+test('explicit comparable normalized vector supports descriptive computation and a genuine measured zero survives',()=>{
+ const payload={epistemicClass:'OBSERVED',normalizedFieldMeasurement:{domain:'social',unit:'NORMALIZED_0_1',methodId:'fixture-method',scope:'fixture-scope',observedAt:'2026-12-01T00:00:00Z',values:{populationSignal:0,trustSignal:0,interactionSignal:0,culturalSignal:0}}};
+ const context:KernelContext={cycleId:'test-only',logbookId:'test-only',currentEvent:'test-only',evidence:[{id:'fixture',source:'test-only',confidence:1,payload}],hypotheses:[],contradictions:[],simulations:[],predictions:[],risks:[],opportunities:[],metadata:{sourceCutoff:'2026-12-02T00:00:00Z',parameters:{scope:'fixture-scope'}}};
+ SFI_AGENT_EXECUTION_MAP.social_field_simulator(context);
+ const result=context.simulations[0].output as any;
+ assert.equal(result.status,'DESCRIPTIVE_AGGREGATE');
+ assert.equal(result.stabilityIndex,0);
+ assert.deepEqual(result.evidenceRefs,['fixture']);
+ context.metadata.parameters={scope:'different-scope'};
+ SFI_AGENT_EXECUTION_MAP.social_field_simulator(context);
+ assert.equal((context.simulations[1].output as any).stabilityIndex,null);
+});
+test('project readiness and entropy cannot be increased by generating simulations or metadata',()=>{
+ const context:KernelContext={cycleId:'test-only',logbookId:'test-only',currentEvent:'test-only',evidence:[],hypotheses:[],contradictions:[],simulations:[{simulator:'fixture',output:{}}],predictions:[],risks:[],opportunities:[],metadata:{fake:1}};
+ SFI_AGENT_EXECUTION_MAP.project_execution_manager(context);
+ assert.equal((context.metadata.projectExecutionManager as any).executionReadiness,null);
+ assert.equal(context.evidence.length,0);
+ SFI_AGENT_EXECUTION_MAP.entropy_redistribution(context);
+ assert.equal((context.metadata.entropyRedistribution as any).entropyIndex,null);
+});

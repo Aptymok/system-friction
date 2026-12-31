@@ -11,11 +11,11 @@ export interface FrictionCandidate {
 }
 
 export interface FrictionFieldState {
-  informationFriction: number;
-  coordinationFriction: number;
-  resourceFriction: number;
-  temporalFriction: number;
-  totalFrictionIndex: number;
+  informationFriction: number | null;
+  coordinationFriction: number | null;
+  resourceFriction: number | null;
+  temporalFriction: number | null;
+  totalFrictionIndex: number | null;
   candidates: FrictionCandidate[];
 }
 
@@ -103,7 +103,7 @@ export function FrictionFieldSimulatorAgent(context: KernelContext): KernelConte
     .slice(0, 3);
   const dimensionValue = (dimension: FrictionCandidate['dimension']) => {
     const values = strongest(dimension);
-    if (!values.length) return 0;
+    if (!values.length) return null;
     const weight = values.reduce((sum, candidate) => sum + candidate.confidence, 0) || 1;
     return values.reduce((sum, candidate) => sum + candidate.severity * candidate.confidence, 0) / weight;
   };
@@ -113,7 +113,7 @@ export function FrictionFieldSimulatorAgent(context: KernelContext): KernelConte
     coordinationFriction: dimensionValue('coordination'),
     resourceFriction: dimensionValue('resource'),
     temporalFriction: dimensionValue('temporal'),
-    totalFrictionIndex: 0,
+    totalFrictionIndex: null,
     candidates: [
       ...strongest('information'),
       ...strongest('coordination'),
@@ -121,7 +121,7 @@ export function FrictionFieldSimulatorAgent(context: KernelContext): KernelConte
       ...strongest('temporal'),
     ],
   };
-  const valueByDimension: Record<FrictionCandidate['dimension'], number> = {
+  const valueByDimension: Record<FrictionCandidate['dimension'], number|null> = {
     information: state.informationFriction,
     coordination: state.coordinationFriction,
     resource: state.resourceFriction,
@@ -129,10 +129,10 @@ export function FrictionFieldSimulatorAgent(context: KernelContext): KernelConte
   };
   const measuredDimensionNames = dimensions.filter((dimension) => strongest(dimension).length > 0);
   const unmeasuredDimensionNames = dimensions.filter((dimension) => !measuredDimensionNames.includes(dimension));
-  const measuredDimensionValues = measuredDimensionNames.map((dimension) => valueByDimension[dimension]);
+  const measuredDimensionValues = measuredDimensionNames.map((dimension) => valueByDimension[dimension]).filter((value):value is number=>value!==null);
   state.totalFrictionIndex = measuredDimensionValues.length
     ? measuredDimensionValues.reduce((sum, value) => sum + value, 0) / measuredDimensionValues.length
-    : 0;
+    : null;
 
   const evidenceRefs = [...new Set(state.candidates.flatMap((candidate) => candidate.evidenceRefs))];
   const simulation: KernelSimulation = {
@@ -142,6 +142,7 @@ export function FrictionFieldSimulatorAgent(context: KernelContext): KernelConte
       epistemicClass: 'SIMULATED',
       assessmentClass: 'DERIVED_FRICTION_PROJECTION',
       evidenceRefs,
+      status: measuredDimensionNames.length?'DESCRIPTIVE_AGGREGATE':'ABSTAIN',
       measuredDimensions: measuredDimensionNames.length,
       measuredDimensionNames,
       unmeasuredDimensionNames,
@@ -159,6 +160,7 @@ export function FrictionFieldSimulatorAgent(context: KernelContext): KernelConte
       candidates: state.candidates,
       evidenceRefs,
       materialEvidenceResolved: evidence.length,
+      status: measuredDimensionNames.length?'DESCRIPTIVE_AGGREGATE':'ABSTAIN',
       measuredDimensions: measuredDimensionNames.length,
       measuredDimensionNames,
       unmeasuredDimensionNames,

@@ -267,7 +267,7 @@ function assertValidTaskGraphStructure(graph: SfiTaskGraph) {
   if (errors.length > 0) throw new Error(`ADAPTIVE_TASK_GRAPH_STRUCTURE_INVALID:${errors.join('|')}`);
 }
 
-export function taskGraphFromContext(context: KernelContext): SfiTaskGraph | null {
+export function taskGraphFromContext(context: Pick<KernelContext, 'metadata'>): SfiTaskGraph | null {
   const value = context.metadata?.taskGraph;
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const graph = value as SfiTaskGraph;

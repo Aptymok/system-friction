@@ -165,7 +165,7 @@ const deterministicOutputKeys: Record<string,string> = {
 const safeResultStatuses = new Set([
   'MATERIAL_SUPPORT_MISSING','EXISTING_SUPPORT_REUSED','EXISTING_SUPPORT_REUSED_WITH_RESIDUAL_GAPS',
   'prediction_available','no_prediction_available','ABSTAIN','SIMULATED_BASELINE','STALE_BASELINE',
-  'INSUFFICIENT_EVIDENCE','MEASURED','NOT_MEASURED',
+  'INSUFFICIENT_EVIDENCE','MEASURED','NOT_MEASURED','NOT_OBSERVED','INSUFFICIENT_TARGETS','AMBIGUOUS_MEASUREMENT','DECLARED_NORMALIZED_VECTOR_AVAILABLE','DESCRIPTIVE_AGGREGATE','DESCRIPTIVE_INVENTORY_ONLY','GRAPH_INVENTORY_ONLY',
 ]);
 function digest(value:unknown):string|null {
   try {return createHash('sha256').update(JSON.stringify(value)).digest('hex');}catch{return null;}
@@ -181,6 +181,7 @@ function deterministicResult(agentId:string,context:KernelContext,prior:unknown,
   const generated=context.evidence.filter(e=>!beforeEvidence.has(e.id));
   const outputRefs=generated.slice(0,50).map(e=>({idSha256:digest(e.id),sha256:digest(e),classification:'IN_MEMORY_OUTPUT_NOT_ADMITTED'}));
   const diagnostic=output.reuseStatus==='MATERIAL_SUPPORT_MISSING'||output.status==='no_prediction_available'||output.status==='ABSTAIN'
+    ||output.measurementStatus==='NOT_OBSERVED'||output.measurementStatus==='INSUFFICIENT_TARGETS'||output.measurementStatus==='AMBIGUOUS_MEASUREMENT'
     ||agentId==='reality_calibration'&&output.evaluated===0||agentId==='field_observer'&&output.hasEvidence===false;
   return {contract:'SFI-DETERMINISTIC-RESULT-1.0',agentId,outputKey,metrics,statuses,
     outputDigest:digest(output),generatedOutputCount:generated.length,outputRefs,

@@ -1,53 +1,30 @@
 import type { KernelContext, KernelSimulation } from '../kernelContext';
+import { resolveNormalizedFieldVector } from '../materialEvidence';
 
 export interface SocialFieldState {
-  populationSignal: number;
-  trustSignal: number;
-  interactionSignal: number;
-  culturalSignal: number;
-  stabilityIndex: number;
+  populationSignal: number | null;
+  trustSignal: number | null;
+  interactionSignal: number | null;
+  culturalSignal: number | null;
+  stabilityIndex: number | null;
 }
-
-export function SocialFieldSimulatorAgent(context: KernelContext): KernelContext {
-  const evidence = context.evidence ?? [];
-  const payloadText = evidence.map((item) => JSON.stringify(item.payload).toLowerCase()).join(' ');
-
-  const signal = (terms: string[]): number => {
-    const matches = terms.filter((term) => payloadText.includes(term)).length;
-    return Math.min(matches / terms.length, 1);
+export function SocialFieldSimulatorAgent(context:KernelContext):KernelContext {
+  const dimensions=["populationSignal","trustSignal","interactionSignal","culturalSignal"] as const;
+  const measurement=resolveNormalizedFieldVector(context,'social',dimensions);
+  const value=(k:typeof dimensions[number])=>measurement.values?.[k]??null;
+  const state:SocialFieldState={
+    populationSignal:value('populationSignal'),
+    trustSignal:value('trustSignal'),
+    interactionSignal:value('interactionSignal'),
+    culturalSignal:value('culturalSignal'),
+    stabilityIndex:measurement.values?dimensions.reduce((sum,k)=>sum+measurement.values![k],0)/dimensions.length:null,
   };
-
-  const state: SocialFieldState = {
-    populationSignal: signal(['población', 'grupo', 'comunidad', 'personas']),
-    trustSignal: signal(['confianza', 'legitimidad', 'cooperación', 'aceptación']),
-    interactionSignal: signal(['interacción', 'red', 'relación', 'comunicación']),
-    culturalSignal: signal(['cultura', 'símbolo', 'narrativa', 'valor']),
-    stabilityIndex: 0,
-  };
-
-  state.stabilityIndex = (state.populationSignal + state.trustSignal + state.interactionSignal + state.culturalSignal) / 4;
-
-  const simulation: KernelSimulation = {
-    simulator: 'SocialFieldSimulatorAgent',
-    output: {
-      ...state,
-      epistemicClass: 'SIMULATED',
-      evidenceRefs: evidence.map((item) => item.id),
-    },
-  };
-
+  const result={...state,measurementStatus:measurement.status,status:measurement.values?'DESCRIPTIVE_AGGREGATE':'ABSTAIN',
+    scope:measurement.scope,methodId:measurement.methodId,observedAt:measurement.observedAt,
+    requiredDimensions:measurement.requiredDimensions,evidenceRefs:measurement.evidenceRefs,
+    epistemicClass:'SIMULATED',claimBoundary:'Only an explicitly normalized material vector can support this descriptive equal-weight aggregate. No validated field state, individual attribute, causal effect, prediction or RETURN is asserted.'};
+  const simulation:KernelSimulation={simulator:'SocialFieldSimulatorAgent',output:result};
   context.simulations.push(simulation);
-  context.metadata = {
-    ...context.metadata,
-    socialFieldSimulation: {
-      executed: true,
-      stabilityIndex: state.stabilityIndex,
-      evidenceRefs: evidence.map((item) => item.id),
-      epistemicClass: 'SIMULATED',
-      claimBoundary: 'Simulation output is not observed evidence and is not appended to context.evidence.',
-      executedAt: new Date().toISOString(),
-    },
-  };
-
+  context.metadata={...context.metadata,socialFieldSimulation:{...result,executed:true,stabilityIndex:state.stabilityIndex,executedAt:new Date().toISOString()}};
   return context;
 }

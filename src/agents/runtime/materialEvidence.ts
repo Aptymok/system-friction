@@ -152,3 +152,23 @@ export function materialEvidenceCoverage(context: KernelContext) {
     rule: 'Existing persisted OBSERVED/DERIVED/CANONICAL/IMPORTED/EXTRACTED material is resolved from selected targets and evidence references before an agent concludes that evidence is missing.',
   };
 }
+
+/** An index is never the count of words in the input. Only one comparable,
+ * material, explicitly normalized vector may feed a field's descriptive aggregate.
+ * This validates structure, not the validity of the declaring instrument. */
+export function resolveNormalizedFieldVector(context:KernelContext,domain:string,dimensions:readonly string[]){
+  const request=row(context.metadata.executionRequest),parameters=row(request.parameters??context.metadata.parameters);
+  const scope=text(parameters.scope),cutoff=Date.parse(String(context.metadata.sourceCutoff??new Date().toISOString()));
+  const candidates=materialEvidenceView(context).flatMap(item=>{
+    const p=row(item.payload), vector=row(p.normalizedFieldMeasurement);
+    if(vector.domain!==domain||vector.unit!=='NORMALIZED_0_1'||!text(vector.scope)||!text(vector.methodId)
+      ||!text(vector.observedAt)||!Number.isFinite(Date.parse(String(vector.observedAt)))
+      ||!Number.isFinite(cutoff)||Date.parse(String(vector.observedAt))>cutoff||scope&&vector.scope!==scope)return [];
+    const values=row(vector.values);
+    if(!dimensions.every(k=>typeof values[k]==='number'&&Number.isFinite(values[k])&&Number(values[k])>=0&&Number(values[k])<=1))return [];
+    return [{scope:String(vector.scope),methodId:String(vector.methodId),observedAt:String(vector.observedAt),values:Object.fromEntries(dimensions.map(k=>[k,Number(values[k])])),evidenceRef:item.id}];
+  });
+  if(candidates.length!==1)return {status:candidates.length?'AMBIGUOUS_MEASUREMENT':'NOT_OBSERVED',values:null,scope:null,methodId:null,observedAt:null,evidenceRefs:[],requiredDimensions:[...dimensions]};
+  const {evidenceRef,...candidate}=candidates[0];
+  return {status:'DECLARED_NORMALIZED_VECTOR_AVAILABLE',...candidate,evidenceRefs:[evidenceRef],requiredDimensions:[...dimensions]};
+}
