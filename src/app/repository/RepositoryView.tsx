@@ -22,7 +22,7 @@ export async function RepositoryView({initialObject}:{initialObject:string|null}
     ownedMachineSurfaceCount:exposure.targets.filter((target)=>target.targetClass==='OWNED_MACHINE_SURFACE').length,
     channels:[
       {id:'HUMAN',state:'PUBLIC SURFACE',basis:'Repository is directly readable by people.'},
-      {id:'SEARCH',state:SFI_DISCOVERY_CRAWLER_POLICY.searchDiscovery.state,basis:'Crawl permission is not proof of indexing, retrieval or recognition.'},
+      {id:'SEARCH',state:SFI_DISCOVERY_CRAWLER_POLICY.searchDiscovery.state,basis:'Crawler access, index presence, retrieval and recognition have separate observation records.'},
       {id:'LLM',state:'ADDRESSABLE',basis:'Machine-readable representations exist; addressability is not observed discovery.'},
       {id:'MCP',state:'PUBLIC_READ_ONLY',basis:'Public canonical resources are exposed under read-only authority.'},
       {id:'API',state:'ALLOWLISTED_ONLY',basis:'Only explicitly public discovery APIs are eligible.'},

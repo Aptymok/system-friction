@@ -47,7 +47,7 @@ test('institution public definition is the approved research statement, not a cl
  assert(page.includes('Reconstructed public history'));
  assert(page.includes('/api/public/history'));
  assert(page.includes('projectSfiInstitutionHistory'));
- assert(page.includes('No current production operation or external empirical validation is established by this source inventory.'));
+ assert(page.includes('This inventory records the research programme at that revision.'));
  const short='An independent research institute studying complexity, systemic adaptation, uncertainty and the conditions underlying the stability and transformation of interconnected systems.';
  assert.equal(SFI_PUBLIC_PROFILE.institution.primaryDefinition,short);
  const entity=await(await publicEntity()).json();

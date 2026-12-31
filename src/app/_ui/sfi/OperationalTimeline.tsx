@@ -83,7 +83,7 @@ export function OperationalTimeline({items,worldReadPlane}:{
         )}</div>
         <div className="sfiTemporalBoundary">
           <strong>SOURCE BOUNDARY</strong>
-          <p>Clock readings are individually sourced. A record date does not prove event, knowledge, authority, execution or RETURN time. Missing timestamps stay UNKNOWN. MIHM-T temporal transfers remain experimental.</p>
+          <p>Each clock has its own source: registration, event, knowledge, authority, execution and RETURN. Missing timestamps remain UNKNOWN. MIHM-T temporal transfer is an experimental reading.</p>
         </div>
         <Link href="/reality-chain">AUTHORIZED CASE PLATFORM ↗</Link>
       </aside>

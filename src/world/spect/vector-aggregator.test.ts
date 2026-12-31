@@ -395,10 +395,10 @@ test('SFT-0.3 S00 field keeps all ten visual epistemic classes and explicit non-
  assert(caseReading.includes("from './SftVisualMark'"));
  const styles={OBSERVED:'#1b1713',DECLARED:'#4a6f8f',DERIVED:'#5f7f67',INFERRED:'#7c6b9b',HYPOTHESIZED:'#b8703a',SIMULATED:'#3a7d80',UNKNOWN:'#b09a74',NOT_OBSERVED:'#5d6b80',BLOCKED:'#a5483f',CONTRADICTED:'#a9526c'};
  for(const [status,color] of Object.entries(styles))assert(grammar.includes(`${status}:{color:'${color}'`),`Missing S00 class ${status}`);
- assert(field.includes('no canonical equivalence to these ten WorldSpect categories'));
- assert(field.includes('steady gold coordinate reference encodes no relief or movement'));
- assert(field.includes('declared institutional reference, not measured attainment'));
- assert(field.includes('Line thickness is not load unless a calibrated transfer or residual supports it.'));
+ assert(field.includes('SFT quantity families and WorldSpect domains have separate classification schemes'));
+ assert(field.includes('Gold contours map source coverage'));
+ assert(field.includes('The central SFI node provides a stable institutional reference'));
+ assert(field.includes('Load thickness is reserved for calibrated transfer or residual measurements.'));
 });
 
 test('case evidence references cannot inherit an observed-content classification without a trusted content class',async()=>{
@@ -413,7 +413,7 @@ test('canonical representation lens routes remain gated and do not depict unavai
  const {readFileSync}=await import('node:fs');
  const field=readFileSync('src/app/_ui/sfi/SfiGenerativeDay.tsx','utf8');
  for(const route of ['/world-vector','/reality-chain','/timeline','/method-lab','/studio'])assert(field.includes(`href:'${route}'`));
- assert(field.includes('A lens is not evidence that its measurements exist. No unavailable plot is drawn in this field.'));
+ assert(field.includes('Field readings distinguish direct source observations, computed quantities and hypotheses.'));
  assert(field.includes('The WorldSpect field, source contours and structural positions stay invariant'));
 });
 
@@ -424,9 +424,9 @@ test('field contours stay visible with Sources closed and do not invent relief o
  // native coverage, never the transient inspection panel. Its hue can vary.
  assert.match(field,/if\(maximum>0\)\{/,'nonzero data contours must not depend on inspection');
  assert.match(field,/inspectDerived\?hexRgb\(derived\.darkColor\):'184,144,47'/);
- assert(field.includes('DERIVED SOURCE COVERAGE ONLY'));
- assert(field.includes('PRESSURE WITHHELD'));
- assert(field.includes('0 OBSERVED DOMAINS · DECLARED COORDINATE PLANE · NO MEASURED RELIEF OR PRESSURE'));
+ assert(field.includes('DOMAINS · SOURCE COVERAGE'));
+ assert(field.includes('Model pressure and transfer projections require compatible calibrated measurements.'));
+ assert(field.includes('REFERENCE FIELD · AWAITING OBSERVATIONS'));
 });
 
 test('native source inspection exposes survey sample size and response provenance without rendering raw bodies',async()=>{

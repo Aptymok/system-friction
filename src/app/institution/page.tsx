@@ -46,7 +46,7 @@ function MilestoneList({ entries }: { entries: readonly HistoryEntry[] }) {
         </p>
         {milestone.documentaryRecordAt ? <p className="sfiEditorialMetaLine">Documentary record: <time dateTime={milestone.documentaryRecordAt}>{milestone.documentaryRecordAt}</time></p> : null}
         {milestone.evidence?.some(ref => ref.url !== milestone.sourceUrl) ? <ul className="sfiEditorialCitationList" aria-label="Additional evidence references">{milestone.evidence.filter(ref => ref.url !== milestone.sourceUrl).map(ref => <li key={ref.url}><a href={ref.url}>{ref.label} ↗</a></li>)}</ul> : null}
-        {milestone.limitations?.length ? <p className="sfiEditorialMetaLine">Limits: {milestone.limitations}</p> : null}
+        {milestone.limitations?.length ? <details className="sfiEditorialMetaLine"><summary>Method &amp; scope</summary><p>{milestone.limitations}</p></details> : null}
         <p className="sfiEditorialMetaLine">
           Next observation: {passport.verification.nextBestObservation ?? 'Unknown'}
         </p>
@@ -92,12 +92,12 @@ export default function InstitutionPage() {
       <nav aria-label="Public research">
         <a href={SFI_RESEARCH_HUB.home} rel="noreferrer"><span className="sfiEditorialDot" aria-hidden="true"/><span><strong>Research &amp; Methods (Hub)</strong><small>The scientific record of the Institute.</small></span><span aria-hidden="true">↗</span></a>
         <a href={SFI_RESEARCH_HUB.programme} rel="noreferrer"><span className="sfiEditorialDot" aria-hidden="true"/><span><strong>Method Lab Program</strong><small>Research objects, editorial portfolio and chronological results.</small></span><span aria-hidden="true">↗</span></a>
-        <a href={SFI_RESEARCH_HUB.methodology} rel="noreferrer"><span className="sfiEditorialDot" aria-hidden="true"/><span><strong>Methodology</strong><small>Scientific approach and reproducibility boundaries.</small></span><span aria-hidden="true">↗</span></a>
+        <a href={SFI_RESEARCH_HUB.methodology} rel="noreferrer"><span className="sfiEditorialDot" aria-hidden="true"/><span><strong>Methodology</strong><small>Scientific approach and reproducibility.</small></span><span aria-hidden="true">↗</span></a>
         <Link href="/method-lab"><span className="sfiEditorialDot" aria-hidden="true"/><span><strong>Method Lab workspace</strong><small>Authenticated study and experimental records; authorization required.</small></span><span aria-hidden="true">↗</span></Link>
       </nav>
       <aside className="sfiEditorialDistinction" aria-label="Historical research programme snapshot">
         <p className="sfiEditorialMetadata">HISTORICAL DOCUMENTARY SNAPSHOT</p>
-        <p>Source snapshot <time dateTime={programme.asOf}>{programme.asOf}</time> · Revision <code>{programme.sourceHead.slice(0, 12)}</code> · {programme.authority}. No current production operation or external empirical validation is established by this source inventory.</p>
+        <p>Source snapshot <time dateTime={programme.asOf}>{programme.asOf}</time> · Revision <code>{programme.sourceHead.slice(0, 12)}</code> · {programme.authority}. This inventory records the research programme at that revision.</p>
         <p className="sfiEditorialMetaLine"><a href={programme.programme}>Archived master programme ↗</a> · <a href={programme.queue}>Reconciliation queue ↗</a></p>
       </aside>
     </section>
@@ -113,8 +113,8 @@ export default function InstitutionPage() {
           <div><strong>{history.coverage.sourceInspectionTimeRecorded}</strong><small>Source inspection time recorded</small></div>
           <div><strong>{history.coverage.sourceInspectionTimeNotRecorded}</strong><small>Source inspection time unknown</small></div>
         </div>
-        <p>Horizon status: <strong>{history.horizon.status}</strong>. A crossing date has {history.horizon.horizonCrossedAt ? 'been recorded in the bounded projection' : 'not been established'}. Complete institutional registry, external custody and empirical RETURN are not verified.</p>
-        <p className="sfiEditorialMetaLine">Each displayed milestone is linked to a read-only Reality Passport and a knowledge-time assessment. Event dates do not establish when SFI learned the event. <Link href="/api/public/history">Structured public reconstruction ↗</Link></p>
+        <p>Horizon status: <strong>{history.horizon.status}</strong> · crossing date: {history.horizon.horizonCrossedAt ?? 'Pending assessment'}.</p>
+        <p className="sfiEditorialMetaLine">Every milestone links to its Reality Passport, including separate event and knowledge clocks. <Link href="/api/public/history">Structured public reconstruction ↗</Link></p>
       </div>
       <p className="sfiEditorialMetaLine">Latest documentary events first; dates shown in UTC.</p>
       <MilestoneList entries={recent}/>
@@ -131,7 +131,7 @@ export default function InstitutionPage() {
         const content=<><span className="sfiEditorialDot" aria-hidden="true"/><span><strong>{section.name}</strong><small>{section.description}</small></span><span aria-hidden="true">↗</span></>;
         return section.href.startsWith('https://')?<a href={section.href} key={section.href} rel="noreferrer">{content}</a>:<Link href={section.href} key={section.href}>{content}</Link>;
       })}</nav>
-      <footer><Link href="/servicios/solicitar">Discuss a project with SFI ↗</Link><Link href="/login">Institutional access ↗</Link><Link href="/">Return to the field ↗</Link></footer>
+      <footer><Link href="/servicios/solicitar">Discuss a project with SFI ↗</Link><Link href="/login">Institutional access ↗</Link><Link href="/ai-policy">Evidence &amp; AI policy ↗</Link><Link href="/">Return to the field ↗</Link></footer>
     </section>
   </main>;
 }

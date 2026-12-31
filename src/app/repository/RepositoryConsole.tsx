@@ -211,7 +211,7 @@ export function RepositoryConsole({objects,initialObject,discovery,publicReading
                 <><h2>Document record</h2>{showRow('Record',active?.id)}{active?.id==='SFI-RC-2026-METHOD-001'?null:showRow('Version',active?.version)}{showRow('Authors',active?.authors.join(', '))}{showRow('Methods',active?.methods.join(', '))}{showRow('Status',active?.epistemicState)}{showRow('CANONICAL URL',active?.canonicalUrl)}{reading?showRow('Recorded publication',date(reading.publishedAt)):null}{(active?.limitations||[]).map((s,i)=><p key={i}>{s}</p>)}</>}
             </div></>:null}
           </div>
-          <div className="repoDiscovery"><h3>DISCOVERY MESH</h3><p>Machine-readable public resources are an exposure mechanism, not proof of recognition.</p><div className="repoMachineLinks">{discovery.machineLinks.map(l=><a key={l.label} href={l.href} target="_blank" rel="noopener noreferrer">{l.label} ↗</a>)}</div></div>
+          <div className="repoDiscovery"><h3>DISCOVERY MESH</h3><p>Machine-readable resources make SFI discoverable; indexing, retrieval and recognition are tracked separately.</p><div className="repoMachineLinks">{discovery.machineLinks.map(l=><a key={l.label} href={l.href} target="_blank" rel="noopener noreferrer">{l.label} ↗</a>)}</div></div>
         </section>
       </div>
     </div>

@@ -49,7 +49,7 @@ export default async function ObservatoryReportsPage() {
         <div>
           <span className="obsReportsKicker">SFI · OBSERVATORY · CASE PLATFORM</span>
           <h1>REPORTS</h1>
-          <p>Persisted report records visible to this authenticated SFI account. A report appearing here is not automatically published, institutionally admitted, accepted as evidence or approved by ROOT.</p>
+          <p>Reports available to this account, with their recorded publication and review status.</p>
         </div>
         <nav className="obsReportsNav">
           <Link href="/observatory">OBSERVATORY</Link>

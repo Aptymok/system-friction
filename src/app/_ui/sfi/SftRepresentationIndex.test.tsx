@@ -9,7 +9,7 @@ import type {WorldTemporalScreen} from '@/world/spect/vector-contract';
 
 // Fixtures exercise admission and UI states; they are not empirical measurements.
 const empty: SftInstrumentInput={nativeField:projectNativeSourceTopography([]),currentVectors:[],temporalScreen:null,caseReading:null,focusDomain:null,pressureWithheld:true};
-const render=(overrides:Partial<SftRepresentationIndexProps>={})=>renderToStaticMarkup(createElement(SftRepresentationIndex,{...empty,signedIn:false,institutionalAccess:false,caseId:null,worldSurface:{href:'/world-vector',label:'World observations'},caution:'A lens is not evidence that its measurements exist. No unavailable plot is drawn in this field.',onInspectDomain:()=>{},...overrides}));
+const render=(overrides:Partial<SftRepresentationIndexProps>={})=>renderToStaticMarkup(createElement(SftRepresentationIndex,{...empty,signedIn:false,institutionalAccess:false,caseId:null,worldSurface:{href:'/world-vector',label:'World observations'},caution:'Field readings distinguish direct source observations, computed quantities and hypotheses.',onInspectDomain:()=>{},...overrides}));
 const def=WORLDSPECT_SOURCE_REGISTRY.find(x=>x.sourceId==='economy_worldbank_public')!;
 const native=projectNativeSourceTopography([{sourceId:def.sourceId,domain:def.domain,metric:def.metric,nativeUnit:def.unit,nativeValue:2.5,referencePeriod:'2025',retrievedAt:'2026-12-31T13:59:05.457Z',pressureAdmission:'WITHHELD_PENDING_VALIDATION'}]);
 const scope={id:'case-1',label:'Test case',status:'OPEN',relations:[{id:'relation-1',label:'Observed reference',kind:'world-context' as const,basis:'RECORDED_WORLD_SOURCE' as const}]};
@@ -18,8 +18,8 @@ test('Home instrument is organized by operational questions, never manuscript pa
  const html=render();
  assert.deepEqual(SFT_FIELD_OPERATIONS.map(x=>x.id),['observe','history','relations','load','alternatives','contrast']);
  assert.match(html,/SFT field instrument/);assert.match(html,/RECOMMENDED OPERATION/);
- assert.match(html,/No qualified observation is available/);
- assert.match(html,/Acquire a qualified native observation/);
+ assert.match(html,/Awaiting the first qualified observation/);
+ assert.match(html,/Acquire a source measurement/);
  assert.doesNotMatch(html,/48 manuscript|p\.0[1-9]|representation index|SFT-0\.3|Select representation/);
  assert.doesNotMatch(html,/<canvas|<img|<svg/); // no invented diagram when measurements are absent
  assert.doesNotMatch(html,/href="\/(?:reality-chain|method-lab|studio|timeline)/);
@@ -29,8 +29,8 @@ test('native source reading shows actual supplied value, unit and date but no pr
  const input={...empty,nativeField:native};
  assert.equal(deriveSftFieldReadings(input).recommended,'observe');
  const html=render({nativeField:native});
- assert.match(html,/1 native source records/);assert.match(html,/2\.5/);assert.match(html,/percent change/);
- assert.match(html,/Reference: 2025/);assert.match(html,/PRESSURE WITHHELD/);assert.match(html,/Source-count coverage only/);
+ assert.match(html,/1 source observations/);assert.match(html,/2\.5/);assert.match(html,/percent change/);
+ assert.match(html,/Reference: 2025/);assert.match(html,/SOURCE OBSERVATIONS/);assert.match(html,/Field contours encode distinct source coverage/);assert.match(html,/Method &amp; evidence/);assert.match(html,/Pressure uses a separate calibrated model/);
  assert.equal(deriveSftFieldReadings(input).readings.find(x=>x.id==='load')?.state,'INPUT_REQUIRED');
  const other=deriveSftFieldReadings({...input,focusDomain:'BIO'});
  assert.equal(other.readings[0].state,'INPUT_REQUIRED');
@@ -49,7 +49,7 @@ test('selected case is scoped to the verified owner row, never leaked anonymousl
  assert.match(allowed,/Test case/);assert.match(allowed,/1 typed relation records/);assert.match(allowed,/RECORDED WORLD SOURCE/);assert.match(allowed,/href="\/reality-chain\?case=case-1"/);
  assert.equal(deriveSftFieldReadings({...empty,caseReading:scope}).recommended,'relations');
  const conditional={...scope,relations:[{id:'h',label:'Recorded candidate path',kind:'hypothesis' as const}]};
- const alternative=render({signedIn:true,caseId:'case-1',caseReading:conditional});assert.match(alternative,/Recorded candidate path/);assert.match(alternative,/outcomes not asserted/);
+ const alternative=render({signedIn:true,caseId:'case-1',caseReading:conditional});assert.match(alternative,/Recorded candidate path/);assert.match(alternative,/Conditional paths express hypotheses over possible outcomes/);
  assert.equal(deriveSftFieldReadings({...empty,caseReading:conditional}).recommended,'alternatives');
 });
 test('when a case lacks links, recommend contrast and preserve research access',()=>{

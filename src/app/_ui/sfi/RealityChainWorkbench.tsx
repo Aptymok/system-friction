@@ -424,7 +424,7 @@ export function RealityChainWorkbench(){
   <details className="rcWorldContext"><summary>World context for this task (optional)</summary>
     <span>World context · {availability==='active'?'observed inputs':snapshot?'last observation; current read unavailable':'no observation available'}</span>
     {snapshot&&<time dateTime={snapshot.observed_at}>{date(snapshot.observed_at)}</time>}
-    <Link href="/observatory?lens=world-vector">Inspect sources ↗</Link><small>Global context, not a measured project effect. Historical case cutoff does not backdate this live reading.</small>
+    <Link href="/observatory?lens=world-vector">Inspect sources ↗</Link><small>Live world context · current observation time; project-impact measurements use their own case window.</small>
   </details>
   <div className="rcOperationalScroller" aria-label="Reality Chain case work">
     <div className="rcOperationalTrack">
@@ -558,7 +558,7 @@ export function RealityChainWorkbench(){
               {referenceRead==='loading'?'Reading source evidence…':referenceRead==='unavailable'?'Source evidence could not be read.':referenceRead==='ready'&&!referenceEvidence.length?'No admitted evidence in the source case.':null}
             </label>}
             <button type="button" disabled={working||!caseData||!caseToLink||referenceRead==='loading'} onClick={linkExistingCase}>Link source or evidence</button>
-            <div className="rcRecordList">{linkedCaseObjects.map(o=><div className="rcRecordItem" key={o.id}><strong>{safeText(o.payload.referencedCaseSubject,'CROSS-CASE SOURCE')}</strong><small>{safeText(o.payload.referencedCaseId)}</small><span>{o.payload.referencedEvidenceId?'Original evidence reference · not admitted in this case':'Case source reference · not evidence'}</span></div>)}</div>
+            <div className="rcRecordList">{linkedCaseObjects.map(o=><div className="rcRecordItem" key={o.id}><strong>{safeText(o.payload.referencedCaseSubject,'CROSS-CASE SOURCE')}</strong><small>{safeText(o.payload.referencedCaseId)}</small><span>{o.payload.referencedEvidenceId?'Original evidence reference · admission pending':'Linked case source reference'}</span></div>)}</div>
             {!linkedCaseObjects.length?<p>NO CROSS-CASE REFERENCES OBSERVED.</p>:null}
           </section>
           <section className="rcThreePane">
@@ -596,7 +596,7 @@ export function RealityChainWorkbench(){
           <section className="rcThreePane rcObservatoryWallMonitor">
             <h2>What the records establish</h2>
             {chainReview?.caseId===caseId?<RealityChainAuditPanel audit={chainAudit} section="return" cutoff={cutoff}/>:null}
-            <p>Choose an outcome category above to see its records. A missing record is not proof that nothing happened.</p><div className="rcRecordList">{stageObjects.map(o=><button key={o.id} type="button" onClick={()=>{setSelectedObject(o.id);showScreen(1)}}><strong>{payloadDescription(o)}</strong><time>{date(o.createdAt)}</time></button>)}{!stageObjects.length&&<p>No records in this category.</p>}</div>
+            <p>Choose an outcome category to explore its recorded events and outstanding gaps.</p><div className="rcRecordList">{stageObjects.map(o=><button key={o.id} type="button" onClick={()=>{setSelectedObject(o.id);showScreen(1)}}><strong>{payloadDescription(o)}</strong><time>{date(o.createdAt)}</time></button>)}{!stageObjects.length&&<p>No records in this category.</p>}</div>
             {caseId?<><a className="rcThreeLink" href={'/root?reading=REALITY_CHAIN&node='+encodeURIComponent(caseId)}>Open case in ROOT (authorized review) ↗</a><a className="rcThreeLink" href={'/api/cases/'+encodeURIComponent(caseId)+'/reports?format=passport'} target="_blank" rel="noopener noreferrer">View recorded Reality Passport</a></>:<p>SELECT A CASE TO OPEN ITS PASSPORT.</p>}
             <dl><div><dt>WHAT WAS KNOWN?</dt><dd>{asOfObjects.filter(o=>o.kind==='EVIDENCE').length} ADMITTED EVIDENCE OBJECTS</dd></div>
             <div><dt>WHAT WAS INFERRED?</dt><dd>{asOfObjects.filter(o=>o.kind==='HYPOTHESIS').length} RECORDED HYPOTHESES</dd></div>

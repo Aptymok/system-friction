@@ -17,6 +17,11 @@ SFI uses probabilistic models, longitudinal evidence, governed agents and labora
 - Execution is distinct from proposal and from canonical promotion.
 - Laboratory output remains experimental unless a separate governed process changes its epistemic state.
 
+## EVIDENCE AND PRESENTATION
+SFI recognizes documented observations, measurements and attributed testimony as evidence within their recorded scope. Provenance, reference periods, units and relevant uncertainty identify what an observation supports. Scientific evaluation determines whether the same evidence supports a particular hypothesis, projection or causal claim.
+
+The display identifies the type of quantity or result and presents its source. Operational readings and research results retain their actual epistemic status, including missing inputs and adverse results. Methodology and evidence details contain the conditions for interpreting those readings: comparable baselines, independent reference data, uncertainty, hypothesis, rival and RETURN. Visual source coverage and derived model fields are different representations; model pressure requires independently qualified comparable inputs.
+
 ## EXTERNAL AI INTERFACE
 Capability discovery: ${baseUrl}/api/external/v1/manifest
 OpenAPI: ${baseUrl}/openapi.json
