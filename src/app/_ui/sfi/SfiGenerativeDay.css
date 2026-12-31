@@ -313,30 +313,48 @@
 .sfiSftIndexPanel h2{font:400 25px/1.2 var(--sfi-font-display);letter-spacing:normal;color:#edcf8a;margin:5px 0}
 .sfiSftIndexPanel p{margin:5px 0;color:#d0c4ae}
 .sfiSftIndexPanel small{color:#bfa15a;font:11px/1.45 var(--sfi-font-mono)}
-.sfiSftIndexList{margin:0;padding:0;list-style:none}
-.sfiSftIndexList>li{border-bottom:1px solid #bfa15a45;padding:9px 0}
-.sfiSftIndexMeta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px}
-.sfiSftIndexList h3{font:600 14px/1.3 var(--sfi-font-sans);margin:4px 0;color:#f2e8d1}
-.sfiSftIndexList>li>a{font:12px/1.4 var(--sfi-font-sans);text-decoration:underline;text-underline-offset:3px;color:#e9c97b;letter-spacing:normal}
-.sfiSftIndexSubfigures{margin:5px 0 7px;padding-left:13px;list-style:square;color:#cfc2a8;font-size:12px}
-.sfiSftIndexSubfigures li{margin:2px 0}
 @media(max-width:850px){.sfiFieldTop>.sfiFieldState{min-width:0;overflow-wrap:anywhere}.sfiSftIndexWide{display:none}.sfiSftIndex>summary{min-height:30px;padding:5px;font-size:9px}.sfiSftIndex>summary:after{margin-left:3px}.sfiSftIndexPanel{position:fixed;top:calc(var(--sfi-editorial-top) + 66px);left:var(--sfi-editorial-left);right:var(--sfi-editorial-right);width:auto;max-height:calc(100dvh - 170px);padding:12px}}
 @media(max-width:380px){.sfiSftIndexPanel{left:8px;right:8px}.sfiSftIndex>summary{padding:4px}}
 
-/* The conceptual reader stays inside the existing home atlas, distinct from native field. */
+/* Operational field instrument: source-native values, scoped records, and action readiness. */
 .sfiSftIndexPanel{width:min(760px,calc(100vw - 2 * var(--sfi-editorial-left)))}
-.sfiSftReader{padding:12px 0;border-bottom:1px solid #bfa15a65;scroll-margin-top:8px}
-.sfiSftReader label{display:block;color:#e9c97b;font:11px/1.4 var(--sfi-font-mono);margin:0 0 5px}
-.sfiSftReader select{display:block;width:100%;min-height:38px;border:1px solid #bfa15a90;background:#18150f;color:#f0e3c0;padding:7px;font:13px/1.4 var(--sfi-font-sans)}
-.sfiSftReaderHeading{padding:12px 0 6px}.sfiSftReaderHeading h3{margin:4px 0;color:#f2e8d1;font:400 22px/1.3 var(--sfi-font-display)}
-.sfiSftDiagram{margin:0;min-width:0}.sfiSftDiagram svg{display:block;background:#f0eadb;width:100%;height:auto;border:1px solid #bfa15a90}
-.sfiSftDiagram svg text{font:12px var(--sfi-font-mono)}
-.sfiSftDiagram figcaption{color:#d0c4ae;font:12px/1.5 var(--sfi-font-sans);padding:8px 0}
-.sfiSftDiagram figcaption strong{display:block;color:#edd398;font:10px/1.5 var(--sfi-font-mono);letter-spacing:.035em}
-.sfiSftMeasuredBoundary{font-size:12px;line-height:1.5}.sfiSftUnavailable{padding:15px;border:1px dashed #bfa15a90;color:#e9c97b}
-.sfiSftPageChoice{font:inherit;color:inherit;text-align:left;border:0;background:transparent;cursor:pointer;padding:2px 0;text-decoration:underline;text-underline-offset:3px}
-.sfiSftPageChoice[aria-pressed=true]{color:#e9c97b}.sfiSftPageChoice:focus-visible,.sfiSftReader select:focus-visible{outline:2px solid #e9c97b;outline-offset:3px}
-@media(max-width:850px){.sfiSftIndexPanel{width:auto}.sfiSftDiagram svg text{font-size:14px}}
+.sfiFieldInstrument header>small{display:block;margin-top:4px}
+.sfiInstrumentRecommended{display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin:12px 0;border:1px solid #bfa15a80;background:#1e190f;padding:12px}
+.sfiInstrumentRecommended>small{grid-column:1/-1}
+.sfiInstrumentRecommended>strong{font:400 21px/1.2 var(--sfi-font-display);color:#ead29a}
+.sfiInstrumentRecommended>p{grid-column:1/-1}
+.sfiInstrumentRecommended>button,.sfiInstrumentOps>button{border:1px solid #bfa15a80;background:#16130e;color:#e9d6a7;cursor:pointer;font:12px/1.3 var(--sfi-font-sans);padding:8px 10px}
+.sfiInstrumentOps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0}
+.sfiInstrumentOps>button[aria-pressed=true]{border-color:#e9c97b;background:#3a2c16;color:#fff0ba}
+.sfiInstrumentReading>h3{margin:5px 0 8px;color:#f2e8d1;font:400 25px/1.2 var(--sfi-font-display)}
+.sfiInstrumentReading>small.sfiInstrumentStatus{color:#a8c2a4;font-size:11px}
+.sfiInstrumentReading[data-reading-state=INPUT_REQUIRED]>small.sfiInstrumentStatus{color:#e0bc7f}
+.sfiInstrumentCoverage{display:grid;gap:4px;padding:8px 0}
+.sfiInstrumentCoverageRow{display:grid;grid-template-columns:minmax(76px,1fr) minmax(40px,1.25fr) auto;gap:8px;align-items:center;text-align:left;border:1px solid #bfa15a36;background:#15120e;color:#e8ddc3;padding:5px 8px;cursor:pointer}
+.sfiInstrumentCoverageRow[aria-pressed=true]{border-color:#e9c97b;background:#241d10}
+.sfiInstrumentBar{height:5px;background:#30281b;display:block}
+.sfiInstrumentBar i{height:100%;display:block;background:#c8a45e}
+.sfiInstrumentCoverageRow small{white-space:nowrap}
+.sfiInstrumentSources,.sfiInstrumentRelations{list-style:none;margin:12px 0;padding:0}
+.sfiInstrumentSource,.sfiInstrumentRelations>li{border-top:1px solid #bfa15a40;padding:10px 0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.85fr);gap:12px}
+.sfiInstrumentSource h4,.sfiInstrumentSignalList h4{font:600 14px/1.4 var(--sfi-font-sans);margin:4px 0;color:#eee2c6}
+.sfiInstrumentSource strong{color:#f1d797;font:500 20px/1.4 var(--sfi-font-mono);overflow-wrap:anywhere}
+.sfiInstrumentSource strong small{font-size:11px}
+.sfiInstrumentSource>div:last-child small{display:block;overflow-wrap:anywhere;margin-bottom:4px}
+.sfiInstrumentRelations>li{grid-template-columns:auto minmax(0,1fr);gap:8px}
+.sfiInstrumentRelations>li>span{color:#e9c97b}
+.sfiInstrumentSignalList article{border:1px solid #bfa15a50;padding:12px;margin:8px 0}
+.sfiInstrumentSignalList dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.sfiInstrumentSignalList dt{color:#c6b98f;font-size:11px}
+.sfiInstrumentSignalList dd{margin:2px 0;font:15px var(--sfi-font-mono);overflow-wrap:anywhere}
+.sfiInstrumentPair{display:grid;gap:5px;margin:10px 0}
+.sfiInstrumentPair span{display:grid;grid-template-columns:70px 1fr;align-items:center;gap:8px;font:11px var(--sfi-font-mono)}
+.sfiInstrumentPair i{height:6px;background:#bfa15a;display:block}.sfiInstrumentPair span:last-child i{background:#89b39b}
+.sfiInstrumentMissing,.sfiInstrumentNext{border:1px dashed #bfa15a80;padding:12px;margin:12px 0}
+.sfiInstrumentNext{border-style:solid;background:#1c1810}
+.sfiFieldInstrument a{color:#e9c97b;text-decoration:underline;text-underline-offset:3px}
+.sfiFieldInstrument button:focus-visible,.sfiFieldInstrument a:focus-visible{outline:2px solid #e9c97b;outline-offset:3px}
+@media(max-width:850px){.sfiSftIndexPanel{width:auto}.sfiInstrumentOps{grid-template-columns:repeat(2,minmax(0,1fr))}.sfiInstrumentSource{grid-template-columns:1fr;gap:4px}.sfiInstrumentRecommended{grid-template-columns:1fr}.sfiInstrumentReading>h3{font-size:21px}}
 /* Do not let native field hit-targets/labels visually merge with conceptual diagrams. */
 .sfiFieldTop:has(.sfiSftIndex[open]){z-index:98}
 .sfiSftIndexPanel{background:#100e0b;isolation:isolate}
