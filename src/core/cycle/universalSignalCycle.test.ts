@@ -314,3 +314,38 @@ test('O05: shared gateway and autonomous RETURN, closure, learning and preregist
 
   } finally { await db.close(); }
 });
+
+test('legacy continuity binding uses canonical opening and current OAuth subject, not caller body',async()=>{
+ const {resolveUniversalResumeOwner,verifiedUniversalRunRevision}=await import('./universalSignalCycle');
+ const {hashEpistemicEvent}=await import('@/memory/events/eventStore');
+ const {canonicalizeEventPayload}=await import('../../../packages/events/src/schema');
+ const {createHash}=await import('node:crypto');
+ const cycleId='fixture-cycle',taskId='fixture-task',tenantId='sfi',actorId='external:fixture-owner',ownerId='verified-oauth-subject',logbookId='universal-cycle:'+cycleId;
+ const now='2026-12-30T21:00:00.000Z';
+ function event(id:string,eventName:string,payload:Record<string,unknown>,source:{sourceId:string;sourceType:string},sequence:number,lineage:string[]=[]){
+  const checksum=createHash('sha256').update(JSON.stringify(canonicalizeEventPayload(payload))).digest('hex');
+  const material={eventId:id,eventName,logbookId,epistemicClass:'derived' as const,schemaVersion:'fixture',source,confidence:1,payload,checksum,lineage,occurredAt:now,hashPrev:null};
+  return {event_id:id,event_name:eventName,logbook_id:logbookId,epistemic_class:'derived',schema_version:'fixture',source,confidence:1,payload,checksum,lineage,occurred_at:now,created_at:now,hash_prev:null,hash_self:hashEpistemicEvent(material),sequence};
+ }
+ const opening=event('opening','SFI_UNIVERSAL_CYCLE_OPENED',{cycleId,taskId,actorId,tenantId},{sourceId:'universal_signal_gateway',sourceType:'cognitive_runtime'},1);
+ const completed=event('completed','SFI_UNIVERSAL_COGNITIVE_CYCLE_EXECUTED',{cycleId,taskId,completed:true},{sourceId:'sfi_cognitive_runtime',sourceType:'cognitive_cycle'},21);
+ const opts={cycleId,tenantId,actorId,options:{continuityOwnerId:ownerId,authenticatedOAuthPrincipal:{subjectId:ownerId,actorId,tenantId}}};
+ assert.equal(verifiedUniversalRunRevision(completed,cycleId,taskId,logbookId),'completed');
+ assert.throws(()=>verifiedUniversalRunRevision({...completed,payload:{...completed.payload,taskId:'wrong'}},cycleId,taskId,logbookId),/REVISION_UNVERIFIED/);
+ const prospective=resolveUniversalResumeOwner(opening,null,opts);
+ assert.equal(prospective.ownerId,ownerId);assert.equal(prospective.needsBridge,true);
+ assert.throws(()=>resolveUniversalResumeOwner(opening,null,{...opts,actorId:'external:other'}),/PRINCIPAL_REQUIRED/);
+ assert.throws(()=>resolveUniversalResumeOwner(opening,null,{...opts,tenantId:'other'}),/OPENING_SCOPE_UNVERIFIED/);
+ assert.throws(()=>resolveUniversalResumeOwner(opening,null,{...opts,options:{continuityOwnerId:ownerId}}),/PRINCIPAL_REQUIRED/);
+ assert.throws(()=>resolveUniversalResumeOwner({...opening,payload:{...opening.payload,actorId:'fake'}},null,opts),/OPENING_SCOPE_UNVERIFIED/);
+ const bound=event(prospective.bridgeId!,'SFI_UNIVERSAL_LEGACY_OWNER_BOUND',{cycleId,taskId,actorId,tenantId,ownerId,openingEventId:'opening',openingHash:opening.hash_self,finalizedRunEventId:'completed'},{sourceId:'universal_signal_gateway',sourceType:'legacy_owner_binding'},22,['opening','completed']);
+ assert.equal(resolveUniversalResumeOwner(opening,bound,opts).needsBridge,false);
+ assert.equal(resolveUniversalResumeOwner(opening,bound,{...opts,actorId:'sfi_universal_continuation',options:{internalContinuation:true}}).ownerId,ownerId);
+ assert.throws(()=>resolveUniversalResumeOwner(opening,bound,{...opts,actorId:'sfi_universal_continuation',options:{}}),/PRINCIPAL_MISMATCH/);
+ const explicit=event('explicit','SFI_UNIVERSAL_CYCLE_OPENED',{cycleId,taskId,actorId,tenantId,continuityOwnerId:ownerId},{sourceId:'universal_signal_gateway',sourceType:'cognitive_runtime'},1);
+ assert.throws(()=>resolveUniversalResumeOwner(explicit,null,{...opts,options:{}}),/OWNER_MISMATCH/);
+ assert.equal(resolveUniversalResumeOwner(explicit,null,{...opts,actorId:'sfi_universal_continuation',options:{internalContinuation:true}}).ownerId,ownerId);
+ assert.throws(()=>resolveUniversalResumeOwner(opening,bound,{...opts,options:{continuityOwnerId:'other-subject',authenticatedOAuthPrincipal:{subjectId:'other-subject',actorId,tenantId}}}),/PRINCIPAL_MISMATCH/);
+ assert.throws(()=>resolveUniversalResumeOwner(opening,{...bound,payload:{...bound.payload,ownerId:'other-subject'}},opts),/BINDING_UNVERIFIED/);
+ assert.equal('continuityOwnerId' in opening.payload,false,'legacy opening was not mutated');
+});

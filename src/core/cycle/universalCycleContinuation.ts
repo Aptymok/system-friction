@@ -10,7 +10,7 @@ import {
 import type { KernelContext } from '@/agents/runtime/kernelContext';
 import { hydrateUniversalCycleInput } from '@/core/cycle/universalObservationHydrator';
 import { synthesizeUniversalCycleWithAi } from '@/core/cycle/universalAiSynthesis';
-import { appendUniversalCognitiveRun, runUniversalCognitiveCycle, type UniversalCycleInput } from '@/core/cycle/universalSignalCycle';
+import { appendUniversalCognitiveRun, runUniversalCognitiveCycle, restoreUniversalWorkerCheckpointScope, type UniversalCycleInput } from '@/core/cycle/universalSignalCycle';
 
 const SYSTEM_ACTOR = 'sfi_universal_continuation';
 const EVENT_SCAN_LIMIT = 500;
@@ -650,9 +650,10 @@ async function continueCheckpoint(track: CycleTrack) {
   let result: Awaited<ReturnType<typeof executeCognitiveCycle>> | null = null;
 
   if (!currentCompletion) {
+    const scopedContext=await restoreUniversalWorkerCheckpointScope(track.cycleId,track.checkpoint!.eventId);
     result = checkpointCompleted
-      ? await executeCognitiveCycle(context, { maxAgentsPerInvocation: 1, continuationSource: SYSTEM_ACTOR })
-      : await executeCognitiveCycle(context, { maxAgentsPerInvocation: CONTINUATION_AGENT_BUDGET, continuationSource: SYSTEM_ACTOR });
+      ? await executeCognitiveCycle(scopedContext, { maxAgentsPerInvocation: 1, continuationSource: SYSTEM_ACTOR })
+      : await executeCognitiveCycle(scopedContext, { maxAgentsPerInvocation: CONTINUATION_AGENT_BUDGET, continuationSource: SYSTEM_ACTOR });
     if (result.completed) {
       const completion = await appendUniversalCognitiveRun({
         result,
@@ -717,6 +718,7 @@ async function bootstrapLegacyResume(track: CycleTrack) {
 
   const cycle = await runUniversalCognitiveCycle(preparedInput, SYSTEM_ACTOR, tenantId, {
     resumeCycleId: track.cycleId,
+    internalContinuation: true,
     resumeReason: 'DURABLE_RUNTIME_CONTINUATION',
     resumeLineageEventId: track.resume.eventId,
   });

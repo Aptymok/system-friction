@@ -15,6 +15,7 @@ const sha=(v:unknown)=>createHash('sha256').update(JSON.stringify(canonicalizeEv
 const date=(v:unknown)=>parseExplicitUtcInstant(v)?.canonical??null;
 const micros=(v:unknown)=>parseExplicitUtcInstant(v)?.microseconds??null;
 const TENANT_SCOPE=Symbol('trusted-tenant-agent-continuity');
+const AGENT_RUN_REVISION=Symbol('trusted-finalized-run-revision');
 export const CONTINUITY_CONTRACT='SFI-AGENT-CONTINUITY-1.0';
 const INSTITUTIONAL_SCOPE=Symbol('trusted-institutional-continuity');
 export type AgentScope={tenantId:string;ownerId:string;kind:'TENANT_OWNER'}|{namespace:'SFI_INSTITUTIONAL_RUNTIME';ownerId:'sfi_institutional_cycle';kind:'INSTITUTIONAL_SYSTEM'};
@@ -35,15 +36,19 @@ export function agentScope(context:KernelContext):AgentScope|null {
 export function stableAgentIdentity(scope:AgentScope,agentId:string) {
   return sha({contract:CONTINUITY_CONTRACT,scope,agentId});
 }
+/** Only the server reader of a verified prior completed run may bind this. */
+export function bindAgentRunRevision(context:KernelContext,revision:string|null){return Object.assign(context,{[AGENT_RUN_REVISION]:revision});}
+export function agentRunRevision(context:KernelContext){return (context as KernelContext&{[AGENT_RUN_REVISION]?:string|null})[AGENT_RUN_REVISION]??null;}
 export function invocationIdentity(identity:string,context:KernelContext){
   const broker=row(context.metadata.capabilityBroker);
   const revision=context.metadata.executionRequestSource==='CAPABILITY_BROKER'&&text(broker.requestId)===text(context.metadata.executionId)?text(broker.requestId):null;
-  return sha({identity,cycleId:context.cycleId,taskId:context.taskId??null,logbookId:context.logbookId,revision});
+  const runRevision=agentRunRevision(context);
+  return sha({identity,cycleId:context.cycleId,taskId:context.taskId??null,logbookId:context.logbookId,revision,...(runRevision?{runRevision}:{})});
 }
 export type PriorReceipt={eventId:string;hash:string;executionId:string;occurredAt:string;availableAt:string;status:'EXECUTED'|'SKIPPED'};
 export type AgentContinuity={
   contract:typeof CONTINUITY_CONTRACT;identity:string;invocationId:string;claimEventId:string;receiptEventId:string;
-  executionId:string;passportVersion:string;sourceCutoff:string;predecessor:PriorReceipt|null;
+  executionId:string;passportVersion:string;sourceCutoff:string;predecessor:PriorReceipt|null;runRevision?:string;
   scopeKind:AgentScope['kind'];state:'DORMANT_NEW'|'RESUMED';boundary:'ROLE_IDENTITY_NOT_CONSCIOUSNESS_OR_AUTHORITY';
 };
 
@@ -128,11 +133,11 @@ export async function prepareAgentContinuity(agentId:string,context:KernelContex
   const externallyCorrelated=['ROOT_MANUAL','QUEUE_WORKER','EXTERNAL_API','CAPABILITY_BROKER','MCP_AUTHENTICATED'].includes(String(context.metadata.executionRequestSource));
   const executionId=suppliedExecutionId&&(externallyCorrelated||previousInvocation.executionId!==suppliedExecutionId)?suppliedExecutionId:randomUUID();
   const continuity:AgentContinuity={contract:CONTINUITY_CONTRACT,identity,invocationId,claimEventId,receiptEventId,
-    executionId,passportVersion:SFI_COGNITIVE_PASSPORT_VERSION,sourceCutoff,predecessor,scopeKind:scope.kind,
+    executionId,passportVersion:SFI_COGNITIVE_PASSPORT_VERSION,sourceCutoff,predecessor,...(agentRunRevision(context)?{runRevision:agentRunRevision(context)!}:{}),scopeKind:scope.kind,
     state:predecessor?'RESUMED':'DORMANT_NEW',boundary:'ROLE_IDENTITY_NOT_CONSCIOUSNESS_OR_AUTHORITY'};
   const result=await io.claim({eventId:claimEventId,eventName:'SFI_AGENT_INVOCATION_CLAIMED',epistemicClass:'observed',confidence:1,
     occurredAt:nowIso,logbookId:context.logbookId,source:{sourceId:agentId,sourceType:'runtime'},
-    lineage:predecessor?[predecessor.eventId]:[],payload:{continuity,cycleId:context.cycleId,taskId:context.taskId??null}});
+    lineage:[...(predecessor?[predecessor.eventId]:[]),...(continuity.runRevision?[continuity.runRevision]:[])],payload:{continuity,cycleId:context.cycleId,taskId:context.taskId??null}});
   if(!result.ok||result.data?.event_id!==claimEventId)throw new Error('SFI_AGENT_CONTINUITY_CLAIM_NOT_ACKNOWLEDGED');
   return continuity;
 }

@@ -8,8 +8,9 @@ import { appendEpistemicEvent } from '@/memory/events/eventStore';
 import { sha256 } from '@/core/operational/common';
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 import { getLatestWorldSpectSnapshot, snapshotRowToApiData } from '@/world/spect/snapshotStore';
-import { establishTenantAgentScope,verifyContinuityEvent } from '@/agents/runtime/agentContinuity';
+import { establishTenantAgentScope,bindAgentRunRevision,verifyContinuityEvent } from '@/agents/runtime/agentContinuity';
 import { createKernelContext } from '@/agents/runtime/createKernelContext';
+import type {KernelContext} from '@/agents/runtime/kernelContext';
 import { executeCognitiveCycle, type CognitiveCycleResult } from '@/agents/runtime/cognitiveCycle';
 import { SFI_CONVERGED_COGNITIVE_AGENT_REGISTRY } from '@/agents/runtime/convergedRegistry';
 import { getCurrentUniversalClosureRecommendation, hasVerifiedLatestUniversalReturnCalibration } from '@/core/cycle/universalCalibrationState';
@@ -78,6 +79,10 @@ export type UniversalCycleRunOptions = {
   resumeLineageEventId?: string | null;
   /** Server-authenticated owner; never derived from caller body. */
   continuityOwnerId?: string | null;
+  /** Verified by the server OAuth gate, never read from the request body. */
+  authenticatedOAuthPrincipal?: {subjectId:string;actorId:string;tenantId:string};
+  /** Set solely by the authenticated internal continuation worker, never request data. */
+  internalContinuation?: true;
 };
 
 export type UniversalCycleHistory = {
@@ -445,6 +450,121 @@ export async function appendUniversalCognitiveRun(input: {
   return event;
 }
 
+const LEGACY_OWNER_BOUND='SFI_UNIVERSAL_LEGACY_OWNER_BOUND';
+const CONTINUATION_ACTOR='sfi_universal_continuation';
+type ResumeOwnerInput={cycleId:string;tenantId:string;actorId:string;options:UniversalCycleRunOptions};
+
+/** Ownership derives from an authenticated principal plus the immutable opening
+ * and a single append-only adoption record. This is not historical proof that
+ * the legacy opening recorded an OAuth subject; no prior receipt is relabelled. */
+export function resolveUniversalResumeOwner(openingValue:unknown,bridgeValue:unknown,input:ResumeOwnerInput){
+ const opening=record(openingValue),p=record(opening.payload),source=record(opening.source);
+ if(!verifyContinuityEvent(opening)||opening.event_name!=='SFI_UNIVERSAL_CYCLE_OPENED'||opening.logbook_id!==`universal-cycle:${input.cycleId}`
+ ||text(p.cycleId)!==input.cycleId||text(p.tenantId)!==input.tenantId||!text(p.actorId)||(!text(p.taskId)&&p.humanIngress!==true))throw new Error('SFI_AGENT_CONTINUITY_OPENING_SCOPE_UNVERIFIED');
+ const openingActor=text(p.actorId)!,taskId=text(p.taskId)??input.cycleId,openingId=String(opening.event_id);
+ const explicitOwner=text(p.continuityOwnerId)??(p.humanIngress===true?openingActor:null);
+ const currentOwner=text(input.options.continuityOwnerId);
+ const worker=input.actorId===CONTINUATION_ACTOR&&input.options.internalContinuation===true;
+ if(explicitOwner){
+   if((!worker||currentOwner!==null)&&currentOwner!==explicitOwner)throw new Error('SFI_AGENT_CONTINUITY_OWNER_MISMATCH');
+   return {ownerId:explicitOwner,taskId,openingId,bridgeId:null,needsBridge:false};
+ }
+ if(source.sourceId!=='universal_signal_gateway'||source.sourceType!=='cognitive_runtime')throw new Error('SFI_LEGACY_OWNER_OPENING_SOURCE_UNVERIFIED');
+ const bridgeId=`universal-legacy-owner:${input.cycleId}`;
+ if(bridgeValue){
+   const b=record(bridgeValue),bp=record(b.payload),bs=record(b.source);
+   if(!verifyContinuityEvent(b)||b.event_id!==bridgeId||b.event_name!==LEGACY_OWNER_BOUND||b.logbook_id!==opening.logbook_id
+   ||bs.sourceId!=='universal_signal_gateway'||bs.sourceType!=='legacy_owner_binding'||bp.cycleId!==input.cycleId||bp.taskId!==taskId
+   ||bp.openingEventId!==openingId||bp.openingHash!==opening.hash_self||bp.tenantId!==input.tenantId||bp.actorId!==openingActor
+   ||!text(bp.ownerId)||!text(bp.finalizedRunEventId)||!Array.isArray(b.lineage)||!b.lineage.includes(openingId)||!b.lineage.includes(bp.finalizedRunEventId)||Number(b.sequence)<=Number(opening.sequence))
+     throw new Error('SFI_LEGACY_OWNER_BINDING_UNVERIFIED');
+   const ownerId=text(bp.ownerId)!;
+   if(!worker){
+     const auth=input.options.authenticatedOAuthPrincipal;
+     if(!auth||auth.actorId!==openingActor||input.actorId!==openingActor||auth.tenantId!==input.tenantId||auth.subjectId!==ownerId||currentOwner!==ownerId)
+       throw new Error('SFI_LEGACY_OWNER_PRINCIPAL_MISMATCH');
+   }else if(currentOwner&&currentOwner!==ownerId)throw new Error('SFI_AGENT_CONTINUITY_OWNER_MISMATCH');
+   return {ownerId,taskId,openingId,bridgeId,needsBridge:false};
+ }
+ const auth=input.options.authenticatedOAuthPrincipal;
+ if(!auth||!currentOwner||auth.subjectId!==currentOwner||auth.actorId!==input.actorId||auth.actorId!==openingActor
+   ||auth.tenantId!==input.tenantId)throw new Error('SFI_LEGACY_OWNER_AUTHENTICATED_PRINCIPAL_REQUIRED');
+ return {ownerId:currentOwner,taskId,openingId,bridgeId,needsBridge:true};
+}
+
+export function verifiedUniversalRunRevision(value:unknown,cycleId:string,taskId:string,logbookId:string){
+ if(!value)return null;
+ const e=record(value),p=record(e.payload),source=record(e.source);
+ if(!verifyContinuityEvent(e)||e.event_name!=='SFI_UNIVERSAL_COGNITIVE_CYCLE_EXECUTED'||e.logbook_id!==logbookId
+   ||p.cycleId!==cycleId||p.taskId!==taskId||p.completed!==true
+   ||!(source.sourceId==='sfi_cognitive_runtime'&&source.sourceType==='cognitive_cycle'||source.sourceId===CONTINUATION_ACTOR&&source.sourceType==='durable_cycle_continuation'))
+   throw new Error('SFI_AGENT_RUN_REVISION_UNVERIFIED');
+ return String(e.event_id);
+}
+
+async function readUniversalResumeOwner(input:ResumeOwnerInput){
+ const db=createServiceSupabaseClient(),logbookId=`universal-cycle:${input.cycleId}`;
+ const opening=await db.from('epistemic_events').select('*').eq('logbook_id',logbookId).eq('event_name','SFI_UNIVERSAL_CYCLE_OPENED').order('sequence',{ascending:true}).limit(1).maybeSingle();
+ if(opening.error||!opening.data)throw new Error('SFI_AGENT_CONTINUITY_OPENING_SCOPE_UNVERIFIED');
+ const bridgeId=`universal-legacy-owner:${input.cycleId}`;
+ const readBridge=()=>db.from('epistemic_events').select('*').eq('logbook_id',logbookId).eq('event_id',bridgeId).maybeSingle();
+ const bridge=await readBridge();
+ if(bridge.error)throw new Error('SFI_LEGACY_OWNER_BINDING_READ_FAILED');
+ const scope=resolveUniversalResumeOwner(opening.data,bridge.data,input);
+ return {db,logbookId,opening,readBridge,scope,bridgeId};
+}
+
+/** A read-only gate before the signal route performs acquisition or intake. */
+export async function preflightUniversalResumeOwner(input:ResumeOwnerInput){await readUniversalResumeOwner(input);}
+
+async function readUniversalResumeScope(input:ResumeOwnerInput){
+ const {db,logbookId,opening,readBridge,bridgeId,...resolved}=await readUniversalResumeOwner(input);
+ let scope=resolved.scope;
+ const completed=await db.from('epistemic_events').select('*').eq('logbook_id',logbookId).eq('event_name','SFI_UNIVERSAL_COGNITIVE_CYCLE_EXECUTED').eq('payload->>completed','true').order('sequence',{ascending:false}).limit(1).maybeSingle();
+ if(completed.error)throw new Error('SFI_AGENT_RUN_REVISION_READ_FAILED');
+ const revision=verifiedUniversalRunRevision(completed.data,input.cycleId,scope.taskId,logbookId);
+ if(scope.needsBridge){
+   // Never silently adopt a partially executed unscoped legacy run. A verified
+   // completed historical run supplies a stable new invocation boundary.
+   if(!revision)throw new Error('SFI_LEGACY_OWNER_UNFINALIZED_REVIEW_REQUIRED');
+   const latest=await db.from('epistemic_events').select('*').eq('logbook_id',logbookId)
+     .in('event_name',['SFI_UNIVERSAL_CYCLE_RESUMED','SFI_UNIVERSAL_COGNITIVE_CHECKPOINT','SFI_AGENT_EXECUTED','SFI_AGENT_SKIPPED','SFI_AGENT_INVOCATION_CLAIMED']).order('sequence',{ascending:false}).limit(1).maybeSingle();
+   if(latest.error||latest.data&&(!verifyContinuityEvent(latest.data)||Number(latest.data.sequence)>Number(completed.data!.sequence)))
+     throw new Error('SFI_LEGACY_OWNER_UNFINALIZED_REVIEW_REQUIRED');
+   const write=await appendEpistemicEvent({eventId:bridgeId,eventName:LEGACY_OWNER_BOUND,epistemicClass:'derived',confidence:1,
+     source:{sourceId:'universal_signal_gateway',sourceType:'legacy_owner_binding'},logbookId,lineage:[scope.openingId,revision],
+     payload:{cycleId:input.cycleId,taskId:scope.taskId,openingEventId:scope.openingId,openingHash:opening.data!.hash_self,
+       actorId:input.actorId,tenantId:input.tenantId,ownerId:scope.ownerId,finalizedRunEventId:revision,
+       boundary:'PROSPECTIVE_CREDENTIAL_BINDING_ONLY_NO_RETROACTIVE_CLAIMS_OR_HISTORICAL_OWNER_ASSERTION'}});
+   // Concurrent first binding cannot create a second ownership record. Check
+   // exact primary readback on both success and collision before adopting it.
+   const persisted=await readBridge();
+   if(persisted.error||!persisted.data)throw new Error(write.ok?'SFI_LEGACY_OWNER_BINDING_READBACK_FAILED':'SFI_LEGACY_OWNER_BINDING_WRITE_FAILED');
+   scope=resolveUniversalResumeOwner(opening.data,persisted.data,input);
+ }
+ return {...scope,revision};
+}
+
+/** The already-authorized institutional continuation worker can only resume
+ * the verified prior checkpoint's same tenant/owner. Never trust serialized
+ * metadata alone or upgrade a legacy unscoped checkpoint into a new role. */
+export async function restoreUniversalWorkerCheckpointScope(cycleId:string,checkpointEventId:string):Promise<KernelContext>{
+ const db=createServiceSupabaseClient(),logbookId=`universal-cycle:${cycleId}`;
+ const r=await db.from('epistemic_events').select('*').eq('event_id',checkpointEventId).eq('logbook_id',logbookId).maybeSingle();
+ const p=record(r.data?.payload),context=p.context as KernelContext|undefined;
+ if(r.error||!r.data||!verifyContinuityEvent(r.data)||r.data.event_name!=='SFI_UNIVERSAL_COGNITIVE_CHECKPOINT'||p.cycleId!==cycleId
+ ||!context||context.cycleId!==cycleId||context.logbookId!==logbookId||!text(context.metadata?.tenantId)||context.taskId!==p.taskId)
+   throw new Error('SFI_WORKER_CHECKPOINT_SCOPE_UNVERIFIED');
+ const tenantId=text(context.metadata.tenantId)!;
+ const scope=await readUniversalResumeScope({cycleId,actorId:CONTINUATION_ACTOR,tenantId,options:{internalContinuation:true}});
+ const recorded=record(context.metadata.agentCheckpointScope);
+ if(scope.taskId!==context.taskId||recorded.kind!=='TENANT_OWNER'||recorded.tenantId!==tenantId||recorded.ownerId!==scope.ownerId)
+   throw new Error('SFI_WORKER_CHECKPOINT_OWNER_UNVERIFIED');
+ const revision=text(context.metadata.agentRunRevision);
+ if(revision&&revision!==scope.revision)throw new Error('SFI_WORKER_CHECKPOINT_RUN_REVISION_MISMATCH');
+ return bindAgentRunRevision(establishTenantAgentScope(context,{tenantId,ownerId:scope.ownerId}),revision);
+}
+
 export async function runUniversalCognitiveCycle(input: UniversalCycleInput, actorId: string, tenantId: string, options: UniversalCycleRunOptions = {}) {
   const signal = normalizeUniversalSignal(input.signal);
   const resumeCycleId = text(options.resumeCycleId);
@@ -452,13 +572,11 @@ export async function runUniversalCognitiveCycle(input: UniversalCycleInput, act
   const cycleId = resumeCycleId ?? randomUUID();
   let taskId:string = randomUUID(), ownerId=text(options.continuityOwnerId);
   const logbookId = `universal-cycle:${cycleId}`;
+  let resumeScope:Awaited<ReturnType<typeof readUniversalResumeScope>>|null=null;
   if(resumed){
-    const db=createServiceSupabaseClient();
-    const opening=await db.from('epistemic_events').select('*').eq('logbook_id',logbookId).eq('event_name','SFI_UNIVERSAL_CYCLE_OPENED').order('sequence',{ascending:true}).limit(1).maybeSingle();
-    const p=record(opening.data?.payload);
-    if(opening.error||!opening.data||!verifyContinuityEvent(opening.data)||text(p.cycleId)!==cycleId||text(p.tenantId)!==tenantId||!text(p.actorId)||(!text(p.taskId)&&p.humanIngress!==true))throw new Error('SFI_AGENT_CONTINUITY_OPENING_SCOPE_UNVERIFIED');
-    ownerId=text(p.continuityOwnerId)??(p.humanIngress===true?text(p.actorId):null);taskId=text(p.taskId)??cycleId;
-    if(options.continuityOwnerId&&ownerId&&options.continuityOwnerId!==ownerId)throw new Error('SFI_AGENT_CONTINUITY_OWNER_MISMATCH');
+    resumeScope=await readUniversalResumeScope({cycleId,actorId,tenantId,options});
+    ownerId=resumeScope.ownerId;
+    taskId=resumeScope.taskId;
   }
   const resolvedMethodPlan = methodPlan(input);
   const worldContextRequested = resolvedMethodPlan.worldContext === 'RELEVANT';
@@ -594,17 +712,18 @@ export async function runUniversalCognitiveCycle(input: UniversalCycleInput, act
     epistemicBoundary: 'Observed/declaration/derived/inferred/simulated states remain distinct. Direct signal content remains available as bounded supplied material. Extracted measurements become derived/observed only with canonical hydration provenance; caller-supplied extraction remains declared. Structured inferences remain hypotheses rather than evidence. Rival hypotheses are not collapsed by narrative coherence.',
   };
 
-  const lifecycleLineage = [signal.objectHash, hydrationEventId, webEvidenceEventId, text(options.resumeLineageEventId)].filter((value): value is string => Boolean(value));
+  const lifecycleLineage = [signal.objectHash, hydrationEventId, webEvidenceEventId, text(options.resumeLineageEventId),resumeScope?.bridgeId,resumeScope?.revision].filter((value): value is string => Boolean(value));
   const lifecycleEvent = await appendEpistemicEvent({
     eventName: resumed ? 'SFI_UNIVERSAL_CYCLE_RESUMED' : 'SFI_UNIVERSAL_CYCLE_OPENED', epistemicClass: 'derived', confidence: 1,
-    payload: { cycleId, taskId, resumed, resumeReason: text(options.resumeReason), objectKey: signal.objectKey, objectHash: signal.objectHash, referenceHash: signal.referenceHash, objectHashBasis: signal.objectHashBasis, actorId, tenantId, continuityOwnerId:ownerId, question: text(input.question), objective: text(input.objective), methodPlan: resolvedMethodPlan, agentPlan: resolvedAgentPlan, hydrationEventId, webEvidenceEventId, worldSnapshotId: worldSnapshot?.id ?? null, worldContextRequested, worldContextUsed: useWorldContext },
+    payload: { cycleId, taskId, resumed, resumeReason: text(options.resumeReason), objectKey: signal.objectKey, objectHash: signal.objectHash, referenceHash: signal.referenceHash, objectHashBasis: signal.objectHashBasis, actorId, tenantId, continuityOwnerId:ownerId, continuityOwnerBindingEventId:resumeScope?.bridgeId??null, priorFinalizedRunEventId:resumeScope?.revision??null, question: text(input.question), objective: text(input.objective), methodPlan: resolvedMethodPlan, agentPlan: resolvedAgentPlan, hydrationEventId, webEvidenceEventId, worldSnapshotId: worldSnapshot?.id ?? null, worldContextRequested, worldContextUsed: useWorldContext },
     occurredAt: new Date().toISOString(), source: { sourceId: 'universal_signal_gateway', sourceType: resumed ? 'cognitive_runtime_resume' : 'cognitive_runtime' }, logbookId, lineage: lifecycleLineage,
   });
 
   if (!lifecycleEvent.ok || !lifecycleEvent.data?.event_id) {
     throw new Error('SFI_UNIVERSAL_CYCLE_LIFECYCLE_WRITE_FAILED');
   }
-  const result = await executeCognitiveCycle(ownerId?establishTenantAgentScope(context,{tenantId,ownerId}):context);
+  const scoped=ownerId?establishTenantAgentScope(context,{tenantId,ownerId}):context;
+  const result = await executeCognitiveCycle(bindAgentRunRevision(scoped,resumeScope?.revision??null));
   const completedEvent = await appendUniversalCognitiveRun({
     result,
     resumed,

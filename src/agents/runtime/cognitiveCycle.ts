@@ -4,7 +4,7 @@ import { resolveUniversalReturnCapability, SFI_UNIVERSAL_RETURN_CAPABILITY_CONTR
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 import type { KernelContext, KernelEvidence } from './kernelContext';
 import { parseExplicitUtcInstant } from '@/core/cycle/universalReturnContrastIdempotency';
-import { agentScope, verifyContinuityEvent } from './agentContinuity';
+import { agentScope, agentRunRevision, bindAgentRunRevision, verifyContinuityEvent } from './agentContinuity';
 import { runCognitiveAgent } from './runtimeAgentExecutor';
 import { restorePlannedAcceptanceContext } from './executionAcceptanceInput';
 import {
@@ -188,8 +188,12 @@ export function mergeCheckpointContext(base: KernelContext, checkpoint: KernelCo
       },
     },
   };
+  // Old scoped checkpoints used the pre-revision invocation hash. Preserve it
+  // rather than minting a new identity for a partially executed run.
+  const checkpointRevision=text(checkpoint.metadata.agentRunRevision);
+  if(checkpointRevision&&checkpointRevision!==agentRunRevision(base))throw new Error('SFI_CHECKPOINT_RUN_REVISION_MISMATCH');
   taskGraphFromContext(merged);
-  return merged;
+  return bindAgentRunRevision(merged,checkpointRevision);
 }
 
 export function checkpointContextProjection(context: KernelContext): KernelContext {
@@ -222,7 +226,7 @@ export function checkpointContextProjection(context: KernelContext): KernelConte
     : context.metadata;
   const insights=row(metadata.agentInsights);
   const structuredInsights=Object.fromEntries(Object.entries(insights).map(([key,value])=>{const {raw:_raw,...summary}=row(value);return [key,summary];}));
-  return { ...context, evidence, metadata:{...metadata,...(metadata.agentInsights?{agentInsights:structuredInsights}:{}),agentFounderResponses:null,agentCheckpointScope:agentScope(context)} };
+  return { ...context, evidence, metadata:{...metadata,...(metadata.agentInsights?{agentInsights:structuredInsights}:{}),agentFounderResponses:null,agentCheckpointScope:agentScope(context),agentRunRevision:agentRunRevision(context)} };
 }
 
 async function readLatestUnfinalizedCheckpoint(context: KernelContext): Promise<DurableCheckpoint | null> {
@@ -245,14 +249,16 @@ async function readLatestUnfinalizedCheckpoint(context: KernelContext): Promise<
   if (text(payload.cycleId) !== context.cycleId) return null;
 
   const finalized = await db.from('epistemic_events')
-    .select('sequence,payload')
+    .select('*')
     .eq('event_name', 'SFI_UNIVERSAL_COGNITIVE_CYCLE_EXECUTED')
     .eq('logbook_id', context.logbookId)
     .gt('sequence', sequence)
     .order('sequence', { ascending: false })
     .limit(10);
   if (finalized.error) throw new Error('SFI_COGNITIVE_FINALIZATION_READ_FAILED:' + finalized.error.message);
-  const hasCompletedFinalization = (finalized.data ?? []).some((item) => row(item.payload).completed === true);
+  const completedFinalizations=(finalized.data??[]).filter(item=>row(item.payload).completed===true);
+  if(completedFinalizations.some(item=>!verifyContinuityEvent(item)||row(item.payload).cycleId!==context.cycleId||row(item.payload).taskId!==context.taskId))throw new Error('SFI_COGNITIVE_FINALIZATION_UNVERIFIED');
+  const hasCompletedFinalization=completedFinalizations.length>0;
   if (hasCompletedFinalization) return null;
 
   const storedContext = row(payload.context) as unknown as KernelContext;

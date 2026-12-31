@@ -16,6 +16,7 @@ import {
   matchOpenCycles,
   normalizeUniversalSignal,
   persistUniversalSignal,
+  preflightUniversalResumeOwner,
   readUniversalCycleHistory,
   readUniversalOpenCycles,
   recordUniversalReturn,
@@ -117,6 +118,8 @@ export async function POST(req: Request) {
   if (!credential) return NextResponse.json(externalAuthError(auth, requiredScope), { status: 401 });
   const actorId = externalActor(credential);
   const tenantId = credential.tenantId ?? 'sfi';
+  const continuityOwnerId=credential.authMethod==='oauth'&&credential.subjectId&&credential.tenantId?credential.subjectId:credential.actorId&&credential.tenantId?credential.actorId:null;
+  const authenticatedOAuthPrincipal=credential.authMethod==='oauth'&&credential.subjectId&&credential.tenantId?{subjectId:credential.subjectId,actorId,tenantId:credential.tenantId}:undefined;
 
   if (operation === 'status') {
     const cycleId = typeof body.cycleId === 'string' ? body.cycleId.trim() : '';
@@ -259,6 +262,11 @@ export async function POST(req: Request) {
   }
 
   const requestedResumeCycleId = text(body.resumeCycleId);
+  if(requestedResumeCycleId){
+    try{await preflightUniversalResumeOwner({cycleId:requestedResumeCycleId,actorId,tenantId,options:{continuityOwnerId,authenticatedOAuthPrincipal}});}
+    catch(error){const reason=error instanceof Error?error.message:'SFI_RESUME_SCOPE_UNVERIFIED';
+      return NextResponse.json({ok:false,error:'resume_cycle_scope_forbidden',reason},{status:403});}
+  }
   const hydration = await hydrateUniversalCycleInput(rawInput, tenantId, { resumeCycleId: requestedResumeCycleId });
   const input = hydration.input;
 
@@ -525,9 +533,8 @@ export async function POST(req: Request) {
   };
 
   try {
-    const continuityOwnerId=credential.authMethod==='oauth'&&credential.subjectId&&credential.tenantId?credential.subjectId:credential.actorId&&credential.tenantId?credential.actorId:null;
     const cycle = await runUniversalCognitiveCycle(preparedInput, actorId, tenantId, {
-      continuityOwnerId,
+      continuityOwnerId,authenticatedOAuthPrincipal,
       ...(resumeValidation.valid ? {
       resumeCycleId: resumeValidation.cycleId ?? undefined,
       resumeReason: text(body.resumeReason) ?? 'CAPABILITY_REMEDIATION_OR_NEW_OBSERVATION',

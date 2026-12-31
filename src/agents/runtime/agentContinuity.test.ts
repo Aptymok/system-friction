@@ -146,3 +146,23 @@ test('next same persistent institutional role receives bounded prior declaration
  const second=await runCognitiveAgent('risk_agent',first.context,{nowMs:()=>now+100,continuityStore:l.store,readFounderAnswers:reader,recordExecutionEvent:writer});
  assert.deepEqual(l.rows.get(second.receipt!.eventId).payload.journal.founderResponseRefs,[]);
 });
+
+test('verified completed-run revision permits a genuinely new round but cannot replay an interrupted invocation',async()=>{
+ const {bindAgentRunRevision,agentRunRevision}=await import('./agentContinuity');
+ const l=ledger(),first=bindAgentRunRevision(fixture(),'completed-run-1');
+ const a=await prepareAgentContinuity('field_observer',first,now,l.store);assert.ok(a);
+ assert.equal(a.runRevision,'completed-run-1');
+ const claim=l.rows.get(a.claimEventId);assert(claim.lineage.includes('completed-run-1'));
+ const retry=bindAgentRunRevision(fixture(),'completed-run-1');
+ const checkpoint=JSON.parse(JSON.stringify(checkpointContextProjection(first)));
+ assert.equal(agentRunRevision(mergeCheckpointContext(retry,checkpoint)),'completed-run-1');
+ await assert.rejects(prepareAgentContinuity('field_observer',mergeCheckpointContext(retry,checkpoint),now+1,l.store),/ALREADY_CLAIMED/);
+ const next=bindAgentRunRevision(fixture(),'completed-run-2');
+ const b=await prepareAgentContinuity('field_observer',next,now+2,l.store);assert.ok(b);
+ assert.equal(a.identity,b.identity);assert.notEqual(a.invocationId,b.invocationId);
+ assert.throws(()=>mergeCheckpointContext(next,checkpoint),/RUN_REVISION_MISMATCH/);
+ const oldCheckpoint=JSON.parse(JSON.stringify(checkpointContextProjection(fixture())));
+ assert.equal(agentRunRevision(mergeCheckpointContext(next,oldCheckpoint)),null);
+ const untrusted=fixture();untrusted.metadata.agentRunRevision='forged';
+ assert.equal(agentRunRevision(untrusted),null);
+});
