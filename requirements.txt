@@ -1,7 +1,2 @@
-fastapi
-uvicorn
-pydantic
-numpy
-scipy
-librosa
-soundfile
+# Canonical dependency list is maintained by the SFI engine.
+-r services/python/sfi_engine/requirements.txt
