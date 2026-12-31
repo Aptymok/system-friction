@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { authorizeExternalRequest, externalAuthError } from '@/integrations/auth/externalAuth';
 import { readOperationalCase } from '@/core/case-platform/repository';
 import { sfiCaseApiFailure } from '@/core/case-platform/http';
+import { planCaseEvidenceReview } from '@/core/case-platform/caseEvidenceReview';
 import { projectCaseEvidenceGap } from '@/core/case-platform/caseEvidenceGap';
 
 export const dynamic = 'force-dynamic';
@@ -35,6 +36,7 @@ export async function POST(request: Request) {
       operation: 'read',
       ...result,
       evidenceGap: projectCaseEvidenceGap(result),
+      acquisition: planCaseEvidenceReview({caseRecord:result.caseRecord,objects:result.objects,readiness:result.readiness,sourceProtocolReadiness:result.sourceProtocolReadiness,now:new Date().toISOString()}).acquisition,
       transportDiagnostics: { caseIdTransport: 'FLAT_REQUIRED', caseId },
       authorityBoundary: 'Read-only Case Action. It cannot mutate the case, admit evidence, govern, intervene, record RETURN or create truth claims.',
     });

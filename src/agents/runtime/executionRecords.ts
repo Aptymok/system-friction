@@ -68,6 +68,7 @@ export type SfiExecutionRecord = {
   continuity: {contract:string|null;identity:string|null;invocationId:string|null;scopeKind:string|null;predecessorEventId:string|null;status:string};
   journal: {contract:string|null;reflectionStatus:string;revisionStatus:string;curiosityQuestionRecorded:boolean};
   acceptance: {status:'NOT_ACCEPTED'|'REVIEW_REQUIRED'|'EXECUTION_NOT_OBSERVED';gaps:string[];boundary:string};
+  deterministicResult?: ReturnType<typeof projectDeterministicResult>;
   anchors: SfiExecutionObjectRef[];
   targets: SfiExecutionObjectRef[];
   requestedOutputs: SfiEpistemicOutputRelation[];
@@ -270,6 +271,24 @@ export function deriveExecutionWorkState(record: SfiExecutionRecord | null): Sfi
   return 'NOT_OBSERVED';
 }
 
+/** Bounded receipt output is available to authorized readers, but remains
+ * operational and never substitutes for independently admitted evidence. */
+function projectDeterministicResult(payload:Row,agentId:string){
+ const result=asRow(payload.deterministicResult);
+ if(result.contract!=='SFI-DETERMINISTIC-RESULT-1.0'||result.agentId!==agentId
+ ||result.classification!=='DERIVED_OPERATIONAL_RESULT_NOT_ACCEPTANCE'||!text(result.outputKey)
+ ||!/^[0-9a-f]{64}$/.test(text(result.outputDigest)??'')
+ ||!['DIAGNOSTIC_INPUT_MISSING','RESULT_CANDIDATE_REQUIRES_REVIEW'].includes(String(result.disposition)))return null;
+ return {contract:result.contract,outputKey:text(result.outputKey),
+   metrics:Object.fromEntries(Object.entries(asRow(result.metrics)).filter(([,v])=>typeof v==='boolean'||typeof v==='number'&&Number.isFinite(v)).slice(0,32)),
+   statuses:Object.fromEntries(Object.entries(asRow(result.statuses)).filter(([,v])=>typeof v==='string'&&/^[A-Za-z_]{1,90}$/.test(v)).slice(0,16)),
+   outputDigest:result.outputDigest,generatedOutputCount:number(result.generatedOutputCount),
+   outputRefs:(Array.isArray(result.outputRefs)?result.outputRefs:[]).map(asRow).filter(r=>[r.idSha256,r.sha256].every(v=>typeof v==='string'&&/^[0-9a-f]{64}$/.test(v))).slice(0,50)
+     .map(r=>({idSha256:r.idSha256,sha256:r.sha256,classification:'IN_MEMORY_OUTPUT_NOT_ADMITTED'})),
+   disposition:result.disposition,classification:result.classification,
+   boundary:'DIGESTS_OF_IN_MEMORY_OUTPUTS_NOT_DURABLE_EVIDENCE_REFERENCES_OR_VERIFIED_RETURN'};
+}
+
 /** Admission review is separate from the execution event. No self-attestation,
  * reference count or output text can establish independent acceptance. */
 function executionAcceptance(event:Row,payload:Row,executed:boolean):SfiExecutionRecord['acceptance']{
@@ -288,7 +307,9 @@ function executionAcceptance(event:Row,payload:Row,executed:boolean):SfiExecutio
  })||new Set(refs.map(v=>text(asRow(v).id))).size!==refs.length)gaps.push('INPUT_EVIDENCE_NOT_RECONSTRUCTABLE');
  if(!present(input.hypothesis)||!present(input.contrast))gaps.push('HYPOTHESIS_OR_CONTRAST_MISSING');
  if(!present(input.expectedReturn)||!present(input.minimumReturn))gaps.push('RETURN_CONTRACT_MISSING');
- if(!text(inference(payload).summary))gaps.push('READABLE_RESULT_MISSING');
+ const result=projectDeterministicResult(payload,String(asRow(event.source).sourceId??''));
+ if(!text(inference(payload).summary)&&(!result||!Object.keys(result.metrics).length))gaps.push('READABLE_RESULT_MISSING');
+ if(result?.disposition==='DIAGNOSTIC_INPUT_MISSING')gaps.push('DETERMINISTIC_RESULT_INPUT_MISSING');
  return {status:!executed?'EXECUTION_NOT_OBSERVED':gaps.length?'NOT_ACCEPTED':'REVIEW_REQUIRED',gaps,
    boundary:'Recorded inputs and hashes are not independent evidence retrieval, approval, or a verified RETURN. Acceptance requires an independently reviewed linked record.'};
 }
@@ -324,6 +345,7 @@ export function projectExecutionRecordFromEvent(event: unknown): SfiExecutionRec
     continuity:{contract:text(asRow(payload.continuity).contract),identity:text(asRow(payload.continuity).identity),invocationId:text(asRow(payload.continuity).invocationId),scopeKind:text(asRow(payload.continuity).scopeKind),predecessorEventId:text(asRow(asRow(payload.continuity).predecessor).eventId),status:text(asRow(payload.continuity).state??asRow(payload.continuity).status)??'LEGACY_UNVERIFIED_ROLE_ONLY'},
     journal:{contract:text(asRow(payload.journal).contract),reflectionStatus:text(asRow(payload.journal).reflectionStatus)??'NOT_RECORDED',revisionStatus:text(asRow(payload.journal).revisionStatus)??'NOT_RECORDED',curiosityQuestionRecorded:Boolean(text(asRow(asRow(payload.journal).curiosityQuestion).question))},
     acceptance: executionAcceptance(source,payload,eventName==='SFI_AGENT_EXECUTED'),
+    deterministicResult: eventName==='SFI_AGENT_EXECUTED'?projectDeterministicResult(payload,agentId):null,
     anchors: refs(payload.anchors),
     targets: refs(payload.targets),
     requestedOutputs: outputRelations(payload.requestedOutputs),

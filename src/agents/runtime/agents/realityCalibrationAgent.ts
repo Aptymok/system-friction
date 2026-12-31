@@ -28,41 +28,32 @@ function explicitPredictionRef(value: unknown) {
 }
 
 export function RealityCalibrationAgent(context: KernelContext): KernelContext {
-  const results: RealityCalibrationResult[] = [];
+  // KernelPrediction.confidence describes the supplied estimate, whereas
+  // KernelEvidence.confidence describes evidential support. Their difference
+  // is not forecast loss. The actual predictive outcome/learning pipeline owns
+  // comparable outcomes; this role can only identify review candidates.
   const unmatchedPredictionIds: string[] = [];
-
-  for (const prediction of context.predictions ?? []) {
-    const related = (context.evidence ?? []).find((item) => explicitPredictionRef(item.payload) === prediction.id);
-    if (!related) {
-      unmatchedPredictionIds.push(prediction.id);
-      continue;
-    }
-
-    const predictedConfidence = Math.max(0, Math.min(1, prediction.confidence));
-    const observedConfidence = Math.max(0, Math.min(1, related.confidence));
-    const absoluteError = Math.abs(predictedConfidence - observedConfidence);
-    results.push({
-      predictionId: prediction.id,
-      observedEvidenceId: related.id,
-      predictedConfidence,
-      observedConfidence,
-      absoluteError,
-      adjustmentRequired: absoluteError > 0.3,
+  const linkedObservedReturnCandidates: Array<{predictionId:string;observedEvidenceId:string}> = [];
+  for(const prediction of context.predictions??[]){
+    const linked=(context.evidence??[]).filter(item=>{
+      const p=record(item.payload);
+      return String(p.epistemicClass??p.epistemic_class).toUpperCase()==='OBSERVED'
+        && explicitPredictionRef(p)===prediction.id;
     });
+    if(!linked.length){unmatchedPredictionIds.push(prediction.id);continue;}
+    for(const item of linked)linkedObservedReturnCandidates.push({predictionId:prediction.id,observedEvidenceId:item.id});
   }
-
-  context.metadata = {
+  context.metadata={
     ...context.metadata,
-    realityCalibration: {
-      evaluated: results.length,
-      adjustmentsRequired: results.filter((item) => item.adjustmentRequired).length,
-      unmatchedPredictionIds,
-      results,
-      calibrationRule: 'Calibration occurs only against an explicit persisted return that identifies the prediction. Lexical similarity is never treated as a return.',
-      learningBoundary: 'This agent measures residuals in the current context. Persistent model learning remains governed by the predictive learning/outcome pipeline.',
-      executedAt: new Date().toISOString(),
+    realityCalibration:{
+      evaluated:0,adjustmentsRequired:0,results:[],
+      unmatchedPredictionIds,linkedObservedReturnCandidates:linkedObservedReturnCandidates.length,
+      candidateRefs:linkedObservedReturnCandidates.slice(0,50),
+      learningTransferStatus:'NOT_ESTABLISHED',
+      calibrationRule:'Prediction confidence and evidence confidence are not comparable outcomes. Explicitly linked observations are candidates only.',
+      learningBoundary:'Use the existing predictive learning/outcome pipeline for a comparable observed RETURN, loss, and durable model update verification. No learning transfer is asserted here.',
+      executedAt:new Date().toISOString(),
     },
   };
-
   return context;
 }

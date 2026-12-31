@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { SfiRootWorkspace } from './SfiRootWorkspace';
 import { RootCycleNotice } from './RootCycleNotice';
+import type { RootCaseAttentionQueue } from '@/root/readRootLandingInstitutionalHealth';
 import type { InstitutionalRunHealth } from '@/core/continuity/institutionalRunHealth';
 import { RootCognitiveFieldPixi } from './RootCognitiveFieldPixi';
 import { projectKnowledgeTimeContrast } from '@/core/graph/knowledgeTimeContrast';
@@ -811,12 +812,14 @@ function HistoricalReconstructionControl({onObserve}:{onObserve?:(part:Narrative
 export function RootNeuralGraphView({
   graph,
   institutionalHealth,
+  caseAttention,
   agents=[],
   agentRegistryState='UNAVAILABLE',
   agentRegistrySummary={canonicalCount:agents.length,runtimeRecordCount:0,runtimeMatchedCount:0,lastRunObservedCount:0},
 }: {
   graph: GraphPayload;
   institutionalHealth?: InstitutionalRunHealth;
+  caseAttention?: RootCaseAttentionQueue;
   agents?: RootAgentRecord[];
   agentRegistryState?: string;
   agentRegistrySummary?: RootAgentRegistrySummary;
@@ -1130,7 +1133,7 @@ export function RootNeuralGraphView({
               aria-label="Open agent missions">Agent missions <span aria-hidden="true">→</span></button>
             </div>
           </div>
-          {institutionalHealth && <RootCycleNotice health={institutionalHealth}/>}
+          {institutionalHealth && <RootCycleNotice health={institutionalHealth} caseAttention={caseAttention}/>}
           <div className="rootFieldViewControls">
           <details className="rootSemanticLegend">
             <summary>How to read the field</summary>

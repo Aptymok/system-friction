@@ -8,7 +8,7 @@ import {
   studioMcpRequiredScope,
   type StudioOperation,
 } from '@/integrations/mcp/studioMcpServer';
-import { authorizeExternalRequest, externalAuthError } from '@/integrations/auth/externalAuth';
+import { authorizeExternalRequest, externalAuthError, externalOAuthChallengeError } from '@/integrations/auth/externalAuth';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -40,8 +40,8 @@ function oauthChallenge(request: Request, scope: string) {
   return `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource/api/mcp/studio", scope="${scope}"`;
 }
 
-function oauthRuntimeChallenge(request: Request, scope: string) {
-  return `${oauthChallenge(request, scope)}, error="insufficient_scope", error_description="Authorize SFI Studio to continue"`;
+function oauthRuntimeChallenge(request: Request, scope: string, error?: ReturnType<typeof externalOAuthChallengeError>) {
+  return error ? `${oauthChallenge(request, scope)}, error="${error}"` : oauthChallenge(request, scope);
 }
 
 function isPublicDiscoveryRequest(payload: unknown) {
@@ -55,8 +55,9 @@ function authenticationRequiredToolResponse(
   request: Request,
   payload: unknown,
   scope: string,
+  error?: ReturnType<typeof externalOAuthChallengeError>,
 ) {
-  const challenge = oauthRuntimeChallenge(request, scope);
+  const challenge = oauthRuntimeChallenge(request, scope, error);
   return Response.json({
     jsonrpc: '2.0',
     id: requestId(payload),
@@ -71,10 +72,10 @@ function authenticationRequiredToolResponse(
       isError: true,
     },
   }, {
-    status: 401,
+    status: error === 'insufficient_scope' ? 403 : 401,
     headers: {
       ...responseHeaders(studioMcpProtocolVersionFor(payload)),
-      'WWW-Authenticate': oauthChallenge(request, scope),
+      'WWW-Authenticate': challenge,
     },
   });
 }
@@ -181,11 +182,11 @@ export async function POST(request: Request) {
   const credential = auth.credential;
   if (!credential) {
     if (requestMethod === 'tools/call') {
-      return authenticationRequiredToolResponse(request, payload, requiredScope);
+      return authenticationRequiredToolResponse(request, payload, requiredScope, externalOAuthChallengeError(auth));
     }
     return Response.json(externalAuthError(auth, requiredScope), {
-      status: 401,
-      headers: { ...responseHeaders(studioMcpProtocolVersionFor(payload)), 'WWW-Authenticate': oauthChallenge(request, requiredScope) },
+      status: auth.oauthScopeDenied ? 403 : 401,
+      headers: { ...responseHeaders(studioMcpProtocolVersionFor(payload)), 'WWW-Authenticate': oauthRuntimeChallenge(request, requiredScope, externalOAuthChallengeError(auth)) },
     });
   }
   if (credential.authMethod !== 'oauth' || !credential.subjectId || !credential.clientId) {
@@ -211,7 +212,7 @@ export async function POST(request: Request) {
     : requiredScope;
 
   if (result.status === 401 && requestMethod === 'tools/call') {
-    return authenticationRequiredToolResponse(request, payload, challengedScope);
+    return authenticationRequiredToolResponse(request, payload, challengedScope, externalOAuthChallengeError(authorizeExternalRequest(request,challengedScope)));
   }
 
   return Response.json(result.body, {

@@ -6,6 +6,7 @@ import type { KernelContext, KernelEvidence } from './kernelContext';
 import { parseExplicitUtcInstant } from '@/core/cycle/universalReturnContrastIdempotency';
 import { agentScope, verifyContinuityEvent } from './agentContinuity';
 import { runCognitiveAgent } from './runtimeAgentExecutor';
+import { restorePlannedAcceptanceContext } from './executionAcceptanceInput';
 import {
   activeTaskGraphNodeForCapability,
   contextWithTaskGraph,
@@ -398,6 +399,7 @@ export async function executeCognitiveCycle(
   context: KernelContext,
   options: CognitiveCycleOptions = {},
 ): Promise<CognitiveCycleResult> {
+  const originalInvocationMetadata={...context.metadata};
   const source = options.continuationSource ?? 'sfi_cognitive_runtime';
   const checkpoint = await readLatestUnfinalizedCheckpoint(context);
   let currentContext = checkpoint ? mergeCheckpointContext(context, checkpoint.context) : context;
@@ -445,6 +447,7 @@ export async function executeCognitiveCycle(
       currentContext = contextWithTaskGraph(currentContext, graph);
     }
 
+    currentContext=restorePlannedAcceptanceContext(currentContext,originalInvocationMetadata);
     processedAgents.add(agentId);
     processedThisInvocation += 1;
     const beforeAgent = signalSnapshot(currentContext);

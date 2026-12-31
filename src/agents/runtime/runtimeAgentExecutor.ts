@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { prepareAgentContinuity, type ContinuityReaderWriter, type AgentContinuity } from './agentContinuity';
 import type { KernelContext } from './kernelContext';
 import { captureAcceptanceInput } from './executionAcceptanceInput';
@@ -147,6 +148,47 @@ function compactExecutionMetadata(agentId: string, context: KernelContext) {
   };
 }
 
+// Each registered executor has one existing deterministic output owner. Persist
+// only bounded operational metrics and content digests; never raw source bodies,
+// personal data, arbitrary strings or model reasoning in the compact ledger.
+const deterministicOutputKeys: Record<string,string> = {
+  meta_orchestrator:'cognitivePlan',field_observer:'fieldObserver',evidence_hunter:'evidenceHunter',
+  historical_scout:'historicalScout',phenotype_resolver:'phenotypeResolver',context_builder:'contextBuilder',
+  temporal_resolver:'temporalResolver',social_field_simulator:'socialFieldSimulation',
+  economic_field_simulator:'economicFieldSimulation',cultural_simulator:'culturalFieldSimulation',
+  psychological_simulator:'psychologicalFieldSimulation',policy_simulator:'policyFieldSimulation',
+  friction_field_simulator:'frictionFieldSimulation',multi_stakeholder_bootstrap:'multiStakeholderBootstrap',
+  cross_impact:'crossImpact',entropy_redistribution:'entropyRedistribution',
+  project_execution_manager:'projectExecutionManager',reality_calibration:'realityCalibration',
+  risk_agent:'riskAgent',opportunity_agent:'opportunityDiscovery',trajectory_agent:'trajectoryAssessment',
+};
+const safeResultStatuses = new Set([
+  'MATERIAL_SUPPORT_MISSING','EXISTING_SUPPORT_REUSED','EXISTING_SUPPORT_REUSED_WITH_RESIDUAL_GAPS',
+  'prediction_available','no_prediction_available','ABSTAIN','SIMULATED_BASELINE','STALE_BASELINE',
+  'INSUFFICIENT_EVIDENCE','MEASURED','NOT_MEASURED',
+]);
+function digest(value:unknown):string|null {
+  try {return createHash('sha256').update(JSON.stringify(value)).digest('hex');}catch{return null;}
+}
+function deterministicResult(agentId:string,context:KernelContext,prior:unknown,beforeEvidence:Set<string>,executed:boolean){
+  const outputKey=deterministicOutputKeys[agentId];
+  const value=outputKey?context.metadata[outputKey]:null;
+  if(!executed||!value||value===prior||!Object.keys(row(value)).length)return null;
+  const output=row(value);
+  const metrics=Object.fromEntries(Object.entries(output).filter(([k,v])=>
+    k!=='executed'&&(typeof v==='boolean'||typeof v==='number'&&Number.isFinite(v))).slice(0,32));
+  const statuses=Object.fromEntries(Object.entries(output).filter(([,v])=>typeof v==='string'&&safeResultStatuses.has(v)));
+  const generated=context.evidence.filter(e=>!beforeEvidence.has(e.id));
+  const outputRefs=generated.slice(0,50).map(e=>({idSha256:digest(e.id),sha256:digest(e),classification:'IN_MEMORY_OUTPUT_NOT_ADMITTED'}));
+  const diagnostic=output.reuseStatus==='MATERIAL_SUPPORT_MISSING'||output.status==='no_prediction_available'||output.status==='ABSTAIN'
+    ||agentId==='reality_calibration'&&output.evaluated===0||agentId==='field_observer'&&output.hasEvidence===false;
+  return {contract:'SFI-DETERMINISTIC-RESULT-1.0',agentId,outputKey,metrics,statuses,
+    outputDigest:digest(output),generatedOutputCount:generated.length,outputRefs,
+    disposition:diagnostic?'DIAGNOSTIC_INPUT_MISSING':'RESULT_CANDIDATE_REQUIRES_REVIEW',
+    classification:'DERIVED_OPERATIONAL_RESULT_NOT_ACCEPTANCE',
+    boundary:'DIGESTS_OF_IN_MEMORY_OUTPUTS_NOT_DURABLE_EVIDENCE_REFERENCES_OR_VERIFIED_RETURN'};
+}
+
 export async function runCognitiveAgent(
   agentId: string,
   context: KernelContext,
@@ -169,7 +211,13 @@ export async function runCognitiveAgent(
       }catch{context.metadata.agentFounderResponses={agentId,identity:continuity.identity,status:'READ_UNAVAILABLE',answers:[]};}
     }
   }
+  // Clear this role's prior inference before execution. A resumed context may
+  // contain yesterday's COMPLETE insight; that is never today's model result.
+  const { [agentId]: _previousInsight, ...priorInsights }=row(context.metadata.agentInsights);
+  context.metadata={...context.metadata,agentInsights:priorInsights};
   const acceptanceInput=captureAcceptanceInput(context,nowMs(),agentId);
+  const priorDeterministicOutput=context.metadata[deterministicOutputKeys[agentId]];
+  const beforeEvidenceIds=new Set(context.evidence.map(e=>e.id));
   const beforeEvidence = context.evidence.length;
   const beforeMetadataKeys = Object.keys(context.metadata ?? {}).length;
   let updatedContext: KernelContext = context;
@@ -180,7 +228,9 @@ export async function runCognitiveAgent(
   const governance = evaluateAgentAiGovernance(agentId, context);
   const runtimePreflight = runtimeExecutionPreflight(context, agentId, nowMs());
 
-  if (!runtimePreflight.allowed) {
+  if(acceptanceInput.brokerBindingStatus==='UNBOUND_BROKER_METADATA_NOT_REQUEST_AUTHORITY'){
+    deterministicError='RUNTIME_EXECUTION_BLOCKED:UNBOUND_CAPABILITY_REQUEST';
+  } else if (!runtimePreflight.allowed) {
     deterministicError = `RUNTIME_EXECUTION_BLOCKED:${runtimePreflight.reason}`;
   } else if (governance.disposition !== 'BLOCK') {
     try {
@@ -195,6 +245,7 @@ export async function runCognitiveAgent(
     deterministicError = `AI_GOVERNANCE_BLOCK:${governance.reasons.join(',')}`;
   }
 
+  const observedDeterministicResult=deterministicResult(agentId,updatedContext,priorDeterministicOutput,beforeEvidenceIds,executed);
   updatedContext.metadata = {
     ...updatedContext.metadata,
     aiGovernance: {
@@ -318,9 +369,10 @@ export async function runCognitiveAgent(
       requestedBy: acceptanceInput.requestedBy,
       purpose: acceptanceInput.purpose,
       acceptanceInput,
+      deterministicResult:observedDeterministicResult,
       journal:{contract:'SFI-AGENT-OPERATIONAL-JOURNAL-1.0',recordedAt:new Date().toISOString(),
         action:executed?'REGISTERED_EXECUTOR_RAN':'REGISTERED_EXECUTOR_SKIPPED',purposeRef:acceptanceInput.purpose?'acceptanceInput.purpose':null,
-        evidenceRef:'acceptanceInput.inputEvidence',outputRef:insight?.summary?'metadata.agentInsight.summary':null,
+        evidenceRef:'acceptanceInput.inputEvidence',outputRef:insight?.summary?'metadata.agentInsight.summary':observedDeterministicResult?'deterministicResult':null,
         alternativesRef:Array.isArray(insight?.rivalCauses)&&insight.rivalCauses.length?'metadata.agentInsight.rivalCauses':null,
         unresolvedRef:Array.isArray(insight?.missingEvidence)&&insight.missingEvidence.length?'metadata.agentInsight.missingEvidence':null,
         reflectionStatus:insight?.summary?'STRUCTURED_INFERENCE_RECORDED':'NOT_RECORDED',
@@ -331,7 +383,7 @@ export async function runCognitiveAgent(
       continuity:continuity??{status:'UNSCOPED_ROLE_ONLY',boundary:'NO_DURABLE_IDENTITY_OR_MEMORY_INHERITANCE'},
       anchors: executionRequest?.anchors ?? metadata.anchors ?? [],
       targets: executionRequest?.targets ?? metadata.targets ?? [],
-      requestedOutputs: Array.isArray(executionRequest?.requestedOutputs) ? executionRequest.requestedOutputs : null,
+      requestedOutputs: acceptanceInput.requestedOutputs,
       governanceContext: executionRequest?.governanceContext ?? null,
       epistemicBoundary: metadata.epistemicBoundary ?? null,
       logbookId: updatedContext.logbookId,

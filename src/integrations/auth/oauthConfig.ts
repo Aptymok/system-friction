@@ -45,3 +45,8 @@ export function readSfiOAuthConfig(): SfiOAuthConfig | null {
 export function isSfiOAuthServerConfigured() {
   return Boolean((process.env.SFI_EXTERNAL_SESSION_SECRET || '').trim());
 }
+
+// Enable only after the canonical primary-store migration is verified.
+export function isSfiOAuthRefreshEnabled() {
+  return process.env.SFI_OAUTH_REFRESH_ENABLED?.trim().toLowerCase() === 'true';
+}

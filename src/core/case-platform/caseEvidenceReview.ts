@@ -27,23 +27,30 @@ const registeredHosts=new Set(WORLDSPECT_SOURCE_REGISTRY.map(s=>new URL(s.docume
 export function publicOfficialUrl(value:unknown):URL|null{
  if(typeof value!=='string'||value.length>2000)return null;
  try{const u=new URL(value),h=u.hostname.toLowerCase();
-  if(u.protocol!=='https:'||u.username||u.password||u.port||u.hash||(!/(^|\.)(gov|gob\.mx|gov\.[a-z]{2,}|europa\.eu)$/.test(h)&&!registeredHosts.has(h)))return null;
+  const knownPublisher=(h==='open.spotify.com'&&/^\/album\/[A-Za-z0-9]{22}\/?$/.test(u.pathname))
+   ||(h==='miaa.mx'&&/^\/contabilidad\/\d{4}\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+\/[A-Za-z0-9_.-]+\.pdf$/i.test(u.pathname));
+  if(u.protocol!=='https:'||u.username||u.password||u.port||u.hash||(!/(^|\.)(gov|gob\.mx|gov\.[a-z]{2,}|europa\.eu)$/.test(h)&&!registeredHosts.has(h)&&!knownPublisher))return null;
+  if(knownPublisher&&u.search)return null;
+  if(h==='dof.gob.mx'&&u.pathname==='/abrirPDF.php'){
+   const entries=[...u.searchParams.entries()];
+   return entries.length===3&&new Set(entries.map(([k])=>k)).size===3&&/^\d{4}$/.test(u.searchParams.get('anio')??'')&&/^\d{8}-[A-Z]{2,5}\.pdf$/.test(u.searchParams.get('archivo')??'')&&u.searchParams.get('repo')===''?u:null;
+  }
   // No secrets or identity searches over public HTTP. Allow only non-sensitive
   // official archive query keys, not arbitrary user-provided parameters.
   for(const [k,v] of u.searchParams)if(!/^(format|eventid|starttime|endtime|minmagnitude|maxmagnitude|limit|orderby|p|year|month|page|offset)$/i.test(k)||!/^[-A-Za-z0-9_.:TZ+ ]{1,80}$/.test(v))return null;
   return u;
  }catch{return null;}
 }
-export function planCaseEvidenceReview(input:{caseRecord:CaseRow;objects:readonly ObjectRow[];now:string}){
+export function planCaseEvidenceReview(input:{caseRecord:CaseRow;objects:readonly ObjectRow[];now:string;readiness?:unknown;sourceProtocolReadiness?:unknown}){
  const {caseRecord,objects,now}=input;
  const policies=objects.filter(o=>o.kind==='RECORD'&&o.payload.contract===CASE_PUBLIC_SEARCH);
  const textScope=caseRecord.scope.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
  const packetOnly=/(packet.only|supplied packet|supplied .*casebook|do not (use|import) external|sin (fuentes|informacion|hechos) extern|solo (el )?paquete|strictly from the supplied|confidential only|private only|personal case|caso personal|vida privada|sin internet|no internet|no public search)/.test(textScope)
   ||policies.some(o=>o.payload.policy==='PACKET_ONLY'||o.payload.webForbidden===true);
- const explicit=policies.length===1&&policies[0].payload.policy==='PUBLIC_OFFICIAL_KNOWN_LINKS_ONLY'&&policies[0].payload.caseId===caseRecord.id&&policies[0].payload.caseCutoff===caseRecord.temporalWindow.cutoff&&Array.isArray(policies[0].payload.allowedUrls)&&policies[0].payload.allowedUrls.length>0&&policies[0].payload.allowedUrls.every(u=>!!publicOfficialUrl(u));
+ const explicit=policies.length===1&&!!text(policies[0].canonicalRef?.id)&&sha(policies[0].canonicalRef?.hash)&&policies[0].payload.policy==='PUBLIC_OFFICIAL_KNOWN_LINKS_ONLY'&&policies[0].payload.caseId===caseRecord.id&&policies[0].payload.caseCutoff===caseRecord.temporalWindow.cutoff&&Array.isArray(policies[0].payload.allowedUrls)&&policies[0].payload.allowedUrls.length>0&&policies[0].payload.allowedUrls.every(u=>!!publicOfficialUrl(u));
  const publicScope=explicit||/caso documental publico|public documentary|independent public source|official public source/.test(textScope);
- const policy=packetOnly?'PACKET_ONLY':publicScope&&policies.length<=1?'PUBLIC_KNOWN_LINKS_ONLY':'PUBLIC_SCOPE_NOT_DECLARED';
- const targets:{sourceRef:Ref;url:string;host:string;sourceType:string;declaredSourceVersion:unknown;declaredPublisher:unknown;priorByteHash:string|null}[]=[];
+ const policy=packetOnly?'PACKET_ONLY':publicScope&&(policies.length===0||explicit)?'PUBLIC_KNOWN_LINKS_ONLY':'PUBLIC_SCOPE_NOT_DECLARED';
+ const targets:{sourceRef:Ref;authorizationRef?:Ref;url:string;host:string;sourceType:string;declaredSourceVersion:unknown;declaredPublisher:unknown;priorByteHash:string|null}[]=[];
  const skipped:{sourceRef:string|null;reason:string}[]=[];
  if(policy==='PUBLIC_KNOWN_LINKS_ONLY'){
   for(const source of objects.filter(o=>o.kind==='SOURCE')){
@@ -53,7 +60,7 @@ export function planCaseEvidenceReview(input:{caseRecord:CaseRow;objects:readonl
    if(!explicit&&!(text(m.sourceStatus)?.startsWith('PUBLIC_URL_VERIFIED')||m.snapshotStatus==='OBSERVED_TOOL_FETCH'||m.publicRetrievalAuthorized===true)){
     skipped.push({sourceRef:source.canonicalRef?.id??null,reason:'PUBLIC_LINK_AUTHORIZATION_NOT_RECORDED'});continue;
    }
-   if(explicit&&Array.isArray(policies[0].payload.allowedUrls)&&!policies[0].payload.allowedUrls.includes(url.toString())){skipped.push({sourceRef:source.canonicalRef?.id??null,reason:'LINK_OUTSIDE_FROZEN_ALLOWLIST'});continue;}
+   if(explicit&&Array.isArray(policies[0].payload.allowedUrls)&&!policies[0].payload.allowedUrls.some(v=>publicOfficialUrl(v)?.toString()===url.toString())){skipped.push({sourceRef:source.canonicalRef?.id??null,reason:'LINK_OUTSIDE_FROZEN_ALLOWLIST'});continue;}
    // A rolling feed retrieved today cannot reconstruct the contents of a
    // historical T0. The old feed metadata remains a record, never raw bytes.
    const cutoff=validClock(caseRecord.temporalWindow.cutoff),current=validClock(now);
@@ -61,8 +68,21 @@ export function planCaseEvidenceReview(input:{caseRecord:CaseRow;objects:readonl
     skipped.push({sourceRef:source.canonicalRef?.id??null,reason:'HISTORICAL_ROLLING_FEED_REQUIRES_EXACT_ARCHIVE_QUERY'});continue;
    }
    if(targets.some(x=>x.url===url.toString()))continue;
-   targets.push({sourceRef:source.canonicalRef!,url:url.toString(),host:url.hostname,sourceType:type??'UNDECLARED',declaredSourceVersion:m.officialApiVersion??m.sourceVersion??null,declaredPublisher:m.sourcePublisher??null,
+   targets.push({sourceRef:source.canonicalRef!,...(explicit?{authorizationRef:policies[0].canonicalRef}:{}),url:url.toString(),host:url.hostname,sourceType:type??'UNDECLARED',declaredSourceVersion:m.officialApiVersion??m.sourceVersion??null,declaredPublisher:m.sourcePublisher??null,
     priorByteHash:m.sha256Basis==='EXACT_SOURCE_RESPONSE_BYTES'&&sha(source.canonicalRef?.hash)?source.canonicalRef.hash:null});
+  }
+ }
+ // A case-bound, exact allowlist is an independently recorded authorization:
+ // no existing SOURCE object is necessary to retrieve its candidate bytes.
+ // The authorization RECORD is kept separate, never passed as a SOURCE ref.
+ if(policy==='PUBLIC_KNOWN_LINKS_ONLY'&&explicit){
+  const declaration=policies[0];
+  for(const value of declaration.payload.allowedUrls as unknown[]){
+   const url=publicOfficialUrl(value)!;
+   if(targets.some(t=>t.url===url.toString()))continue;
+   const cutoff=validClock(caseRecord.temporalWindow.cutoff),current=validClock(now);
+   if(/\/summary\/[^/]*(hour|day|week|month)\.geojson$/i.test(url.pathname)&&(!cutoff||!current||current.microseconds-cutoff.microseconds>86400000000n))continue;
+   targets.push({sourceRef:{},authorizationRef:declaration.canonicalRef,url:url.toString(),host:url.hostname,sourceType:'UNCLASSIFIED_PUBLIC_CANDIDATE',declaredSourceVersion:null,declaredPublisher:null,priorByteHash:null});
   }
  }
  const query=explicit?text(policies[0].payload.publicQuery):null,queryHost=explicit?text(policies[0].payload.officialHost):null;
@@ -74,9 +94,54 @@ export function planCaseEvidenceReview(input:{caseRecord:CaseRow;objects:readonl
  const discovery=policy==='PUBLIC_KNOWN_LINKS_ONLY'&&explicit&&withinIndexWindow&&policies[0].payload.publicQueryNonSensitive===true&&query&&query.length<=180&&/^[\p{L}\p{N} .,_-]+$/u.test(query)&&queryHost&&publicOfficialUrl('https://'+queryHost+'/')&&targets.some(t=>t.host===queryHost)
   ?{query,host:queryHost,lookbackDays}:null;
  return {policy,targets:targets.slice(0,8),skipped:skipped.slice(0,20),discovery,
+  acquisition:proposeAcquisitionTasks({caseRecord,objects,now,readiness:input.readiness,sourceProtocolReadiness:input.sourceProtocolReadiness,policy,targets:targets.slice(0,8),discovery}),
   next:policy==='PACKET_ONLY'?'Review supplied packet only; record unsupported links.':policy!=='PUBLIC_KNOWN_LINKS_ONLY'?'Record the specific public evidence scope and authorized official link, or supply the private source through the existing case intake.':!targets.length?'Identify an exact authorized archival or documentary source; no appropriate linked material was found in this case.':'Reconcile retrieval identity, time, provenance and proposition with an independent reviewer.',
   discoveryBoundary:discovery?'DECLARED_PUBLIC_QUERY_ONLY':query&&!withinIndexWindow?'HISTORICAL_DISCOVERY_REQUIRES_EXACT_ARCHIVE_QUERY':'NO_AUTHORIZED_BOUNDED_PUBLIC_QUERY; NO BROAD SEARCH OF CASE PROSE',
   closureAuthorized:false};
+}
+
+/** This is an acquisition queue proposal, not a new source protocol, evidence,
+ * or a grant of authority. Case strings are never turned into web queries. */
+function proposeAcquisitionTasks(input:{caseRecord:CaseRow;objects:readonly ObjectRow[];now:string;readiness?:unknown;sourceProtocolReadiness?:unknown;policy:string;targets:readonly {sourceRef:Ref;authorizationRef?:Ref;url:string;sourceType:string}[];discovery:unknown}){
+ const {caseRecord,objects,policy,targets,discovery,now}=input;
+ const readiness=row(input.readiness),protocol=row(input.sourceProtocolReadiness);
+ const reserved=new Set(['DECLARED_BY_PROTOCOL','SOURCE_PROTOCOL_UNAVAILABLE','SOURCE_PROTOCOL_INVALID']);
+ const required=(Array.isArray(readiness.missingSources)?readiness.missingSources:[]).filter((x):x is string=>typeof x==='string'&&/^[A-Z][A-Z0-9_]{2,49}$/.test(x));
+ const missing=[...new Set(required.filter(x=>!reserved.has(x)))].slice(0,12);
+ const tasks:Row[]=[];
+ const reviewClock=Date.parse(now.slice(0,10)+'T00:00:00Z');
+ const reviewBy=Number.isFinite(reviewClock)?new Date(reviewClock+86400000).toISOString():null;
+ const add=(stage:string,responsibility:string,sourceType:string|null,action:string,refs:unknown[]=[],authorizedUrls:string[]=[])=>tasks.push({id:caseReviewId([caseRecord.id,caseRecord.temporalWindow.cutoff,stage,sourceType,refs,authorizedUrls]),state:'PROPOSED_NOT_EXECUTED',stage,responsibility,sourceType,action,recordRefs:refs,authorizedUrls,windowStart:caseRecord.temporalWindow.start??null,windowEnd:caseRecord.temporalWindow.end??null,caseCutoff:caseRecord.temporalWindow.cutoff,reviewBy,deadlineMeaning:'SFI_NEXT_REVIEW_NOT_EVIDENCE_AVAILABILITY'});
+ if(required.some(x=>reserved.has(x))||['DECLARATION_INVALID','DECLARATION_MISSING','DECLARATION_CONFLICT'].includes(String(protocol.protocolStatus))){
+  add('PROTOCOL','SFI',null,'Recover the exact existing source protocol or prepare a scoped declaration for review. Do not infer new required sources from private case prose.');
+ }
+ const targetRefs=targets.flatMap(t=>[t.sourceRef,t.authorizationRef].filter(x=>x?.id));
+ const protocolRefs=objects.filter(o=>o.kind==='RECORD'&&o.payload.contract==='SFI-CASE-SOURCE-PROTOCOL-1.0'&&o.payload.caseCutoff===caseRecord.temporalWindow.cutoff).flatMap(o=>o.canonicalRef?.id?[o.canonicalRef]:[]);
+ const candidateAnchors=policy==='PACKET_ONLY'?[]:objects.filter(o=>o.kind==='SOURCE'&&!!o.canonicalRef?.id&&/^(OFFICIAL_PUBLIC_|PUBLIC_)/.test(String(o.payload.sourceType))).flatMap(o=>{
+  const u=publicOfficialUrl(o.payload.externalRef);
+  return u?[{sourceRef:o.canonicalRef,url:u.toString(),sourceType:o.payload.sourceType,authority:'RECORDED_PUBLIC_SOURCE_LINK_NOT_NEW_AUTHORIZATION'}]:[];
+ }).slice(0,8);
+ for(const type of missing){
+  const publicType=/^(OFFICIAL_PUBLIC_|PUBLIC_|REGULATORY_PUBLIC_)/.test(type);
+  const matching=targets.filter(t=>t.sourceType===type||(publicType&&t.sourceType==='UNCLASSIFIED_PUBLIC_CANDIDATE'));
+  const externalOnly=protocol.protocolStatus==='DECLARED'&&objects.some(o=>o.kind==='RECORD'&&o.canonicalRef?.id===protocol.sourceProtocolRef&&o.payload.contract==='SFI-CASE-SOURCE-PROTOCOL-1.0'&&o.payload.caseCutoff===caseRecord.temporalWindow.cutoff&&Array.isArray(o.payload.externalCustodyRequirements)&&o.payload.externalCustodyRequirements.some(v=>{const r=row(v);return r.sourceType===type&&r.custody==='EXTERNAL_CUSTODIAN_ONLY'&&r.internalRecovery==='EXHAUSTED';}));
+  if(externalOnly){
+   add('CUSTODY','CASE_OWNER_OR_CUSTODIAN',type,'Supply the exact missing original or authorized retained copy through case intake, with observation/publication time and provenance. Existing protocol records that internal recovery was exhausted.',protocolRefs);
+  }else if(policy==='PACKET_ONLY'){
+   add('CUSTODY','SFI',type,'Recover the missing source from the authorized packet and existing internal custody first. Identify the original custodian only if recovery is exhausted; no external search.',protocolRefs);
+  }else if(matching.length){
+   add('RETRIEVAL','SFI',type,'Retrieve only the exact authorized URL; classify returned bytes against this requirement, retain separately if authorized and verify identity/time before admission.',[...protocolRefs,...targetRefs],matching.map(t=>t.url));
+  }else if(publicType){
+   add('DISCOVERY','SFI',type,'Identify the official publisher and exact dated archive, report, dataset or query for this missing source type from the existing case protocol. Obtain a bounded public link or approved non-sensitive query before external retrieval.',protocolRefs);
+  }else{
+   add('CUSTODY','SFI',type,'Check existing authorized SFI records and source custody for this missing type. Escalate to the case owner or original custodian only after internal recovery is ruled out; no external query.',protocolRefs);
+  }
+ }
+ if(!tasks.some(t=>t.stage==='RETRIEVAL')&&targets.length)add('RETRIEVAL','SFI',null,'Retrieve exact authorized sources; identity and time must be independently verified before any admission.',targetRefs,targets.map(t=>t.url));
+ if(!missing.length&&!tasks.length&&!targets.length)add('PROTOCOL','SFI',null,'Determine the unmet recorded source or evidence requirement from the authorized packet; no external case-prose search.');
+ if(discovery)add('DISCOVERY','SFI',null,'Run only the exact authorized non-sensitive public query and review candidate URLs separately; discovery is not retrieval.',protocolRefs);
+ if(targets.length)add('ADMISSION_REVIEW','SFI',null,'After successful retrieval, separately register the SOURCE, verify retained bytes, actual publication and availability time, proposition fit and independent adjudication. No automatic evidence admission or closure.',targetRefs);
+ return {contract:'SFI-CASE-ACQUISITION-PROPOSAL-1.0',tasks,candidateAnchors,ownerEvidenceRequired:tasks.some(t=>t.responsibility==='CASE_OWNER_OR_CUSTODIAN'),externalQueryDerivedFromCaseProse:false,closureAuthorized:false};
 }
 
 /** Drafts are reconstructed from recorded questions and protocol, not a new

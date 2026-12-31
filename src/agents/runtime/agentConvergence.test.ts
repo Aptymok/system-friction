@@ -188,3 +188,12 @@ test('a newer admissible vintage supersedes an older conflict without fabricatin
   const earlier=economicContext([v3,v2,v1],{scope:'MEX',horizonPeriods:3,knowledgeCutoff:'2026-12-18T00:00:00Z'});
   assert.equal(earlier.series[0].reason,'CONFLICTING_SAME_VINTAGE');
 });
+
+test('reality calibration never equates an evidence confidence with observed prediction outcome',()=>{
+ const c:KernelContext={cycleId:'test-only',logbookId:'test-only',currentEvent:'test-only',
+ evidence:[{id:'candidate',source:'test-only',confidence:0.1,payload:{epistemicClass:'OBSERVED',predictionId:'p'}}],
+ hypotheses:[],contradictions:[],predictions:[{id:'p',description:'Declared test prediction',confidence:0.9}],risks:[],opportunities:[],simulations:[],metadata:{}};
+ const r=SFI_AGENT_EXECUTION_MAP.reality_calibration(c).metadata.realityCalibration as any;
+ assert.equal(r.evaluated,0);assert.equal(r.adjustmentsRequired,0);assert.equal(r.linkedObservedReturnCandidates,1);
+ assert.equal(r.learningTransferStatus,'NOT_ESTABLISHED');
+});

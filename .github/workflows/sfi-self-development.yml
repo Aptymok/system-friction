@@ -1,25 +1,8 @@
 name: SFI Self-Development
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - '.github/workflows/sfi-self-development.yml'
-      - '.github/agents/**'
-      - 'scripts/sfi-self-development.mjs'
-      - 'scripts/sfi-program-completion.mjs'
-      - 'scripts/render-sfi-self-development-report.py'
-      - 'src/app/**/page.tsx'
-      - 'src/app/api/cases/**'
-      - 'src/app/api/observatory/world/**'
-      - 'src/app/_ui/sfi/**'
-      - 'src/root/ui/**'
-      - 'src/world/ui/**'
-      - 'src/lab/ui/**'
-      - 'src/root/**'
-      - 'src/agents/runtime/**'
-      - 'src/core/continuity/**'
+  # Ordinary main integration must not claim or mutate production work.
+  # Preserve the established scheduled and explicit authorized execution paths.
   schedule:
     - cron: '23 3 * * *'
   workflow_dispatch:

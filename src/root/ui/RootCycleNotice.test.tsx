@@ -27,8 +27,59 @@ test('notice is mounted in founder-gated /root landing before controls, outside 
  const graph=fs.readFileSync('src/root/ui/RootNeuralGraphView.tsx','utf8');
  assert.ok(page.indexOf("await requireFounderPage('/root')")<page.indexOf('readRootLandingInstitutionalHealth(),'));
  assert.match(page,/institutionalHealth=\{institutionalHealth\}/);
- assert.ok(graph.indexOf('<RootCycleNotice health={institutionalHealth}/>')<graph.indexOf('<div className="rootFieldViewControls">'));
+ assert.ok(graph.indexOf('<RootCycleNotice health={institutionalHealth} caseAttention={caseAttention}/>')<graph.indexOf('<div className="rootFieldViewControls">'));
  const reader=fs.readFileSync('src/root/readRootLandingInstitutionalHealth.ts','utf8');
  assert.match(reader,/readScheduledInstitutionalHealth\(createServiceSupabaseClient\(\), cutoff\)/);
  assert.doesNotMatch(reader,/insert\(|update\(|runInstitutionalCycle\(/);
+});
+
+// Isolated TEST fixtures exercise the production projection/renderer. They
+// contain no production case records and issue no database or network calls.
+const fixtureCase=(id='fixture',tenantId='fixture-tenant',status='OPEN')=>({
+  id,tenantId,status,subject:'TEST public research case',scope:'TEST scope not externally authorized',
+  temporalWindow:{mode:'RETROLONGITUDINAL',basis:'RECONSTRUCTED_TIME',start:'2025-01-01T00:00:00Z',end:'2025-12-31T00:00:00Z',cutoff:'2026-01-01T00:00:00Z'},
+  updatedAt:'2026-12-30T00:00:00Z',sourceRefs:[],evidenceRefs:[],returnRefs:[],
+});
+const fixtureEnvelope=(record=fixtureCase())=>({
+  caseRecord:record,objects:[],readiness:{requiredSources:['OFFICIAL_PUBLIC_DATA_API'],missingSources:['OFFICIAL_PUBLIC_DATA_API'],readyForAnalysis:false},sourceProtocolReadiness:{protocolStatus:'DECLARED'},
+}) as never;
+test('TEST case notice displays exact missing source type, no inferred owner obligation, historical window, receipt and delivery distinctions',async()=>{
+ const {projectRootCaseAttention}=await import('../readRootLandingInstitutionalHealth');
+ const base=fixtureEnvelope();
+ const projected=projectRootCaseAttention(base,{warning:null,pendingClaims:[],receipts:[{reviewEventId:'TEST-receipt',caseUpdatedAt:fixtureCase().updatedAt,recordedAt:'2026-12-30T07:15:00Z',attemptedTargetCount:0,discoveryPlan:null,discovery:null,state:'BLOCKED_NO_AUTHORIZED_SOURCE_OR_QUERY'}]},cutoff);
+ assert.equal(projected.reviewState,'VERIFIED_CURRENT_REVISION_RECEIPT');
+ assert.equal(projected.publicIndexQueryStatus,'NO_QUERY_DECLARED_IN_RECEIPT');
+ assert.equal(projected.sourceRetrievalAttempts,0);
+ assert.equal(projected.publicIndexQueryAttempts,0);
+ assert.equal(projected.humanNeeded,false);
+ assert.equal(projected.workDeadline,null);
+ assert.equal(projected.nextCheck,'2027-01-01T07:15:00.000Z');
+ assert.equal(projected.acknowledgement,'NOT_OBSERVED');
+ const health=await readInstitutionalRunHealth(cutoff,async slot=>({data:[row(slot,'CLOSED')],error:null}));
+ const html=renderToStaticMarkup(<RootCycleNotice health={health} caseAttention={{checkedAt:cutoff,state:'OBSERVED',listedCount:1,failedCount:0,items:[projected],nextCheck:projected.nextCheck}}/>);
+ for(const part of ['OFFICIAL_PUBLIC_DATA_API','Console only','No external delivery receipt or founder acknowledgement observed','Work deadline: not assigned','TEST-receipt','Attempted retrievals: 0','NO QUERY DECLARED IN RECEIPT','2027-01-01 07:15:00 UTC','/reality-chain?case=fixture','No specific human evidence request established','measurable expected outcome and explicit observation window'])assert.ok(html.includes(part),part);
+});
+test('TEST stale or unverifiable review receipts and unavailable inventory cannot be displayed as current success',async()=>{
+ const {projectRootCaseAttention,readRootCaseAttention}=await import('../readRootLandingInstitutionalHealth');
+ const base=fixtureEnvelope();
+ const stale=projectRootCaseAttention(base,{warning:null,pendingClaims:[],receipts:[{caseUpdatedAt:'2026-12-29T00:00:00Z',reviewEventId:'STALE',attemptedTargetCount:5}]},cutoff);
+ assert.equal(stale.reviewState,'PREVIOUS_REVISION_ONLY');
+ assert.equal(stale.sourceRetrievalAttempts,null);
+ assert.equal(stale.reviewReceiptId,null);
+ assert.equal(stale.priorReviewReceiptId,'STALE');
+ const unavailable=projectRootCaseAttention(base,{warning:'TEST_FAILED',pendingClaims:[],receipts:[]},cutoff);
+ assert.equal(unavailable.reviewState,'READ_UNAVAILABLE_OR_UNVERIFIED');
+ const queue=await readRootCaseAttention('fixture-founder',cutoff,{list:async()=>{throw Error('TEST');},read:async()=>{throw Error('not called')},receipts:async()=>{throw Error('not called')}});
+ assert.equal(queue.state,'READ_UNAVAILABLE');
+ assert.equal(queue.listedCount,null);
+});
+test('TEST queue skips closed cases and rejects a tenant mismatch rather than exposing an unauthorized case',async()=>{
+ const {readRootCaseAttention}=await import('../readRootLandingInstitutionalHealth');
+ const list=[fixtureCase('active'),fixtureCase('closed','fixture-tenant','CLOSED'),fixtureCase('foreign')];
+ const queue=await readRootCaseAttention('fixture-founder',cutoff,{
+   list:async()=>list as never,
+   read:async(id,user)=>{assert.equal(user,'fixture-founder');return fixtureEnvelope(fixtureCase(id,id==='foreign'?'different-tenant':'fixture-tenant'));},
+   receipts:async(id,tenant)=>{assert.equal(id,'active');assert.equal(tenant,'fixture-tenant');return {warning:null,receipts:[],pendingClaims:[]};},
+ });
+ assert.equal(queue.state,'PARTIAL');assert.equal(queue.listedCount,2);assert.equal(queue.items.length,1);assert.equal(queue.failedCount,1);
 });

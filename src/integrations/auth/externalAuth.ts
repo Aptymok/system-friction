@@ -16,6 +16,7 @@ export type ExternalAuthResult = {
   tokenPresent: boolean;
   registryConfigured: boolean;
   scopeAllowed: boolean;
+  oauthScopeDenied?: boolean;
 };
 
 function readPresentedToken(req: Request) {
@@ -91,7 +92,7 @@ export function authorizeExternalRequest(req: Request, scope: string): ExternalA
     };
     const scopeAllowed = credentialAllowsScope(credential, scope)
       && routeAllowsPersonalScope(req, credential, scope);
-    return { credential: scopeAllowed ? credential : null, tokenPresent: true, registryConfigured: Boolean(raw.trim()), scopeAllowed };
+    return { credential: scopeAllowed ? credential : null, tokenPresent: true, registryConfigured: Boolean(raw.trim()), scopeAllowed, oauthScopeDenied: !scopeAllowed };
   }
 
   try {
@@ -124,4 +125,9 @@ export function externalAuthError(auth: ExternalAuthResult, scope: string) {
       acceptedHeaders: ['Authorization: Bearer <token>', 'X-SFI-Token: <token>'],
     },
   };
+}
+
+/** Distinguish stale/invalid bearer from an authenticated principal lacking a scope. */
+export function externalOAuthChallengeError(auth: Pick<ExternalAuthResult,'tokenPresent'|'oauthScopeDenied'>) {
+  return auth.oauthScopeDenied ? 'insufficient_scope' : auth.tokenPresent ? 'invalid_token' : undefined;
 }

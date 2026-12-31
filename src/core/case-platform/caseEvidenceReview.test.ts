@@ -75,3 +75,47 @@ test('TEST canonical receipt verifies offset timestamp and rejects changed paylo
 test('TEST private stored copy must actually hash-match, with exact case and tenant scope',async()=>{const {verifyRetainedCaseSourceBytes}=await import('./caseEvidenceSeeking');const {createHash}=await import('node:crypto');const bytes=Buffer.from('test retained material'),hash=createHash('sha256').update(bytes).digest('hex');const original={...source,canonicalRef:{id:'s',hash}};const path='test-tenant/test-case/source/test/file.pdf';const copy={...source,canonicalRef:{id:'copy',hash},payload:{externalRef:'storage://field-evidence/'+path,metadata:{caseId:'test-case',tenantId:'test-tenant',visibility:'private',size:bytes.length,storagePath:path}}};let calls=0;let data=new Blob([bytes]);const db={storage:{from:()=>({list:async()=>({data:[{name:'file.pdf',metadata:{size:bytes.length}}],error:null}),download:async()=>{calls++;return {data,error:null}}})}} as never;const args={caseId:'test-case',tenantId:'test-tenant',objects:[original,copy] as never,receipts:[{retrievals:[{sha256:hash}]}]};assert.equal((await verifyRetainedCaseSourceBytes(args,db)).length,1);data=new Blob([Buffer.alloc(bytes.length)]);assert.equal((await verifyRetainedCaseSourceBytes(args,db)).length,0);const before=calls;assert.equal((await verifyRetainedCaseSourceBytes({...args,tenantId:'other'},db)).length,0);assert.equal(calls,before);});
 
 test('TEST one ledger claim wins parallel egress; duplicate claim refuses second fetch',async()=>{const {runCaseEvidenceSeeking}=await import('./caseEvidenceSeeking');const current={id:'test-case',tenant_id:'test-tenant',owner_id:'test-owner',status:'OPEN',updated_at:'2026-12-25T00:00:00Z'};const db={from(table:string){const q:any={select:()=>q,is:()=>q,in:()=>q,order:()=>q,limit:()=>q,eq:()=>q,maybeSingle:async()=>({data:table==='sfi_cases'?current:null,error:null}),then:(resolve:(v:unknown)=>unknown)=>Promise.resolve({data:table==='sfi_cases'?[current]:[],error:null}).then(resolve)};return q;}};const unique=new Set<string>();let fetches=0;const deps={db:db as never,readCase:async()=>({caseRecord:{...caseRecord,status:'OPEN'},objects:[source],readiness:{requiredSources:['TEST']}} as never),retrieve:async()=>{fetches++;return {status:'BLOCKED_RETRIEVAL',reason:'TEST_ONLY',sha256:null,requestedUrl:'https://www.example.gov/doc',finalUrl:null,redirects:[],retrievedAt:'2026-12-26T00:00:00Z'} as any},append:async(v:any)=>{if(unique.has(v.eventId))return {ok:false,error:'unique'} as any;unique.add(v.eventId);return {ok:true,data:{event_id:v.eventId}} as any}};const results=await Promise.all([runCaseEvidenceSeeking({now:'2026-12-26T00:00:00Z'},deps),runCaseEvidenceSeeking({now:'2026-12-26T00:00:00Z'},deps)]);assert.equal(fetches,1);assert.ok(results.some(r=>r.results[0].state==='EGRESS_CLAIM_NOT_ACQUIRED_NO_RETRY_TODAY'));});
+
+test('TEST exact scoped public allowlist can seek a missing source without an existing SOURCE object',()=>{
+ const protocol={kind:'RECORD',canonicalRef:{id:'authorization',hash:'f'.repeat(64)},payload:{contract:'SFI-CASE-PUBLIC-EVIDENCE-SEARCH-1.0',policy:'PUBLIC_OFFICIAL_KNOWN_LINKS_ONLY',caseId:caseRecord.id,caseCutoff:window.cutoff,allowedUrls:['https://www.example.gov/archive/2025']}};
+ const plan=planCaseEvidenceReview({caseRecord,objects:[protocol],now:'2026-12-26T00:00:00Z',readiness:{missingSources:['OFFICIAL_PUBLIC_DOCUMENT']}} as Parameters<typeof planCaseEvidenceReview>[0]);
+ assert.equal(plan.targets.length,1);
+ assert.equal(plan.targets[0].url,'https://www.example.gov/archive/2025');
+ assert.equal(plan.targets[0].sourceRef.id,undefined); // RECORD is not SOURCE
+ assert.equal(plan.targets[0].authorizationRef?.id,'authorization');
+ const mismatch=planCaseEvidenceReview({caseRecord,objects:[source,{...protocol,payload:{...protocol.payload,caseId:'unrelated'}}],now:'2026-12-26T00:00:00Z'});
+ assert.equal(mismatch.targets.length,0); // invalid explicit policy may not silently fall back
+ const noReference=planCaseEvidenceReview({caseRecord,objects:[{...protocol,canonicalRef:{id:'authorization'}}],now:'2026-12-26T00:00:00Z'});
+ assert.equal(noReference.targets.length,0);
+ assert.equal((plan as any).acquisition.tasks[0].stage,'RETRIEVAL');
+ assert.equal((plan as any).acquisition.tasks[0].responsibility,'SFI');
+ assert.equal((plan as any).acquisition.tasks[0].sourceType,'OFFICIAL_PUBLIC_DOCUMENT');
+ assert.equal((plan as any).acquisition.tasks[0].windowEnd,window.end);
+ assert.equal((plan as any).acquisition.ownerEvidenceRequired,false);
+});
+
+test('TEST missing public protocol is SFI discovery work, private packet gap is custody input, neither sends case prose',()=>{
+ const publicPlan=planCaseEvidenceReview({caseRecord,objects:[],readiness:{missingSources:['OFFICIAL_PUBLIC_DATA_API']},now:'2026-12-26T00:00:00Z'} as Parameters<typeof planCaseEvidenceReview>[0]);
+ assert.equal(publicPlan.discovery,null);assert.equal(publicPlan.targets.length,0);
+ assert.equal((publicPlan as any).acquisition.tasks[0].stage,'DISCOVERY');
+ assert.equal((publicPlan as any).acquisition.tasks[0].responsibility,'SFI');
+ assert.equal((publicPlan as any).acquisition.ownerEvidenceRequired,false);
+ const packet=planCaseEvidenceReview({caseRecord:{...caseRecord,scope:'Strictly from the supplied packet. Do not import external facts.'},objects:[],readiness:{missingSources:['PRIVATE_ORIGINAL_RECORD']},now:'2026-12-26T00:00:00Z'} as Parameters<typeof planCaseEvidenceReview>[0]);
+ assert.equal(packet.targets.length,0);assert.equal(packet.discovery,null);
+ assert.equal((packet as any).acquisition.tasks[0].responsibility,'SFI');
+ assert.equal((packet as any).acquisition.ownerEvidenceRequired,false); // packet may be in existing SFI custody
+ const ownerOnly={kind:'RECORD',canonicalRef:{id:'confirmed-custody'},payload:{contract:'SFI-CASE-SOURCE-PROTOCOL-1.0',caseCutoff:window.cutoff,requiredSourceTypes:['PRIVATE_ORIGINAL_RECORD','INDEPENDENT_OBSERVATION'],observationMode:'READ_ONLY',question:'TEST original packet',externalCustodyRequirements:[{sourceType:'PRIVATE_ORIGINAL_RECORD',custody:'EXTERNAL_CUSTODIAN_ONLY',internalRecovery:'EXHAUSTED'}]}};
+ const owner=planCaseEvidenceReview({caseRecord:{...caseRecord,scope:'Strictly from the supplied packet. Do not import external facts.'},objects:[ownerOnly],readiness:{missingSources:['PRIVATE_ORIGINAL_RECORD']},sourceProtocolReadiness:{protocolStatus:'DECLARED',sourceProtocolRef:'confirmed-custody'},now:'2026-12-26T00:00:00Z'} as Parameters<typeof planCaseEvidenceReview>[0]);
+ assert.equal((owner as any).acquisition.tasks[0].responsibility,'CASE_OWNER_OR_CUSTODIAN');
+ assert.equal((owner as any).acquisition.ownerEvidenceRequired,true);
+ const undeclared=planCaseEvidenceReview({caseRecord:{...caseRecord,scope:'unclassified scope'},objects:[],readiness:{missingSources:['SOURCE_PROTOCOL_UNAVAILABLE']},now:'2026-12-26T00:00:00Z'} as Parameters<typeof planCaseEvidenceReview>[0]);
+ assert.equal((undeclared as any).acquisition.tasks[0].stage,'PROTOCOL');
+ assert.equal((undeclared as any).acquisition.ownerEvidenceRequired,false);
+});
+
+
+test('TEST actual publisher namespaces accepted only for bounded public resource paths; DOF PDF query narrowly constrained',async()=>{
+ const {publicOfficialUrl}=await import('./caseEvidenceReview');
+ for(const url of ['https://open.spotify.com/album/7nJxUFeok11OGw5yaqesOW','https://miaa.mx/contabilidad/2026/3erTrimestre/programaticos/Indicadores-de-Resultados-ok.pdf','https://dof.gob.mx/abrirPDF.php?anio=2026&archivo=27022026-MAT.pdf&repo='])assert.ok(publicOfficialUrl(url));
+ for(const url of ['https://open.spotify.com/user/private-account','https://miaa.mx/admin/private','https://dof.gob.mx/abrirPDF.php?anio=2026&archivo=27022026-MAT.pdf&repo=private','https://dof.gob.mx/abrirPDF.php?anio=2026&archivo=private.pdf&repo='])assert.equal(publicOfficialUrl(url),null);
+});

@@ -8,6 +8,7 @@ import { readContinuityProfile, recordContinuityEvent } from '@/memory/data-plan
 import { issueSfiOAuthAuthorizationCode } from '@/integrations/auth/oauthAuthorizationCodeStore';
 import {
   isSfiOAuthServerConfigured,
+  isSfiOAuthRefreshEnabled,
   SFI_PERSONAL_SCOPES,
   SFI_ROOT_SCOPES,
   SFI_SUPPORTED_SCOPES,
@@ -300,6 +301,7 @@ export async function GET(req: NextRequest) {
   try {
     await issueSfiOAuthAuthorizationCode({
       code_hash: codeHash(code),
+      ...(isSfiOAuthRefreshEnabled() ? { resource: resource || issuer } : {}),
       client_id: clientId,
       redirect_uri: redirectUri,
       subject_id: context.user.id,

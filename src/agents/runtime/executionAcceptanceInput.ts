@@ -45,6 +45,19 @@ export function clearCapabilityAcceptanceRequest(context:KernelContext):KernelCo
   return rest;
 }
 
+/** Restore the authenticated cycle's original invocation envelope before a
+ * planned sibling runs. Child capability grants are kept only during the
+ * adaptive recursion that actually owns them; they must not taint siblings. */
+export function restorePlannedAcceptanceContext(context:KernelContext, original:KernelContext['metadata']):KernelContext {
+ const clean=clearCapabilityAcceptanceRequest(context);
+ return {...clean,metadata:{...clean.metadata,
+   capabilityBroker:original.capabilityBroker,capabilityGrant:original.capabilityGrant,
+   executionId:original.executionId,executionRequest:original.executionRequest,
+   executionContractVersion:original.executionContractVersion,executionRequestSource:original.executionRequestSource,
+   actorId:original.actorId,tenantId:original.tenantId,executionOwnerId:original.executionOwnerId,
+ }};
+}
+
 /** Capture only the request that was present before execution. A generic
  * registry purpose is not substituted for a missing task-specific purpose. */
 export function captureAcceptanceInput(context:KernelContext,now:number,agentId?:string){

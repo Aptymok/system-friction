@@ -410,6 +410,16 @@ export async function executeManualCognitiveAgent(
       };
     }
 
+    // Pass the already validated scoped request into existing deterministic
+    // executors. The economic baseline uses a start cutoff, never a guessed
+    // observation timestamp. Declared hypotheses do not become observations.
+    context.metadata.parameters = executionRequest.parameters;
+    context.metadata.economicKnowledgeCutoff = new Date().toISOString();
+    const declaredHypothesis = text(executionRequest.parameters.hypothesis);
+    if (declaredHypothesis) context.hypotheses.push({
+      id: `declared-hypothesis:${executionId}`, statement:declaredHypothesis,
+      confidence:0, confidenceAssessment:'UNASSESSED',
+    });
     const inputEvidenceIds = new Set(context.evidence.map((item) => item.id));
     const result = await runCognitiveAgent(agentId, establishTenantAgentScope(context,{tenantId:principal.tenantId,ownerId:principal.userId}));
     if (!result.receipt || result.receipt.acknowledgement !== 'PERSISTED') {
@@ -491,6 +501,7 @@ export async function executeManualCognitiveAgent(
           receiptReadback: { status: receiptVerification.status, source: 'PRIMARY_EPISTEMIC_LEDGER', eventId: receiptVerification.eventId, hash: receiptVerification.hash },
           workState: result.executed ? 'EXECUTED' : 'SKIPPED',
           acceptance: projectExecutionRecordFromEvent(receiptRead.data)?.acceptance??{status:'NOT_ACCEPTED',gaps:['RECEIPT_PROJECTION_UNAVAILABLE']},
+          deterministicResult: projectExecutionRecordFromEvent(receiptRead.data)?.deterministicResult??null,
           returnObservation: 'NOT_OBSERVED',
           missionProviderPolicy: missionId ? 'DETERMINISTIC_ONLY_NO_EXTERNAL_MODEL_OR_RESEARCH' : 'LEGACY_MANUAL_POLICY',
           requestSource: principal.requestSource,

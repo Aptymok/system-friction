@@ -99,8 +99,11 @@ export async function emitGovernedProposalsFromAgentInsight(agentId: string, con
     const exceptions = strings(candidate.exceptions, 10);
     const returnContract = strings(candidate.returnContract, 12);
     const falsificationConditions = strings(candidate.falsificationConditions, 10);
-    const suppliedEvidenceRefs = strings(candidate.evidenceRefs, 20).filter((ref) => materialIds.has(ref));
-    const evidenceRefs = suppliedEvidenceRefs.length ? suppliedEvidenceRefs : material.map((item) => item.id).slice(0, 20);
+    const evidenceRefs = [...new Set(strings(candidate.evidenceRefs, 20))];
+    if (!evidenceRefs.length || evidenceRefs.some(ref=>!materialIds.has(ref))) {
+      rejected.push({title,reason:'EXPLICIT_MATERIAL_EVIDENCE_LINK_REQUIRED'});
+      continue;
+    }
 
     if (!title || !rationale || hardRules.length === 0 || returnContract.length === 0 || falsificationConditions.length === 0) {
       rejected.push({

@@ -15,6 +15,7 @@ import {
   authorizeExternalRequest,
   externalActor,
   externalAuthError,
+  externalOAuthChallengeError,
 } from '@/integrations/auth/externalAuth';
 import {
   SFI_AUTHENTICATED_GATEWAY_TOOL_NAME,
@@ -110,8 +111,8 @@ function oauthChallenge(request: Request, scope: string) {
   return `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource", scope="${scope}"`;
 }
 
-function oauthRuntimeChallenge(request: Request, scope: string) {
-  return `${oauthChallenge(request, scope)}, error="insufficient_scope", error_description="Authorize SYSTEM FRICTION INSTITUTE to continue"`;
+function oauthRuntimeChallenge(request: Request, scope: string, error?: ReturnType<typeof externalOAuthChallengeError>) {
+  return error ? `${oauthChallenge(request, scope)}, error="${error}"` : oauthChallenge(request, scope);
 }
 
 function isPublicDiscoveryRequest(payload: unknown) {
@@ -144,8 +145,9 @@ function authenticationRequiredToolResponse(
   request: Request,
   payload: unknown,
   scope: string,
+  error?: ReturnType<typeof externalOAuthChallengeError>,
 ) {
-  const challenge = oauthRuntimeChallenge(request, scope);
+  const challenge = oauthRuntimeChallenge(request, scope, error);
   return Response.json({
     jsonrpc: '2.0',
     id: requestId(payload),
@@ -160,10 +162,10 @@ function authenticationRequiredToolResponse(
       isError: true,
     },
   }, {
-    status: 401,
+    status: error === 'insufficient_scope' ? 403 : 401,
     headers: {
       ...responseHeaders(requestedProtocol(payload)),
-      'WWW-Authenticate': oauthChallenge(request, scope),
+      'WWW-Authenticate': challenge,
     },
   });
 }
@@ -225,13 +227,13 @@ export async function POST(request: Request) {
   const credential = auth.credential;
   if (!credential) {
     if (requestMethod === 'tools/call') {
-      return authenticationRequiredToolResponse(request, payload, requiredScope);
+      return authenticationRequiredToolResponse(request, payload, requiredScope, externalOAuthChallengeError(auth));
     }
     return Response.json(externalAuthError(auth, requiredScope), {
-      status: 401,
+      status: auth.oauthScopeDenied ? 403 : 401,
       headers: {
         'Cache-Control': 'no-store',
-        'WWW-Authenticate': oauthChallenge(request, requiredScope),
+        'WWW-Authenticate': oauthRuntimeChallenge(request, requiredScope, externalOAuthChallengeError(auth)),
       },
     });
   }

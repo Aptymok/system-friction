@@ -141,3 +141,53 @@ test('duplicate child evidence declarations or actual evidence cannot satisfy ev
     assert(captured.acceptanceReadiness.missingTerms.includes('INPUT_EVIDENCE_UNRECONSTRUCTABLE'));
   }
 });
+
+test('real deterministic observation receipt exposes a bounded result with provenance, not stale inference', async()=>{
+  const c=establishInstitutionalAgentScope(context());
+  c.metadata={llmAugmentation:false,agentInsights:{field_observer:{status:'COMPLETE',epistemicClass:'INFERENCE',summary:'stale prior inference'}}};
+  let payload:Record<string,any>={};
+  await runCognitiveAgent('field_observer',c,{
+    nowMs:()=>now,
+    continuityStore:{get:async()=>null,prior:async()=>null,claim:async request=>({ok:true,data:{event_id:request.eventId!}})},
+    recordExecutionEvent:async(agentId,eventType,raw,continuity)=>{
+      payload=raw as Record<string,any>; return {id:continuity!.receiptEventId,eventType,agentId,payload,createdAt:new Date(now+10).toISOString()};
+    },
+  });
+  assert.equal(payload.llmAugmentationStatus,'NOT_REQUESTED');
+  assert.equal(payload.metadata.agentInsight,null);
+  assert.equal(payload.deterministicResult.metrics.evidenceCount,1);
+  assert.equal(payload.deterministicResult.metrics.hasEvidence,true);
+  assert.equal(payload.deterministicResult.classification,'DERIVED_OPERATIONAL_RESULT_NOT_ACCEPTANCE');
+  assert.equal(payload.journal.outputRef,'deterministicResult');
+  assert(!JSON.stringify(payload.deterministicResult).includes('not exposed'));
+});
+test('manual execution contract cannot manufacture a generic requester purpose and advertises RETURN terms', async()=>{
+  const {executionContractForAgent,normalizeExecutionRequest,validateExecutionRequest}=await import('./executionContracts');
+  const contract=executionContractForAgent('field_observer')!;
+  const request=normalizeExecutionRequest('field_observer',{anchors:[{kind:'CASE',id:'fixture'}],targets:[{kind:'CASE',id:'fixture'}]},'fixture-execution');
+  assert.equal(request.purpose,'');
+  assert(validateExecutionRequest(contract,request).errors.includes('purpose_required'));
+  for(const term of ['hypothesis','contrast','expectedReturn','minimumReturn'])assert(contract.optionalParameters.includes(term));
+});
+
+test('a planned sibling gets authenticated cycle terms, not inherited child grant',async()=>{
+ const {restorePlannedAcceptanceContext}=await import('./executionAcceptanceInput');
+ const c=bindInstitutionalAcceptancePurpose(establishInstitutionalAgentScope(context()),'Original purpose',new Date(now-1000).toISOString());
+ const original={...c.metadata};
+ c.metadata={...c.metadata,executionId:'old-child',executionRequestSource:'CAPABILITY_BROKER',capabilityBroker:{requestId:'old-child'},capabilityGrant:{grantId:'old'}};
+ const sibling=restorePlannedAcceptanceContext(c,original);
+ const actual=captureAcceptanceInput(sibling,now,'field_observer');
+ assert.equal(actual.purpose,'Original purpose');
+ assert.equal(actual.requesterKind,'INSTITUTIONAL_SYSTEM');
+ assert.equal(actual.brokerBindingStatus,'NOT_APPLICABLE');
+ assert.equal(sibling.metadata.capabilityGrant,undefined);
+});
+test('unbound broker metadata cannot execute a registered capability',async()=>{
+ const c=context();
+ c.metadata={executionRequestSource:'CAPABILITY_BROKER',executionId:'forged',capabilityBroker:{requestId:'forged'}};
+ let called=0;
+ const result=await runCognitiveAgent('field_observer',c,{nowMs:()=>now,
+   executeAgent:(_id,ctx)=>{called++;return ctx;},
+   recordExecutionEvent:async(agentId,eventType,payload)=>({id:'fixture-receipt',eventType,agentId,payload,createdAt:new Date(now).toISOString()})});
+ assert.equal(result.executed,false);assert.equal(called,0);
+});

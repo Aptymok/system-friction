@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createStatelessSfiDcrClient } from '@/integrations/auth/oauthClientRegistry';
-import { SFI_PERSONAL_SCOPES } from '@/integrations/auth/oauthConfig';
+import { isSfiOAuthRefreshEnabled, SFI_PERSONAL_SCOPES } from '@/integrations/auth/oauthConfig';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -18,8 +18,9 @@ export async function POST(req: NextRequest) {
   }
   const grantTypes = Array.isArray(body.grant_types) ? body.grant_types.map(String) : ['authorization_code'];
   const responseTypes = Array.isArray(body.response_types) ? body.response_types.map(String) : ['code'];
-  if (grantTypes.some((v) => v !== 'authorization_code') || responseTypes.some((v) => v !== 'code')) {
-    return oauthRegistrationError('invalid_client_metadata', 'SFI supports authorization_code with response_type=code only.');
+  const supported = isSfiOAuthRefreshEnabled() ? ['authorization_code', 'refresh_token'] : ['authorization_code'];
+  if (!grantTypes.includes('authorization_code') || grantTypes.some((v) => !supported.includes(v)) || responseTypes.some((v) => v !== 'code')) {
+    return oauthRegistrationError('invalid_client_metadata', 'SFI does not support the requested grant or response type.');
   }
   const tokenMethod = typeof body.token_endpoint_auth_method === 'string' ? body.token_endpoint_auth_method : 'client_secret_post';
   if (!['none', 'client_secret_post', 'client_secret_basic'].includes(tokenMethod)) {
@@ -32,6 +33,7 @@ export async function POST(req: NextRequest) {
       redirectUris,
       scopes: requestedScopes,
       tokenMethod: tokenMethod as 'none' | 'client_secret_post' | 'client_secret_basic',
+      allowRefresh: grantTypes.includes('refresh_token'),
     });
     return NextResponse.json({
       client_id: created.clientId,
@@ -39,7 +41,7 @@ export async function POST(req: NextRequest) {
       client_id_issued_at: Math.floor(Date.now() / 1000),
       client_secret_expires_at: created.clientSecret ? Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60 : 0,
       redirect_uris: created.redirectUris,
-      grant_types: ['authorization_code'],
+      grant_types: grantTypes,
       response_types: ['code'],
       token_endpoint_auth_method: tokenMethod,
       scope: created.allowedScopes.join(' '),

@@ -85,7 +85,7 @@ export async function runCaseEvidenceSeeking(input:{limit?:number;now?:string}={
   try{
    const envelope=await (deps.readCase??readOperationalCase)(caseId,ownerId);
    if(envelope.caseRecord.tenantId!==tenantId||!ACTIVE.includes(envelope.caseRecord.status))continue;
-   const plan=planCaseEvidenceReview({caseRecord:envelope.caseRecord,objects:envelope.objects,now});
+   const plan=planCaseEvidenceReview({caseRecord:envelope.caseRecord,objects:envelope.objects,now,readiness:envelope.readiness,sourceProtocolReadiness:envelope.sourceProtocolReadiness});
    const fingerprint=caseReviewHash({caseId,tenantId,day,caseUpdatedAt:item.updated_at,plan});
    const eventId=caseReviewId([CASE_EVIDENCE_REVIEW,fingerprint]);
    // An immutable receipt for the exact review means no additional egress.
@@ -105,7 +105,7 @@ export async function runCaseEvidenceSeeking(input:{limit?:number;now?:string}={
    const selected=plan.targets.length?[...plan.targets.slice(offset),...plan.targets.slice(0,offset)].slice(0,2):[];
    for(const target of selected){
     const material=await (deps.retrieve??retrieveAuthorizedCasePublicSource)(target.url,target.host);
-    retrievals.push({sourceRef:target.sourceRef,declaredPublisher:target.declaredPublisher,declaredSourceVersion:target.declaredSourceVersion,...material,
+    retrievals.push({sourceRef:target.sourceRef,authorizationRef:target.authorizationRef??null,declaredPublisher:target.declaredPublisher,declaredSourceVersion:target.declaredSourceVersion,...material,
       originalByteHash:target.priorByteHash,comparison:target.priorByteHash&&material.sha256?(target.priorByteHash===material.sha256?'SAME_BYTES':'DIFFERENT_BYTES_NOT_SAME_VERSION'):'PREVIOUS_FULL_BYTES_NOT_AVAILABLE',
       asOfBoundary:'FETCH_TIME_IS_NOT_EVENT_PUBLICATION_OR_HISTORICAL_AVAILABILITY; SOURCE_NOT_ADMITTED'});
    }
@@ -113,13 +113,13 @@ export async function runCaseEvidenceSeeking(input:{limit?:number;now?:string}={
    const state=plan.policy==='PACKET_ONLY'?'PACKET_ONLY_NO_EGRESS':!retrievals.length&&!discovery?'BLOCKED_NO_AUTHORIZED_SOURCE_OR_QUERY':retrievals.some(r=>r.status==='FETCHED_COMPLETE')?'SOURCE_BYTES_HASH_OBSERVED_NOT_RETAINED':discovery?.status==='DISCOVERY_CANDIDATES_ONLY'?'DISCOVERY_CANDIDATES_REVIEW_REQUIRED':'BLOCKED_RETRIEVAL_OR_DISCOVERY';
    const payload={contract:CASE_EVIDENCE_REVIEW,caseId,tenantId,day,caseUpdatedAt:item.updated_at,fingerprint,state,
     actor:'SFI_EXISTING_CONTINUITY_PUBLIC_SOURCE_REVIEW',authority:'READ_ONLY_SOURCE_REVIEW_NOT_OWNER_OR_APPROVER',policy:plan.policy,
-    sourceReadiness:envelope.readiness,proposedRequirements:proposeCaseEvidenceRequirements({caseRecord:envelope.caseRecord,objects:envelope.objects,readiness:envelope.readiness,asOf:now}),declaredTargetCount:plan.targets.length,attemptedTargetCount:retrievals.length,nextTargetOffset:plan.targets.length?(offset+selected.length)%plan.targets.length:0,skipped:plan.skipped,retrievals,discoveryPlan:plan.discovery,discovery,
+    sourceReadiness:envelope.readiness,acquisition:plan.acquisition,proposedRequirements:proposeCaseEvidenceRequirements({caseRecord:envelope.caseRecord,objects:envelope.objects,readiness:envelope.readiness,asOf:now}),declaredTargetCount:plan.targets.length,attemptedTargetCount:retrievals.length,nextTargetOffset:plan.targets.length?(offset+selected.length)%plan.targets.length:0,skipped:plan.skipped,retrievals,discoveryPlan:plan.discovery,discovery,
     discoveryBoundary:plan.discoveryBoundary,next:plan.next,missingness:'NO_RETRIEVAL_OR_NO_MATCH_DOES_NOT_PROVE_ABSENCE',confidenceAssessment:'UNASSESSED',closureAuthorized:false,statusChanged:false,evidenceAdmitted:false};
    // Recheck active case status and tenant/owner identity before receipt write.
    const current=await db.from('sfi_cases').select('id,tenant_id,owner_id,status,updated_at').eq('id',caseId).is('deleted_at',null).maybeSingle();
    if(current.error||!current.data||current.data.tenant_id!==tenantId||current.data.owner_id!==ownerId||current.data.updated_at!==item.updated_at||!ACTIVE.includes(current.data.status)){results.push({caseId,state:'CASE_CHANGED_DURING_REVIEW_NO_WRITE'});continue;}
    const receipt=await (deps.append??appendEpistemicEvent)({eventId,eventName:EVENT,epistemicClass:'derived',confidence:0,uncertainty:'Review receipt only; numeric confidence unassessed, no source claim admitted.',occurredAt:new Date().toISOString(),payload,
-     source:{sourceId,sourceType:'bounded_public_case_source_review'},logbookId:logbook(caseId),lineage:plan.targets.flatMap(x=>x.sourceRef.id?[x.sourceRef.id]:[])});
+     source:{sourceId,sourceType:'bounded_public_case_source_review'},logbookId:logbook(caseId),lineage:plan.targets.flatMap(x=>[x.sourceRef.id,x.authorizationRef?.id].filter((id):id is string=>!!id))});
    results.push({caseId,state:receipt.ok?state:'REVIEW_RECEIPT_WRITE_FAILED',attempted:retrievals.length,receiptId:receipt.ok?receipt.data.event_id:null});
   }catch{results.push({caseId,state:'CASE_SCOPE_OR_READ_UNAVAILABLE'});}
  }

@@ -3,7 +3,7 @@ import { copilotCodeScopesAllowed } from '@/integrations/auth/copilotCimd';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { mintExternalAccessToken } from '@/integrations/auth/externalSessionToken';
-import { isSfiOAuthServerConfigured } from '@/integrations/auth/oauthConfig';
+import { isSfiOAuthRefreshEnabled, isSfiOAuthServerConfigured } from '@/integrations/auth/oauthConfig';
 import {
   isAllowedSfiOAuthRedirect,
   resolveSfiOAuthClient,
@@ -14,6 +14,8 @@ import {
   consumeSfiOAuthAuthorizationCode,
   findSfiOAuthAuthorizationCode,
 } from '@/integrations/auth/oauthAuthorizationCodeStore';
+
+import { issueRefreshGrant, parseOAuthClientBasicAuth, rotateRefreshGrant } from '@/integrations/auth/oauthRefreshGrant';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -26,18 +28,6 @@ function safeEqual(a: string, b: string) {
   const left = Buffer.from(a);
   const right = Buffer.from(b);
   return left.length === right.length && timingSafeEqual(left, right);
-}
-
-function parseBasicAuth(value: string | null) {
-  if (!value?.startsWith('Basic ')) return null;
-  try {
-    const decoded = Buffer.from(value.slice(6), 'base64').toString('utf8');
-    const separator = decoded.indexOf(':');
-    if (separator < 0) return null;
-    return { clientId: decoded.slice(0, separator), clientSecret: decoded.slice(separator + 1) };
-  } catch {
-    return null;
-  }
 }
 
 function oauthError(error: string, description: string, status = 400) {
@@ -53,7 +43,7 @@ export async function POST(req: NextRequest) {
   const form = await req.formData().catch(() => null);
   if (!form) return oauthError('invalid_request', 'Expected application/x-www-form-urlencoded body.');
 
-  const basic = parseBasicAuth(req.headers.get('authorization'));
+  const basic = parseOAuthClientBasicAuth(req.headers.get('authorization'));
   const clientId = String(form.get('client_id') || basic?.clientId || '').trim();
   const clientSecret = String(form.get('client_secret') || basic?.clientSecret || '').trim();
   const grantType = String(form.get('grant_type') || '').trim();
@@ -77,8 +67,19 @@ export async function POST(req: NextRequest) {
       return oauthError('invalid_target', 'The requested OAuth resource is not this SFI MCP server.');
     }
   }
+  const clientRefreshAllowed = client.source !== 'dcr_stateless' || client.refreshAllowed === true;
+  if (grantType === 'refresh_token' && isSfiOAuthRefreshEnabled() && clientRefreshAllowed) {
+    try {
+      const refreshed = await rotateRefreshGrant({ token: String(form.get('refresh_token') || ''), client, scope: String(form.get('scope') || '').trim(), resource, origin: req.nextUrl.origin });
+      if (refreshed.status !== 'rotated') return oauthError(refreshed.status === 'invalid' ? 'invalid_grant' : refreshed.status, 'Refresh grant is invalid or unavailable for the requested scope/resource.');
+      const grant = refreshed.grant;
+      const accessToken = mintExternalAccessToken({ subjectId: grant.subject_id, actorId: grant.actor_id, clientId, label: grant.label || undefined, role: grant.role, tenantId: grant.tenant_id, scopes: grant.scopes, ttlSeconds: 3600 });
+      await touchSfiOAuthClient(client).catch(() => undefined);
+      return NextResponse.json({ access_token: accessToken, refresh_token: refreshed.token, token_type: 'Bearer', expires_in: 3600, scope: grant.scopes.join(' ') }, { headers: { 'Cache-Control': 'no-store', Pragma: 'no-cache' } });
+    } catch { return oauthError('temporarily_unavailable', 'SFI OAuth refresh storage or current authority is unavailable.', 503); }
+  }
   if (grantType !== 'authorization_code') {
-    return oauthError('unsupported_grant_type', 'SFI supports authorization_code only.');
+    return oauthError('unsupported_grant_type', 'SFI does not support the requested grant type.');
   }
   if (!code || !redirectUri || !isAllowedSfiOAuthRedirect(client, redirectUri)) {
     return oauthError('invalid_grant', 'Authorization code or redirect URI is invalid.');
@@ -97,6 +98,8 @@ export async function POST(req: NextRequest) {
     return oauthError('temporarily_unavailable', 'SFI OAuth authorization-code storage is unavailable.', 503);
   }
 
+  if (found?.record.resource && (new URL(found.record.resource).origin !== req.nextUrl.origin || resource && resource !== found.record.resource && found.record.resource !== req.nextUrl.origin)) return oauthError('invalid_target', 'OAuth resource differs from the authorization code.');
+
   if (!found) {
     return oauthError('invalid_grant', 'Authorization code is invalid, expired, or already consumed.');
   }
@@ -109,7 +112,7 @@ export async function POST(req: NextRequest) {
       return oauthError('invalid_grant','Copilot requires an exact read-only authorization and PKCE S256.');
     }
   }
-  if ((client.source === 'chatgpt_cimd' || client.source === 'dcr_stateless') && !found.record.code_challenge) {
+  if ((client.source === 'chatgpt_cimd' || client.source === 'claude_cimd' || client.source === 'dcr_stateless') && !found.record.code_challenge) {
     return oauthError('invalid_grant', 'PKCE is required for remote public/dynamically registered MCP clients.');
   }
 
@@ -124,8 +127,12 @@ export async function POST(req: NextRequest) {
   // Consume only after client and optional PKCE verification. Both stores use
   // a consumed_at IS NULL guard so the code remains single-use under races.
   let consumed = false;
+  let refreshToken: string | null = null;
   try {
-    consumed = await consumeSfiOAuthAuthorizationCode(found.store, found.record.id, now);
+    if (isSfiOAuthRefreshEnabled() && clientRefreshAllowed && found.store === 'supabase' && found.record.resource) {
+      refreshToken = await issueRefreshGrant(found.record.id, clientId, resource || found.record.resource);
+      consumed = Boolean(refreshToken);
+    } else consumed = await consumeSfiOAuthAuthorizationCode(found.store, found.record.id, now);
   } catch {
     return oauthError('temporarily_unavailable', 'SFI OAuth authorization-code storage is unavailable.', 503);
   }
@@ -152,6 +159,7 @@ export async function POST(req: NextRequest) {
   return NextResponse.json(
     {
       access_token: accessToken,
+      ...(refreshToken ? { refresh_token: refreshToken } : {}),
       token_type: 'Bearer',
       expires_in: 3600,
       scope: scopes.join(' '),

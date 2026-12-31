@@ -10,6 +10,8 @@ import {
   type ContinuityAuthorizationCodeInput,
 } from '@/memory/data-plane/continuityPostgres';
 
+import { isSfiOAuthRefreshEnabled } from './oauthConfig';
+
 type Row = Record<string, unknown>;
 
 export type SfiOAuthAuthorizationCodeRecord = {
@@ -22,6 +24,7 @@ export type SfiOAuthAuthorizationCodeRecord = {
   scopes: string[];
   code_challenge: string | null;
   code_challenge_method: string | null;
+  resource: string | null;
 };
 
 export type SfiOAuthAuthorizationCodeStore = 'supabase' | 'continuity';
@@ -39,6 +42,7 @@ function stringArray(value: unknown) {
 function normalize(row: Row): SfiOAuthAuthorizationCodeRecord {
   return {
     id: text(row.id),
+    resource: row.resource == null ? null : text(row.resource),
     subject_id: text(row.subject_id),
     actor_id: text(row.actor_id),
     label: row.label == null ? null : text(row.label),
@@ -50,7 +54,7 @@ function normalize(row: Row): SfiOAuthAuthorizationCodeRecord {
   };
 }
 
-export async function issueSfiOAuthAuthorizationCode(input: ContinuityAuthorizationCodeInput) {
+export async function issueSfiOAuthAuthorizationCode(input: ContinuityAuthorizationCodeInput & { resource?: string }) {
   const db = createServiceSupabaseClient();
   const stored = await db.from('sfi_oauth_authorization_codes').insert(input);
   if (!stored.error) return { store: 'supabase' as const };
@@ -86,7 +90,7 @@ export async function findSfiOAuthAuthorizationCode(input: {
   const db = createServiceSupabaseClient();
   const primary = await db
     .from('sfi_oauth_authorization_codes')
-    .select('id,subject_id,actor_id,label,role,tenant_id,scopes,code_challenge,code_challenge_method')
+    .select(isSfiOAuthRefreshEnabled() ? 'id,subject_id,actor_id,label,role,tenant_id,scopes,code_challenge,code_challenge_method,resource' : 'id,subject_id,actor_id,label,role,tenant_id,scopes,code_challenge,code_challenge_method')
     .eq('code_hash', input.codeHash)
     .eq('client_id', input.clientId)
     .eq('redirect_uri', input.redirectUri)
@@ -95,7 +99,13 @@ export async function findSfiOAuthAuthorizationCode(input: {
     .maybeSingle();
 
   if (!primary.error && primary.data) {
-    return { record: normalize(primary.data as Row), store: 'supabase' };
+    // The select list depends on the migration gate. Validate the row at runtime
+    // rather than treating a generated PostgREST parser type as a database row.
+    const row: unknown = primary.data;
+    if (typeof row !== 'object' || row === null || Array.isArray(row)) {
+      throw new Error('SFI_OAUTH_CODE_PRIMARY_INVALID_ROW');
+    }
+    return { record: normalize(row as Row), store: 'supabase' };
   }
 
   if (!isSfiContinuityConfigured()) {

@@ -17,3 +17,8 @@
 .rootCycleNotice p { margin: 4px 0; }
 .rootCycleNotice small { color: #c6c0b3; font-size: 12px; }
 .rootCycleNotice a { color:#e8c987; text-decoration:underline; text-underline-offset:3px; }
+
+.rootCaseAttention { margin-top: 8px; }
+.rootCaseAttention summary { cursor: pointer; color: #e8c987; }
+.rootCaseAttentionItem { margin: 8px 0 8px 12px; border-left: 1px solid var(--notice-accent); padding-left: 12px; }
+.rootCaseAttention[open] { max-height: 32vh; overflow-y: auto; }

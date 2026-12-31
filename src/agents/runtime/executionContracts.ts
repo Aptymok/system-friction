@@ -366,6 +366,7 @@ export function executionContractForAgent(agentId: string): SfiExecutionContract
     agentId: agent.id,
     agentName: agent.name,
     purpose: agent.purpose,
+    optionalParameters: [...new Set([...(override.optionalParameters ?? base.optionalParameters), 'hypothesis','contrast','expectedReturn','minimumReturn'])],
   };
 }
 
@@ -395,7 +396,7 @@ export function normalizeExecutionRequest(agentId: string, value: unknown, execu
 
   const purpose = text(source.purpose, 5_000)
     ?? text(source.instruction, 5_000)
-    ?? 'Observa los objetos seleccionados y devuelve únicamente lo que esta capacidad pueda sostener.';
+    ?? '';
 
   const legacyUrl = text(source.url, 2_000);
   const sourceUrls = [...new Set([

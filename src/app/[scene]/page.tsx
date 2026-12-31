@@ -2,7 +2,7 @@ import { notFound, redirect } from 'next/navigation';
 import { SfiGovernanceWorkspace } from '@/root/ui/SfiGovernanceWorkspace';
 import { RootRecordsReading } from '@/root/ui/SfiRootWorkspace';
 import { RootNeuralGraphView } from '@/root/ui/RootNeuralGraphView';
-import { readRootLandingInstitutionalHealth } from '@/root/readRootLandingInstitutionalHealth';
+import { readRootLandingInstitutionalHealth, readRootCaseAttention } from '@/root/readRootLandingInstitutionalHealth';
 import { AccessDeniedError, requireUserProfile } from '@/root/system/access/server';
 import { readCanonicalGraphState } from '@/core/graph/canonicalGraph';
 import { projectCognitiveGraph } from '@/core/graph/cognitiveGraphAdmission';
@@ -35,7 +35,7 @@ export default async function ScenePage({ params, searchParams }:{ params:Promis
   if(scene!=='root'&&scene!=='governance') notFound();
 
   if(scene === 'root'){
-    await requireFounderPage('/root');
+    const founder = await requireFounderPage('/root');
     const query=await searchParams;
     if(query.view==='reports'||query.view==='activity')return <RootRecordsReading view={query.view}/>;
     const canonicalGraph = await readCanonicalGraphState('sfi', { allowContinuity: true });
@@ -123,9 +123,10 @@ export default async function ScenePage({ params, searchParams }:{ params:Promis
     const distributedPhenomena = deriveDistributedPhenomena(graph.nodes, graph.edges);
     const distributedPhenomenonProjection = projectDistributedPhenomenaForRoot(distributedPhenomena, graph.loadedAt);
 
-    const [{ agents, state: agentRegistryState, summary: agentRegistrySummary }, institutionalHealth] = await Promise.all([
+    const [{ agents, state: agentRegistryState, summary: agentRegistrySummary }, institutionalHealth, caseAttention] = await Promise.all([
       readRootFieldAgentRegistry(),
       readRootLandingInstitutionalHealth(),
+      readRootCaseAttention(founder.user.id),
     ]);
 
     return (
@@ -133,6 +134,7 @@ export default async function ScenePage({ params, searchParams }:{ params:Promis
         
         <div className="sfiAuthenticatedViewportContent"><RootNeuralGraphView
           institutionalHealth={institutionalHealth}
+          caseAttention={caseAttention}
           agents={agents}
           agentRegistryState={agentRegistryState}
           agentRegistrySummary={agentRegistrySummary}
