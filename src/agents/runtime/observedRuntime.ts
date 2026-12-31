@@ -2,6 +2,8 @@ import 'server-only';
 
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 import { readPrimaryCognitiveExecutionEvents } from '@/memory/data-plane/dataPlaneRpc';
+import {parseExplicitUtcInstant} from '@/core/cycle/universalReturnContrastIdempotency';
+import {readLatestRoleExecutionMetadata,ROLE_EXECUTION_METADATA_SELECT} from './roleExecutionMetadata';
 import { SFI_COGNITIVE_RUNTIME_MODES, SFI_LAYER_QUESTIONS } from './registry';
 import { SFI_CONVERGED_COGNITIVE_AGENT_REGISTRY } from './convergedRegistry';
 import { SFI_AGENT_EXECUTION_MAP } from './agentExecutionMap';
@@ -15,7 +17,7 @@ import type {
 
 const freshnessHours = Math.max(1, Number(process.env.SFI_AGENT_EXECUTION_FRESHNESS_HOURS ?? 24));
 const freshnessMs = freshnessHours * 60 * 60 * 1000;
-const RUNTIME_EVENT_SELECT = 'event_id,event_name,epistemic_class,confidence,occurred_at,created_at,source';
+const RUNTIME_EVENT_SELECT = ROLE_EXECUTION_METADATA_SELECT;
 const SNAPSHOT_TTL_MS = Math.max(2_000, Number(process.env.SFI_RUNTIME_SNAPSHOT_TTL_MS ?? 15_000));
 
 let snapshotCache: { expiresAt: number; value: SfiCognitiveRuntimeSnapshot } | null = null;
@@ -44,59 +46,42 @@ function occurredAt(row: Record<string, unknown>) {
   return Number.isFinite(time) ? new Date(time).toISOString() : null;
 }
 
-function isFresh(value: string | null) {
+function isFresh(value: string | null, cutoff:string) {
   if (!value) return false;
-  return Date.now() - new Date(value).getTime() <= freshnessMs;
+  const at=parseExplicitUtcInstant(value),limit=parseExplicitUtcInstant(cutoff);
+  if(!at||!limit||!Number.isFinite(freshnessMs))return false;
+  const age=limit.microseconds-at.microseconds;return age>=0n&&age<=BigInt(Math.floor(freshnessMs*1000));
 }
 
-async function readRuntimeEvents() {
+async function readRuntimeEvents(asOf:string) {
   const db = createServiceSupabaseClient();
-  const executionLimit = Math.max(100, SFI_CONVERGED_COGNITIVE_AGENT_REGISTRY.length * 8);
-  const [recentResult, executionResult, primaryExecution] = await Promise.all([
-    db.from('epistemic_events')
-      .select(RUNTIME_EVENT_SELECT)
-      .order('sequence', { ascending: false })
-      .limit(80),
-    db.from('epistemic_events')
-      .select(RUNTIME_EVENT_SELECT)
-      .eq('event_name', 'SFI_AGENT_EXECUTED')
-      .order('occurred_at', { ascending: false })
-      .limit(executionLimit),
-    // The ordinary service client follows the continuity read-plane (Neon).
-    // C07 execution receipts are canonical in Supabase primary and are NOT
-    // cross-provider replicated by current founder policy.
+  const [recentResult,primaryExecution,latestByRole] = await Promise.all([
+    db.from('epistemic_events').select(RUNTIME_EVENT_SELECT)
+      .lte('occurred_at',asOf).lte('created_at',asOf)
+      .order('sequence',{ascending:false}).limit(80),
+    // This bounded global slice supplies the event graph only. Never derive
+    // individual role freshness or passport timestamps from its truncation.
     readPrimaryCognitiveExecutionEvents()
-      .then((rows) => ({ ok: true as const, rows }))
-      .catch(() => ({ ok: false as const, rows: [] as Array<Record<string, unknown>> })),
+      .then((rows)=>({ok:true as const,rows}))
+      .catch(()=>({ok:false as const,rows:[] as Array<Record<string,unknown>>})),
+    // createServiceSupabaseClient is direct authoritative Supabase today.
+    readLatestRoleExecutionMetadata(db,SFI_CONVERGED_COGNITIVE_AGENT_REGISTRY.map(a=>a.id),asOf),
   ]);
-
-  const routedRecent = (recentResult.data ?? []) as Array<Record<string, unknown>>;
-  const executionRows = primaryExecution.ok
-    ? primaryExecution.rows
-    : (executionResult.data ?? []) as Array<Record<string, unknown>>;
-  // Present primary receipts in the recent event list as well as agent status,
-  // or Passport will disagree with the runtime status. Dedupe by event identity.
-  const uniqueEvents = new Map<string, Record<string, unknown>>();
-  for (const item of [...(primaryExecution.ok ? primaryExecution.rows : []), ...routedRecent]) {
-    const id = typeof item.event_id === 'string' ? item.event_id : '';
-    if (id && !uniqueEvents.has(id)) uniqueEvents.set(id, item);
+  const routedRecent=(recentResult.data??[]) as Array<Record<string,unknown>>;
+  const uniqueEvents=new Map<string,Record<string,unknown>>();
+  const cutoff=parseExplicitUtcInstant(asOf)!.microseconds;
+  for(const item of [...primaryExecution.rows,...routedRecent]){
+    const id=typeof item.event_id==='string'?item.event_id:'',at=parseExplicitUtcInstant(item.occurred_at),created=parseExplicitUtcInstant(item.created_at);
+    if(id&&at&&created&&at.microseconds<=created.microseconds&&created.microseconds<=cutoff&&!uniqueEvents.has(id))uniqueEvents.set(id,item);
   }
-  const recentRows = [...uniqueEvents.values()]
-    .sort((a, b) => (occurredAt(b) ?? '').localeCompare(occurredAt(a) ?? ''))
-    .slice(0, 80);
-  const warnings = [
-    recentResult.error ? 'ROUTED_RECENT_EVENTS_UNAVAILABLE' : null,
-    !primaryExecution.ok ? 'PRIMARY_EXECUTION_RECEIPTS_UNAVAILABLE: CONTINUITY_ONLY_NOT_COMPLETE' : null,
-    !primaryExecution.ok && executionResult.error ? 'CONTINUITY_EXECUTION_RECEIPTS_UNAVAILABLE' : null,
-  ].filter((value): value is string => Boolean(value));
-
-  return {
-    recentRows,
-    executionRows,
-    primaryExecutionObserved: primaryExecution.ok,
-    routedRecentObserved: !recentResult.error,
-    warnings,
-  };
+  const recentRows=[...uniqueEvents.values()].sort((a,b)=>(occurredAt(b)??'').localeCompare(occurredAt(a)??'')).slice(0,80);
+  const roleReadsDegraded=Object.values(latestByRole).some(r=>r.status==='UNVERIFIED'||r.status==='READ_UNAVAILABLE');
+  const warnings=[
+    recentResult.error?'PRIMARY_RECENT_EVENTS_UNAVAILABLE':null,
+    !primaryExecution.ok?'PRIMARY_RECENT_EXECUTION_SLICE_UNAVAILABLE':null,
+    roleReadsDegraded?'PRIMARY_ROLE_METADATA_INCOMPLETE':null,
+  ].filter((v):v is string=>Boolean(v));
+  return {recentRows,latestByRole,roleReadsDegraded,primaryExecutionObserved:primaryExecution.ok,routedRecentObserved:!recentResult.error,warnings};
 }
 
 function memoryAccess(memory: string, mode: 'read' | 'write'): SfiMemoryAccess {
@@ -104,6 +89,7 @@ function memoryAccess(memory: string, mode: 'read' | 'write'): SfiMemoryAccess {
     memory,
     mode,
     status: 'gated',
+    dependencyObservation:'DECLARED_NOT_EXERCISED',
     warning: 'Dependencia declarada por contrato; su disponibilidad se verifica al ejecutar una lectura/escritura real, no mediante sondeo preventivo.',
   };
 }
@@ -117,28 +103,30 @@ function aggregateStatus(statuses: SfiCognitiveRuntimeStatus[]): SfiCognitiveRun
 }
 
 async function buildObservedSnapshot(): Promise<SfiCognitiveRuntimeSnapshot> {
-  const eventStream = await readRuntimeEvents();
+  const observedAt = new Date().toISOString();
+  const eventStream = await readRuntimeEvents(observedAt);
   const eventRows = eventStream.recentRows;
-  const executionEvents = eventStream.executionRows;
-  const executionReadDegraded = !eventStream.primaryExecutionObserved;
-  const eventReadDegraded = !eventStream.routedRecentObserved || executionReadDegraded;
+  const executionReadDegraded = eventStream.roleReadsDegraded;
+  const eventReadDegraded = !eventStream.routedRecentObserved || !eventStream.primaryExecutionObserved || executionReadDegraded;
 
   const agents: SfiCognitiveAgentState[] = SFI_CONVERGED_COGNITIVE_AGENT_REGISTRY.map((agent) => {
-    const latestExecution = executionEvents.find((row) => sourceId(row) === agent.id) ?? null;
+    const observed = eventStream.latestByRole[agent.id];
+    const roleReadDegraded = !observed || observed.status==='READ_UNAVAILABLE'||observed.status==='UNVERIFIED';
+    const latestExecution=observed?.receipt??null;
     const lastExecutedAt = latestExecution ? occurredAt(latestExecution) : null;
     const executorBound = typeof SFI_AGENT_EXECUTION_MAP[agent.id] === 'function';
 
     let status: SfiCognitiveRuntimeStatus;
     if (agent.missingCapability || !executorBound) status = 'missing';
-    else if (executionReadDegraded) status = 'degraded';
-    else if (lastExecutedAt && isFresh(lastExecutedAt)) status = 'operational';
+    else if (roleReadDegraded) status = 'degraded';
+    else if (lastExecutedAt && isFresh(lastExecutedAt,observedAt)) status = 'operational';
     else status = 'gated';
 
     const warnings: string[] = [
       ...(!executorBound ? ['No existe executor enlazado para este contrato.'] : []),
-      ...(executionReadDegraded ? ['No se pudo contrastar el historial principal de ejecuciones. Los eventos de continuidad no certifican que no existan recibos recientes.'] : []),
-      ...(lastExecutedAt && !isFresh(lastExecutedAt) ? [`Última ejecución observada fuera de la ventana de ${freshnessHours} h: ${lastExecutedAt}`] : []),
-      ...(!lastExecutedAt && !executionReadDegraded ? ['No existe una ejecución SFI_AGENT_EXECUTED reciente atribuible a este agente.'] : []),
+      ...(roleReadDegraded ? ['Lectura del último recibo primario de este agente incompleta; no se puede inferir actividad ni ausencia.'] : []),
+      ...(lastExecutedAt && !isFresh(lastExecutedAt,observedAt) ? [`Última ejecución observada fuera de la ventana de ${freshnessHours} h: ${lastExecutedAt}`] : []),
+      ...(!lastExecutedAt && !roleReadDegraded ? ['No se observó un recibo SFI_AGENT_EXECUTED atribuible a este agente antes del corte de lectura.'] : []),
       'Las tablas fuente no se sondean durante lecturas interactivas; una dependencia se declara por contrato y falla explícitamente cuando una operación real la necesita.',
     ];
 
@@ -160,8 +148,12 @@ async function buildObservedSnapshot(): Promise<SfiCognitiveRuntimeSnapshot> {
       humanApprovalRequired: agent.humanApprovalRequired,
       evidence: {
         lastExecutedAt,
+        lastExecutionEventId:typeof latestExecution?.event_id==='string'?latestExecution.event_id:null,
+        latestExecutionRead:observed?.status??'READ_UNAVAILABLE',
+        readCutoff:observedAt,
+        freshness:roleReadDegraded?'UNKNOWN':!lastExecutedAt?'NOT_OBSERVED':isFresh(lastExecutedAt,observedAt)?'FRESH':'STALE',
         sourceTables: agent.sourceTables,
-        observedTables: agent.sourceTables.includes('epistemic_events') && !executionReadDegraded ? ['epistemic_events'] : [],
+        observedTables: agent.sourceTables.includes('epistemic_events') && !roleReadDegraded ? ['epistemic_events'] : [],
         missingTables: [],
         warnings,
       },
@@ -212,10 +204,10 @@ async function buildObservedSnapshot(): Promise<SfiCognitiveRuntimeSnapshot> {
       : gatedAgents ? 'gated' : 'missing';
 
   return {
-    generatedAt: new Date().toISOString(),
+    generatedAt: observedAt,
     schemaVersion: '2026-09-03.observed-runtime.v3-no-probe',
     status: runtimeStatus,
-    summary: `${operationalAgents}/${agents.length} agentes con ejecución observada en ${freshnessHours} h; ${gatedAgents} listos sin ejecución reciente; ${degradedAgents} degradados; ${missingAgents} sin executor/capacidad. ${executionReadDegraded ? 'RECIBOS PRINCIPALES NO OBSERVABLES: continuidad no equivale a ausencia de ejecuciones.' : 'Recibos de ejecución consultados en Supabase primario.'} Salud de tablas no se infiere mediante fan-out de probes.`,
+    summary: `${operationalAgents}/${agents.length} agentes con ejecución observada en ${freshnessHours} h; ${gatedAgents} sin recibo reciente observado (no certifica disponibilidad); ${degradedAgents} degradados; ${missingAgents} sin executor/capacidad. ${executionReadDegraded ? 'LECTURA POR ROL INCOMPLETA: no equivale a ausencia de ejecuciones.' : 'Últimos recibos por rol consultados en Supabase primario; actividad registrada no equivale a aceptación ni autoridad.'} Salud de tablas no se infiere mediante fan-out de probes.`,
     contract: {
       registeredAgents: agents.length,
       operationalModes: modes.filter((mode) => mode.status === 'operational').length,
@@ -223,7 +215,7 @@ async function buildObservedSnapshot(): Promise<SfiCognitiveRuntimeSnapshot> {
       humanApprovalAgents: agents.filter((agent) => agent.humanApprovalRequired).length,
     },
     eventGraph: {
-      source: eventStream.primaryExecutionObserved ? 'epistemic_events:PRIMARY_EXECUTIONS+ROUTED_RECENT' : 'epistemic_events:CONTINUITY_ONLY_INCOMPLETE',
+      source: eventStream.primaryExecutionObserved ? 'epistemic_events:PRIMARY_RECENT_METADATA' : 'epistemic_events:PRIMARY_RECENT_SLICE_INCOMPLETE',
       status: eventReadDegraded ? 'degraded' : recentEvents.length ? 'operational' : 'gated',
       recentEvents,
       warnings: eventStream.warnings.map(String),

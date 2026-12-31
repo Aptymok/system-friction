@@ -2,6 +2,7 @@ import 'server-only';
 
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 import { establishInstitutionalAgentScope } from '@/agents/runtime/agentContinuity';
+import { bindInstitutionalAcceptancePurpose } from '@/agents/runtime/executionAcceptanceInput';
 import type { KernelContext, KernelEvidence } from '@/agents/runtime/kernelContext';
 import { createCognitiveTwinEnvelope } from '@/core/cognitive-twin/contract';
 import { syncRecentInstitutionalEvidenceToCognitiveTwin } from '@/core/cognitive-twin/evidenceIngestion';
@@ -11,6 +12,8 @@ import { refreshPhenomenonTrajectoriesAndPpoi } from './phenomenonTrajectory';
 import { executeInstitutionalRuntimeWithCognitiveSpine } from './cognitiveSpineRuntimeExecution';
 
 type Row = Record<string, unknown>;
+
+const INSTITUTIONAL_CYCLE_OBJECTIVE = 'Contrast persisted institutional evidence and phenomena against the declared SFI attractor, reconcile eligible PPOI containers automatically, then execute the governed cognitive topology through one sealed Cognitive Spine context.';
 
 function rows(value: unknown): Row[] {
   return Array.isArray(value) ? value.filter((item): item is Row => Boolean(item) && typeof item === 'object' && !Array.isArray(item)) : [];
@@ -189,7 +192,7 @@ export async function runInstitutionalCycle(trigger = 'scheduled') {
   // sync writes. This prevents a cycle from feeding its own newly materialized
   // memory back into the state it claims to have started with.
   const runtimeExecution = await executeInstitutionalRuntimeWithCognitiveSpine({
-    context: establishInstitutionalAgentScope(context),
+    context: bindInstitutionalAcceptancePurpose(establishInstitutionalAgentScope(context),INSTITUTIONAL_CYCLE_OBJECTIVE,startedAt),
     sourceCutoff: startedAt,
     createdAt: startedAt,
     consume: true,
@@ -298,7 +301,7 @@ export async function runInstitutionalCycle(trigger = 'scheduled') {
     model: null,
     role: 'institutional_cycle',
     status: runStatus,
-    objective: 'Contrast persisted institutional evidence and phenomena against the declared SFI attractor, reconcile eligible PPOI containers automatically, then execute the governed cognitive topology through one sealed Cognitive Spine context.',
+    objective: INSTITUTIONAL_CYCLE_OBJECTIVE,
     input_snapshot: {
       trigger,
       cycleId,

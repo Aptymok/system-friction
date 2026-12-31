@@ -9,7 +9,7 @@ import type { SfiExecutionTargetKind } from './executionContracts';
  * execution record, new agent identity, authorization grant or paid invocation.
  * C07 owns durable dispatch and C08 owns server-side scheduling.
  */
-export const SFI_COGNITIVE_MISSION_CONTRACT = 'SFI-COGNITIVE-MISSION-1.0' as const;
+export const SFI_COGNITIVE_MISSION_CONTRACT = 'SFI-COGNITIVE-MISSION-1.1' as const;
 
 type MissionSpec = {
   title: string;
@@ -219,8 +219,14 @@ export type SfiCognitiveMission = {
   emits: (typeof SFI_CONVERGED_COGNITIVE_AGENT_REGISTRY)[number]['emits'];
   assignmentState: 'TEMPLATE_DEFINED_NOT_QUEUED';
   executionObservation: 'NOT_EXECUTED_BY_MISSION_CATALOG';
-  dispatchState: 'ROOT_MANUAL_ONLY_C07';
-  scheduleState: 'NOT_CONNECTED_UNTIL_C08';
+  dispatchState: 'GOVERNED_ROOT_MANUAL_PATH_NOT_AUTHORITY';
+  scheduleState: 'RUNTIME_SCHEDULING_NOT_ASSERTED_BY_CATALOG';
+  c07Queue: {
+    state: 'STRUCTURALLY_ELIGIBLE' | 'HUMAN_APPROVAL_RESERVED' | 'INCOMPATIBLE_SINGLE_CASE_PROJECT_LANE';
+    eligibleTargetKinds: Array<'CASE' | 'PROJECT'>;
+    simpleFormEligible: boolean;
+    boundary: 'STRUCTURAL_ELIGIBILITY_ONLY_NOT_AUTHORITY_OR_DISPATCH';
+  };
   targetBindingState: 'REQUIRES_AUTHORIZED_EXISTING_OBJECT';
   costState: 'NOT_REQUESTED_NOT_SPENT';
   permissionDelta: 0;
@@ -249,6 +255,14 @@ export function listBoundedCognitiveMissions(): SfiCognitiveMission[] {
       throw new Error('SFI_C06_TARGET_COUNT_CONTRACT_INVALID:'+agent.id);
     const executorBound=typeof SFI_AGENT_EXECUTION_MAP[agent.id]==='function';
     if(!executorBound)throw new Error('SFI_C06_EXISTING_EXECUTOR_MISSING:'+agent.id);
+    // C07 is a single existing CASE/PROJECT lane, not the full manual mission
+    // contract. A structurally eligible template is not authorized work.
+    const queueKinds=contract.minTargets<=1&&contract.maxTargets>=1
+      ? (['CASE','PROJECT'] as const).filter(kind=>spec.preferredTargets.includes(kind)&&contract.allowedAnchorKinds.includes(kind))
+      : [];
+    const queueState=agent.humanApprovalRequired?'HUMAN_APPROVAL_RESERVED' as const
+      : queueKinds.length?'STRUCTURALLY_ELIGIBLE' as const:'INCOMPATIBLE_SINGLE_CASE_PROJECT_LANE' as const;
+    const eligibleTargetKinds=queueState==='STRUCTURALLY_ELIGIBLE'?queueKinds:[];
     return {
       contract:SFI_COGNITIVE_MISSION_CONTRACT,
       missionId:'SFI-C06:'+agent.id,
@@ -267,8 +281,13 @@ export function listBoundedCognitiveMissions(): SfiCognitiveMission[] {
       emits:agent.emits.map(event=>typeof event==='string'?event:event.eventName),
       assignmentState:'TEMPLATE_DEFINED_NOT_QUEUED' as const,
       executionObservation:'NOT_EXECUTED_BY_MISSION_CATALOG' as const,
-      dispatchState:'ROOT_MANUAL_ONLY_C07' as const,
-      scheduleState:'NOT_CONNECTED_UNTIL_C08' as const,
+      dispatchState:'GOVERNED_ROOT_MANUAL_PATH_NOT_AUTHORITY' as const,
+      scheduleState:'RUNTIME_SCHEDULING_NOT_ASSERTED_BY_CATALOG' as const,
+      c07Queue:{
+        state:queueState,eligibleTargetKinds,
+        simpleFormEligible:eligibleTargetKinds.length>0&&contract.requiredParameters.length===0&&contract.timeRange!=='REQUIRED',
+        boundary:'STRUCTURAL_ELIGIBILITY_ONLY_NOT_AUTHORITY_OR_DISPATCH' as const,
+      },
       targetBindingState:'REQUIRES_AUTHORIZED_EXISTING_OBJECT' as const,
       costState:'NOT_REQUESTED_NOT_SPENT' as const,
       permissionDelta:0 as const,

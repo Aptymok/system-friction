@@ -9,6 +9,7 @@ import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 import { isSfiContinuityConfigured } from '@/memory/data-plane/continuityPostgres';
 import { scheduledEgressEnabled } from './scheduledEgressGuard';
 import { selectContinuityDataPlane } from './continuityDataPlanePolicy';
+import { readScheduledInstitutionalHealth, notCheckedInstitutionalHealth, projectCognitiveHealth, institutionalHealthFromChecks } from './institutionalRunHealth';
 import {
   createNeonContinuityRun,
   finalizeNeonContinuityRun,
@@ -395,7 +396,20 @@ export async function runContinuityHeartbeat(trigger = 'scheduled') {
     runId = String(run.id);
   }
 
-  const results = await Promise.all(CONTINUITY_CAPABILITIES.map((capability) => probeCapability(capability, mode)));
+  const cutoff = new Date().toISOString();
+  const [probes, institutionalCycleOutcome] = await Promise.all([
+    Promise.all(CONTINUITY_CAPABILITIES.map((capability) => probeCapability(capability, mode))),
+    dataPlane === 'SUPABASE' && mode !== 'EMERGENCY_HALT'
+      ? readScheduledInstitutionalHealth(primaryDb, cutoff)
+      : Promise.resolve(notCheckedInstitutionalHealth(cutoff)),
+  ]);
+  const results = probes.map(result => {
+    if (result.capability.id !== 'cognitive_runtime') return {...result, transportStatus:result.status};
+    const projection = projectCognitiveHealth(result.status, institutionalCycleOutcome);
+    return {...result, ...projection,
+      errorCode: result.errorCode ?? (projection.outcomeEscalation ? 'institutional_cycle_'+institutionalCycleOutcome.condition.toLowerCase() : undefined)};
+  });
+  const outcomeDegraded = projectCognitiveHealth('OPERATIONAL', institutionalCycleOutcome).outcomeEscalation;
   const checks = results.map((result) => ({
     run_id: runId,
     capability_id: result.capability.id,
@@ -409,6 +423,8 @@ export async function runContinuityHeartbeat(trigger = 'scheduled') {
       critical: result.capability.critical,
       allowedInFounderAbsence: result.capability.allowedInFounderAbsence,
       dataPlane,
+      transportStatus: result.transportStatus,
+      ...(result.capability.id === 'cognitive_runtime' ? { institutionalCycleOutcome } : {}),
     },
   }));
 
@@ -423,7 +439,7 @@ export async function runContinuityHeartbeat(trigger = 'scheduled') {
   const degraded = results.filter((item) => item.status === 'DEGRADED' || item.status === 'BLOCKED').length;
   const failed = results.filter((item) => item.status === 'FAILED').length;
   const criticalFailures = results.filter((item) => item.status === 'FAILED' && item.capability.critical);
-  const finalStatus = mode === 'EMERGENCY_HALT' ? 'HALTED' : primaryMirrorFailed || criticalFailures.length ? 'DEGRADED' : failed ? 'DEGRADED' : 'COMPLETED';
+  const finalStatus = mode === 'EMERGENCY_HALT' ? 'HALTED' : primaryMirrorFailed || criticalFailures.length || outcomeDegraded ? 'DEGRADED' : failed ? 'DEGRADED' : 'COMPLETED';
 
   const incidents: Array<{ severity: string; capability_id: string | null; title: string; error_code: string; evidence: unknown[]; requires_founder: boolean }> = criticalFailures.map((item) => ({
     severity: 'P1',
@@ -456,6 +472,8 @@ export async function runContinuityHeartbeat(trigger = 'scheduled') {
     ...results.map((item) => ({
       capabilityId: item.capability.id,
       status: item.status,
+      transportStatus: item.transportStatus,
+      ...(item.capability.id === 'cognitive_runtime' ? { institutionalCycleOutcome } : {}),
       latencyMs: item.latencyMs,
       dataPlane,
     })),
@@ -482,7 +500,7 @@ export async function runContinuityHeartbeat(trigger = 'scheduled') {
 
     await primaryDb.from('sfi_continuity_state').update({
       last_heartbeat_at: new Date().toISOString(),
-      last_successful_run_at: criticalFailures.length || primaryMirrorFailed ? stateRow.last_successful_run_at : new Date().toISOString(),
+      last_successful_run_at: criticalFailures.length || primaryMirrorFailed || outcomeDegraded ? stateRow.last_successful_run_at : new Date().toISOString(),
       updated_at: new Date().toISOString(),
     }).eq('id', 'institution');
   } else {
@@ -526,6 +544,7 @@ export async function runContinuityHeartbeat(trigger = 'scheduled') {
     degraded,
     failed,
     results,
+    institutionalCycleOutcome,
     dataPlane,
     primaryDiagnostic,
     primaryPhysicalProbe,
@@ -579,6 +598,7 @@ export async function readContinuityDashboard() {
     state: selected?.state ?? primaryState,
     runs: selected?.runs ?? runs.data ?? [],
     checks: selected?.checks ?? checks.data ?? [],
+    institutionalCycleOutcome: institutionalHealthFromChecks(selected?.checks ?? checks.data ?? [],selectedPlane),
     incidents: selected?.incidents ?? incidents.data ?? [],
     decisions: selected?.decisions ?? decisions.data ?? [],
     reports: selected?.reports ?? reports.data ?? [],
@@ -629,6 +649,7 @@ export async function createDailyContinuityReport() {
     degradedRuns: recentRuns.filter((run: any) => run.status === 'DEGRADED').length,
     openIncidents: dashboard.incidents.length,
     pendingFounderDecisions: dashboard.decisions.length,
+    institutionalCycleOutcome: dashboard.institutionalCycleOutcome,
   };
   const content = [
     `SFI CONTINUITY DAILY REPORT`,
@@ -637,6 +658,8 @@ export async function createDailyContinuityReport() {
     `Runs: ${summary.runs}; completed: ${summary.successfulRuns}; degraded: ${summary.degradedRuns}`,
     `Open incidents: ${summary.openIncidents}`,
     `Founder decisions pending: ${summary.pendingFounderDecisions}`,
+    `Scheduled institutional outcome: ${summary.institutionalCycleOutcome?.condition ?? 'NOT_OBSERVED_IN_HEARTBEAT'}; as of ${summary.institutionalCycleOutcome?.checkedAt ?? 'unknown'}`,
+    ...(summary.institutionalCycleOutcome ? [summary.institutionalCycleOutcome.nextAction] : []),
   ].join('\n');
   const { data, error } = await db.from('sfi_continuity_reports').insert({
     period_start: periodStart.toISOString(),

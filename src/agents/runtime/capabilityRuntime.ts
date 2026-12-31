@@ -15,6 +15,7 @@ import {
   validateCapabilityGrantUse,
 } from './capabilityGrant';
 import type { KernelContext } from './kernelContext';
+import { bindCapabilityAcceptanceRequest, clearCapabilityAcceptanceRequest } from './executionAcceptanceInput';
 
 type RuntimeGrantScope = ReturnType<typeof publicCapabilityGrant>;
 
@@ -235,7 +236,9 @@ export async function requestCognitiveCapability(
   dependencies: Partial<CapabilityRuntimeDependencies> = {},
 ): Promise<SfiCapabilityRuntimeResult> {
   const deps: CapabilityRuntimeDependencies = { ...DEFAULT_DEPENDENCIES, ...dependencies };
-  const request = input.request;
+  // Freeze the request values at entry; later callbacks must not silently change
+  // the purpose or refs recorded by the already-persisted request event.
+  const request = { ...input.request, requiredInputs:[...input.request.requiredInputs], availableEvidenceRefs:[...input.request.availableEvidenceRefs], requestedOutputs:[...input.request.requestedOutputs] };
   const history = await deps.readHistory(input.context);
   const decision = evaluateCapabilityRequest({
     request,
@@ -348,11 +351,13 @@ export async function requestCognitiveCapability(
   if (input.onAdmitted) {
     governedContext = await input.onAdmitted(governedContext, decision, { requestEventId, dispositionEventId });
   }
+  // Bind the persisted child request only after all existing authority checks and the admission callback.
+  governedContext=bindCapabilityAcceptanceRequest(governedContext,request,{requestEventId,dispositionEventId,requestHash:decision.requestHash});
   const execution = await deps.executeAgent(request.requestedCapabilityId, governedContext);
   return {
     request,
     decision,
-    context: execution.context,
+    context: clearCapabilityAcceptanceRequest(execution.context),
     executed: execution.executed,
     authorizationAllowed: true,
     requestEventId,

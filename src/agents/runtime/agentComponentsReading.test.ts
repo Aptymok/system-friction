@@ -34,3 +34,38 @@ test('institutional passport project is SFI only after scoped hash verification,
  assert.ok(value);assert.equal(value.project,'SFI');assert.equal(value.integrityStatus,'INTERNAL_HASH_VERIFIED');
  assert.equal(value.evidenceReviewStatus,'NOT_OBSERVED');assert.equal(value.externalAnchorStatus,'NOT_OBSERVED');
 });
+
+import {stateForAgent} from './agentDossierRead';
+import {projectExecutionRecordFromEvent} from './executionRecords';
+import {projectLatestRoleExecutionMetadata} from './roleExecutionMetadata';
+
+test('a stale role metadata receipt survives a busy global raw window without fabricating the hidden result',()=>{
+ const metadata=projectLatestRoleExecutionMetadata(role,cutoff,row());
+ const state=stateForAgent(role,[],[],metadata,cutoff);
+ assert.equal(state?.latestExecutionAt,instant);
+ assert.equal(state?.latestExecutionRead,'OBSERVED');
+ assert.equal(state?.freshness,'FRESH');
+ assert.equal(state?.work,'NOT_OBSERVED');
+ assert.equal(state?.latestAttempt,null);
+ assert.equal(state?.latestAcceptance,null);
+});
+test('old visible payload is not reused as the latest exact receipt; approval persists despite historical allow',()=>{
+ const agentId='project_execution_manager';
+ const old=projectExecutionRecordFromEvent({event_id:'old',event_name:'SFI_AGENT_EXECUTED',occurred_at:'2026-12-25T11:00:00Z',source:{sourceId:agentId},payload:{aiGovernance:{disposition:'ALLOW_INTERNAL'},llmAugmentationRequested:true,llmAugmentationStatus:'COMPLETE',metadata:{agentInsight:{epistemicClass:'INFERENCE',status:'COMPLETE',summary:'historical bounded output'}}}})!;
+ const newRow={event_id:'new',event_name:'SFI_AGENT_EXECUTED',occurred_at:instant,created_at:instant,source:{sourceId:agentId}};
+ const metadata=projectLatestRoleExecutionMetadata(agentId,cutoff,newRow);
+ const state=stateForAgent(agentId,[old],[],metadata,cutoff);
+ assert.equal(state?.latestExecutionAt,instant);
+ assert.equal(state?.authority,'APPROVAL_REQUIRED');
+ assert.equal(state?.recordedAuthority,'NOT_OBSERVED');
+ assert.equal(state?.work,'NOT_OBSERVED');
+ assert.equal(state?.latestAttempt,null);
+ assert.equal(state?.latestInferenceSummary,'historical bounded output');
+ const visible=projectExecutionRecordFromEvent({...newRow,payload:{aiGovernance:{disposition:'ALLOW_INTERNAL'},llmAugmentationRequested:true,llmAugmentationStatus:'DEGRADED'}})!;
+ const observed=stateForAgent(agentId,[visible,old],[],metadata,cutoff);
+ assert.equal(observed?.authority,'APPROVAL_REQUIRED');
+ assert.equal(observed?.recordedAuthority,'ALLOWED');
+ assert.equal(observed?.latestAttempt?.augmentationStatus,'DEGRADED');
+ assert.equal(observed?.work,'DEGRADED');
+ assert.equal(observed?.latestAcceptance,'NOT_ACCEPTED');
+});

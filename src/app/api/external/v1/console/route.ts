@@ -167,7 +167,7 @@ export async function GET(req: Request) {
         count: ownedStudioObjects.length,
         objects: ownedStudioObjects,
       },
-      agenticCapabilities: SFI_AGENTIC_CAPABILITIES.map((capability) => ({ id: capability.id, layer: capability.layer, route: capability.route, approvalRequired: capability.approvalRequired })),
+      agenticCapabilities: SFI_AGENTIC_CAPABILITIES.map((capability) => ({ id: capability.id, layer: capability.layer, route: capability.route, invocationKind: capability.invocationKind, governedParentRoute: capability.governedParentRoute ?? null, approvalRequired: capability.approvalRequired })),
       detailSurfaces: {
         bootstrap: '/api/external/v1/bootstrap',
         signal: '/api/external/v1/signal',

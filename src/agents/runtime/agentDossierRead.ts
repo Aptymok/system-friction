@@ -11,8 +11,11 @@ import {
   type SfiAgentExecutionState,
   type SfiExecutionInfrastructureState,
   type SfiExecutionRecord,
+  type SfiExecutionAttempt,
 } from './executionRecords';
 import { readAgentPassports } from './agentPassports';
+import { readLatestRoleExecutionMetadata,type RoleExecutionMetadata } from './roleExecutionMetadata';
+import {parseExplicitUtcInstant} from '@/core/cycle/universalReturnContrastIdempotency';
 import { stableAgentIdentity, verifiedPrior, CONTINUITY_CONTRACT, INSTITUTIONAL_AGENT_SCOPE } from './agentContinuity';
 import type { SfiAgentPassport } from './agentPassports';
 import { readDailyAgentCoverage, readJrCoordinationAssessment } from './dailyAgentCoverage';
@@ -29,52 +32,61 @@ const ASSURANCE_EVENT_NAMES = ['SFI_UNIVERSAL_RETURN_CONTRASTED', 'SFI_EXPLICIT_
 
 type Row = Record<string, unknown>;
 
-function fresh(value: string | null) {
+function fresh(value: string | null,cutoff:string) {
   if (!value) return false;
-  const parsed = Date.parse(value);
-  return Number.isFinite(parsed) && Date.now() - parsed <= freshnessMs;
+  const at=parseExplicitUtcInstant(value),limit=parseExplicitUtcInstant(cutoff);
+  if(!at||!limit||!Number.isFinite(freshnessMs))return false;
+  const age=limit.microseconds-at.microseconds;return age>=0n&&age<=BigInt(Math.floor(freshnessMs*1000));
 }
 
-function stateForAgent(
-  agentId: string,
-  records: SfiExecutionRecord[],
-  warnings: string[],
+export function stateForAgent(
+  agentId:string,records:SfiExecutionRecord[],warnings:string[],metadata:RoleExecutionMetadata|undefined,cutoff:string,
 ): SfiAgentExecutionState | null {
   const agent = SFI_CONVERGED_COGNITIVE_AGENT_REGISTRY.find((item) => item.id === agentId);
   if (!agent) return null;
   const ordered = [...records].sort((a, b) => (b.occurredAt ?? '').localeCompare(a.occurredAt ?? ''));
-  const latest = ordered[0] ?? null;
-  const latestExecuted = ordered.find((record) => record.eventName === 'SFI_AGENT_EXECUTED' && record.executed) ?? null;
+  const exact=metadata?.receipt??null;
+  const latestExecuted=exact?ordered.find(record=>record.eventId===exact.event_id&&record.executed)??null:null;
+  const exactAt=typeof exact?.occurred_at==='string'?exact.occurred_at:null;
+  const rowLatest=ordered[0]??null;
+  const metadataAvailable=metadata?.status==='OBSERVED'||metadata?.status==='NO_RECEIPT_AT_CUTOFF';
+  // Do not reuse an older visible payload as the current latest execution.
+  const latest=metadataAvailable?(rowLatest?.eventName==='SFI_AGENT_SKIPPED'&&(!exactAt||Date.parse(rowLatest.occurredAt??'')>Date.parse(exactAt))?rowLatest:latestExecuted):null;
   const latestManual = ordered.find((record) => record.requestSource === 'ROOT_MANUAL') ?? null;
   const latestInference = ordered.find((record) => record.interpretation.epistemicClass === 'INFERENCE') ?? null;
   const executorBound = typeof SFI_AGENT_EXECUTION_MAP[agent.id] === 'function';
   let infrastructure: SfiExecutionInfrastructureState;
   if (agent.missingCapability || !executorBound) infrastructure = 'MISSING';
-  else if (warnings.length) infrastructure = 'DEGRADED';
-  else if (fresh(latestExecuted?.occurredAt ?? null)) infrastructure = 'OPERATIONAL';
+  else if (!metadataAvailable) infrastructure = 'DEGRADED';
+  else if (fresh(exactAt,cutoff)) infrastructure = 'OPERATIONAL';
   else infrastructure = 'GATED';
 
-  const currentAuthority = latest && latest.authority !== 'NOT_OBSERVED'
-    ? latest.authority
-    : agent.humanApprovalRequired ? 'APPROVAL_REQUIRED' : 'NOT_OBSERVED';
+  const currentAuthority = agent.humanApprovalRequired?'APPROVAL_REQUIRED':latest?.authority??'NOT_OBSERVED';
 
   return {
     agentId: agent.id,
     agentName: agent.name,
     infrastructure,
     work: deriveExecutionWorkState(latest),
+    latestAttempt:latest?.attempt??null,
+    latestAcceptance:latest?.acceptance.status??null,
+    latestWorkReceiptAt:latest?.occurredAt??null,
+    latestExecutionRead:metadata?.status??'READ_UNAVAILABLE',
+    freshness:!metadataAvailable?'UNKNOWN':!exactAt?'NOT_OBSERVED':fresh(exactAt,cutoff)?'FRESH':'STALE',
+    recordedAuthority:latest?.authority??'NOT_OBSERVED',
+    latestReceiptIntegrity:latest?'NOT_REVERIFIED_IN_BOUNDED_PROJECTION':'NOT_OBSERVED',
     epistemic: latest ? deriveExecutionEpistemicState(latest) : 'NOT_OBSERVED',
     authority: currentAuthority,
     latestInteractionAt: null,
     latestInteractionObservation: 'NOT_OBSERVED',
-    latestExecutionAt: latestExecuted?.occurredAt ?? null,
+    latestExecutionAt:exactAt,
     latestExecutionId: latestExecuted?.executionId ?? null,
     latestManualExecutionAt: latestManual?.occurredAt ?? null,
     latestInferenceAt: latestInference?.interpretation.generatedAt ?? latestInference?.occurredAt ?? null,
     latestInferenceExecutionId: latestInference?.executionId ?? null,
     latestInferenceSummary: latestInference?.interpretation.summary ?? null,
     contextCoverage: latest?.contextCoverage ?? null,
-    warning: latest ? warnings[0] ?? null : warnings[0] ?? 'No execution is visible inside the bounded execution-event window; work and epistemic state remain NOT_OBSERVED.',
+    warning:latest?warnings[0]??null:warnings[0]??'Current work payload not established by the bounded existing history; latest primary metadata does not certify outcome. No history scope was expanded.',
   };
 }
 
@@ -87,23 +99,29 @@ export async function readAgentExecutionDossier(input: {
   const db = createServiceSupabaseClient();
   const historyLimit = Math.max(1, Math.min(200, input.historyLimit ?? 80));
   const eventReadLimit = 500;
-  const executionRead = await db.from('epistemic_events')
-    .select('event_id,event_name,epistemic_class,confidence,payload,occurred_at,source,hash_self')
+  const cutoff=new Date().toISOString();
+  const [executionRead,roleMetadata]=await Promise.all([db.from('epistemic_events')
+    .select('event_id,event_name,epistemic_class,confidence,payload,occurred_at,created_at,source,hash_self')
     .in('event_name', [...EXECUTION_EVENT_NAMES])
     .order('sequence', { ascending: false })
-    .limit(eventReadLimit);
-  const executionWarnings = executionRead.error ? [`epistemic_events:execution:${executionRead.error.message}`, 'read_plane:NEON_CONTINUITY'] : [];
-  const executionEvents = executionRead.error
-    ? await readContinuityEpistemicEvents([...EXECUTION_EVENT_NAMES], eventReadLimit) as Row[]
-    : (executionRead.data ?? []) as Row[];
-  const allRecords = executionEvents
+    .limit(eventReadLimit),readLatestRoleExecutionMetadata(db,[input.agentId],cutoff)]);
+  const executionWarnings = executionRead.error ? ['PRIMARY_EXECUTION_HISTORY_UNAVAILABLE'] : [];
+  const executionEvents = (executionRead.error?[]:executionRead.data??[]) as Row[];
+  // Current role metadata is precise, while the existing raw history remains
+  // globally bounded and cannot be widened here without an owner-scope review.
+  const cutoffUs=parseExplicitUtcInstant(cutoff)?.microseconds;
+  const withinClock=(e:Row)=>{const at=parseExplicitUtcInstant(e.occurred_at),created=parseExplicitUtcInstant(e.created_at);return !!at&&!!created&&cutoffUs!==undefined&&at.microseconds<=created.microseconds&&created.microseconds<=cutoffUs;};
+  const allRecords = executionEvents.filter(withinClock)
+    .filter(e=>object(e.source).sourceId===input.agentId)
     .map(projectExecutionRecordFromEvent)
     .filter((record): record is SfiExecutionRecord => Boolean(record));
   const agentRecords = allRecords.filter((record) => record.agentId === input.agentId);
   const history = agentRecords
     .filter((record) => !input.executionId || record.executionId === input.executionId)
     .slice(0, historyLimit);
-  const state = stateForAgent(input.agentId, agentRecords, executionWarnings);
+  const state=stateForAgent(input.agentId,agentRecords,executionWarnings,roleMetadata[input.agentId],cutoff);
+  const metadataId=roleMetadata[input.agentId]?.receipt?.event_id;
+  const metadataOverlapCount=typeof metadataId==='string'&&executionEvents.some(e=>e.event_id===metadataId)?1:0;
 
   let assurance: ReturnType<typeof deriveGenAiAssuranceMetrics> | null = null;
   let assuranceWarnings: string[] = [];
@@ -125,7 +143,7 @@ export async function readAgentExecutionDossier(input: {
   return {
     contractVersion: SFI_AGENT_DOSSIER_READ_CONTRACT,
     generatedAt: new Date().toISOString(),
-    source: executionRead.error ? 'NEON_CONTINUITY:epistemic_events' : 'epistemic_events',
+    source: executionRead.error ? 'PRIMARY_EXECUTION_HISTORY_UNAVAILABLE' : 'epistemic_events',
     eventReadLimit,
     historyLimit,
     exhaustive: false as const,
@@ -134,14 +152,18 @@ export async function readAgentExecutionDossier(input: {
     assurance,
     warnings: [...executionWarnings, ...assuranceWarnings],
     readPlan: {
-      executionEventReads: 1,
+      executionEventReads:1,
+      executionMetadataReads:1,
+      metadataOverlapCount,
       assuranceEventReads: assuranceReadCount,
       overlappingEventNames: 0,
-      duplicateEventReads: 0,
+      duplicateEventReads:metadataOverlapCount,
+      duplicatePayloadReads:0,
     },
     boundary: {
       executionAndAssuranceEventSetsDisjoint: true,
-      duplicateCanonicalEventReads: 0,
+      duplicateCanonicalEventReads:metadataOverlapCount,
+      duplicateCanonicalPayloadReads:0,
       absenceOutsideWindowMeansNonExistence: false,
       telemetryIsEvidence: false,
       modelConfidenceIsTruthProbability: false,
@@ -154,6 +176,14 @@ export async function readAgentExecutionDossier(input: {
 const AGENT_READING_LIMIT=200;
 const object=(v:unknown):Record<string,unknown>=>v&&typeof v==='object'&&!Array.isArray(v)?v as Record<string,unknown>:{};
 const safeText=(v:unknown)=>typeof v==='string'&&v.trim()?v.trim().slice(0,5000):null;
+function safeAttempt(v:unknown):SfiExecutionAttempt|null{
+ const a=object(v);
+ if(!['ATTEMPT_RECORDED_NO_DETERMINISTIC_ERROR','FAILED','NO_EXECUTED_RECEIPT'].includes(String(a.deterministic))||typeof a.deterministicErrorRecorded!=='boolean'||
+    !['NOT_REQUESTED','COMPLETE','FAILED','DEGRADED','NOT_AVAILABLE','UNKNOWN','CONFLICTED'].includes(String(a.augmentationStatus))||
+    !(a.augmentationRequested===null||typeof a.augmentationRequested==='boolean')||typeof a.readableInference!=='boolean'||
+    !['CLEAN_RECORDED_ATTEMPT','FAILED','DEGRADED','UNKNOWN','SKIPPED'].includes(String(a.disposition)))return null;
+ return {deterministic:a.deterministic as SfiExecutionAttempt['deterministic'],deterministicErrorRecorded:a.deterministicErrorRecorded,augmentationRequested:a.augmentationRequested,augmentationStatus:a.augmentationStatus as SfiExecutionAttempt['augmentationStatus'],readableInference:a.readableInference,disposition:a.disposition as SfiExecutionAttempt['disposition']};
+}
 
 export function projectInstitutionalAgentReceipt(value:unknown,agentId:string,cutoff:string){
   const e=object(value),payload=object(e.payload),c=object(payload.continuity);
@@ -169,7 +199,7 @@ export function projectInstitutionalAgentReceipt(value:unknown,agentId:string,cu
     project:'SFI' as const,integrityStatus:'INTERNAL_HASH_VERIFIED' as const,
     evidenceReviewStatus:'NOT_OBSERVED' as const,externalAnchorStatus:'NOT_OBSERVED' as const,
     eventId:verified.eventId,hash:verified.hash,occurredAt:verified.occurredAt,eventName:record.eventName,
-    purpose:record.purpose,acceptance:record.acceptance.status,
+    purpose:record.purpose,acceptance:record.acceptance.status,attempt:record.attempt,
     continuityStatus:record.continuity.status,predecessorEventId:record.continuity.predecessorEventId,
     passportVersion:safeText(c.passportVersion),sourceCutoff:safeText(c.sourceCutoff),
     reflectionStatus:record.journal.reflectionStatus,revisionStatus:record.journal.revisionStatus,
@@ -182,7 +212,7 @@ export function projectInstitutionalAgentReceipt(value:unknown,agentId:string,cu
 type CompactAgentReceipt=NonNullable<ReturnType<typeof projectInstitutionalAgentReceipt>>;
 export type AgentComponentsRead={
   owner:string;generatedAt:string;scope:'INSTITUTIONAL_SYSTEM';daily:{status:string;day:string|null;checkedAt:string|null;recordedAt:string|null;receiptHash:string|null;registeredRoleCount:number|null;checkedRoleCount:number|null;executedTodayCount:number|null;institutionalExecutedTodayCount?:number|null;unclassifiedExecutedTodayCount?:number|null};historyState:'AVAILABLE'|'UNAVAILABLE';historyLimit:number;
-  agents:{id:string;name:string;namespace:SfiAgentPassport['namespace'];purpose:string;lifecycle:SfiAgentPassport['lifecycle'];executorBound:boolean;approvalRequired:boolean;simulationAllowed:boolean;authority:string;skills:string[];permissions:string[];duties:string[];records:CompactAgentReceipt[];daily?:{checkedAt:string|null;roleState:string;executedToday:boolean;institutionalExecutedToday?:boolean|null;unclassifiedExecutedToday?:boolean|null;lastExecutionAt:string|null;lastExecutionProject?:string|null;lastExecutionProjectClassification?:string|null;receiptState:string|null;lastSuccessfulAttemptAt:string|null;lastSkippedAt:string|null;lastFailedExecutionAt:string|null;dueJobs:number|null;activeJobs:number|null;assignmentStatus:string|null;prerequisite:string|null;expectedDeliverable:string|null;next:string|null}}[];
+  agents:{id:string;name:string;namespace:SfiAgentPassport['namespace'];purpose:string;lifecycle:SfiAgentPassport['lifecycle'];executorBound:boolean;approvalRequired:boolean;simulationAllowed:boolean;authority:string;skills:string[];permissions:string[];duties:string[];records:CompactAgentReceipt[];latestExecutionAt?:string|null;latestExecutionRead?:string|null;freshness?:string|null;daily?:{checkedAt:string|null;roleState:string;readinessState?:string|null;attemptProjection?:string|null;executionHistoryComplete?:boolean|null;queueHistoryComplete?:boolean|null;latestAttempt?:SfiExecutionAttempt|null;latestAcceptance?:string|null;lastDegradedExecutionAt?:string|null;executedToday:boolean;institutionalExecutedToday?:boolean|null;unclassifiedExecutedToday?:boolean|null;lastExecutionAt:string|null;lastExecutionProject?:string|null;lastExecutionProjectClassification?:string|null;receiptState:string|null;lastSuccessfulAttemptAt:string|null;lastSkippedAt:string|null;lastFailedExecutionAt:string|null;dueJobs:number|null;activeJobs:number|null;assignmentStatus:string|null;prerequisite:string|null;expectedDeliverable:string|null;next:string|null}}[];
   components:{id:string;label:string;state:InstitutionalReadiness['modules'][number]['state'];observed:boolean;blockerCount:number;description?:string;latestReceipt?:{occurredAt:string|null;eventHash:string|null;receiptState:string|null;nodes:number|null;edges:number|null;observationRequests:number|null;identicalPendingRequests:number|null;scientificMethodReceipts:number|null;methodLabDispatchReceipts:number|null;contrastedReturns:number|null;bridgeState:string|null;blocker:string|null;next:string|null;voiceCapability:string|null;source:'DAILY_CHECK'|'DIRECT_JR_READ'}}[];
 };
 
@@ -211,9 +241,9 @@ export async function readInstitutionalAgentComponents(owner:string,registry:Awa
   const dailySummary={status:dailyRead.status,day:safeText(daily.day),checkedAt:safeText(daily.checkedAt),recordedAt:safeText(daily.recordedAt),receiptHash:safeText(daily.receiptHash),registeredRoleCount:count(daily.registeredRoleCount),checkedRoleCount:count(daily.checkedRoleCount),executedTodayCount:count(daily.executedTodayCount),institutionalExecutedTodayCount:count(daily.institutionalExecutedTodayCount),unclassifiedExecutedTodayCount:count(daily.unclassifiedExecutedTodayCount)};
   const dailyRole=(agentId:string)=>{
     const role=dailyRoles.find(r=>r.agentId===agentId);
-    return role?{checkedAt:safeText(role.checkedAt),roleState:safeText(role.roleState)??'NOT_RECORDED',executedToday:role.executedToday===true,institutionalExecutedToday:typeof role.institutionalExecutedToday==='boolean'?role.institutionalExecutedToday:null,unclassifiedExecutedToday:typeof role.unclassifiedExecutedToday==='boolean'?role.unclassifiedExecutedToday:null,
+    return role?{checkedAt:safeText(role.checkedAt),roleState:safeText(role.roleState)??'NOT_RECORDED',readinessState:safeText(role.readinessState),attemptProjection:safeText(role.attemptProjection),executionHistoryComplete:typeof object(role.boundedHistory).executionHistoryComplete==='boolean'?Boolean(object(role.boundedHistory).executionHistoryComplete):null,queueHistoryComplete:typeof object(role.boundedHistory).queueHistoryComplete==='boolean'?Boolean(object(role.boundedHistory).queueHistoryComplete):null,latestAttempt:role.attemptProjection==='SFI-ATTEMPT-OBSERVATION-1.0'?safeAttempt(object(role.lastExecution).attempt):null,latestAcceptance:role.attemptProjection==='SFI-ATTEMPT-OBSERVATION-1.0'?safeText(object(role.lastExecution).acceptance):null,lastDegradedExecutionAt:role.attemptProjection==='SFI-ATTEMPT-OBSERVATION-1.0'?safeText(object(role.lastDegradedExecution).at):null,executedToday:role.executedToday===true,institutionalExecutedToday:typeof role.institutionalExecutedToday==='boolean'?role.institutionalExecutedToday:null,unclassifiedExecutedToday:typeof role.unclassifiedExecutedToday==='boolean'?role.unclassifiedExecutedToday:null,
       lastExecutionAt:safeText(object(role.lastExecution).at),lastExecutionProject:safeText(object(role.lastExecution).project),lastExecutionProjectClassification:safeText(object(role.lastExecution).projectClassification),receiptState:safeText(object(role.lastExecution).receiptState),
-      lastSuccessfulAttemptAt:safeText(object(role.lastSuccessfulAttempt).at),lastSkippedAt:safeText(object(role.lastSkipped).at),lastFailedExecutionAt:safeText(object(role.lastFailedExecution).at),
+      lastSuccessfulAttemptAt:role.attemptProjection==='SFI-ATTEMPT-OBSERVATION-1.0'?safeText(object(role.lastSuccessfulAttempt).at):null,lastSkippedAt:safeText(object(role.lastSkipped).at),lastFailedExecutionAt:safeText(object(role.lastFailedExecution).at),
       dueJobs:count(role.dueAuthorizedJobs),activeJobs:count(role.activeAuthorizedJobs),assignmentStatus:safeText(object(role.assignmentCandidate).status),prerequisite:safeText(role.prerequisite),expectedDeliverable:safeText(role.expectedDeliverable),next:safeText(role.next)}:undefined;
   };
   const jrReceipt=Object.keys(jr).length?{
@@ -225,7 +255,7 @@ export async function readInstitutionalAgentComponents(owner:string,registry:Awa
   return {
     owner,generatedAt:cutoff,scope:'INSTITUTIONAL_SYSTEM',daily:dailySummary,historyState,historyLimit:AGENT_READING_LIMIT,
     agents:registry.passports.map(p=>({
-      id:p.id,name:p.name,namespace:p.namespace,purpose:p.purpose,lifecycle:p.lifecycle,
+      id:p.id,name:p.name,namespace:p.namespace,purpose:p.purpose,lifecycle:p.lifecycle,latestExecutionAt:p.latestExecutionAt,latestExecutionRead:p.latestExecutionRead??null,freshness:p.freshness??null,
       executorBound:p.executorBound,approvalRequired:p.humanApprovalRequired,simulationAllowed:p.simulationAllowed,
       authority:p.cognitiveContract?.authority.ceiling??p.authorityLevel,
       skills:[...new Set([...p.executes,...(p.cognitiveContract?.tools.allowedToolClasses??[])])],

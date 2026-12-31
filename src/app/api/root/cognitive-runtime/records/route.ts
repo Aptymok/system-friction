@@ -75,7 +75,9 @@ export async function GET(request: Request) {
       requestedHistoryLimit: dossier.historyLimit,
       exhaustive: dossier.exhaustive,
       warnings: dossier.warnings,
-      executionEventReads: dossier.readPlan.executionEventReads,
+      executionEventReads:dossier.readPlan.executionEventReads,
+      executionMetadataReads:dossier.readPlan.executionMetadataReads,
+      metadataOverlapCount:dossier.readPlan.metadataOverlapCount,
     },
     assurance: dossier.assurance,
     assuranceRead: {
@@ -96,7 +98,8 @@ export async function GET(request: Request) {
       historyAbsenceMeansNonExistence: false,
       telemetryIsEvidence: false,
       openTelemetryIsTruthAuthority: false,
-      duplicateCanonicalEventReads: 0,
+      duplicateCanonicalEventReads:dossier.readPlan.duplicateEventReads,
+      duplicateCanonicalPayloadReads:0,
     } satisfies Row,
   }, { headers: { 'Cache-Control': 'no-store' } });
 }

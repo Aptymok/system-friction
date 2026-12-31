@@ -119,7 +119,7 @@ export async function enqueueAuthorizedC07Mission(value:Row,actorId:string):Prom
   if (process.env.SFI_C07_MISSION_QUEUE_ENABLED !== 'true') {
     return {status:409,body:{ok:false,error:'queue_not_released',instruction:'The mission queue is not enabled in this deployment.'}};
   }
-  const mission=validateMissionDispatchRequest(value);
+  const mission=validateMissionDispatchRequest(value,'C07_QUEUE');
   if (!mission.ok) return {status:mission.status,body:{ok:false,error:mission.error}};
   if (mission.mission.humanApprovalRequired) return {status:403,body:{ok:false,error:'reserved_human_approval_required'}};
   const targets=Array.isArray(value.targets)?value.targets as Row[]:[];

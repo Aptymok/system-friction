@@ -1,6 +1,7 @@
 import 'server-only';
 
-import { readAdaptiveUniversalLearningContext, SFI_CT_ADAPTIVE_LEARNING_CONTEXT } from '@/core/cognitive-twin/adaptiveLearningContext';
+import type { KernelContext } from '@/agents/runtime/kernelContext';
+import {readRuntimeAdaptiveLearning} from './runtimeAdaptiveLearning';
 import { RUNTIME_GENERAL_CONTEXT_PROFILE } from '@/core/cognitive-spine/profiles/runtimeGeneral';
 import { buildRuntimeCognitiveSpineProjection } from '@/core/cognitive-spine/runtime/kernelProjection';
 import { materializeInstitutionalCognitiveSpineProfile } from './cognitiveSpineProfileMaterializer';
@@ -23,6 +24,7 @@ export async function materializeInstitutionalRuntimeCognitiveSpine(input: {
   createdAt: string;
   consume: boolean;
   adaptiveScope?:{tenantId:string;actorId:string};
+  scopeContext?:KernelContext;
 }) {
   const materialized = await materializeInstitutionalCognitiveSpineProfile({
     sourceCutoff: input.sourceCutoff,
@@ -37,17 +39,7 @@ export async function materializeInstitutionalRuntimeCognitiveSpine(input: {
     snapshot: materialized.snapshot,
     sourcePlane: materialized.sourcePlane,
   });
-  const adaptiveLearning = input.consume
-    ? await readAdaptiveUniversalLearningContext(6, input.sourceCutoff,input.adaptiveScope)
-    : {
-        contract: SFI_CT_ADAPTIVE_LEARNING_CONTEXT,
-        sourceCutoff: input.sourceCutoff,
-        adaptiveCandidates: [],
-        promotedCandidateIds: [],
-        rejectedCandidateIds: [],
-        warning: null,
-        boundary: 'CT AVAILABLE but not consumed; adaptive learning is withheld from this execution.',
-      };
+  const adaptiveLearning = await readRuntimeAdaptiveLearning(input);
 
   const cognitiveTwinContext = {
     ...boundedTwin,
@@ -56,6 +48,7 @@ export async function materializeInstitutionalRuntimeCognitiveSpine(input: {
       sourceCutoff: adaptiveLearning.sourceCutoff,
       candidates: adaptiveLearning.adaptiveCandidates,
       warning: adaptiveLearning.warning,
+      applicability: adaptiveLearning.applicability,
       authority: 'ADAPTIVE_NON_CANONICAL',
       boundary: adaptiveLearning.boundary,
     },
@@ -80,6 +73,7 @@ export async function materializeInstitutionalRuntimeCognitiveSpine(input: {
     adaptiveLearning: {
       sourceCutoff: adaptiveLearning.sourceCutoff,
       candidateCount: adaptiveLearning.adaptiveCandidates.length,
+      applicability: adaptiveLearning.applicability,
       authority: 'ADAPTIVE_NON_CANONICAL',
     },
   };

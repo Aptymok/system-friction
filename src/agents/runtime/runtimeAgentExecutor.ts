@@ -169,7 +169,7 @@ export async function runCognitiveAgent(
       }catch{context.metadata.agentFounderResponses={agentId,identity:continuity.identity,status:'READ_UNAVAILABLE',answers:[]};}
     }
   }
-  const acceptanceInput=captureAcceptanceInput(context,nowMs());
+  const acceptanceInput=captureAcceptanceInput(context,nowMs(),agentId);
   const beforeEvidence = context.evidence.length;
   const beforeMetadataKeys = Object.keys(context.metadata ?? {}).length;
   let updatedContext: KernelContext = context;

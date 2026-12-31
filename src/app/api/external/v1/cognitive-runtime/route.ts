@@ -129,7 +129,9 @@ export async function GET(request: Request) {
       requestedHistoryLimit: dossier.historyLimit,
       exhaustive: dossier.exhaustive,
       warnings: dossier.warnings,
-      executionEventReads: dossier.readPlan.executionEventReads,
+      executionEventReads:dossier.readPlan.executionEventReads,
+      executionMetadataReads:dossier.readPlan.executionMetadataReads,
+      metadataOverlapCount:dossier.readPlan.metadataOverlapCount,
     },
     assurance: dossier.assurance,
     assuranceRead: {
@@ -141,7 +143,7 @@ export async function GET(request: Request) {
       assuranceEventReads: dossier.readPlan.assuranceEventReads,
       overlappingEventNames: dossier.readPlan.overlappingEventNames,
     },
-    boundary: boundary(),
+    boundary:{...boundary(),duplicateCanonicalEventReads:dossier.readPlan.duplicateEventReads,duplicateCanonicalPayloadReads:0},
   }, { headers: { 'Cache-Control': 'no-store' } });
 }
 

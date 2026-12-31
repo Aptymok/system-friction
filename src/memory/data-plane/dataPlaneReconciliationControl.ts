@@ -1,102 +1,60 @@
 import 'server-only';
 
-import { readDataPlaneState, journalBacklog } from '@/memory/data-plane/dataPlaneContinuityStore';
-import { readPrimaryOutboxStatus } from '@/memory/data-plane/primaryMirror';
-import { deriveLiveMirrorCertification } from '@/memory/data-plane/primaryMirrorCertification';
-import { continuityDatabase } from '@/memory/data-plane/continuityPostgres';
+import { probePrimaryDataPlane } from '@/memory/data-plane/dataPlaneRpc';
+import { describeSfiReplicationRetirement } from '@/memory/data-plane/replicationRetirementPolicy';
 
 /**
- * A single bounded recovery authority for the existing SFI two-plane system.
- * It never bypasses the journal, chooses a winner for divergent records,
- * erases a conflict, or promotes the primary on an unverified fingerprint.
+ * Compatibility name for the former two-provider reconciliation status.
+ * Replication is retired. Read one bounded primary REST probe; do not open
+ * the retired continuity connection, inspect old queues, or certify parity.
+ * A probe result is narrower than primary write health or database recovery.
  */
 export async function readDataPlaneReconciliationStatus() {
-  const [state, journal, mirrorResult] = await Promise.all([
-    readDataPlaneState(),
-    journalBacklog(),
-    readPrimaryOutboxStatus()
-      .then((status) => ({ ok: true as const, status }))
-      .catch((error) => ({
-        ok: false as const,
-        error: error instanceof Error ? error.message.slice(0,400) : String(error).slice(0,400),
-      })),
-  ]);
-
-  const journalRows = await continuityDatabase()`
-    select table_name, status, count(*)::int as entries,
-           min(created_at)::text as oldest_at,
-           sum(count(*)) filter (where table_name in ('profiles','sfi_account_access_grants','sfi_tenant_members','action_proposals') and status in ('PENDING','REPLAYING')) over () as protected_pending
-    from public.sfi_data_plane_write_journal
-    where status in ('PENDING', 'REPLAYING', 'CONFLICT')
-    group by table_name, status
-    order by count(*) desc
-    limit 30
-  `;
-  const pendingByTable = journalRows.map((value) => ({
-    table: String(value.table_name),
-    state: String(value.status),
-    entries: Number(value.entries),
-    oldestAt: String(value.oldest_at),
-  }));
-
-  const protectedPending = Number(journalRows[0]?.protected_pending ?? 0);
-  const mirror = mirrorResult.ok ? mirrorResult.status : null;
+  let primaryReadState: 'READ_CONFIRMED' | 'READ_HTTP_ERROR' | 'NOT_CONFIGURED' | 'READ_PROBE_FAILED';
+  let primaryReadHttpStatus: number | null = null;
+  try {
+    const observed = await probePrimaryDataPlane();
+    primaryReadState = observed.ok ? 'READ_CONFIRMED' : 'READ_HTTP_ERROR';
+    primaryReadHttpStatus = observed.status;
+  } catch (error) {
+    primaryReadState = error instanceof Error && error.message === 'SFI_PRIMARY_RPC_NOT_CONFIGURED'
+      ? 'NOT_CONFIGURED' : 'READ_PROBE_FAILED';
+  }
   const observedAt = new Date().toISOString();
-  // Never equate Neon's last certification receipt with *current* parity.
-  // Reading the live primary outbox invalidates its effective status when
-  // pending writes, conflicts or a stale verification are observed.
-  const mirrorCertificate = deriveLiveMirrorCertification({
-    mode: state.mode,
-    recordedCertified: state.primary_mirror_certified,
-    recordedBacklog: Number(state.primary_mirror_backlog ?? 0),
-    verifiedAt: state.primary_mirror_verified_at,
-    outbox: mirror,
-    journal: { pending: journal.pending, conflicts: journal.conflicts, protectedPending },
-    observedAt,
-  });
-  const blocker = state.mode === 'PRIMARY'
-    ? 'PRIMARY_ALREADY_ACTIVE'
-    : !mirrorResult.ok
-      ? 'PRIMARY_OUTBOX_UNAVAILABLE'
-      : (mirror!.pending > 0 || mirror!.conflicts > 0)
-        ? 'PRIMARY_OUTBOX_RECONCILIATION_REQUIRED'
-        : journal.conflicts > 0
-          ? 'CONTINUITY_JOURNAL_CONFLICT_REQUIRES_REVIEW'
-          : protectedPending > 0
-            ? 'MEM003_PROTECTED_AUTHORITY_RECONCILIATION_REQUIRED'
-            : null;
-
   return {
+    contract: 'SFI-PRIMARY-DATA-PLANE-STATUS-1.0' as const,
     observedAt,
+    replicationEnabled: false as const,
+    replication: describeSfiReplicationRetirement(),
     dataPlane: {
-      mode: state.mode,
-      epoch: state.epoch,
-      primaryLastOkAt: state.primary_last_ok_at,
-      primaryErrorCode: state.primary_error_code,
-      primaryMirrorCertified: mirrorCertificate.certified,
-      primaryMirrorRecordedCertified: state.primary_mirror_certified,
-      primaryMirrorCertificateReason: mirrorCertificate.reason,
-      primaryMirrorVerifiedAt: state.primary_mirror_verified_at,
-      primaryMirrorBacklog: mirror?.pending ?? state.primary_mirror_backlog,
+      mode: 'PRIMARY_DECLARED_BY_POLICY' as const,
+      primaryProvider: 'SUPABASE' as const,
+      epoch: null,
+      primaryLastOkAt: primaryReadState === 'READ_CONFIRMED' ? observedAt : null,
+      primaryErrorCode: primaryReadState === 'READ_CONFIRMED' ? null : primaryReadState,
+      primaryMirrorCertified: null,
+      primaryMirrorRecordedCertified: null,
+      primaryMirrorCertificateReason: 'NOT_APPLICABLE_REPLICATION_RETIRED' as const,
+      primaryMirrorVerifiedAt: null,
+      primaryMirrorBacklog: null,
     },
-    journal: {
-      pending: journal.pending,
-      conflicts: journal.conflicts,
-      protectedPending,
-      pendingByTable,
+    primaryRead: {
+      state: primaryReadState,
+      httpStatus: primaryReadHttpStatus,
+      scope: 'BOUNDED_PRIMARY_PROFILE_SELECT' as const,
+      boundary: 'HTTP outcome of the existing primary read probe only; does not establish all tables, writes, capacity or recovery.',
     },
-    primaryOutbox: mirror,
-    primaryMirrorCertificate: mirrorCertificate,
-    primaryOutboxError: mirrorResult.ok ? null : mirrorResult.error,
-    safeRecoveryEligible: blocker === null,
-    blocker,
-    scheduling: {
-      source: '.github/workflows/sfi-continuity-hourly.yml',
-      timesUtc: ['HH:17'],
-      triggerTypes: ['schedule', 'workflow_dispatch', 'workflow_run'],
-      manual: 'SFI ROOT data_plane_emergency / recover_once',
-    },
-    boundary: 'Monitoring and replay are separate. No forced primary switch, conflict deletion, credential change, or automatic authority elevation.',
+    primaryWriteState: 'NOT_TESTED' as const,
+    continuityProbeState: 'NOT_PERFORMED' as const,
+    legacyReplicationState: 'RETIRED_NOT_QUERIED' as const,
+    journal: null,
+    primaryOutbox: null,
+    primaryMirrorCertificate: null,
+    primaryOutboxError: null,
+    safeRecoveryEligible: false as const,
+    blocker: 'SFI_REPLICATION_RETIRED_BY_FOUNDER' as const,
+    scheduling: null,
+    boundary: 'This is an observed status response, not a healthy-primary assertion. No cross-provider mirroring, journal replay, backlog drain, parity certificate, forced failover, credential change, or write.',
   };
 }
 

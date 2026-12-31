@@ -7,7 +7,7 @@ import type {
 } from '@/core/cognitive-spine/contracts/snapshot';
 import { canonicalSha256, normalizeTimestamp, sortedUnique } from '@/core/cognitive-spine/serialization/canonicalSerialize';
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
-import { readCanonicalCognitiveTwinMemory } from '@/core/cognitive-twin/canonicalMemoryView';
+import {readExactInstitutionalLatestMemoryAtCutoff,type InstitutionalMemorySelection} from './institutionalLatestMemoryRead';
 import { readAdditionalInstitutionalCognitiveSpineSources } from './cognitiveSpineAdditionalSources';
 
 const MAX_MEMORY_ROWS = 48;
@@ -46,6 +46,7 @@ export type InstitutionalCognitiveSpineSourcePlane = {
   summary: {
     rootEvidence: number;
     canonicalMemory: number;
+    canonicalMemorySelection: InstitutionalMemorySelection;
     approvedTwinDecisions: number;
     labHypotheses: number;
     governanceDecisions: number;
@@ -83,14 +84,11 @@ function assessedClass(value: unknown): AssessedEpistemicClass | null {
 async function readCanonicalMemoryAtCutoff(sourceCutoff: string): Promise<{
   rows: InstitutionalCognitiveSpineMemory[];
   warnings: string[];
+  selection: InstitutionalMemorySelection;
 }> {
-  const result = await readCanonicalCognitiveTwinMemory(MAX_MEMORY_ROWS, {
-    cutoff: sourceCutoff,
-    includeCandidates: true,
-  });
+  const result = await readExactInstitutionalLatestMemoryAtCutoff(sourceCutoff,MAX_MEMORY_ROWS);
   const warnings: string[] = [];
   if (result.error) warnings.push(`cognitive_spine_memory_unavailable:${result.error}`);
-  if (result.scanTruncated) warnings.push('cognitive_spine_memory_scan_truncated');
   return {
     rows: result.rows.map(memory => ({
       id: memory.id,
@@ -102,6 +100,7 @@ async function readCanonicalMemoryAtCutoff(sourceCutoff: string): Promise<{
       version: memory.version,
       createdAt: normalizeTimestamp(memory.created_at!),
     })),
+    selection: result.selection,
     warnings,
   };
 }
@@ -307,6 +306,7 @@ export async function readInstitutionalCognitiveSpineSourcePlane(
     summary: {
       rootEvidence: evidence.records.length,
       canonicalMemory: memory.rows.length,
+      canonicalMemorySelection: memory.selection,
       approvedTwinDecisions: decisions.rows.length,
       ...additionalSources.summary,
     },

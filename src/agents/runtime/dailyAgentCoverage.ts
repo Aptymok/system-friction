@@ -6,6 +6,7 @@ import {parseExplicitUtcInstant} from '@/core/cycle/universalReturnContrastIdemp
 import {listBoundedCognitiveMissions} from './missionCatalog';
 import {SFI_CONVERGED_COGNITIVE_AGENT_REGISTRY} from './convergedRegistry';
 import {projectCognitivePassport} from './cognitivePassportRegistry';
+import {projectExecutionAttempt,projectExecutionRecordFromEvent} from './executionRecords';
 import {scheduledEgressEnabled} from '@/core/continuity/scheduledEgressGuard';
 
 export const DAILY_AGENT_COVERAGE='SFI-DAILY-AGENT-COVERAGE-1.0';
@@ -58,9 +59,10 @@ function roleEventProject(v:Row,agentId:string,asOf:string){
  return institutional?{project:'SFI' as const,projectClassification:'VERIFIED_INSTITUTIONAL_SCOPE' as const}:{project:null,projectClassification:'UNCLASSIFIED' as const};
 }
 function roleEventSummary(v:Row|null,agentId:string,asOf:string){
- return v?{...eventSummary(v),...roleEventProject(v,agentId,asOf)}:null;
+ const record=v&&hashVerified(v)?projectExecutionRecordFromEvent(v):null;
+ return v?{...eventSummary(v),...roleEventProject(v,agentId,asOf),attempt:record?.attempt??null,acceptance:record?.acceptance.status??null}:null;
 }
-const failed=(v:Row)=>{const p=row(v.payload);return Boolean(p.deterministicError||p.llmError||p.runtimeError);};
+const disposition=(v:Row)=>hashVerified(v)?projectExecutionAttempt(row(v.payload),true).disposition:'UNKNOWN';
 /** Registry coverage is not an execution receipt or permission grant. The only
  * dispatchable work is a previously admitted, fenced C07 queue job. */
 export function projectDailyAgentRole(input:{agentId:string;executions:Row[];skips:Row[];jobs:Row[];readsComplete:boolean;queueComplete:boolean;mode:string;queueEnabled:boolean;egressEnabled:boolean;asOf:string;activeCaseCount:number|null;caseCandidates?:readonly {kinds:string[]}[];caseInventoryComplete?:boolean}){
@@ -70,7 +72,7 @@ export function projectDailyAgentRole(input:{agentId:string;executions:Row[];ski
  const executions=input.executions.filter(v=>roleEventWithinWindow(v,agent.id,'SFI_AGENT_EXECUTED',input.asOf)).sort(exactEventOrder);
  const skips=input.skips.filter(v=>roleEventWithinWindow(v,agent.id,'SFI_AGENT_SKIPPED',input.asOf)).sort(exactEventOrder);
  const execution=executions[0]??null,skip=skips[0]??null;
- const success=executions.find(v=>!failed(v)&&hashVerified(v))??null,failedExecution=executions.find(failed)??null;
+ const success=executions.find(v=>disposition(v)==='CLEAN_RECORDED_ATTEMPT')??null,failedExecution=executions.find(v=>disposition(v)==='FAILED')??null,degradedExecution=executions.find(v=>disposition(v)==='DEGRADED')??null;
  const cutoffDay=parseExplicitUtcInstant(input.asOf)?.canonical.slice(0,10)??null;
  const today=executions.filter(v=>hashVerified(v)&&cutoffDay!==null&&parseExplicitUtcInstant(v.occurred_at)?.canonical.slice(0,10)===cutoffDay);
  const institutionalExecutedToday=today.some(v=>roleEventProject(v,agent.id,input.asOf).project==='SFI');
@@ -84,11 +86,14 @@ export function projectDailyAgentRole(input:{agentId:string;executions:Row[];ski
  const queueHistoryComplete=input.queueComplete&&input.jobs.length<30&&invalidJobs===0&&micros(input.asOf)!==null;
  const requiredKinds=passport.input.requiredEvidenceClasses.map(v=>v==='SOURCE_CANDIDATE'?'SOURCE':v);
  const candidateCount=mission.inputKinds.includes('CASE')?input.caseCandidates?.filter(c=>requiredKinds.every(k=>c.kinds.includes(k))&&c.kinds.length>0).length??0:0;
- const state=!roleHistoryComplete||!queueHistoryComplete?'READ_INCOMPLETE':!mission.executorBound?'EXECUTOR_NOT_BOUND':input.mode==='EMERGENCY_HALT'?'PAUSED_BY_CONTINUITY':!input.egressEnabled?'SCHEDULED_EGRESS_RESTRICTED':!input.queueEnabled?'QUEUE_DISABLED':mission.humanApprovalRequired?'HUMAN_APPROVAL_REQUIRED':due.length?'AUTHORIZED_QUEUE_WORK_DUE':active.length?'AUTHORIZED_QUEUE_WORK_WAITING_OR_RUNNING':'NO_AUTHORIZED_ASSIGNMENT_OBSERVED';
- return {agentId:agent.id,name:agent.name,checkedAt:input.asOf,assessment:'CHECKED_NOT_EXECUTED',roleState:state,executorBound:mission.executorBound,authority:passport.authority,simulationAllowed:mission.simulationAllowed,missionId:mission.missionId,requiredInputs:passport.input.required,requiredEvidenceClasses:passport.input.requiredEvidenceClasses,prerequisite:mission.prerequisite,expectedDeliverable:mission.deliverable,permittedTargets:mission.inputKinds,declaredTools:passport.tools.allowedToolClasses,sourceTables:mission.sourceTables,
-  lastExecution:roleEventSummary(execution,agent.id,input.asOf),lastSuccessfulAttempt:roleEventSummary(success,agent.id,input.asOf),lastSkipped:roleEventSummary(skip,agent.id,input.asOf),lastFailedExecution:roleEventSummary(failedExecution,agent.id,input.asOf),lastFailedQueueJob:failedJob?{at:time(failedJob.updated_at),code:typeof failedJob.last_error_code==='string'&&/^[A-Z0-9_:-]{1,100}$/.test(failedJob.last_error_code)?failedJob.last_error_code:'FAILURE_RECORDED',state:failedJob.status}:null,
+ const readinessState=!mission.executorBound?'EXECUTOR_NOT_BOUND':input.mode==='EMERGENCY_HALT'?'PAUSED_BY_CONTINUITY':!input.egressEnabled?'SCHEDULED_EGRESS_RESTRICTED':!input.queueEnabled?'QUEUE_DISABLED':mission.humanApprovalRequired?'HUMAN_APPROVAL_REQUIRED':!queueHistoryComplete?'QUEUE_READ_INCOMPLETE':due.length?'AUTHORIZED_QUEUE_WORK_DUE':active.length?'AUTHORIZED_QUEUE_WORK_WAITING_OR_RUNNING':'NO_AUTHORIZED_ASSIGNMENT_OBSERVED';
+ // Retain the legacy aggregate status for compatibility. The new readiness
+ // dimension does not infer a work/authority block from capped history alone.
+ const state=!roleHistoryComplete||!queueHistoryComplete?'READ_INCOMPLETE':readinessState;
+ return {agentId:agent.id,name:agent.name,checkedAt:input.asOf,assessment:'CHECKED_NOT_EXECUTED',roleState:state,readinessState,attemptProjection:'SFI-ATTEMPT-OBSERVATION-1.0',executorBound:mission.executorBound,authority:passport.authority,simulationAllowed:mission.simulationAllowed,missionId:mission.missionId,requiredInputs:passport.input.required,requiredEvidenceClasses:passport.input.requiredEvidenceClasses,prerequisite:mission.prerequisite,expectedDeliverable:mission.deliverable,permittedTargets:mission.inputKinds,declaredTools:passport.tools.allowedToolClasses,sourceTables:mission.sourceTables,
+  lastExecution:roleEventSummary(execution,agent.id,input.asOf),lastSuccessfulAttempt:roleEventSummary(success,agent.id,input.asOf),lastSkipped:roleEventSummary(skip,agent.id,input.asOf),lastFailedExecution:roleEventSummary(failedExecution,agent.id,input.asOf),lastDegradedExecution:roleEventSummary(degradedExecution,agent.id,input.asOf),lastFailedQueueJob:failedJob?{at:time(failedJob.updated_at),code:typeof failedJob.last_error_code==='string'&&/^[A-Z0-9_:-]{1,100}$/.test(failedJob.last_error_code)?failedJob.last_error_code:'FAILURE_RECORDED',state:failedJob.status}:null,
   executedToday:today.length>0,institutionalExecutedToday,unclassifiedExecutedToday,projectAttributionBoundary:'SFI_ONLY_WHEN_INSTITUTIONAL_IDENTITY_AND_HASH_VERIFIED; OTHER_PROJECTS_UNCLASSIFIED',dueAuthorizedJobs:due.length,activeAuthorizedJobs:active.length,activeCaseCount:input.activeCaseCount,assignmentCandidate:{status:!input.caseInventoryComplete?'CASE_INPUT_INVENTORY_INCOMPLETE':candidateCount?'RECORDED_INPUT_CANDIDATE_REQUIRES_PREREQUISITE_AND_OWNER_AUTHORITY':'NO_MATCHING_CASE_INPUTS_IN_BOUNDED_READ',count:candidateCount,scope:'AUTHORIZED_EXISTING_CASE_ONLY; NO CASE IDS OR RAW CONTENT IN AGGREGATE',purpose:mission.objective,requiredEvidenceClasses:passport.input.requiredEvidenceClasses,prerequisite:mission.prerequisite,next:'Review specific inputs, exact case revision, admissibility, and owner WRITE using existing C07 mission admission; no autonomous grant.',directExecutorState:'READY_BUT_NO_AUTHORIZED_NO_COST_EXECUTOR_IF_PREREQUISITES_PASS',readinessBoundary:'Presence of recorded object kinds is a candidate, not proof of admissible evidence or readiness.',institutionalRuntimeBoundary:'Existing institutional cycle sets LLM augmentation true and materializes memory/attractor/PPOI; not invoked by this no-cost assessment.'},
-  next:state==='AUTHORIZED_QUEUE_WORK_DUE'?'Existing bounded heartbeat queue worker must claim and revalidate lease, revision, quota and actor WRITE.':state==='NO_AUTHORIZED_ASSIGNMENT_OBSERVED'?'Evaluate this mission prerequisite against a real authorized case/RETURN/Method Lab object; do not manufacture a task. No system actor impersonation.':state,
+  next:readinessState==='AUTHORIZED_QUEUE_WORK_DUE'?'Existing bounded heartbeat queue worker must claim and revalidate lease, revision, quota and actor WRITE.':readinessState==='NO_AUTHORIZED_ASSIGNMENT_OBSERVED'?'Evaluate this mission prerequisite against a real authorized case/RETURN/Method Lab object; do not manufacture a task. No system actor impersonation.':readinessState,
   boundedHistory:{executedRead:input.executions.length,skippedRead:input.skips.length,queueRead:input.jobs.length,executionHistoryComplete:roleHistoryComplete,queueHistoryComplete,excludedUnverifiedQueueClock:invalidJobs,excludedScopeOrTime:input.executions.length+input.skips.length-executions.length-skips.length,absenceNotEstablished:true},externalReturnObserved:false,caseClosureAuthority:false};
 }
 /** A stored ID is not a verified daily assessment. Check the aggregate
@@ -139,8 +144,8 @@ export async function runDailyAgentCoverage(input:{now?:string}={},deps:{db?:Ret
  // enter the aggregate receipt. Each batch is sequential, no model calls.
  for(const agent of SFI_CONVERGED_COGNITIVE_AGENT_REGISTRY){
   const [execs,skips,jobs]=await Promise.all([
-   db.from('epistemic_events').select(SELECT).eq('source->>sourceId',agent.id).eq('event_name','SFI_AGENT_EXECUTED').order('occurred_at',{ascending:false}).limit(12),
-   db.from('epistemic_events').select(SELECT).eq('source->>sourceId',agent.id).eq('event_name','SFI_AGENT_SKIPPED').order('occurred_at',{ascending:false}).limit(12),
+   db.from('epistemic_events').select(SELECT).eq('source->>sourceId',agent.id).eq('event_name','SFI_AGENT_EXECUTED').lte('occurred_at',now).lte('created_at',now).order('occurred_at',{ascending:false}).order('created_at',{ascending:false}).order('event_id',{ascending:true}).limit(12),
+   db.from('epistemic_events').select(SELECT).eq('source->>sourceId',agent.id).eq('event_name','SFI_AGENT_SKIPPED').lte('occurred_at',now).lte('created_at',now).order('occurred_at',{ascending:false}).order('created_at',{ascending:false}).order('event_id',{ascending:true}).limit(12),
    db.from('sfi_c07_mission_jobs').select('status,available_at,lease_until,expires_at,cancel_requested_at,created_at,updated_at,attempts,max_attempts,worker_id,lease_token,last_error_code').eq('agent_id',agent.id).order('updated_at',{ascending:false}).limit(30),
   ]);
   roles.push(projectDailyAgentRole({agentId:agent.id,executions:(execs.data??[]) as Row[],skips:(skips.data??[]) as Row[],jobs:(jobs.data??[]) as Row[],readsComplete:!execs.error&&!skips.error&&(execs.data??[]).length<12&&(skips.data??[]).length<12,queueComplete:!jobs.error&&(jobs.data??[]).length<30,mode,queueEnabled,egressEnabled:true,asOf:now,activeCaseCount:activeCases.error?null:activeCases.count??null,caseCandidates,caseInventoryComplete}));

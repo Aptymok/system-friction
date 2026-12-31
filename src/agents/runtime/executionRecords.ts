@@ -3,15 +3,25 @@ import {
   type SfiEpistemicOutputRelation,
 } from '@/core/contracts/sfi';
 import { SFI_CONVERGED_COGNITIVE_AGENT_REGISTRY } from './convergedRegistry';
+import {parseExplicitUtcInstant} from '@/core/cycle/universalReturnContrastIdempotency';
 
 export const SFI_EXECUTION_RECORD_VERSION = 'SFI-EXECUTION-RECORD-1.0' as const;
 
 export type SfiExecutionInfrastructureState = 'OPERATIONAL' | 'GATED' | 'DEGRADED' | 'MISSING';
-export type SfiExecutionWorkState = 'IDLE' | 'RUNNING' | 'WAITING_EVIDENCE' | 'WAITING_HUMAN' | 'WAITING_RETURN' | 'FAILED' | 'COMPLETE' | 'NOT_OBSERVED';
+export type SfiExecutionWorkState = 'IDLE' | 'RUNNING' | 'WAITING_EVIDENCE' | 'WAITING_HUMAN' | 'WAITING_RETURN' | 'FAILED' | 'DEGRADED' | 'COMPLETE' | 'NOT_OBSERVED';
 export type SfiExecutionEpistemicState = 'SUFFICIENT' | 'PARTIAL' | 'CONTRADICTED' | 'INSUFFICIENT' | 'NOT_OBSERVED';
 export type SfiExecutionAuthorityState = 'ALLOWED' | 'ANALYSIS_ONLY' | 'APPROVAL_REQUIRED' | 'BLOCKED' | 'NOT_OBSERVED';
 
 type Row = Record<string, unknown>;
+
+export type SfiExecutionAttempt = {
+  deterministic:'ATTEMPT_RECORDED_NO_DETERMINISTIC_ERROR'|'FAILED'|'NO_EXECUTED_RECEIPT';
+  deterministicErrorRecorded:boolean;
+  augmentationRequested:boolean|null;
+  augmentationStatus:'NOT_REQUESTED'|'COMPLETE'|'FAILED'|'DEGRADED'|'NOT_AVAILABLE'|'UNKNOWN'|'CONFLICTED';
+  readableInference:boolean;
+  disposition:'CLEAN_RECORDED_ATTEMPT'|'FAILED'|'DEGRADED'|'UNKNOWN'|'SKIPPED';
+};
 export type SfiExecutionObjectRef = { kind: string; id: string; label: string | null };
 export type SfiObservedScalar<T> = { value: T | null; observation: 'OBSERVED' | 'NOT_OBSERVED' };
 
@@ -49,6 +59,7 @@ export type SfiExecutionRecord = {
   agentId: string;
   eventName: 'SFI_AGENT_EXECUTED' | 'SFI_AGENT_SKIPPED';
   executed: boolean;
+  attempt: SfiExecutionAttempt;
   occurredAt: string | null;
   contractVersion: string | null;
   requestSource: string | null;
@@ -94,6 +105,13 @@ export type SfiAgentExecutionState = {
   agentName: string;
   infrastructure: SfiExecutionInfrastructureState;
   work: SfiExecutionWorkState;
+  latestAttempt: SfiExecutionAttempt | null;
+  latestAcceptance:SfiExecutionRecord['acceptance']['status']|null;
+  latestWorkReceiptAt?:string|null;
+  latestExecutionRead?:string;
+  freshness?:string;
+  recordedAuthority?:SfiExecutionAuthorityState;
+  latestReceiptIntegrity?:'NOT_REVERIFIED_IN_BOUNDED_PROJECTION'|'NOT_OBSERVED';
   epistemic: SfiExecutionEpistemicState;
   authority: SfiExecutionAuthorityState;
   latestInteractionAt: string | null;
@@ -170,6 +188,33 @@ function inference(payload: Row): SfiExecutionInference {
   };
 }
 
+/** An execution receipt records an attempt, not acceptance, independent truth,
+ * or a successful external RETURN. A model failure does not rewrite the
+ * deterministic executor's observed event. Missing/conflicting status fails
+ * closed rather than inheriting success from a null error string. */
+export function projectExecutionAttempt(payload:Row,executed:boolean):SfiExecutionAttempt {
+ const deterministicErrorRecorded=Boolean(payload.deterministicError);
+ const deterministic=!executed?'NO_EXECUTED_RECEIPT':deterministicErrorRecorded?'FAILED':'ATTEMPT_RECORDED_NO_DETERMINISTIC_ERROR';
+ const augmentationRequested=bool(payload.llmAugmentationRequested);
+ const declared=text(payload.llmAugmentationStatus,80)?.toUpperCase()??null;
+ const insight=inference(payload);
+ const inferred=insight.status?.toUpperCase()??null;
+ const readableInference=Boolean(insight.summary);
+ const allowed=['NOT_REQUESTED','COMPLETE','FAILED','DEGRADED','NOT_AVAILABLE'] as const;
+ type Known=typeof allowed[number];
+ const known=(v:string|null):v is Known=>allowed.includes(v as Known);
+ let augmentationStatus:SfiExecutionAttempt['augmentationStatus']=known(declared)?declared:declared!==null?'UNKNOWN':known(inferred)?inferred:'UNKNOWN';
+ if(augmentationStatus!=='UNKNOWN'&&((inferred!==null&&inferred!==augmentationStatus)||(augmentationRequested===false&&augmentationStatus!=='NOT_REQUESTED')||(augmentationRequested===true&&augmentationStatus==='NOT_REQUESTED')))augmentationStatus='CONFLICTED';
+ if(payload.llmError)augmentationStatus='FAILED';
+ let disposition:SfiExecutionAttempt['disposition'];
+ if(deterministicErrorRecorded||payload.runtimeError||payload.llmError||augmentationStatus==='FAILED')disposition='FAILED';
+ else if(!executed)disposition='SKIPPED';
+ else if(['DEGRADED','NOT_AVAILABLE','CONFLICTED'].includes(augmentationStatus)||augmentationStatus==='COMPLETE'&&!readableInference)disposition='DEGRADED';
+ else if(augmentationStatus==='NOT_REQUESTED'&&augmentationRequested===false||augmentationStatus==='COMPLETE'&&readableInference&&augmentationRequested===true)disposition='CLEAN_RECORDED_ATTEMPT';
+ else disposition='UNKNOWN';
+ return {deterministic,deterministicErrorRecorded,augmentationRequested,augmentationStatus,readableInference,disposition};
+}
+
 function coverage(payload: Row): SfiExecutionContextCoverage {
   const metadata = asRow(payload.metadata);
   const llmRuntime = asRow(metadata.llmRuntime);
@@ -217,7 +262,8 @@ export function deriveExecutionEpistemicState(record: SfiExecutionRecord): SfiEx
 export function deriveExecutionWorkState(record: SfiExecutionRecord | null): SfiExecutionWorkState {
   if (!record) return 'NOT_OBSERVED';
   if (record.authority === 'BLOCKED') return 'NOT_OBSERVED';
-  if (record.errors.deterministic || record.errors.llm) return 'FAILED';
+  if (record.attempt.disposition === 'FAILED') return 'FAILED';
+  if (record.attempt.disposition === 'DEGRADED') return 'DEGRADED';
   // Execution receipt establishes an attempt, not institutional acceptance.
   if (record.eventName === 'SFI_AGENT_EXECUTED' && record.executed)
     return record.acceptance.status==='NOT_ACCEPTED'?'WAITING_EVIDENCE':'WAITING_RETURN';
@@ -269,6 +315,7 @@ export function projectExecutionRecordFromEvent(event: unknown): SfiExecutionRec
     agentId,
     eventName,
     executed: eventName === 'SFI_AGENT_EXECUTED',
+    attempt: projectExecutionAttempt(payload,eventName==='SFI_AGENT_EXECUTED'),
     occurredAt: iso(source.occurred_at ?? source.occurredAt ?? source.created_at),
     contractVersion: text(payload.executionContractVersion, 200),
     requestSource: text(payload.requestSource, 300),
@@ -316,8 +363,10 @@ export function projectExecutionRecordFromEvent(event: unknown): SfiExecutionRec
 export async function readExecutionRecords(input?: { agentId?: string; executionId?: string; limit?: number }) {
   const { streamRecentEpistemicEvents } = await import('@/memory/events/eventStore');
   const readLimit = Math.max(1, Math.min(500, input?.limit ?? 200));
+  const cutoff=new Date().toISOString(),cutoffUs=parseExplicitUtcInstant(cutoff)!.microseconds;
   const stream = await streamRecentEpistemicEvents(readLimit);
   const records = (stream.data ?? [])
+    .filter((e)=>{const at=parseExplicitUtcInstant(asRow(e).occurred_at),created=parseExplicitUtcInstant(asRow(e).created_at);return !!at&&!!created&&at.microseconds<=created.microseconds&&created.microseconds<=cutoffUs;})
     .map(projectExecutionRecordFromEvent)
     .filter((record): record is SfiExecutionRecord => Boolean(record))
     .filter((record) => !input?.agentId || record.agentId === input.agentId)
@@ -351,32 +400,37 @@ export async function readAgentExecutionStates() {
   const states: SfiAgentExecutionState[] = SFI_CONVERGED_COGNITIVE_AGENT_REGISTRY.map((agent) => {
     const runtimeAgent = runtime.agents.find((item) => item.id === agent.id);
     const records = (byAgent.get(agent.id) ?? []).sort((a, b) => (b.occurredAt ?? '').localeCompare(a.occurredAt ?? ''));
-    const latest = records[0] ?? null;
+    const latestVisible=records[0]??null;
+    const metadataEventId=runtimeAgent?.evidence.lastExecutionEventId??null;
+    const metadataAt=runtimeAgent?.evidence.lastExecutedAt??null;
+    const matched=records.find(r=>r.eventId===metadataEventId&&r.executed)??null;
+    const metadataAvailable=['OBSERVED','NO_RECEIPT_AT_CUTOFF'].includes(runtimeAgent?.evidence.latestExecutionRead??'');
+    const latest=metadataAvailable?(latestVisible?.eventName==='SFI_AGENT_SKIPPED'&&(!metadataAt||Date.parse(latestVisible.occurredAt??'')>Date.parse(metadataAt))?latestVisible:matched):null;
     const latestManual = records.find((record) => record.requestSource === 'ROOT_MANUAL') ?? null;
     const latestInference = records.find((record) => record.interpretation.epistemicClass === 'INFERENCE') ?? null;
     const infrastructure = (runtimeAgent?.status ?? 'missing').toUpperCase() as SfiExecutionInfrastructureState;
-    const currentAuthority = latest && latest.authority !== 'NOT_OBSERVED'
-      ? latest.authority
-      : agent.humanApprovalRequired ? 'APPROVAL_REQUIRED' : 'NOT_OBSERVED';
+    const currentAuthority=agent.humanApprovalRequired?'APPROVAL_REQUIRED':latest?.authority??'NOT_OBSERVED';
 
     return {
       agentId: agent.id,
       agentName: agent.name,
       infrastructure,
       work: deriveExecutionWorkState(latest),
+      latestAttempt: latest?.attempt??null,
+      latestAcceptance:latest?.acceptance.status??null,latestWorkReceiptAt:latest?.occurredAt??null,latestExecutionRead:runtimeAgent?.evidence.latestExecutionRead??'READ_UNAVAILABLE',freshness:runtimeAgent?.evidence.freshness??'UNKNOWN',recordedAuthority:latest?.authority??'NOT_OBSERVED',latestReceiptIntegrity:latest?'NOT_REVERIFIED_IN_BOUNDED_PROJECTION':'NOT_OBSERVED',
       epistemic: latest ? deriveExecutionEpistemicState(latest) : 'NOT_OBSERVED',
       authority: currentAuthority,
       // No generic interaction timestamp is fabricated from an execution event.
       latestInteractionAt: null,
       latestInteractionObservation: 'NOT_OBSERVED',
-      latestExecutionAt: latest?.occurredAt ?? null,
-      latestExecutionId: latest?.executionId ?? null,
+      latestExecutionAt:metadataAt,
+      latestExecutionId:matched?.executionId??null,
       latestManualExecutionAt: latestManual?.occurredAt ?? null,
       latestInferenceAt: latestInference?.interpretation.generatedAt ?? latestInference?.occurredAt ?? null,
       latestInferenceExecutionId: latestInference?.executionId ?? null,
       latestInferenceSummary: latestInference?.interpretation.summary ?? null,
       contextCoverage: latest?.contextCoverage ?? null,
-      warning: latest ? null : 'No execution is visible inside the bounded event window; work and epistemic state remain NOT_OBSERVED.',
+      warning: latest ? null : 'Current work payload not established by bounded history; metadata is not acceptance.',
     };
   });
 

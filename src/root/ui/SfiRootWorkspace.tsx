@@ -21,6 +21,11 @@ const reportCache=new Map<string,CacheEntry>();
 function rows(value: unknown): Row[] {
   return Array.isArray(value) ? value.filter((item): item is Row => Boolean(item) && typeof item === 'object' && !Array.isArray(item)) : [];
 }
+function canQueueMissionTarget(mission:Row|undefined,kind:string) {
+  return mission?.executorBound===true&&mission.humanApprovalRequired!==true&&
+    mission.c07Queue?.state==='STRUCTURALLY_ELIGIBLE'&&mission.c07Queue.simpleFormEligible===true&&
+    Array.isArray(mission.c07Queue.eligibleTargetKinds)&&mission.c07Queue.eligibleTargetKinds.includes(kind);
+}
 function txt(value: unknown, fallback = '—') { return typeof value === 'string' && value.trim() ? value.trim() : fallback; }
 function when(value: unknown) { if (typeof value !== 'string' || !value) return '—'; const parsed = new Date(value); return Number.isNaN(parsed.valueOf()) ? value : parsed.toLocaleString('en-US'); }
 function cacheFresh(entry:CacheEntry|undefined,ttl:number){return Boolean(entry&&Date.now()-entry.at<ttl)}
@@ -68,7 +73,6 @@ export function SfiRootWorkspace({ enabled, decisionOnly = false, missionOnly = 
   const [missionQueueLoading, setMissionQueueLoading] = useState(false);
   const [missionQueueError, setMissionQueueError] = useState<string | null>(null);
   const [missionDefinitions, setMissionDefinitions] = useState<Row[]>([]);
-  const [missionExecutionContracts, setMissionExecutionContracts] = useState<Row[]>([]);
   const [missionQueueEnabled, setMissionQueueEnabled] = useState(false);
   const [selectedMissionId, setSelectedMissionId] = useState('SFI-C06:meta_orchestrator');
   const [selectedMissionTarget, setSelectedMissionTarget] = useState('');
@@ -134,7 +138,6 @@ export function SfiRootWorkspace({ enabled, decisionOnly = false, missionOnly = 
       const data = await jsonFetch('/api/root/cognitive-runtime');
       setMissionQueue(data.ownerQueue ?? { available: false, state: 'READ_UNAVAILABLE', jobs: [] });
       setMissionDefinitions(rows(data.missionDefinitions));
-      setMissionExecutionContracts(rows(data.executionContracts));
       setMissionQueueEnabled(data.queuedMissionEnabled === true);
     } catch (cause) {
       setMissionQueue(null);
@@ -168,7 +171,7 @@ export function SfiRootWorkspace({ enabled, decisionOnly = false, missionOnly = 
     if(!enabled||missionBusy||!missionQueueEnabled)return;
     const mission=missionDefinitions.find(m=>m.missionId===selectedMissionId);
     const [kind,id]=selectedMissionTarget.split(':');
-    if(operation==='queue_mission'&&(!mission||!id||!['CASE','PROJECT'].includes(kind)||!missionPurpose.trim())) {
+    if(operation==='queue_mission'&&(!canQueueMissionTarget(mission,kind)||!id||!['CASE','PROJECT'].includes(kind)||!missionPurpose.trim())) {
       setMissionActionError('Choose a project or case, an agent and describe the work.');
       return;
     }
@@ -254,7 +257,6 @@ export function SfiRootWorkspace({ enabled, decisionOnly = false, missionOnly = 
     setMissionQueue(null);
     setMissionQueueError(null);
     setMissionDefinitions([]);
-    setMissionExecutionContracts([]);
     setMissionQueueEnabled(false);
     setSelectedMissionTarget('');
     setMissionPurpose('');
@@ -293,15 +295,9 @@ export function SfiRootWorkspace({ enabled, decisionOnly = false, missionOnly = 
     const declared=targetKind==='PROJECT'?selectedTargetRecord.description:selectedTargetRecord.scope;
     if(typeof declared==='string'&&declared.trim())setMissionPurpose(current=>current||declared.slice(0,4000));
   },[missionOnly,observationDraft,selectedMissionTarget,selectedTargetRecord,targetKind]);
-  const eligibleMissions=missionDefinitions.filter((mission)=>{
-    if(mission.executorBound!==true||mission.humanApprovalRequired===true||
-      mission.minimumTargets>1||mission.maximumTargets<1||
-      !Array.isArray(mission.inputKinds)||!mission.inputKinds.includes(targetKind))return false;
-    const contract=missionExecutionContracts.find(c=>c.agentId===mission.agentId);
-    return contract&&Array.isArray(contract.requiredParameters)&&contract.requiredParameters.length===0
-      &&contract.timeRange!=='REQUIRED'
-      &&Array.isArray(contract.allowedAnchorKinds)&&contract.allowedAnchorKinds.includes(targetKind);
-  });
+  const eligibleMissions=missionDefinitions.filter(mission=>canQueueMissionTarget(mission,targetKind));
+  const withheldMissions=missionDefinitions.filter(mission=>mission.c07Queue?.state==='HUMAN_APPROVAL_RESERVED'||
+    mission.c07Queue?.state==='INCOMPATIBLE_SINGLE_CASE_PROJECT_LANE');
   const selectedMissionRecord=eligibleMissions.find(item=>item.missionId===selectedMissionId);
 
   const readState = base ? (error ? 'DEGRADED' : 'OBSERVED') : (error ? 'DEGRADED' : 'MISSING');
@@ -408,6 +404,12 @@ export function SfiRootWorkspace({ enabled, decisionOnly = false, missionOnly = 
               {txt(m.agentName,txt(m.agentId))} · {txt(m.title)}
             </option>)}
           </select>
+          {withheldMissions.length>0&&<details className="rootTrace">
+            <summary>Why some agents are not in this queue</summary>
+            <ul>{withheldMissions.map(m=><li key={String(m.missionId)}>{txt(m.agentName,txt(m.agentId))}: {m.c07Queue.state==='HUMAN_APPROVAL_RESERVED'
+              ? 'Human approval reserved; the queue does not grant it.'
+              : 'This mission needs a different authorized target contract. The queue accepts only one CASE or PROJECT.'}</li>)}</ul>
+          </details>}
           {selectedMissionRecord&&<div className="rootReportHealth" data-c07-agent-confirmation="EXPLAIN_AGENT_BEFORE_ENQUEUE">
             <article><span>Agent / mission</span><strong>{txt(selectedMissionRecord.agentName,txt(selectedMissionRecord.agentId))} · {txt(selectedMissionRecord.title)}</strong></article>
             <article><span>What it will do</span><strong>{txt(selectedMissionRecord.objective)}</strong></article>

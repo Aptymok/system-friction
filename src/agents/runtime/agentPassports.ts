@@ -34,7 +34,9 @@ export type SfiAgentPassport = {
   writes: string[];
   executes: string[];
   executionEvidence: string[];
-  latestExecutionAt: string | null;
+  latestExecutionAt:string|null;
+  latestExecutionRead?:string;
+  freshness?:string;
   evidenceEventIds: string[];
   institutionalDuties: string[];
   warnings: string[];
@@ -78,12 +80,11 @@ async function observeAgentic(contract: SfiAgenticCapabilityContract): Promise<A
 export async function readAgentPassports() {
   const runtime = await readObservedSfiCognitiveRuntime();
   const byId = new Map(runtime.agents.map((agent) => [agent.id, agent]));
-  const executionEvents = runtime.eventGraph.recentEvents.filter((event) => event.eventName === 'SFI_AGENT_EXECUTED');
 
   const cognitive: SfiAgentPassport[] = SFI_CONVERGED_COGNITIVE_AGENT_REGISTRY.map((contract) => {
     const observed = byId.get(contract.id);
-    const agentEvents = executionEvents.filter((event) => event.sourceId === contract.id);
-    const latestExecutionAt = agentEvents.map((event) => event.occurredAt).filter((value): value is string => Boolean(value)).sort().at(-1) ?? null;
+    const latestExecutionAt=observed?.evidence.lastExecutedAt??null;
+    const evidenceEventIds=observed?.evidence.lastExecutionEventId?[observed.evidence.lastExecutionEventId]:[];
     const executorBound = typeof SFI_AGENT_EXECUTION_MAP[contract.id] === 'function';
     return {
       passportVersion: 'SFI-AGENT-PASSPORT-1.2',
@@ -110,9 +111,11 @@ export async function readAgentPassports() {
       reads: contract.readsMemory,
       writes: contract.writesMemory,
       executes: executorBound ? [`SFI_AGENT_EXECUTION_MAP.${contract.id}`] : [],
-      executionEvidence: agentEvents.map((event) => event.eventId).filter(Boolean),
+      executionEvidence:evidenceEventIds,
       latestExecutionAt,
-      evidenceEventIds: agentEvents.map((event) => event.eventId).filter(Boolean),
+      latestExecutionRead:observed?.evidence.latestExecutionRead??'READ_UNAVAILABLE',
+      freshness:observed?.evidence.freshness??'UNKNOWN',
+      evidenceEventIds,
       institutionalDuties: institutionalAssignmentsFor(contract.id),
       warnings: observed?.evidence.warnings ?? ['Runtime observation unavailable.'],
       cognitiveContract: projectCognitivePassport(contract),

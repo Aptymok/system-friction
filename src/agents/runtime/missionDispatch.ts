@@ -8,14 +8,14 @@ import { listBoundedCognitiveMissions, type SfiCognitiveMission } from './missio
  */
 export type MissionDispatchValidation =
   | { ok: true; mission: SfiCognitiveMission }
-  | { ok: false; status: 400 | 409; error: string };
+  | { ok: false; status: 400 | 403 | 409; error: string };
 
 const asRow = (value: unknown): Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
     ? value as Record<string, unknown>
     : {};
 
-export function validateMissionDispatchRequest(value: unknown): MissionDispatchValidation {
+export function validateMissionDispatchRequest(value: unknown, lane: 'ROOT_MANUAL' | 'C07_QUEUE' = 'ROOT_MANUAL'): MissionDispatchValidation {
   const body = asRow(value);
   if (typeof body.missionId !== 'string' || !body.missionId.trim()
       || typeof body.agentId !== 'string' || !body.agentId.trim()) {
@@ -27,6 +27,18 @@ export function validateMissionDispatchRequest(value: unknown): MissionDispatchV
   }
   if (!mission.executorBound) {
     return { ok: false, status: 409, error: 'mission_executor_unavailable' };
+  }
+  // C07's single CASE/PROJECT lane is intentionally narrower than manual
+  // mission contracts. Deny incompatible templates before object reads or claims.
+  if (lane === 'C07_QUEUE') {
+    if (mission.humanApprovalRequired) return { ok: false, status: 403, error: 'reserved_human_approval_required' };
+    if (mission.c07Queue.state !== 'STRUCTURALLY_ELIGIBLE') {
+      return { ok: false, status: 409, error: 'queue_mission_contract_incompatible_with_single_case_project_lane' };
+    }
+    const target = Array.isArray(body.targets) && body.targets.length === 1 ? asRow(body.targets[0]) : {};
+    if (!mission.c07Queue.eligibleTargetKinds.includes(target.kind as 'CASE' | 'PROJECT')) {
+      return { ok: false, status: 400, error: 'queue_requires_single_case_or_project_read_only_request' };
+    }
   }
   if (!Array.isArray(body.targets) || body.targets.length < mission.minimumTargets
       || body.targets.length > mission.maximumTargets) {

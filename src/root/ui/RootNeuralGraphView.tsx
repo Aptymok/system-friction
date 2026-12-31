@@ -4,10 +4,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { SfiRootWorkspace } from './SfiRootWorkspace';
+import { RootCycleNotice } from './RootCycleNotice';
+import type { InstitutionalRunHealth } from '@/core/continuity/institutionalRunHealth';
 import { RootCognitiveFieldPixi } from './RootCognitiveFieldPixi';
 import { projectKnowledgeTimeContrast } from '@/core/graph/knowledgeTimeContrast';
 import type { TopographyMode } from '@/core/graph/systemicTopography';
 import './RootNeuralGraphView.css';
+import './rootCycleNotice.css';
 
 type GraphNode = {
   id: string;
@@ -807,11 +810,13 @@ function HistoricalReconstructionControl({onObserve}:{onObserve?:(part:Narrative
 
 export function RootNeuralGraphView({
   graph,
+  institutionalHealth,
   agents=[],
   agentRegistryState='UNAVAILABLE',
   agentRegistrySummary={canonicalCount:agents.length,runtimeRecordCount:0,runtimeMatchedCount:0,lastRunObservedCount:0},
 }: {
   graph: GraphPayload;
+  institutionalHealth?: InstitutionalRunHealth;
   agents?: RootAgentRecord[];
   agentRegistryState?: string;
   agentRegistrySummary?: RootAgentRegistrySummary;
@@ -1125,6 +1130,7 @@ export function RootNeuralGraphView({
               aria-label="Open agent missions">Agent missions <span aria-hidden="true">→</span></button>
             </div>
           </div>
+          {institutionalHealth && <RootCycleNotice health={institutionalHealth}/>}
           <div className="rootFieldViewControls">
           <details className="rootSemanticLegend">
             <summary>How to read the field</summary>

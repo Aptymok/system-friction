@@ -2,6 +2,7 @@ import { notFound, redirect } from 'next/navigation';
 import { SfiGovernanceWorkspace } from '@/root/ui/SfiGovernanceWorkspace';
 import { RootRecordsReading } from '@/root/ui/SfiRootWorkspace';
 import { RootNeuralGraphView } from '@/root/ui/RootNeuralGraphView';
+import { readRootLandingInstitutionalHealth } from '@/root/readRootLandingInstitutionalHealth';
 import { AccessDeniedError, requireUserProfile } from '@/root/system/access/server';
 import { readCanonicalGraphState } from '@/core/graph/canonicalGraph';
 import { projectCognitiveGraph } from '@/core/graph/cognitiveGraphAdmission';
@@ -122,12 +123,16 @@ export default async function ScenePage({ params, searchParams }:{ params:Promis
     const distributedPhenomena = deriveDistributedPhenomena(graph.nodes, graph.edges);
     const distributedPhenomenonProjection = projectDistributedPhenomenaForRoot(distributedPhenomena, graph.loadedAt);
 
-    const { agents, state: agentRegistryState, summary: agentRegistrySummary } = await readRootFieldAgentRegistry();
+    const [{ agents, state: agentRegistryState, summary: agentRegistrySummary }, institutionalHealth] = await Promise.all([
+      readRootFieldAgentRegistry(),
+      readRootLandingInstitutionalHealth(),
+    ]);
 
     return (
       <main className="sfiOperatingShell sfiAuthenticatedViewport" data-root-primary-interface="CANONICAL_COGNITIVE_FIELD">
         
         <div className="sfiAuthenticatedViewportContent"><RootNeuralGraphView
+          institutionalHealth={institutionalHealth}
           agents={agents}
           agentRegistryState={agentRegistryState}
           agentRegistrySummary={agentRegistrySummary}

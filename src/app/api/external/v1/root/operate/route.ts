@@ -17,8 +17,7 @@ import { authorizeExternalRequest, externalAuthError } from '@/integrations/auth
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 import { bootstrapSfiStudioPilot, importSfiStudioGenealogy, reviewSfiStudioPilotMorning } from '@/studio/campaign/studioCampaignPilot';
 import { deliverInstitutionalInvitation } from '@/integrations/auth/institutionalInvitationDelivery';
-import { readDataPlaneReconciliationStatus, attemptBoundedDataPlaneReconciliation } from '@/memory/data-plane/dataPlaneReconciliationControl';
-import { replayVerifiedSourceObservations } from '@/memory/data-plane/verifiedObservationReplay';
+import { readDataPlaneReconciliationStatus } from '@/memory/data-plane/dataPlaneReconciliationControl';
 import {
   createPredictionEntry,
   listPredictionEntries,
@@ -446,9 +445,9 @@ export async function POST(req: Request) {
         { id: 'accounts_list', effect: 'READ', description: 'List ROOT-administered institutional account access grants.' },
         { id: 'account_invite', effect: 'EXTERNAL_REVERSIBLE', description: 'Send one institutional account invitation without granting sovereign authority.' },
         { id: 'account_recover', effect: 'EXTERNAL_REVERSIBLE', description: 'Re-send password setup to an existing verified institutional identity without altering its grant.' },
-        { id: 'data_plane_status', effect: 'READ', description: 'Read primary/continuity reconciliation status, backlog, conflicts, and safety gates.' },
-        { id: 'data_plane_emergency', effect: 'GOVERNED_RECOVERY', description: 'Attempt a bounded and conflict-gated recovery now. Never force a primary switch or erase evidence.' },
-        { id: 'data_plane_copy_verified', effect: 'GOVERNED_INSERT_ONLY_REPLAY', description: 'Copy at most 20 exact, immutable world source observations via the existing canonical replay RPC; reject divergent inserts, never switch planes.' },
+        { id: 'data_plane_status', effect: 'READ', description: 'Read the bounded primary REST probe result and the replication-retirement policy. No continuity probe, replay or parity certificate.' },
+        { id: 'data_plane_emergency', effect: 'RETIRED_NO_EFFECT', availability: 'RETIRED', description: 'Compatibility operation returns HTTP 410. No recovery, mirroring or replay.' },
+        { id: 'data_plane_copy_verified', effect: 'RETIRED_NO_EFFECT', availability: 'RETIRED', description: 'Compatibility operation returns HTTP 410. No cross-provider copying or replay.' },
         { id: 'pending', effect: 'READ', description: 'Read sovereign pending proposals and founder-rule candidates with next-step boundary.' },
         { id: 'cycles_audit_bounded', effect: 'READ_ONLY_CANONICAL_CYCLE_AUDIT', description: 'Audit up to nine exact existing universal cycles: execution, authority, evidence, return, contrast, empirical closure gaps. No writes or resumed cycles.' },
         { id: 'studio_sfi_campaign_bootstrap', effect: 'FOUNDER_AUTHORIZED_STUDIO_INTAKE', description: 'Create or reuse SFI as its own Studio pilot project; no outbound, publication or new authority.' },
@@ -479,7 +478,7 @@ export async function POST(req: Request) {
       },
       rootControlPlane: {
         accounts: 'root:operate',
-        dataPlane: 'root:operate/data_plane_status + data_plane_emergency + data_plane_copy_verified; no forced failover',
+        dataPlane: 'root:operate/data_plane_status (primary read probe only); cross-provider replication retired',
         pending: 'root:operate read + governance:decide mutation',
         institution: 'root:operate sfi_state + observe/read surfaces',
         registryPublications: 'canonical publication/registry services; mutation adapter pending',
@@ -513,7 +512,7 @@ export async function POST(req: Request) {
       },
       controlPlane:{
       accounts:{read:'root:operate/accounts_list',invite:'root:operate/account_invite',recover:'root:operate/account_recover'},
-      dataPlane:{read:'root:operate/data_plane_status',emergency:'root:operate/data_plane_emergency',verifiedInsertReplay:'root:operate/data_plane_copy_verified',forceSwitchAllowed:false},
+      dataPlane:{read:'root:operate/data_plane_status',emergency:null,verifiedInsertReplay:null,retiredOperations:['data_plane_emergency','data_plane_copy_verified'],replicationEnabled:false,forceSwitchAllowed:false},
       pending:{read:'root:operate/pending',decide:'governance:decide'},
       institution:{read:'root:operate/sfi_state'},
       reports:{read:'root:operate/reports',restrictedRun:'root:operate/reports_run_restricted (execute + explicit opt-in)'},

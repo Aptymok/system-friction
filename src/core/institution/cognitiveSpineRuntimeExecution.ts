@@ -33,6 +33,7 @@ export async function executeInstitutionalRuntimeWithCognitiveSpine(input: {
     executionId: input.context.cycleId,
     createdAt: input.createdAt,
     consume,
+    scopeContext:input.context,
     adaptiveScope:typeof input.context.metadata?.tenantId==='string'&&typeof input.context.metadata?.actorId==='string'?{tenantId:input.context.metadata.tenantId,actorId:input.context.metadata.actorId}:undefined,
   });
 

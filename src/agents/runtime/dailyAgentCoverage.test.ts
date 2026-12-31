@@ -21,8 +21,8 @@ import {CONTINUITY_CONTRACT,stableAgentIdentity} from './agentContinuity';
 const roleId='evidence_hunter';
 const institutionalScope={kind:'INSTITUTIONAL_SYSTEM',namespace:'SFI_INSTITUTIONAL_RUNTIME',ownerId:'sfi_institutional_cycle'} as const;
 const ownerScope={kind:'TENANT_OWNER',tenantId:'fixture-tenant',ownerId:'fixture-owner'} as const;
-function receiptFixture(id:string,scope:typeof institutionalScope|typeof ownerScope,at:string,created=at,agentId=roleId){
- const payload={executionId:'execution:'+id,continuity:{contract:CONTINUITY_CONTRACT,scopeKind:scope.kind,identity:stableAgentIdentity(scope,agentId),receiptEventId:id,executionId:'execution:'+id}};
+function receiptFixture(id:string,scope:typeof institutionalScope|typeof ownerScope,at:string,created=at,agentId=roleId,extra:Record<string,unknown>={}){
+ const payload={executionId:'execution:'+id,continuity:{contract:CONTINUITY_CONTRACT,scopeKind:scope.kind,identity:stableAgentIdentity(scope,agentId),receiptEventId:id,executionId:'execution:'+id},...extra};
  const checksum=createHash('sha256').update(JSON.stringify(canonicalizeEventPayload(payload))).digest('hex');
  const e={eventId:id,eventName:'SFI_AGENT_EXECUTED',logbookId:'test-only',schemaVersion:'test-only',epistemicClass:'observed' as const,confidence:1,source:{sourceId:agentId,sourceType:'runtime'},payload,checksum,lineage:[],occurredAt:at,hashPrev:null};
  return {event_id:id,event_name:e.eventName,logbook_id:e.logbookId,schema_version:e.schemaVersion,epistemic_class:e.epistemicClass,confidence:1,source:e.source,payload,checksum,lineage:[],occurred_at:at,created_at:created,hash_prev:null,hash_self:hashEpistemicEvent(e)};
@@ -98,3 +98,35 @@ test('race receipt must pass full hash, identity, clocks and role aggregate rath
 function dailyReceiptFromAppend(v:any){const checksum=createHash('sha256').update(JSON.stringify(canonicalizeEventPayload(v.payload))).digest('hex');const e={eventId:v.eventId,eventName:v.eventName,logbookId:v.logbookId,schemaVersion:'test-only',epistemicClass:v.epistemicClass,confidence:v.confidence,source:v.source,payload:v.payload,checksum,lineage:[],uncertainty:v.uncertainty,occurredAt:v.occurredAt,hashPrev:null};return {event_id:e.eventId,event_name:e.eventName,logbook_id:e.logbookId,schema_version:e.schemaVersion,epistemic_class:e.epistemicClass,confidence:e.confidence,source:e.source,actor_id:null,payload:e.payload,checksum,lineage:[],uncertainty:e.uncertainty,occurred_at:e.occurredAt,created_at:new Date(new Date(e.occurredAt).getTime()+1).toISOString(),hash_prev:null,hash_self:hashEpistemicEvent(e)};}
 
 test('valid race receipt can be created after the evaluated input cutoff but not after the actual server clock',async()=>{const old=process.env.SFI_SCHEDULED_EGRESS_MODE;process.env.SFI_SCHEDULED_EGRESS_MODE='enabled';try{for(const future of [false,true]){let persisted:any=null;const db={from(table:string){let exact=false;const q:any={select:()=>q,eq:(k:string)=>{if(k==='event_id')exact=true;return q},order:()=>q,limit:()=>q,is:()=>q,in:()=>q,lte:()=>q,maybeSingle:async()=>({data:table==='sfi_continuity_state'?{mode:'NORMAL'}:exact?persisted:null,error:null}),then:(resolve:any)=>Promise.resolve({data:[],count:0,error:null}).then(resolve)};return q;}};const r=await runDailyAgentCoverage({now:common.asOf},{db:db as never,append:async(v:any)=>{persisted=dailyReceiptFromAppend(v);if(future)persisted.created_at=new Date(Date.now()+60_000).toISOString();return {ok:false,error:'simulated_conflict'} as any;}});assert.equal(r.ok,!future);assert.equal(r.state,future?'DAILY_CHECK_RECEIPT_VERIFICATION_FAILED':'DAILY_CHECK_ALREADY_RECORDED');assert.equal(r.recorded,false);}}finally{if(old===undefined)delete process.env.SFI_SCHEDULED_EGRESS_MODE;else process.env.SFI_SCHEDULED_EGRESS_MODE=old;}});
+
+test('daily receipt distinguishes explicit failed/degraded augmentation, clean deterministic attempt and unknown legacy',()=>{
+ const make=(id:string,at:string,extra:Record<string,unknown>)=>receiptFixture(id,institutionalScope,at,at,roleId,extra);
+ const receipts=[
+   make('failed','2026-12-26T11:04:00.000Z',{llmAugmentationRequested:true,llmAugmentationStatus:'FAILED',llmError:null}),
+   make('degraded','2026-12-26T11:03:00.000Z',{llmAugmentationRequested:true,llmAugmentationStatus:'DEGRADED'}),
+   make('legacy','2026-12-26T11:02:00.000Z',{}),
+   make('clean','2026-12-26T11:01:00.000Z',{llmAugmentationRequested:false,llmAugmentationStatus:'NOT_REQUESTED'}),
+ ];
+ const role=projectDailyAgentRole({...common,agentId:roleId,executions:receipts});
+ assert.equal(role.lastExecution?.attempt?.augmentationStatus,'FAILED');
+ assert.equal(role.lastFailedExecution?.at,'2026-12-26T11:04:00.000000Z');
+ assert.equal(role.lastDegradedExecution?.at,'2026-12-26T11:03:00.000000Z');
+ assert.equal(role.lastSuccessfulAttempt?.at,'2026-12-26T11:01:00.000000Z');
+ assert.equal(role.lastSuccessfulAttempt?.attempt?.augmentationStatus,'NOT_REQUESTED');
+ assert.equal(role.lastExecution?.acceptance,'NOT_ACCEPTED');
+ assert.equal(role.externalReturnObserved,false);
+});
+test('bounded execution history is not an authority/assignment gate; queue completeness stays fail closed',()=>{
+ const agentId='project_execution_manager';
+ const receipts=Array.from({length:12},(_,i)=>receiptFixture('history:'+i,institutionalScope,'2026-12-25T11:00:00.000Z',undefined,agentId));
+ const role=projectDailyAgentRole({...common,agentId,executions:receipts});
+ assert.equal(role.roleState,'READ_INCOMPLETE');
+ assert.equal(role.readinessState,'HUMAN_APPROVAL_REQUIRED');
+ assert.equal(role.boundedHistory.executionHistoryComplete,false);
+ assert.equal(role.boundedHistory.queueHistoryComplete,true);
+ const job={status:'QUEUED',available_at:'2026-12-26T11:00:00Z',created_at:'2026-12-26T09:00:00Z',updated_at:'2026-12-26T10:00:00Z',expires_at:null,cancel_requested_at:null,lease_until:null,attempts:0,max_attempts:2};
+ const bounded=projectDailyAgentRole({...common,agentId:roleId,executions:[],readsComplete:false,jobs:[job]});
+ assert.equal(bounded.readinessState,'AUTHORIZED_QUEUE_WORK_DUE');
+ const unknownQueue=projectDailyAgentRole({...common,agentId:roleId,jobs:[job],queueComplete:false});
+ assert.equal(unknownQueue.readinessState,'QUEUE_READ_INCOMPLETE');
+});

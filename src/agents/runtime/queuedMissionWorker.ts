@@ -54,8 +54,9 @@ export function checkQueuedMissionClaim(value: unknown, nowMs: number = Date.now
   if (canonicalQueuedRequestDigest(payload) !== claim.request_digest) return fail('REQUEST_DIGEST_MISMATCH');
   if (text(claim.mission_id) !== text(payload.missionId)
     || text(claim.agent_id) !== text(payload.agentId)) return fail('MISSION_IDENTITY_MISMATCH');
-  const checked = validateMissionDispatchRequest(payload);
-  if (!checked.ok) return fail('MISSION_CONTRACT_REJECTED:' + checked.error);
+  const checked = validateMissionDispatchRequest(payload, 'C07_QUEUE');
+  if (!checked.ok) return fail(checked.error==='reserved_human_approval_required'
+    ? 'RESERVED_HUMAN_APPROVAL_REQUIRED' : 'MISSION_CONTRACT_REJECTED:' + checked.error);
   if (checked.mission.humanApprovalRequired) return fail('RESERVED_HUMAN_APPROVAL_REQUIRED');
   if (payload.llmAugmentation === true
     || (Array.isArray(payload.sourceUrls) && payload.sourceUrls.length)

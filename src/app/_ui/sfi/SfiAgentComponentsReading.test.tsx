@@ -48,3 +48,13 @@ test('legacy terminal records remain visible but cannot turn into verified signe
  assert.match(html,/Existing terminal history is legacy for this reading/);
  assert.match(html,/NOT ESTABLISHED IN THIS READ/);assert.doesNotMatch(html,/T0 VERIFIED|T1 VERIFIED|RETURN VERIFIED/);
 });
+
+test('the real agent panel separates receipt history, approval, augmentation and acceptance; legacy success is not certified',()=>{
+ const daily={checkedAt:'2026-12-31T00:00:00Z',roleState:'READ_INCOMPLETE',readinessState:'HUMAN_APPROVAL_REQUIRED',attemptProjection:'SFI-ATTEMPT-OBSERVATION-1.0',executionHistoryComplete:false,queueHistoryComplete:true,executedToday:true,lastExecutionAt:'2026-12-30T07:35:00Z',receiptState:'HASH_VERIFIED_PERSISTED',latestAttempt:{deterministic:'ATTEMPT_RECORDED_NO_DETERMINISTIC_ERROR',deterministicErrorRecorded:false,augmentationRequested:true,augmentationStatus:'FAILED',readableInference:false,disposition:'FAILED'},latestAcceptance:'NOT_ACCEPTED',lastSuccessfulAttemptAt:null,lastSkippedAt:null,lastFailedExecutionAt:'2026-12-30T07:35:00Z',lastDegradedExecutionAt:'2026-12-29T07:35:00Z',dueJobs:0,activeJobs:0,assignmentStatus:'NOT_RECORDED',prerequisite:null,expectedDeliverable:null,next:null};
+ const agent={id:'agent1',name:'Agent',namespace:'cognitive_runtime',purpose:'Inspect evidence',lifecycle:'GATED',executorBound:true,approvalRequired:true,simulationAllowed:false,authority:'READ',skills:[],permissions:[],duties:[],records:[],daily};
+ const data={owner:'owner',generatedAt:'2026-12-31T00:00:00Z',scope:'INSTITUTIONAL_SYSTEM',historyState:'AVAILABLE',historyLimit:200,daily:{status:'VERIFIED_DAILY_CHECK'},agents:[agent],components:[]};
+ const html=renderToStaticMarkup(createElement(AgentComponentsContent,{data:data as never}));
+ for(const label of ['Assignment readiness','HUMAN APPROVAL REQUIRED','Execution history coverage','INCOMPLETE','Latest augmentation status','FAILED','NOT ACCEPTED','Latest degraded attempt','2026-12-29T07:35:00Z'])assert.match(html,new RegExp(label));
+ const legacy=renderToStaticMarkup(createElement(AgentComponentsContent,{data:{...data,agents:[{...agent,daily:{...daily,attemptProjection:undefined,lastSuccessfulAttemptAt:'OLD_UNQUALIFIED_SUCCESS'}}]} as never}));
+ assert.doesNotMatch(legacy,/OLD_UNQUALIFIED_SUCCESS/);assert.match(legacy,/LEGACY PROJECTION/);
+});

@@ -16,6 +16,7 @@ export type SfiCognitiveRuntimeStatus = 'operational' | 'degraded' | 'missing' |
 export type SfiMemoryAccess = {
   memory: string;
   mode: 'read' | 'write';
+  dependencyObservation?:'DECLARED_NOT_EXERCISED';
   status: SfiCognitiveRuntimeStatus;
   warning: string | null;
 };
@@ -48,6 +49,10 @@ export type SfiCognitiveAgentState = {
   evidence: {
     /** Latest attributed execution timestamp; null if no receipt was observed. */
     lastExecutedAt: string | null;
+    lastExecutionEventId?: string | null;
+    latestExecutionRead?: 'OBSERVED'|'NO_RECEIPT_AT_CUTOFF'|'UNVERIFIED'|'READ_UNAVAILABLE';
+    readCutoff?: string;
+    freshness?: 'FRESH'|'STALE'|'NOT_OBSERVED'|'UNKNOWN';
     sourceTables: string[];
     observedTables: string[];
     missingTables: string[];

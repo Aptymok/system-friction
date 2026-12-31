@@ -287,7 +287,7 @@ export async function readRootOperationalWorkboard(input: { authority: Workboard
       registeredAgents: runtime.contract.registeredAgents,
       executorAgents: runtime.contract.executorAgents,
       agents: runtime.agents.map((agent) => ({ id: agent.id, name: agent.name, layer: agent.layer, status: agent.status, authorityLevel: agent.authorityLevel })),
-      agenticCapabilities: SFI_AGENTIC_CAPABILITIES.map((capability) => ({ id: capability.id, route: capability.route, approvalRequired: capability.approvalRequired, executes: capability.executes })),
+      agenticCapabilities: SFI_AGENTIC_CAPABILITIES.map((capability) => ({ id: capability.id, route: capability.route, invocationKind: capability.invocationKind, governedParentRoute: capability.governedParentRoute ?? null, approvalRequired: capability.approvalRequired, executes: capability.executes })),
       executionAdapters: SFI_GOVERNED_EXECUTION_ADAPTERS.map((adapter) => ({ capabilityId: adapter.capabilityId, domain: adapter.domain, healthStatus: adapter.healthStatus, executorRef: adapter.executorRef })),
     },
     governanceGates: { foundation: foundationState(allRows), reservedCapabilities: reservedCapabilityState(allRows) },

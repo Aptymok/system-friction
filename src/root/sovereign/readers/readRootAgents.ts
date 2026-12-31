@@ -2,7 +2,7 @@ import 'server-only';
 
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 import { readObservedSfiCognitiveRuntime } from '@/agents/runtime/observedRuntime';
-import { readExecutionRecords, type SfiExecutionRecord } from '@/agents/runtime/executionRecords';
+import { readExecutionRecords } from '@/agents/runtime/executionRecords';
 import { SFI_AGENTIC_CAPABILITIES, type SfiAgenticCapabilityContract } from '@/agents/runtime/agenticCapabilityRegistry';
 import type { RootAgent, RootDataStatus } from '../rootSovereignState';
 import { source } from './readerSupport';
@@ -51,27 +51,22 @@ function isStructuralWarning(value: string) {
   return !lower.includes('sin ejecución') && !lower.includes('no tiene aún un ledger') && !lower.includes('no existe ejecución') && !lower.includes('todavía no existe');
 }
 
-function latestByAgent(records: SfiExecutionRecord[]) {
-  const result = new Map<string, SfiExecutionRecord>();
-  const sorted = [...records].sort((a, b) => (b.occurredAt ?? '').localeCompare(a.occurredAt ?? ''));
-  for (const execution of sorted) if (!result.has(execution.agentId)) result.set(execution.agentId, execution);
-  return result;
-}
-
 export async function readRootAgents() {
   const [runtime, executionRead] = await Promise.all([
     readObservedSfiCognitiveRuntime(),
     readExecutionRecords({ limit: 500 }),
   ]);
-  const latestExecutions = latestByAgent(executionRead.records);
+  const executionByEvent=new Map(executionRead.records.map(r=>[r.eventId,r]));
 
   const agents: RootAgent[] = runtime.agents.map((entry) => {
-    const latest = latestExecutions.get(entry.id) ?? null;
+    const metadataId=entry.evidence.lastExecutionEventId??null;
+    const latest=metadataId?executionByEvent.get(metadataId)??null:null;
     const runtimeWarning = entry.evidence.warnings.length ? entry.evidence.warnings.join(' | ') : null;
     const coverageWarning = latest?.contextCoverage.partial === true
       ? `Última ejecución con cobertura parcial: ${latest.contextCoverage.evidenceDelivered ?? 'N/O'}/${latest.contextCoverage.evidenceAvailable ?? 'N/O'} evidencias entregadas al LLM.`
       : null;
-    const warning = [runtimeWarning, coverageWarning].filter(Boolean).join(' | ') || null;
+    const attemptWarning=latest&&latest.attempt.disposition!=='CLEAN_RECORDED_ATTEMPT'?'Último intento visible: '+latest.attempt.disposition+' · aumento LLM: '+latest.attempt.augmentationStatus:null;
+    const warning = [runtimeWarning, coverageWarning,attemptWarning].filter(Boolean).join(' | ') || null;
     return {
       id: entry.id,
       role: entry.name,
@@ -79,15 +74,15 @@ export async function readRootAgents() {
         value: entry.status === 'operational' ? 'ejecución observada' : entry.status === 'gated' ? 'registrado · sin ejecución reciente' : entry.status,
         status: rootStatus(entry.status),
         source: 'Cognitive Runtime observado + execution record sobre epistemic_events',
-        observedAt: latest?.occurredAt ?? runtime.generatedAt,
+        observedAt:entry.evidence.lastExecutedAt??runtime.generatedAt,
         confidence: latest?.interpretation.confidence ?? null,
-        evidenceIds: latest?.eventId ? [latest.eventId] : [],
+        evidenceIds:metadataId?[metadataId]:[],
         explanation: `${entry.purpose} · LEE: ${entry.readsMemory.map((item) => item.memory).join(', ') || 'ninguna fuente declarada'} · ESCRIBE: ${entry.writesMemory.map((item) => item.memory).join(', ') || 'ningún writer declarado'}`,
         warning,
       },
       provider: latest?.telemetry.provider.value ?? null,
       model: latest?.telemetry.model.value ?? null,
-      lastRun: latest?.occurredAt ?? null,
+      lastRun:entry.evidence.lastExecutedAt??null,
       // Never substitute the agent purpose for an observed execution result.
       lastResult: latest?.interpretation.summary ?? null,
       availability: entry.status,
