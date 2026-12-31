@@ -475,20 +475,29 @@ function coverageFor(content: string, terms: string[]) {
   return matched / terms.length;
 }
 
-function readIncomingMessageBounded(response: IncomingMessage,maxBytes=MAX_DIRECT_SOURCE_BYTES) {
+// Public, already-authorized primary PDF documents can exceed the ordinary
+// text-response bound. Stream their exact digest without retaining chunks.
+export function caseSourceResponseLimit(urlValue:string,contentType:string|null,caseReview:boolean){
+  if(!caseReview)return MAX_DIRECT_SOURCE_BYTES;
+  const url=publicOfficialUrl(urlValue);
+  return url&&/\.pdf$/i.test(url.pathname)&&/^application\/pdf(?:;|$)/i.test(contentType??'')
+    ?16*1024*1024:2_000_000;
+}
+
+export function readIncomingMessageBounded(response: IncomingMessage,maxBytes=MAX_DIRECT_SOURCE_BYTES,retainText=true) {
   return new Promise<{ text: string; bytesRead: number; truncated: boolean;sha256:string|null }>((resolve, reject) => {
     const declaredLength = Number(response.headers['content-length'] ?? Number.NaN);
     let truncated = Number.isFinite(declaredLength) && declaredLength > maxBytes;
     let bytesRead = 0;
     const chunks: Buffer[] = [];
+    const hash=createHash('sha256');
     let settled = false;
 
     const finish = () => {
       if (settled) return;
       settled = true;
-      const bytes=Buffer.concat(chunks);
       const incomplete=truncated||!response.complete||(Number.isFinite(declaredLength)&&declaredLength!==bytesRead);
-      resolve({ text: bytes.toString('utf8'), bytesRead, truncated:incomplete,sha256:!incomplete&&bytesRead>0?createHash('sha256').update(bytes).digest('hex'):null });
+      resolve({ text: retainText?Buffer.concat(chunks).toString('utf8'):'', bytesRead, truncated:incomplete,sha256:!incomplete&&bytesRead>0?hash.digest('hex'):null });
     };
 
     response.on('data', (value: Buffer | string) => {
@@ -502,14 +511,16 @@ function readIncomingMessageBounded(response: IncomingMessage,maxBytes=MAX_DIREC
         return;
       }
       if (chunk.length > remaining) {
-        chunks.push(chunk.subarray(0, remaining));
+        if(retainText)chunks.push(chunk.subarray(0, remaining));
+        hash.update(chunk.subarray(0,remaining));
         bytesRead += remaining;
         truncated = true;
         response.destroy();
         finish();
         return;
       }
-      chunks.push(chunk);
+      if(retainText)chunks.push(chunk);
+      hash.update(chunk);
       bytesRead += chunk.length;
     });
     response.on('end', finish);
@@ -562,7 +573,7 @@ function requestPinnedAddress(urlValue: string, address: string, deadlineAt: num
     };
     const onResponse = async (response: IncomingMessage) => {
       try {
-        const body = await readIncomingMessageBounded(response,caseReview?2_000_000:MAX_DIRECT_SOURCE_BYTES);
+        const body = await readIncomingMessageBounded(response,caseSourceResponseLimit(urlValue,text(response.headers['content-type']),caseReview),!caseReview);
         finishResolve({
           status: response.statusCode ?? 0,
           contentType: text(response.headers['content-type']),

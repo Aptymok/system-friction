@@ -165,3 +165,36 @@ test('daily single-case continuity heartbeat services all stable inventories of 
   assert.ok('historyWarnings' in result&&result.historyWarnings?.some(w=>w.caseId===firstId&&w.state==='CASE_SOURCE_REVIEW_HASH_VERIFICATION_FAILED'));
  }
 });
+
+test('official PDF review can hash a complete 10 MiB response without collecting document text; other content stays bounded',async()=>{
+ const {caseSourceResponseLimit,readIncomingMessageBounded}=await import('./evidenceRequirementResolver');
+ const {Readable}=await import('node:stream');
+ const {createHash}=await import('node:crypto');
+ const chunk=Buffer.alloc(1024*1024,42),bytes=chunk.length*10;
+ const fullHash=createHash('sha256');for(let i=0;i<10;i++)fullHash.update(chunk);
+ const incoming=()=>{const s=Readable.from(Array.from({length:10},()=>chunk)) as any;s.headers={'content-length':bytes};s.complete=true;return s;};
+ const limit=caseSourceResponseLimit('https://www.ags.gob.mx/report.pdf','application/pdf',true);
+ assert.equal(limit,16*1024*1024);
+ assert.equal(caseSourceResponseLimit('https://www.ags.gob.mx/report.pdf','text/html',true),2_000_000);
+ assert.equal(caseSourceResponseLimit('https://www.ags.gob.mx/report.pdf','application/pdf',false),120_000);
+ const complete=await readIncomingMessageBounded(incoming(),limit,false);
+ assert.deepEqual(complete,{text:'',bytesRead:bytes,truncated:false,sha256:fullHash.digest('hex')});
+ const partial=await readIncomingMessageBounded(incoming(),2_000_000,false);
+ assert.equal(partial.sha256,null);assert.equal(partial.truncated,true);assert.equal(partial.text,'');
+});
+
+test('large retained PDF custody requires a complete authorized matching retrieval receipt and streams the exact private copy',async()=>{
+ const {verifyRetainedCaseSourceBytes}=await import('./caseEvidenceSeeking');
+ const {createHash}=await import('node:crypto');
+ const bytes=Buffer.alloc(10*1024*1024,7),hash=createHash('sha256').update(bytes).digest('hex');
+ const url='https://www.ags.gob.mx/report.pdf';
+ const original={...source,canonicalRef:{id:'s',hash},payload:{...source.payload,externalRef:url}};
+ const path='test-tenant/test-case/source/test/file.pdf';
+ const copy={...source,canonicalRef:{id:'copy',hash},payload:{externalRef:'storage://field-evidence/'+path,metadata:{caseId:'test-case',tenantId:'test-tenant',visibility:'private',size:bytes.length,storagePath:path}}};
+ let calls=0;
+ const db={storage:{from:()=>({list:async()=>({data:[{name:'file.pdf',metadata:{size:bytes.length}}],error:null}),download:async()=>{calls++;return {data:new Blob([bytes]),error:null}}})}} as never;
+ const common={caseId:'test-case',tenantId:'test-tenant',objects:[original,copy] as never};
+ assert.equal((await verifyRetainedCaseSourceBytes({...common,receipts:[{retrievals:[{sha256:hash}]}]},db)).length,0);assert.equal(calls,0);
+ const receipt={sha256:hash,finalUrl:url,status:'FETCHED_COMPLETE',contentType:'application/pdf',byteCount:bytes.length};
+ assert.equal((await verifyRetainedCaseSourceBytes({...common,receipts:[{retrievals:[receipt]}]},db)).length,1);assert.equal(calls,1);
+});

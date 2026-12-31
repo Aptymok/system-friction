@@ -64,7 +64,19 @@ test('provider readback failure stays visible, and later verified delivery can r
 test('only the ordinary authorized scheduled primary heartbeat may invoke this lane, never targeted/manual or emergency mode',async()=>{
  const {readFileSync}=await import('node:fs');
  const route=readFileSync('src/app/api/cron/continuity-heartbeat/route.ts','utf8');
- assert.match(route,/!requestedCycleId&&authorization\.trigger==='vercel_cron'&&scheduledEgressEnabled\(\)&&actionableGate\.state\?\.continuityMode==='NORMAL'\s*\? await runScheduledFounderCaseAlerts\(\)/);
+ assert.match(route,/const scheduledReview=!requestedCycleId&&scheduledEgressEnabled\(\)&&\(authorization\.trigger==='vercel_cron'\|\|authorization\.trigger==='github_actions_oidc'\)/);
+ assert.match(route,/const founderCaseAlerts=scheduledReview&&authorization\.trigger==='vercel_cron'&&primaryReviewMode==='NORMAL'\s*\? await runScheduledFounderCaseAlerts\(\)/);
  assert.ok(route.indexOf('if (!authorization.ok)')<route.indexOf('const founderCaseAlerts='));
  assert.ok(route.indexOf('const egressGuard = scheduledEgressGuardResponse')<route.indexOf('const founderCaseAlerts='));
+});
+
+test('ordinary scheduled review and notification run before unrelated queue, archive, idle or core continuations',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const route=readFileSync('src/app/api/cron/continuity-heartbeat/route.ts','utf8');
+ const review=route.indexOf('const caseEvidenceSeeking='),alert=route.indexOf('const founderCaseAlerts=');
+ assert.ok(review>route.indexOf('const egressGuard = scheduledEgressGuardResponse'));
+ assert.ok(review<alert&&alert<route.indexOf("if (!requestedCycleId && process.env.SFI_C07_MISSION_QUEUE_ENABLED"));
+ assert.ok(alert<route.indexOf('if (!actionableGate.shouldRun)'));
+ assert.equal((route.match(/await runCaseEvidenceSeeking\(/g)||[]).length,1);
+ assert.match(route,/primaryReviewMode==='NORMAL'/);
 });

@@ -2,7 +2,7 @@ import 'server-only';
 import {createServiceSupabaseClient} from '@/integrations/supabase/server';
 import {appendEpistemicEvent} from '@/memory/events/eventStore';
 import {readOperationalCase} from './repository';
-import {retrieveAuthorizedCasePublicSource,discoverAuthorizedCasePublicSources} from './evidenceRequirementResolver';
+import {retrieveAuthorizedCasePublicSource,discoverAuthorizedCasePublicSources,caseSourceResponseLimit} from './evidenceRequirementResolver';
 import {CASE_EVIDENCE_REVIEW,caseReviewHash,caseReviewId,planCaseEvidenceReview,proposeCaseEvidenceRequirements,type VerifiedCaseSourceCustody} from './caseEvidenceReview';
 
 import {createHash} from 'node:crypto';
@@ -29,13 +29,17 @@ export async function verifyRetainedCaseSourceBytes(input:{caseId:string;tenantI
   const copy=input.objects.find(o=>o.kind==='SOURCE'&&o.canonicalRef.id!==original.canonicalRef.id&&o.canonicalRef.hash===original.canonicalRef.hash&&typeof o.payload.externalRef==='string'&&o.payload.externalRef.startsWith('storage://'+SFI_CASE_SOURCE_BUCKET+'/'));
   if(!copy||checked>=2)continue;
   const m=row(copy.payload.metadata),path=String(m.storagePath??''),size=Number(m.size);
-  if(m.caseId!==input.caseId||m.tenantId!==input.tenantId||m.visibility!=='private'||copy.payload.externalRef!=='storage://'+SFI_CASE_SOURCE_BUCKET+'/'+path||!Number.isSafeInteger(size)||size<1||size>2*1024*1024)continue;
+  const exactLargePdf=input.receipts.flatMap(r=>Array.isArray(r.retrievals)?r.retrievals.map(row):[]).some(r=>r.status==='FETCHED_COMPLETE'&&r.sha256===original.canonicalRef.hash&&r.finalUrl===original.payload.externalRef&&r.byteCount===size&&caseSourceResponseLimit(String(r.finalUrl),text(r.contentType),true)>=size);
+  if(m.caseId!==input.caseId||m.tenantId!==input.tenantId||m.visibility!=='private'||copy.payload.externalRef!=='storage://'+SFI_CASE_SOURCE_BUCKET+'/'+path||!Number.isSafeInteger(size)||size<1||(size>2*1024*1024&&!exactLargePdf))continue;
   try{assertCaseSourceStoragePath({caseId:input.caseId,tenantId:input.tenantId,storagePath:path});checked++;
    const storage=db.storage.from(SFI_CASE_SOURCE_BUCKET),parts=path.split('/'),name=parts.pop();
    const listing=await storage.list(parts.join('/'),{limit:10,search:name});const entry=listing.data?.find(v=>v.name===name);
    if(listing.error||!entry||Number(row(entry.metadata).size)!==size)continue;
    const {data,error}=await storage.download(path);if(error||!data||data.size!==size)continue;
-   const digest=createHash('sha256').update(Buffer.from(await data.arrayBuffer())).digest('hex');
+   const hash=createHash('sha256'),reader=data.stream().getReader();let observedBytes=0;
+   try{while(true){const next=await reader.read();if(next.done)break;observedBytes+=next.value.byteLength;if(observedBytes>size){await reader.cancel();break;}hash.update(next.value);}}finally{reader.releaseLock();}
+   if(observedBytes!==size)continue;
+   const digest=hash.digest('hex');
    if(digest===original.canonicalRef.hash)verified.push({sourceRef:original.canonicalRef,retainedSourceRef:copy.canonicalRef,observedHash:digest,verifiedAt:new Date().toISOString(),byteCount:size,state:'PRIVATE_STORAGE_BYTES_MATCHED'});
   }catch{/* No retained byte proof: fail closed. */}
  }
