@@ -9,6 +9,7 @@ import {
 } from '@/core/case-platform/caseIntakeResolver';
 import {
   createOperationalCase,
+  generateOperationalReport,
   listOperationalCases,
   listOperationalReports,
   normalizeAndRegisterOperationalCaseSource,
@@ -17,10 +18,13 @@ import {
   recordOperationalCaseObject,
   transitionOperationalCase,
 } from '@/core/case-platform/repository';
+import { readCaseAuthorityRole } from '@/core/case-platform/integrity';
 import { sfiCaseApiFailure } from '@/core/case-platform/http';
 import { projectEpisodeReconstruction } from '@/core/case-platform/episodeReconstruction';
 import { depositEpisodeSource, readEpisodeSource } from '@/core/case-platform/episodeSourceDeposit';
 import {
+  parseDocumentaryClosure,
+  parseLegacyCaseTransition,
   SFI_EXTERNAL_CASE_RESERVED_TRANSITIONS,
   SFI_EXTERNAL_CASE_TRANSITION_SET,
   SFI_EXTERNAL_CASE_TRANSITIONS,
@@ -203,6 +207,36 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, operation, reports: await listOperationalReports(caseId, userId) });
     }
 
+    if (operation === 'generate_report' || operation === 'close_documentary_case') {
+      const caseId = requireCaseId(body);
+      // The existing institution-bound OAuth and active case owner/admin are
+      // both required; this does not grant access to other tenants or cases.
+      if (credential.tenantId !== 'sfi') return NextResponse.json({ok:false,error:'documentary_institutional_oauth_required'},{status:403});
+      const access=await readCaseAuthorityRole(caseId,userId);
+      if (!['OWNER','ADMIN'].includes(access.role)) return NextResponse.json({ok:false,error:'documentary_case_owner_or_admin_required'},{status:403});
+      if (operation === 'close_documentary_case') {
+        const closure=parseDocumentaryClosure(body);
+        if(access.status==='CLOSED'||access.status==='REJECTED')throw new Error('SFI_CASE_DOCUMENTARY_TERMINAL_CONFLICT');
+        const result=await transitionOperationalCase({...closure,userId,status:'CLOSED'});
+        const readback=await readOperationalRealityChain(caseId,userId);
+        const verified=readback.caseRecord.status==='CLOSED'&&readback.realityChain.closure.disposition===closure.closureMode&&readback.realityChain.inputHash===closure.expectedInputHash&&readback.realityChain.reportRef?.id===closure.expectedReportId;
+        return NextResponse.json({ok:verified,operation,...result,verifiedDisposition:readback.realityChain.closure.disposition,authorityBoundary:'The existing atomic closure gate decides disposition. No evidence, material RETURN, governance or canon created.'},{status:verified?200:409});
+      }
+      const expectedInputHash=text(body.expectedInputHash);
+      if(!/^[a-f0-9]{64}$/.test(expectedInputHash))throw new Error('SFI_CASE_DOCUMENTARY_INPUT_REQUIRED');
+      const limitations=body.limitations===undefined?[]:body.limitations;
+      if(!Array.isArray(limitations)||limitations.length>100||limitations.some(v=>typeof v!=='string'||!v.trim()||v.length>2000))throw new Error('SFI_CASE_DOCUMENTARY_LIMITATIONS_INVALID');
+      if(body.claims!==undefined)throw new Error('SFI_CASE_DOCUMENTARY_CLAIMS_FORBIDDEN');
+      const prior=await readOperationalRealityChain(caseId,userId);
+      const chain=prior.realityChain;
+      if(chain.inputHash!==expectedInputHash)throw new Error('SFI_CASE_DOCUMENTARY_INPUT_CONFLICT');
+      if(chain.reportRef)return NextResponse.json({ok:true,operation,reused:true,reportRef:chain.reportRef,closure:chain.closure,authorityBoundary:'Existing current report; no new claim or promotion.'});
+      const report=await generateOperationalReport({caseId,userId,claims:[],limitations,expectedInputHash});
+      const readback=await readOperationalRealityChain(caseId,userId);
+      const verified=readback.realityChain.inputHash===expectedInputHash&&readback.realityChain.reportRef?.id===report.id;
+      return NextResponse.json({ok:verified,operation,reportId:report.id,reportRef:readback.realityChain.reportRef,closure:readback.realityChain.closure,authorityBoundary:'Canonical documentary report and current input readback only. No accepted claims, evidence or RETURN.'},{status:verified?201:409});
+    }
+
     if (operation === 'create') {
       const actionInput = normalizeCasePlatformActionInput(body);
       const intakePlan = resolveCasePlatformCreationIntake(actionInput);
@@ -320,7 +354,7 @@ export async function POST(request: Request) {
           excluded: [...SFI_EXTERNAL_CASE_RESERVED_TRANSITIONS],
         }, { status: 400 });
       }
-      const envelope = await transitionOperationalCase({ caseId, userId, status });
+      const envelope = await transitionOperationalCase({ caseId, userId, status, ...parseLegacyCaseTransition({...body,status}) });
       return NextResponse.json({
         ok: true,
         operation,

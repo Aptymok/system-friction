@@ -3,6 +3,7 @@ import { authorizeExternalRequest, externalAuthError } from '@/integrations/auth
 import { transitionOperationalCase } from '@/core/case-platform/repository';
 import { sfiCaseApiFailure } from '@/core/case-platform/http';
 import {
+  parseLegacyCaseTransition,
   SFI_EXTERNAL_CASE_RESERVED_TRANSITIONS,
   SFI_EXTERNAL_CASE_TRANSITION_SET,
   SFI_EXTERNAL_CASE_TRANSITIONS,
@@ -48,6 +49,7 @@ export async function POST(request: Request) {
       caseId,
       userId: auth.credential.subjectId,
       status,
+      ...parseLegacyCaseTransition({...body,status}),
     });
     return NextResponse.json({
       ok: true,

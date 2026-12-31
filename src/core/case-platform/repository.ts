@@ -1,3 +1,4 @@
+import { assertDocumentaryBinding } from './externalPolicy';
 import 'server-only';
 
 import { createHash, randomUUID } from 'node:crypto';
@@ -603,6 +604,8 @@ export async function transitionOperationalCase(input: {
   status: SfiCaseStatus;
   note?: string | null;
   closureMode?:SfiCaseClosureMode;
+  expectedInputHash?:string;
+  expectedReportId?:string;
 }) {
   const row = await caseRow(input.caseId);
   const tenantId = text(row.tenant_id);
@@ -611,6 +614,7 @@ export async function transitionOperationalCase(input: {
   assertSfiCaseTransition(current, input.status);
   if (current === input.status) return readOperationalCase(input.caseId, input.userId);
   const projection=input.status==='CLOSED'?await readOperationalRealityChain(input.caseId,input.userId):null;
+  assertDocumentaryBinding(projection?.realityChain,input.expectedInputHash,input.expectedReportId);
   const mode=input.closureMode??'ADMINISTRATIVE';
   if(input.closureMode&&input.status!=='CLOSED')throw new Error('SFI_CASE_CLOSURE_MODE_INVALID');
   const reason=input.note?.trim()|| (mode==='ADMINISTRATIVE'?'Cierre administrativo solicitado por un operador autorizado.':'');
@@ -762,12 +766,15 @@ export async function generateOperationalReport(input: {
   claims?: SfiReportClaimV1[];
   deliveryFormats?: SfiReportDeliveryFormat[];
   limitations?: string[];
+  expectedInputHash?:string;
 }) {
   const envelope=await readOperationalCase(input.caseId,input.userId);
   await assertTenantAccess(envelope.caseRecord.tenantId,input.userId,'WRITE');
   const caseBase=await caseRow(input.caseId);
   let projection:Awaited<ReturnType<typeof readOperationalRealityChain>>|null=null;
   try{projection=await readOperationalRealityChain(input.caseId,input.userId);}catch{projection=null;}
+  assertDocumentaryBinding(projection?.realityChain,input.expectedInputHash);
+  if(input.expectedInputHash&&projection?.realityChain.reportRef)throw new Error('SFI_CASE_DOCUMENTARY_REPORT_ALREADY_EXISTS_CONFLICT');
   const revision=projection?.revision??caseBase.closure_revision;
   if(typeof revision!=='number'||!Number.isSafeInteger(revision))throw new Error('SFI_CASE_ATOMIC_REPORT_UNAVAILABLE');
   const {assertReportClaimsIntegrity}=await import('./integrity');

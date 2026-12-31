@@ -474,13 +474,13 @@ test('authenticated MCP tool catalog advertises OAuth security schemes for ChatG
   assert.deepEqual(gateway._meta.securitySchemes, gateway.securitySchemes);
 });
 
-test('all 33 governed suboperations use the same scope and operation in MCP and the HTTP owner', async () => {
+test('all 35 governed suboperations use the same scope and operation in MCP and the HTTP owner', async () => {
   const expected = {
     processSfiSignal: { status:'observe', intake:'lab:write', run:'lab:write', return:'lab:write', close:'lab:write' },
     operateSfiLab: { state:'lab:read', report:'lab:read', persist:'lab:write', promote:'lab:write', export_hub_package:'execute', pending_hub_publications:'execute', verify_hub_delivery:'execute', run:'lab:run' },
     operateSfiWorld: { state:'world:read', run:'world:run', measure_worldspect:'world:run', recover_worldspect_history:'world:run', close_hypotheses:'world:run', regenerate_world_vector:'world:run' },
     operateSfiJr: { state:'jr:read', run:'jr:run' },
-    operateSfiCaseWorkspace: { list:'cases:read', read:'cases:read', reports:'cases:read', intake_plan:'cases:read', reconstruct_episode:'cases:read', rebuild_episode:'cases:read', deposit_episode_source:'cases:write', read_episode_source:'cases:read', create:'cases:write', add_source:'cases:write', add_object:'cases:write', transition:'cases:write' },
+    operateSfiCaseWorkspace: { list:'cases:read', read:'cases:read', reports:'cases:read', intake_plan:'cases:read', reconstruct_episode:'cases:read', rebuild_episode:'cases:read', deposit_episode_source:'cases:write', read_episode_source:'cases:read', create:'cases:write', add_source:'cases:write', add_object:'cases:write', transition:'cases:write', generate_report:'cases:write', close_documentary_case:'cases:write' },
   } as const;
   let count = 0;
   for (const id of Object.keys(expected) as Array<keyof typeof expected>) {
@@ -505,7 +505,7 @@ test('all 33 governed suboperations use the same scope and operation in MCP and 
       assert.equal(calls, 1);
     }
   }
-  assert.equal(count, 33);
+  assert.equal(count, 35);
 });
 
 test('malformed explicit operations and malformed request bodies never select a default or delegate', async () => {

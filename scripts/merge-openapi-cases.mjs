@@ -27,7 +27,7 @@ api.components.schemas.CaseWorkspaceRequest = {
   properties: {
     operation: {
       type: 'string',
-      enum: ['list', 'read', 'intake_plan', 'create', 'add_source', 'add_object', 'transition', 'reports', 'reconstruct_episode', 'deposit_episode_source', 'read_episode_source', 'rebuild_episode'],
+      enum: ['list', 'read', 'intake_plan', 'create', 'add_source', 'add_object', 'transition', 'reports', 'reconstruct_episode', 'deposit_episode_source', 'read_episode_source', 'rebuild_episode', 'generate_report', 'close_documentary_case'],
     },
     draft: {
       type: 'object',
@@ -36,6 +36,12 @@ api.components.schemas.CaseWorkspaceRequest = {
     },
     caseId: { type: 'string' },
     includeRealityChain: { type: 'boolean' },
+    expectedInputHash: { type:'string', pattern:'^[a-f0-9]{64}$' },
+    expectedReportId: { type:'string' },
+    closureMode: { type:'string', enum:['INCONCLUSIVE','CERTIFIED','ADMINISTRATIVE'] },
+    reason: { type:'string', maxLength:2000 },
+    confirmation: { type:'boolean' },
+    limitations: { type:'array', maxItems:100, items:{type:'string',maxLength:2000} },
     horizonAt: { type: 'string', description: 'Optional exact timestamp cursor for current retained Horizon inventory; not complete historical access.' },
     horizonOffset: { type: 'integer', minimum: 0 },
     previousInputHash: { type: 'string', pattern: '^[a-f0-9]{64}$', description: 'Required for rebuild_episode; caller-declared prior reconstruction digest, not an authenticated prior snapshot.' },
@@ -191,6 +197,9 @@ api.components.schemas.CaseTransitionRequest = {
       minLength: 1,
       description: 'Exact Case Platform case id visible to the authenticated OAuth subject.',
     },
+    closureMode: {type:'string',enum:['ADMINISTRATIVE'],description:'Required with reason and confirmation for legacy CLOSED. Documentary closure belongs to close_documentary_case.'},
+    reason: {type:'string',maxLength:2000},
+    confirmation: {type:'boolean'},
     status: {
       type: 'string',
       enum: ['DRAFT', 'OPEN', 'OBSERVING', 'ANALYZING', 'AWAITING_GOVERNANCE', 'CLOSED', 'REJECTED'],
@@ -203,7 +212,7 @@ api.paths['/api/external/v1/cases'] = {
   post: {
     operationId: 'operateSfiCaseWorkspace',
     summary: 'Plan, read, create and populate tenant-scoped SFI Case Platform cases',
-    description: 'OAuth Case Platform: optional reconstruct_episode, deposit_episode_source, read_episode_source and rebuild_episode. Deposited SOURCE is not evidence. Prefer flat systemBoundary*, temporal* and canonicalRef* fields. No evidence admission, governance, intervention, RETURN or truth claims.',
+    description: 'OAuth Case Platform: optional reconstruct_episode, deposit_episode_source, read_episode_source and rebuild_episode. Deposited SOURCE is not evidence. generate_report and close_documentary_case require institutional OAuth case owner/admin, exact input hash and existing closure checks. Prefer flat systemBoundary*, temporal* and canonicalRef* fields. No evidence admission, governance, intervention, RETURN or truth claims.',
     security: [{ sfiOAuth: [] }],
     requestBody: {
       required: true,

@@ -631,7 +631,7 @@
       "post": {
         "operationId": "operateSfiCaseWorkspace",
         "summary": "Plan, read, create and populate tenant-scoped SFI Case Platform cases",
-        "description": "OAuth Case Platform: optional reconstruct_episode, deposit_episode_source, read_episode_source and rebuild_episode. Deposited SOURCE is not evidence. Prefer flat systemBoundary*, temporal* and canonicalRef* fields. No evidence admission, governance, intervention, RETURN or truth claims.",
+        "description": "OAuth Case Platform: optional reconstruct_episode, deposit_episode_source, read_episode_source and rebuild_episode. Deposited SOURCE is not evidence. generate_report and close_documentary_case require institutional OAuth case owner/admin, exact input hash and existing closure checks. Prefer flat systemBoundary*, temporal* and canonicalRef* fields. No evidence admission, governance, intervention, RETURN or truth claims.",
         "security": [
           {
             "sfiOAuth": []
@@ -1990,7 +1990,9 @@
               "reconstruct_episode",
               "deposit_episode_source",
               "read_episode_source",
-              "rebuild_episode"
+              "rebuild_episode",
+              "generate_report",
+              "close_documentary_case"
             ]
           },
           "draft": {
@@ -2003,6 +2005,36 @@
           },
           "includeRealityChain": {
             "type": "boolean"
+          },
+          "expectedInputHash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "expectedReportId": {
+            "type": "string"
+          },
+          "closureMode": {
+            "type": "string",
+            "enum": [
+              "INCONCLUSIVE",
+              "CERTIFIED",
+              "ADMINISTRATIVE"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "confirmation": {
+            "type": "boolean"
+          },
+          "limitations": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "type": "string",
+              "maxLength": 2000
+            }
           },
           "horizonAt": {
             "type": "string",
@@ -2459,6 +2491,20 @@
             "type": "string",
             "minLength": 1,
             "description": "Exact Case Platform case id visible to the authenticated OAuth subject."
+          },
+          "closureMode": {
+            "type": "string",
+            "enum": [
+              "ADMINISTRATIVE"
+            ],
+            "description": "Required with reason and confirmation for legacy CLOSED. Documentary closure belongs to close_documentary_case."
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "confirmation": {
+            "type": "boolean"
           },
           "status": {
             "type": "string",
