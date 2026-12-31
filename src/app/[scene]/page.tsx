@@ -3,6 +3,7 @@ import { SfiGovernanceWorkspace } from '@/root/ui/SfiGovernanceWorkspace';
 import { RootRecordsReading } from '@/root/ui/SfiRootWorkspace';
 import { RootNeuralGraphView } from '@/root/ui/RootNeuralGraphView';
 import { readRootLandingInstitutionalHealth, readRootCaseAttention } from '@/root/readRootLandingInstitutionalHealth';
+import { readFounderCaseAlertDelivery } from '@/root/founderCaseAlerts';
 import { AccessDeniedError, requireUserProfile } from '@/root/system/access/server';
 import { readCanonicalGraphState } from '@/core/graph/canonicalGraph';
 import { projectCognitiveGraph } from '@/core/graph/cognitiveGraphAdmission';
@@ -123,10 +124,11 @@ export default async function ScenePage({ params, searchParams }:{ params:Promis
     const distributedPhenomena = deriveDistributedPhenomena(graph.nodes, graph.edges);
     const distributedPhenomenonProjection = projectDistributedPhenomenaForRoot(distributedPhenomena, graph.loadedAt);
 
-    const [{ agents, state: agentRegistryState, summary: agentRegistrySummary }, institutionalHealth, caseAttention] = await Promise.all([
+    const [{ agents, state: agentRegistryState, summary: agentRegistrySummary }, institutionalHealth, caseAttention, founderAlertDelivery] = await Promise.all([
       readRootFieldAgentRegistry(),
       readRootLandingInstitutionalHealth(),
       readRootCaseAttention(founder.user.id),
+      readFounderCaseAlertDelivery(founder.user.id),
     ]);
 
     return (
@@ -134,7 +136,7 @@ export default async function ScenePage({ params, searchParams }:{ params:Promis
         
         <div className="sfiAuthenticatedViewportContent"><RootNeuralGraphView
           institutionalHealth={institutionalHealth}
-          caseAttention={caseAttention}
+          caseAttention={{...caseAttention,notification:founderAlertDelivery}}
           agents={agents}
           agentRegistryState={agentRegistryState}
           agentRegistrySummary={agentRegistrySummary}

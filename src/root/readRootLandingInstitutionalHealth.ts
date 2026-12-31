@@ -101,6 +101,7 @@ export type RootCaseAttention = ReturnType<typeof projectRootCaseAttention>;
 export type RootCaseAttentionQueue = {
   checkedAt:string; state:'OBSERVED'|'PARTIAL'|'READ_UNAVAILABLE'; listedCount:number|null;
   failedCount:number|null; items:RootCaseAttention[]; nextCheck:string;
+  notification?:{state:string;at:string|null;providerId:string|null;requestCount:number;caseCount:number};
 };
 /** Called only after founder authorization; list/read both recheck tenant access.
  * Serial, bounded reads avoid adding pool pressure to existing ROOT reads. */

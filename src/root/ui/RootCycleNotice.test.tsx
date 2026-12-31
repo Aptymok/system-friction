@@ -83,3 +83,12 @@ test('TEST queue skips closed cases and rejects a tenant mismatch rather than ex
  });
  assert.equal(queue.state,'PARTIAL');assert.equal(queue.listedCount,2);assert.equal(queue.items.length,1);assert.equal(queue.failedCount,1);
 });
+
+test('native alert receipts distinguish provider acceptance, readback failure and actual recipient-server delivery',async()=>{
+ const health=await readInstitutionalRunHealth(cutoff,async()=>({data:[],error:null}));
+ const base={checkedAt:cutoff,state:'OBSERVED' as const,listedCount:0,failedCount:0,items:[],nextCheck:cutoff};
+ const accepted=renderToStaticMarkup(<RootCycleNotice health={health} caseAttention={{...base,notification:{state:'PROVIDER_ACCEPTED',at:cutoff,providerId:'TEST',requestCount:1,caseCount:2}}}/>);
+ assert.match(accepted,/PROVIDER ACCEPTED/);assert.doesNotMatch(accepted,/Recipient mail server delivery observed/);
+ const delivered=renderToStaticMarkup(<RootCycleNotice health={health} caseAttention={{...base,notification:{state:'DELIVERED',at:cutoff,providerId:'TEST',requestCount:1,caseCount:2}}}/>);
+ assert.match(delivered,/Recipient mail server delivery observed/);assert.match(delivered,/Founder acknowledgement: awaiting observation/);
+});

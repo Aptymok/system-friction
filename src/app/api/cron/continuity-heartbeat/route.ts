@@ -18,6 +18,7 @@ import { runUniversalReturnPlanUpgrade } from '@/core/cycle/universalReturnPlanU
 import { readUniversalCycleHistory } from '@/core/cycle/universalSignalCycle';
 import {runDailyAgentCoverage} from '@/agents/runtime/dailyAgentCoverage';
 import {runCaseEvidenceSeeking} from '@/core/case-platform/caseEvidenceSeeking';
+import {runScheduledFounderCaseAlerts} from '@/root/founderCaseAlerts';
 import { runBoundedC07QueuedMission } from '@/agents/runtime/queuedMissionWorker';
 
 export const runtime = 'nodejs';
@@ -260,19 +261,25 @@ export async function GET(request: NextRequest) {
   }
 
   const actionableGate = await readContinuityActionableWorkGate({ requestedCycleId });
+  // Native founder notices are a bounded lane of the existing scheduled
+  // heartbeat. They do not depend on a cognitive cycle being open.
+  const founderCaseAlerts=!requestedCycleId&&authorization.trigger==='vercel_cron'&&scheduledEgressEnabled()&&actionableGate.state?.continuityMode==='NORMAL'
+    ? await runScheduledFounderCaseAlerts().catch(()=>({ok:false,state:'ALERT_LANE_UNAVAILABLE',requestCount:0}))
+    : {ok:true,state:'DEFERRED',requestCount:0};
+  const founderAlertWrites=row(founderCaseAlerts).deliveryRecorded===true||row(founderCaseAlerts).claimRecorded===true||row(founderCaseAlerts).providerReceiptRecorded===true;
 
   if (!actionableGate.shouldRun) {
     return NextResponse.json({
-      ok: dailyAgentCoverage.ok,
+      ok: dailyAgentCoverage.ok&&founderCaseAlerts.ok,
       trigger: authorization.trigger,
       requestedCycleId: requestedCycleId ?? null,
       mode: actionableGate.state?.continuityMode ?? 'NORMAL',
       status: 'IDLE',
-      dailyAgentCoverage,
+      dailyAgentCoverage,founderCaseAlerts,
       reason: actionableGate.reason,
       actionableGate,
-      writesPerformed: dailyAgentCoverage.recorded,
-      executionRule: 'Idle heartbeat exits before continuity probes or governed continuation lanes. The daily registry check, if due, is assessment only; no evidence, RETURN, learning, canon or external action is created.',
+      writesPerformed: dailyAgentCoverage.recorded||founderAlertWrites,
+      executionRule: 'Idle heartbeat exits before continuity probes or governed continuation lanes. The daily registry check is assessment only. The separately scoped founder notice may record provider delivery; no evidence, RETURN, learning or canon is created.',
     }, { headers: { 'Cache-Control': 'no-store' } });
   }
 
@@ -431,7 +438,7 @@ export async function GET(request: NextRequest) {
       ? {ok:true as const,state:'CASE_EVIDENCE_REVIEW_DEFERRED',processed:0,results:[]}
       : await runCaseEvidenceSeeking({limit:1}).catch(()=>({ok:false as const,state:'CASE_EVIDENCE_REVIEW_FAILED',processed:0,results:[]}));
     const laneFailure = dailyAgentCoverage.ok === false || transitionWatchdog.ok === false
-      || caseEvidenceSeeking.ok === false
+      || caseEvidenceSeeking.ok === false || founderCaseAlerts.ok === false
       || operationalAutoAdvance.ok === false
       || governedExecution.ok === false
       || universalCycleContinuation.ok === false
@@ -464,7 +471,7 @@ export async function GET(request: NextRequest) {
       governedExecution: isDeferred(governedExecution) ? 'GOVERNED_EXECUTION_DEFERRED_PRIMARY_WRITE_REQUIRED' : governedExecution.ok === false ? 'GOVERNED_EXECUTION_FAIL' : 'GOVERNED_EXECUTION_PASS',
       studioAutonomy: isDeferred(studioAutonomy) ? 'STUDIO_AUTONOMY_DEFERRED_PRIMARY_WRITE_REQUIRED' : studioAutonomy.status === 'DEGRADED' ? 'STUDIO_AUTONOMY_FAIL' : 'STUDIO_AUTONOMY_PASS',
       c07QueuedMission: c07QueuedMission.state,
-      caseEvidenceSeeking:caseEvidenceSeeking.state,dailyAgentCoverage:dailyAgentCoverage.state,
+      caseEvidenceSeeking:caseEvidenceSeeking.state,dailyAgentCoverage:dailyAgentCoverage.state,founderCaseAlerts:founderCaseAlerts.state,
       historicalReconstruction: historicalReconstruction.status,
       targetCycleState: isDeferred(targetCycleState) ? 'TARGET_CYCLE_PROOF_DEFERRED_PRIMARY_WRITE_REQUIRED' : targetCycleState?.ok === false ? 'TARGET_CYCLE_PROOF_FAIL' : 'TARGET_CYCLE_PROOF_PASS',
     };
@@ -489,7 +496,7 @@ export async function GET(request: NextRequest) {
       returnPlanUpgradeAfter,
       universalEmpiricalContinuation,
       c07QueuedMission,
-      caseEvidenceSeeking,dailyAgentCoverage,
+      caseEvidenceSeeking,dailyAgentCoverage,founderCaseAlerts,
       historicalReconstruction,
       targetCycleState,
       executionRule: emergencyHalt
