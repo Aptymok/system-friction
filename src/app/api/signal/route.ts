@@ -1,4 +1,7 @@
 import { NextResponse } from 'next/server';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { resolveMemberWorkProject } from '@/core/case-platform/caseProjectAssignment';
+import { declareReturnPolicy } from '@/core/cycle/universalClosure';
 import { z } from 'zod';
 import { requireAuthenticatedUser } from '@/root/system/access/server';
 import {
@@ -27,6 +30,7 @@ const signalSchema = z.object({
 
 const intakeSchema = z.object({
   operation: z.literal('intake'),
+  projectId:z.string().uuid(),returnPolicy:z.unknown(),
   input: z.object({
     signal: signalSchema,
     question: z.string().trim().max(2000).optional(),
@@ -42,8 +46,11 @@ const returnSchema = z.object({ operation: z.literal('return'), cycleId: z.strin
 const bodySchema = z.discriminatedUnion('operation', [intakeSchema, statusSchema, evidenceSchema, runSchema, returnSchema]);
 
 function compactHistory(history: Awaited<ReturnType<typeof readOwnedHumanUniversalCycle>>) {
+  const p=history.opened?.payload as Record<string,unknown>|undefined;
+  const policy=declareReturnPolicy(p?.returnPolicy);
   return {
     cycleId: history.cycleId,
+    returnRequirement:policy.ok?{closureClass:policy.policy.closureClass,required:policy.policy.required}:null,
     state: history.state ?? null,
     eventCount: history.events.length,
     evidenceCount: history.events.filter((event) => event.event_name === 'SFI_UNIVERSAL_CYCLE_EVIDENCE_LINKED').length,
@@ -59,7 +66,7 @@ function compactHistory(history: Awaited<ReturnType<typeof readOwnedHumanUnivers
 
 function failure(error: unknown) {
   const message = error instanceof Error ? error.message : String(error);
-  const status = message.includes('OWNER_REQUIRED') ? 403 : message.includes('CLOSED') ? 409 : message.includes('HISTORY_UNAVAILABLE') ? 404 : message.includes('AUTH') ? 401 : 500;
+  const status = message.includes('PROJECT_NOT_AUTHORIZED')?403:message.includes('PROJECT_NOT_BOUND')||message.includes('RETURN_POLICY_NOT_OBSERVED')?409:error instanceof z.ZodError?400:message.includes('OWNER_REQUIRED') ? 403 : message.includes('CLOSED') ? 409 : message.includes('HISTORY_UNAVAILABLE') ? 404 : message.includes('AUTH') ? 401 : 500;
   return NextResponse.json({ ok: false, error: message }, { status });
 }
 
@@ -83,7 +90,11 @@ export async function POST(request: Request) {
     const body = bodySchema.parse(await request.json());
 
     if (body.operation === 'intake') {
-      const opened = await openHumanUniversalSignalCycle(body.input as UniversalCycleInput, user.id, tenantId);
+      const policy=declareReturnPolicy(body.returnPolicy);
+      if(!policy.ok)return NextResponse.json({ok:false,error:policy.error,missing:policy.missing},{status:400});
+      const project=await resolveMemberWorkProject(createServiceSupabaseClient(),user.id,body.projectId);
+      if(!project.ok)return NextResponse.json({ok:false,error:project.error},{status:project.status});
+      const opened = await openHumanUniversalSignalCycle(body.input as UniversalCycleInput, user.id, tenantId,{projectId:project.projectId,projectTenantId:project.projectTenantId,attractorRefId:project.attractorRefId},policy.policy);
       const history = await readOwnedHumanUniversalCycle(opened.cycleId, user.id);
       return NextResponse.json({ ok: true, operation: 'intake', ...opened, cycle: compactHistory(history) }, { status: 201 });
     }

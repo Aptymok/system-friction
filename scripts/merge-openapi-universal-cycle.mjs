@@ -305,6 +305,14 @@ api.paths['/api/external/v1/result'].get={
   responses:{'200':{description:'Project deliverables',content:{'application/json':{schema:{$ref:'#/components/schemas/GenericResponse'}}}},'400':{description:'Project ID required'},'403':{description:'Unauthorized project'},'503':{description:'Read unavailable'}},
   'x-sfi-scope':'observe',security:[{sfiOAuth:['observe']}]
 };
+signalRequest.properties.returnPolicy={type:'object',description:'Declare at opening, before cognitive execution. Required on run unless resuming the same frozen policy. Descriptive work has optional RETURN; empirical, longitudinal and intervention work require observation design. No post-result downgrade.',required:['closureClass','rationale'],properties:{
+  closureClass:{type:'string',enum:['DESCRIPTIVE_DELIMITED','EMPIRICAL_CONTRAST','LONGITUDINAL','INTERVENTION']},
+  rationale:{type:'string'},required:{type:'boolean',description:'Derived from closureClass; if supplied must agree.'},
+  observation:{type:'object',required:['target','source','expectedSignals','contradictionSignals','opensAt','closesAt','stoppingRule'],properties:{
+    target:{type:'string'},source:{type:'string'},expectedSignals:{type:'array',items:{type:'string'}},contradictionSignals:{type:'array',items:{type:'string'}},
+    opensAt:{type:'string',format:'date-time'},closesAt:{type:'string',format:'date-time'},stoppingRule:{type:'string'}
+  }}
+}};
 signalRequest.properties.projectId={type:'string',format:'uuid',description:'Required for new intake/run; resume must match the persisted cycle project. Return/close inherit the verified opening project.'};
 signalRequest.properties.continueWithOpenCycles = {
   type: 'boolean',
@@ -333,7 +341,7 @@ const signalPath = api.paths['/api/external/v1/signal']?.post;
 if (!signalPath) throw new Error('SFI_OPENAPI_SIGNAL_PATH_MISSING');
 signalPath.summary = 'Resolve, observe, run, resume, contrast and close a governed universal SFI cycle';
 signalPath.description = [
-  'Supports status/intake/run/return/close for institutional signal cycles. Intake/run require an explicitly authorized active project; PROJECT_DELIVERABLE uses the result route instead.',
+  'Supports status/intake/run/return/close for institutional signal cycles. Intake/run require an explicitly authorized active project; PROJECT_DELIVERABLE uses the result route instead. New run requires a prospective returnPolicy; this classification is immutable for the cycle.',
   'Intake returns unresolved questions, material-observation sufficiency, evidence requirements and any suggested same-object resume cycle.',
   'Run fails closed before cognitive inference when the object lacks material observation or required public evidence.',
   'Use resumeCycleId to rerun the same open cycle after ingestion/capability remediation; prior runs remain in the same logbook.',

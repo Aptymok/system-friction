@@ -172,6 +172,7 @@ export function mergeCheckpointContext(base: KernelContext, checkpoint: KernelCo
       ...checkpoint.metadata,
       // Never restore actor/tenant/owner from persisted context.
       actorId: base.metadata.actorId, tenantId: base.metadata.tenantId, executionOwnerId: base.metadata.executionOwnerId,
+      returnPolicy:base.metadata.returnPolicy??checkpoint.metadata.returnPolicy,
       capabilityGrant:base.metadata.capabilityGrant,capabilityBroker:base.metadata.capabilityBroker,
       aiGovernance:base.metadata.aiGovernance,aiGovernancePolicyId:base.metadata.aiGovernancePolicyId,
       authorityBoundary:base.metadata.authorityBoundary,executionAllowed:base.metadata.executionAllowed,
@@ -275,6 +276,11 @@ async function readLatestUnfinalizedCheckpoint(context: KernelContext): Promise<
 }
 
 function returnPlan(context: KernelContext) {
+  const requirement=row(context.metadata?.returnPolicy);
+  const explicit=requirement.contract==='SFI-RETURN-REQUIREMENT-1.0';
+  const optional=explicit&&requirement.closureClass==='DESCRIPTIVE_DELIMITED'&&requirement.required===false;
+  const required=explicit&&requirement.required===true;
+  const observation=row(requirement.observation);
   const expectedSignals = [...new Set(context.predictions.flatMap((item) => item.expectedSignals ?? []))];
   const contradictionSignals = [...new Set(context.predictions.flatMap((item) => item.contradictionSignals ?? []))];
   const observationWindows = [...new Set(context.predictions.map((item) => item.observationWindow).filter((item): item is string => typeof item === 'string' && item.length > 0))];
@@ -284,17 +290,18 @@ function returnPlan(context: KernelContext) {
   return {
     contract: 'SFI-UNIVERSAL-RETURN-PLAN-1.1',
     cycleId: context.cycleId,
-    status: hasPrediction ? 'RETURN_REQUIRED' : 'RETURN_REQUIREMENT_UNDETERMINED',
-    acquisitionState: hasPrediction ? 'CAPABILITY_RESOLUTION_REQUIRED' : 'MISSING_DISCRIMINATING_PREDICTION',
+    status: optional?'RETURN_OPTIONAL':required||hasPrediction?'RETURN_REQUIRED':'RETURN_REQUIREMENT_UNDETERMINED',
+    acquisitionState: optional?'NOT_REQUIRED_FOR_CLOSURE':hasPrediction?'CAPABILITY_RESOLUTION_REQUIRED':'MISSING_DISCRIMINATING_PREDICTION',
+    declaredObservation:explicit?observation:null,
     responsibility: 'SFI',
     humanInputRequired: false,
     humanEscalationRule: 'Ask the operator only when the required source, credential, authorization or material observation cannot be obtained through an already-authorized SFI capability.',
-    expectedSignals,
-    contradictionSignals,
-    observationWindows,
+    expectedSignals:required?stringList(observation.expectedSignals):expectedSignals,
+    contradictionSignals:required?stringList(observation.contradictionSignals):contradictionSignals,
+    observationWindows:required?[String(observation.opensAt)+' / '+String(observation.closesAt)]:observationWindows,
     unresolved,
     sourceRequirement: 'Use an authoritative or directly observed source appropriate to the persisted prediction. Do not manufacture RETURN from model output.',
-    next: hasPrediction
+    next: optional?'Complete the descriptive work; any later outcome is optional and separately recorded.':hasPrediction
       ? 'Resolve the minimum governed acquisition capability, obtain the observation, persist RETURN, then CONTRAST.'
       : 'Do not fabricate RETURN. Resolve missing evidence or a discriminating prediction first.',
   };

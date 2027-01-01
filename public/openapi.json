@@ -263,7 +263,7 @@
       "post": {
         "operationId": "processSfiSignal",
         "summary": "Resolve, observe, run, resume, contrast and close a governed universal SFI cycle",
-        "description": "Supports status/intake/run/return/close for institutional signal cycles. Intake/run require an explicitly authorized active project; PROJECT_DELIVERABLE uses the result route instead. Intake returns unresolved questions, material-observation sufficiency, evidence requirements and any suggested same-object resume cycle. Run fails closed before cognitive inference when the object lacks material observation or required public evidence. Use resumeCycleId to rerun the same open cycle after ingestion/capability remediation; prior runs remain in the same logbook. A bounded AI synthesis may generate falsifiable primary/rival hypotheses and discriminating predictions after deterministic execution. Return is contrasted against predictions. Close is rejected until the methodological closure envelope is sufficient. Closure does not enter institutional learning automatically; learning remains quarantined until governed ROOT promotion.",
+        "description": "Supports status/intake/run/return/close for institutional signal cycles. Intake/run require an explicitly authorized active project; PROJECT_DELIVERABLE uses the result route instead. Intake returns unresolved questions, material-observation sufficiency, evidence requirements and any suggested same-object resume cycle. Run fails closed before cognitive inference when the object lacks material observation or required public evidence. Use resumeCycleId to rerun the same open cycle after ingestion/capability remediation; prior runs remain in the same logbook. A bounded AI synthesis may generate falsifiable primary/rival hypotheses and discriminating predictions after deterministic execution. Return is contrasted against predictions. Close is rejected until the methodological closure envelope is sufficient. Closure does not enter institutional learning automatically; learning remains quarantined until governed ROOT promotion. New run requires a prospectively declared returnPolicy; it cannot be changed at resume or closure.",
         "security": [
           {
             "sfiOAuth": [
@@ -1575,6 +1575,74 @@
             "type": "object",
             "additionalProperties": true,
             "description": "Methodological closure envelope. Contrastable/longitudinal/intervention cycles require primary+rival hypothesis, prediction, expected/contradiction signals, observation window, observed return, contrast, updated confidence, outcome and learning candidate. DESCRIPTIVE_DELIMITED may close with explicit conclusion plus limitations/missing evidence."
+          },
+          "returnPolicy": {
+            "type": "object",
+            "description": "Declare at opening before cognitive execution; required for new run. Immutable on resume or close.",
+            "required": [
+              "closureClass",
+              "rationale"
+            ],
+            "properties": {
+              "closureClass": {
+                "type": "string",
+                "enum": [
+                  "DESCRIPTIVE_DELIMITED",
+                  "EMPIRICAL_CONTRAST",
+                  "LONGITUDINAL",
+                  "INTERVENTION"
+                ]
+              },
+              "rationale": {
+                "type": "string"
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "observation": {
+                "type": "object",
+                "required": [
+                  "target",
+                  "source",
+                  "expectedSignals",
+                  "contradictionSignals",
+                  "opensAt",
+                  "closesAt",
+                  "stoppingRule"
+                ],
+                "properties": {
+                  "target": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  },
+                  "expectedSignals": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "contradictionSignals": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "opensAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "closesAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "stoppingRule": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
           }
         },
         "additionalProperties": false

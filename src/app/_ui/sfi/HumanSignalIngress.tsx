@@ -12,7 +12,7 @@ const field = { display:'grid', gap:7, marginBottom:14 } as const;
 const inputStyle = { width:'100%', boxSizing:'border-box' as const, background:'#080808', color:'#f0eee9', border:'1px solid rgba(255,255,255,.15)', padding:'11px 12px' };
 const buttonStyle = { border:'1px solid rgba(222,183,119,.55)', background:'#21180e', color:'#e7c283', padding:'10px 14px', cursor:'pointer' } as const;
 
-type CycleStatus = { cycleId:string; state:string|null; eventCount:number; evidenceCount:number; cognitiveRunCount:number; returnCount:number };
+type CycleStatus = { returnRequirement?:{closureClass:string;required:boolean}|null; cycleId:string; state:string|null; eventCount:number; evidenceCount:number; cognitiveRunCount:number; returnCount:number };
 
 async function json(response: Response) {
   const payload = await response.json().catch(() => null);
@@ -31,6 +31,25 @@ export function HumanSignalIngress() {
   const [content,setContent] = useState('');
   const [question,setQuestion] = useState('');
   const [objective,setObjective] = useState('');
+  const [projects,setProjects]=useState<Array<{id:string;name:string;status:string}>>([]);
+  const [projectId,setProjectId]=useState(search.get('project')||'');
+  const [closureClass,setClosureClass]=useState('');
+  const [rationale,setRationale]=useState('');
+  const [target,setTarget]=useState('');
+  const [observerSource,setObserverSource]=useState('');
+  const [expected,setExpected]=useState('');
+  const [contradicted,setContradicted]=useState('');
+  const [opens,setOpens]=useState('');
+  const [closes,setCloses]=useState('');
+  const [stopping,setStopping]=useState('');
+  const requiresReturn=Boolean(closureClass&&closureClass!=='DESCRIPTIVE_DELIMITED');
+  useEffect(()=>{
+    if(auth.status!=='authenticated'||cycleId)return;
+    let cancelled=false;
+    void (async()=>{try{const data=await json(await fetch('/api/cases',{cache:'no-store'}));if(!cancelled)setProjects((Array.isArray(data.projects)?data.projects:[]).filter((p:{status:string})=>p.status==='ACTIVE'));}catch(e){if(!cancelled)setError(e instanceof Error?e.message:'PROJECT_LIST_FAILED');}})();
+    return ()=>{cancelled=true;};
+  },[auth.status,cycleId]);
+
   const [status,setStatus] = useState<CycleStatus|null>(null);
   const [evidence,setEvidence] = useState('');
   const [evidenceUrl,setEvidenceUrl] = useState('');
@@ -57,7 +76,7 @@ export function HumanSignalIngress() {
     try {
       const payload = await json(await fetch('/api/signal', {
         method:'POST', headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({ operation:'intake', input:{ signal:{ kind, name:name.trim()||undefined, sourceUrl:sourceUrl.trim()||undefined, content:content||undefined, observedAt:new Date().toISOString() }, question:question.trim()||undefined, objective:objective.trim()||undefined } }),
+        body:JSON.stringify({ operation:'intake', projectId, returnPolicy:{closureClass,rationale,required:requiresReturn,...(requiresReturn?{observation:{target,source:observerSource,expectedSignals:expected.split('\n').map(x=>x.trim()).filter(Boolean),contradictionSignals:contradicted.split('\n').map(x=>x.trim()).filter(Boolean),opensAt:new Date(opens).toISOString(),closesAt:new Date(closes).toISOString(),stoppingRule:stopping}}:{})}, input:{ signal:{ kind, name:name.trim()||undefined, sourceUrl:sourceUrl.trim()||undefined, content:content||undefined, observedAt:new Date().toISOString() }, question:question.trim()||undefined, objective:objective.trim()||undefined } }),
       }));
       router.replace(`/signal/new?cycle=${encodeURIComponent(payload.cycleId)}`);
       setStatus(payload.cycle);
@@ -92,8 +111,20 @@ export function HumanSignalIngress() {
       <label style={field}><span>Material / text</span><textarea style={{...inputStyle,minHeight:130}} value={content} onChange={e=>setContent(e.target.value)} /></label>
       <label style={field}><span>Question · optional</span><textarea style={{...inputStyle,minHeight:80}} value={question} onChange={e=>setQuestion(e.target.value)} /></label>
       <label style={field}><span>Objective · optional</span><textarea style={{...inputStyle,minHeight:80}} value={objective} onChange={e=>setObjective(e.target.value)} /></label>
+      <label style={field}><span>Project</span><select required style={inputStyle} value={projectId} onChange={e=>setProjectId(e.target.value)}><option value="">Select an active project</option>{projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+      <label style={field}><span>Purpose and RETURN requirement</span><select required style={inputStyle} value={closureClass} onChange={e=>setClosureClass(e.target.value)}><option value="">Select purpose</option><option value="DESCRIPTIVE_DELIMITED">Descriptive work — optional RETURN</option><option value="EMPIRICAL_CONTRAST">Empirical contrast — required observation</option><option value="LONGITUDINAL">Longitudinal — required observation</option><option value="INTERVENTION">Intervention — required observation</option></select></label>
+      <label style={field}><span>Reason for this requirement</span><textarea required style={inputStyle} value={rationale} onChange={e=>setRationale(e.target.value)}/></label>
+      {requiresReturn&&<>
+        <label style={field}><span>Observable target</span><input required style={inputStyle} value={target} onChange={e=>setTarget(e.target.value)}/></label>
+        <label style={field}><span>Source / verifier</span><input required style={inputStyle} value={observerSource} onChange={e=>setObserverSource(e.target.value)}/></label>
+        <label style={field}><span>Expected signals (one per line)</span><textarea required style={inputStyle} value={expected} onChange={e=>setExpected(e.target.value)}/></label>
+        <label style={field}><span>Contradiction signals (one per line)</span><textarea required style={inputStyle} value={contradicted} onChange={e=>setContradicted(e.target.value)}/></label>
+        <label style={field}><span>Observation window opens (local time)</span><input required type="datetime-local" style={inputStyle} value={opens} onChange={e=>setOpens(e.target.value)}/></label>
+        <label style={field}><span>Observation window closes (local time)</span><input required type="datetime-local" style={inputStyle} value={closes} onChange={e=>setCloses(e.target.value)}/></label>
+        <label style={field}><span>Stopping rule</span><input required style={inputStyle} value={stopping} onChange={e=>setStopping(e.target.value)}/></label>
+      </>}
       {error&&<p style={{color:'#e5a0a0'}}>{error}</p>}
-      <button style={buttonStyle} disabled={busy || (!content.trim()&&!sourceUrl.trim())}>{busy?'PERSISTING…':'OPEN SIGNAL CYCLE'}</button>
+      <button style={buttonStyle} disabled={busy || !projectId || !closureClass || !rationale.trim() || (!content.trim()&&!sourceUrl.trim())}>{busy?'PERSISTING…':'OPEN SIGNAL CYCLE'}</button>
     </form>}
 
     {cycleId && <>
@@ -117,7 +148,7 @@ export function HumanSignalIngress() {
       </section>
 
       <section style={card}>
-        <h2>RETURN</h2>
+        <h2>RETURN {status?.returnRequirement?status.returnRequirement.required?'· required':'· optional':'· historical requirement not declared'}</h2>
         <textarea style={{...inputStyle,minHeight:100}} value={outcome} onChange={e=>setOutcome(e.target.value)} placeholder="Observed outcome / return" />
         <div style={{marginTop:12}}><button style={buttonStyle} disabled={busy||!outcome.trim()} onClick={async()=>{await op({operation:'return',outcome});setOutcome('')}}>RECORD RETURN</button></div>
       </section>

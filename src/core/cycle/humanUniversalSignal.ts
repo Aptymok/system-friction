@@ -1,5 +1,8 @@
 import 'server-only';
 
+import { declareReturnPolicy, type DeclaredReturnPolicy } from '@/core/cycle/universalClosure';
+import { resolveMemberWorkProject, boundWorkProjectMatches } from '@/core/case-platform/caseProjectAssignment';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 import { randomUUID } from 'node:crypto';
 import { appendEpistemicEvent } from '@/memory/events/eventStore';
 import {
@@ -8,7 +11,7 @@ import {
   readUniversalCycleHistory,
   recordUniversalReturn,
   runUniversalCognitiveCycle,
-  type UniversalCycleInput,
+  type UniversalCycleInput, type UniversalWorkProject,
   type UniversalSignalInput,
 } from '@/core/cycle/universalSignalCycle';
 
@@ -42,8 +45,16 @@ export async function readOwnedHumanUniversalCycle(cycleId: string, actorId: str
   return history;
 }
 
-export async function openHumanUniversalSignalCycle(input: UniversalCycleInput, actorId: string, tenantId: string) {
-  const persisted = await persistUniversalSignal(input, actorId, tenantId);
+async function ownedWorkProject(opening:Record<string,unknown>, actorId:string):Promise<UniversalWorkProject>{
+  const projectId=text(opening.projectId);
+  if(!projectId)throw new Error('SFI_HUMAN_CYCLE_PROJECT_NOT_BOUND');
+  const resolved=await resolveMemberWorkProject(createServiceSupabaseClient(),actorId,projectId);
+  if(!resolved.ok||!boundWorkProjectMatches(opening,resolved))throw new Error('SFI_HUMAN_CYCLE_PROJECT_NOT_AUTHORIZED');
+  return {projectId:resolved.projectId,projectTenantId:resolved.projectTenantId,attractorRefId:resolved.attractorRefId};
+}
+
+export async function openHumanUniversalSignalCycle(input: UniversalCycleInput, actorId: string, tenantId: string, workProject:UniversalWorkProject,returnPolicy:DeclaredReturnPolicy) {
+  const persisted = await persistUniversalSignal(input, actorId, tenantId,workProject,returnPolicy);
   if (!persisted.event.ok) throw new Error('SFI_HUMAN_SIGNAL_PERSIST_FAILED');
   const cycleId = randomUUID();
   const logbookId = `universal-cycle:${cycleId}`;
@@ -56,6 +67,7 @@ export async function openHumanUniversalSignalCycle(input: UniversalCycleInput, 
       cycleId,
       actorId,
       tenantId,
+      ...workProject,returnPolicy,
       objectKey: persisted.signal.objectKey,
       objectHash: persisted.signal.objectHash,
       humanIngress: true,
@@ -94,11 +106,12 @@ export async function linkHumanEvidenceToUniversalCycle(input: {
   signal: UniversalSignalInput;
   notes?: string;
 }, actorId: string, tenantId: string) {
-  await readOwnedHumanUniversalCycle(input.cycleId, actorId);
+  const history=await readOwnedHumanUniversalCycle(input.cycleId, actorId);
+  const workProject=await ownedWorkProject(openedPayload(history),actorId);
   const persisted = await persistUniversalSignal({
     signal: input.signal,
     context: { parentCycleId: input.cycleId, humanEvidenceCandidate: true },
-  }, actorId, tenantId);
+  }, actorId, tenantId,workProject);
   if (!persisted.event.ok) throw new Error('SFI_HUMAN_EVIDENCE_PERSIST_FAILED');
   const linked = await appendEpistemicEvent({
     eventName: 'SFI_UNIVERSAL_CYCLE_EVIDENCE_LINKED',
@@ -108,6 +121,7 @@ export async function linkHumanEvidenceToUniversalCycle(input: {
       cycleId: input.cycleId,
       actorId,
       tenantId,
+      ...workProject,
       evidenceSignal: persisted.signal,
       evidenceEventId: eventId(persisted.event),
       notes: input.notes?.trim() || null,
@@ -126,6 +140,9 @@ export async function runOwnedHumanUniversalCycle(cycleId: string, actorId: stri
   const history = await readOwnedHumanUniversalCycle(cycleId, actorId);
   if (history.state === 'CLOSED') throw new Error('SFI_HUMAN_SIGNAL_CYCLE_CLOSED');
   const opened = openedPayload(history);
+  const workProject=await ownedWorkProject(opened,actorId);
+  const policy=declareReturnPolicy(opened.returnPolicy);
+  if(!policy.ok)throw new Error('SFI_HUMAN_CYCLE_RETURN_POLICY_NOT_OBSERVED');
   const baseInput = record(opened.input) as UniversalCycleInput;
   if (!record(baseInput.signal).contract) throw new Error('SFI_HUMAN_SIGNAL_OPEN_INPUT_MISSING');
   const linkedEvidence = history.events
@@ -142,7 +159,7 @@ export async function runOwnedHumanUniversalCycle(cycleId: string, actorId: stri
     },
   };
   return runUniversalCognitiveCycle(cycleInput, actorId, tenantId, {
-    resumeCycleId: cycleId,
+    resumeCycleId: cycleId,workProject,returnPolicy:policy.policy,
     continuityOwnerId:actorId,
     resumeReason: 'HUMAN_REENTRY_RUN',
     resumeLineageEventId: text(record(lastEvent).event_id),
@@ -150,6 +167,7 @@ export async function runOwnedHumanUniversalCycle(cycleId: string, actorId: stri
 }
 
 export async function recordOwnedHumanUniversalReturn(input: { cycleId: string; outcome: unknown; notes?: string }, actorId: string, tenantId: string) {
-  await readOwnedHumanUniversalCycle(input.cycleId, actorId);
+  const history=await readOwnedHumanUniversalCycle(input.cycleId, actorId);
+  await ownedWorkProject(openedPayload(history),actorId);
   return recordUniversalReturn({ cycleId: input.cycleId, outcome: input.outcome, notes: input.notes }, actorId, tenantId);
 }

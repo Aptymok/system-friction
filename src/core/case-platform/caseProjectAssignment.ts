@@ -32,13 +32,17 @@ export async function resolveExternalWorkProject(db:ProjectDb,credential:{authMe
  if(!projectId)return {ok:false as const,status:400,error:'SFI_PROJECT_REQUIRED'};
  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(projectId))return {ok:false as const,status:400,error:'SFI_PROJECT_ID_INVALID'};
  if(credential.authMethod!=='oauth'||!credential.subjectId)return {ok:false as const,status:403,error:'SFI_PROJECT_USER_BOUND_OAUTH_REQUIRED'};
+ return resolveMemberWorkProject(db,credential.subjectId,projectId,access);
+}
+export async function resolveMemberWorkProject(db:ProjectDb,subjectId:string,projectId:string,access:'read'|'write'='write'){
+ if(!subjectId||!projectId)return {ok:false as const,status:400,error:'SFI_PROJECT_REQUIRED'};
  const read=await db.from('sfi_projects').select('id,tenant_id,status,attractor_ref').eq('id',projectId).maybeSingle();
  if(read.error)return {ok:false as const,status:503,error:'SFI_PROJECT_READ_FAILED'};
  const row=read.data;
  if(!row||row.status!=='ACTIVE'||typeof row.tenant_id!=='string'||!row.tenant_id||!row.attractor_ref||typeof row.attractor_ref.id!=='string'||!row.attractor_ref.id.trim())return {ok:false as const,status:403,error:'SFI_PROJECT_NOT_AUTHORIZED_OR_INACTIVE'};
  const [tenant,member]=await Promise.all([
   db.from('sfi_tenants').select('status').eq('id',row.tenant_id).maybeSingle(),
-  db.from('sfi_tenant_members').select('role,status').eq('tenant_id',row.tenant_id).eq('user_id',credential.subjectId).maybeSingle(),
+  db.from('sfi_tenant_members').select('role,status').eq('tenant_id',row.tenant_id).eq('user_id',subjectId).maybeSingle(),
  ]);
  if(tenant.error||member.error)return {ok:false as const,status:503,error:'SFI_PROJECT_ACCESS_READ_FAILED'};
  if(tenant.data?.status!=='ACTIVE'||member.data?.status!=='ACTIVE'||!(access==='read'?['OWNER','ADMIN','OPERATOR','VIEWER','AUDITOR']:['OWNER','ADMIN','OPERATOR']).includes(member.data?.role??''))return {ok:false as const,status:403,error:'SFI_PROJECT_NOT_AUTHORIZED_OR_INACTIVE'};

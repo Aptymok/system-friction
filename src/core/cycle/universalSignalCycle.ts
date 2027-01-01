@@ -1,3 +1,4 @@
+import { declareReturnPolicy, type DeclaredReturnPolicy } from '@/core/cycle/universalClosure';
 import 'server-only';
 
 import { resolveUniversalMethodReferences } from '@/core/institutional/resolvedDevelopmentRegistry';
@@ -77,6 +78,7 @@ export type UniversalWorkProject = {projectId:string;projectTenantId:string;attr
 export type UniversalCycleRunOptions = {
   /** Server-resolved active project; never taken from caller context. */
   workProject?: UniversalWorkProject;
+  returnPolicy?: DeclaredReturnPolicy;
   resumeCycleId?: string;
   resumeReason?: string;
   resumeLineageEventId?: string | null;
@@ -361,6 +363,8 @@ export async function readUniversalCycleHistory(cycleId: string): Promise<Univer
   const closureEnvelopes = events.filter((row) => row.event_name === 'SFI_UNIVERSAL_CLOSURE_ENVELOPE_ACCEPTED');
   const closures = events.filter((row) => row.event_name === 'SFI_UNIVERSAL_CYCLE_CLOSED');
   const hasAnalysis = structuredResults.length > 0 || cognitiveRuns.length > 0 || aiSyntheses.length > 0;
+  const policy=record(record(opened?.payload).returnPolicy);
+  const optionalReturn=policy.contract==='SFI-RETURN-REQUIREMENT-1.0'&&policy.closureClass==='DESCRIPTIVE_DELIMITED'&&policy.required===false;
   // A contrast is an assessment attempt, not proof of calibration. All
   // consumers share the same latest-RETURN, evidence-linked predicate.
   const isCalibrated = hasVerifiedLatestUniversalReturnCalibration(events);
@@ -375,7 +379,7 @@ export async function readUniversalCycleHistory(cycleId: string): Promise<Univer
         ? 'CALIBRATED'
         : returns.length
           ? 'RETURN_RECORDED'
-          : hasAnalysis
+          : hasAnalysis&&!optionalReturn
             ? 'AWAITING_RETURN'
             : 'OPEN',
     opened,
@@ -401,11 +405,11 @@ export function matchOpenCycles(objectKey: string, openCycles: Awaited<ReturnTyp
   };
 }
 
-export async function persistUniversalSignal(input: UniversalCycleInput, actorId: string, tenantId: string, workProject?: UniversalWorkProject) {
+export async function persistUniversalSignal(input: UniversalCycleInput, actorId: string, tenantId: string, workProject?: UniversalWorkProject, returnPolicy?: DeclaredReturnPolicy) {
   const signal = normalizeUniversalSignal(input.signal);
   const event = await appendEpistemicEvent({
     eventName: 'SFI_UNIVERSAL_SIGNAL_INGESTED', epistemicClass: 'declared', confidence: 1,
-    payload: { actorId, tenantId, ...(workProject??{}), signal, question: text(input.question), objective: text(input.objective), declaredFunction: text(input.declaredFunction), systemType: text(input.systemType), context: record(input.context), declaredTarget: input.declaredTarget ?? null, declaredExclusions: Array.isArray(input.declaredExclusions) ? input.declaredExclusions : [], invariants: Array.isArray(input.invariants) ? input.invariants : [], constraints: Array.isArray(input.constraints) ? input.constraints : [], epistemicBoundary: 'The supplied object and operator declarations are persisted as declared input. Extracted, derived, inferred and simulated states remain separate.' },
+    payload: { actorId, tenantId, ...(workProject??{}), returnPolicy:returnPolicy??null, signal, question: text(input.question), objective: text(input.objective), declaredFunction: text(input.declaredFunction), systemType: text(input.systemType), context: record(input.context), declaredTarget: input.declaredTarget ?? null, declaredExclusions: Array.isArray(input.declaredExclusions) ? input.declaredExclusions : [], invariants: Array.isArray(input.invariants) ? input.invariants : [], constraints: Array.isArray(input.constraints) ? input.constraints : [], epistemicBoundary: 'The supplied object and operator declarations are persisted as declared input. Extracted, derived, inferred and simulated states remain separate.' },
     occurredAt: new Date().toISOString(), source: { sourceId: actorId, sourceType: 'external_signal_intake' }, logbookId: `signal:${signal.objectHash}`, lineage: [signal.objectHash,...(workProject?[workProject.projectId]:[])],
   });
   return { signal, event };
@@ -552,7 +556,7 @@ async function readUniversalResumeScope(input:ResumeOwnerInput){
    if(persisted.error||!persisted.data)throw new Error(write.ok?'SFI_LEGACY_OWNER_BINDING_READBACK_FAILED':'SFI_LEGACY_OWNER_BINDING_WRITE_FAILED');
    scope=resolveUniversalResumeOwner(opening.data,persisted.data,input);
  }
- return {...scope,revision};
+ return {...scope,revision,openingPayload:record(opening.data!.payload)};
 }
 
 /** The already-authorized institutional continuation worker can only resume
@@ -587,6 +591,19 @@ export async function runUniversalCognitiveCycle(input: UniversalCycleInput, act
     resumeScope=await readUniversalResumeScope({cycleId,actorId,tenantId,options});
     ownerId=resumeScope.ownerId;
     taskId=resumeScope.taskId;
+    const prior=resumeScope.openingPayload;
+    const priorPolicy=prior.returnPolicy;
+    if(priorPolicy!==null&&priorPolicy!==undefined){
+      const frozen=declareReturnPolicy(priorPolicy);
+      if(!frozen.ok||options.returnPolicy&&JSON.stringify(options.returnPolicy)!==JSON.stringify(frozen.policy))throw new Error('SFI_RETURN_POLICY_IMMUTABLE');
+      options={...options,returnPolicy:frozen.policy};
+    }else if(options.returnPolicy)throw new Error('SFI_HISTORICAL_RETURN_POLICY_CANNOT_BE_BACKDATED');
+    const projectId=text(prior.projectId),projectTenantId=text(prior.projectTenantId),attractorRefId=text(prior.attractorRefId);
+    if(projectId&&projectTenantId&&attractorRefId){
+      if(options.workProject&&(options.workProject.projectId!==projectId||options.workProject.projectTenantId!==projectTenantId))throw new Error('SFI_CYCLE_PROJECT_BINDING_MISMATCH');
+      options={...options,workProject:{projectId,projectTenantId,attractorRefId}};
+    }else if(options.workProject)throw new Error('SFI_HISTORICAL_PROJECT_BINDING_CANNOT_BE_BACKDATED');
+
   }
   const resolvedMethodPlan = methodPlan(input);
   const worldContextRequested = resolvedMethodPlan.worldContext === 'RELEVANT';
@@ -704,7 +721,7 @@ export async function runUniversalCognitiveCycle(input: UniversalCycleInput, act
 
   const resolvedAgentPlan = agentPlan(input);
   context.metadata = {
-    actorId, tenantId, ...(options.workProject??{}), question: text(input.question), objective: text(input.objective), declaredFunction: text(input.declaredFunction), systemType: text(input.systemType),
+    actorId, tenantId, ...(options.workProject??{}), returnPolicy:options.returnPolicy??null, question: text(input.question), objective: text(input.objective), declaredFunction: text(input.declaredFunction), systemType: text(input.systemType),
     signal: canonicalExtraction ? signal : { ...signal, extracted: {} },
     universalSignalContract: SFI_UNIVERSAL_SIGNAL_CONTRACT, universalCycleContract: SFI_UNIVERSAL_CYCLE_CONTRACT, methods: resolvedMethodPlan, declaredTarget: input.declaredTarget ?? null,
     declaredExclusions: Array.isArray(input.declaredExclusions) ? input.declaredExclusions : [], invariants: Array.isArray(input.invariants) ? input.invariants : [], constraints: Array.isArray(input.constraints) ? input.constraints : [],
@@ -725,7 +742,7 @@ export async function runUniversalCognitiveCycle(input: UniversalCycleInput, act
   const lifecycleLineage = [signal.objectHash, hydrationEventId, webEvidenceEventId, text(options.resumeLineageEventId),resumeScope?.bridgeId,resumeScope?.revision].filter((value): value is string => Boolean(value));
   const lifecycleEvent = await appendEpistemicEvent({
     eventName: resumed ? 'SFI_UNIVERSAL_CYCLE_RESUMED' : 'SFI_UNIVERSAL_CYCLE_OPENED', epistemicClass: 'derived', confidence: 1,
-    payload: { cycleId, taskId, resumed, resumeReason: text(options.resumeReason), objectKey: signal.objectKey, objectHash: signal.objectHash, referenceHash: signal.referenceHash, objectHashBasis: signal.objectHashBasis, actorId, tenantId, ...(options.workProject??{}), continuityOwnerId:ownerId, continuityOwnerBindingEventId:resumeScope?.bridgeId??null, priorFinalizedRunEventId:resumeScope?.revision??null, question: text(input.question), objective: text(input.objective), methodPlan: resolvedMethodPlan, agentPlan: resolvedAgentPlan, hydrationEventId, webEvidenceEventId, worldSnapshotId: worldSnapshot?.id ?? null, worldContextRequested, worldContextUsed: useWorldContext },
+    payload: { cycleId, taskId, resumed, resumeReason: text(options.resumeReason), objectKey: signal.objectKey, objectHash: signal.objectHash, referenceHash: signal.referenceHash, objectHashBasis: signal.objectHashBasis, actorId, tenantId, ...(options.workProject??{}), returnPolicy:options.returnPolicy??null, continuityOwnerId:ownerId, continuityOwnerBindingEventId:resumeScope?.bridgeId??null, priorFinalizedRunEventId:resumeScope?.revision??null, question: text(input.question), objective: text(input.objective), methodPlan: resolvedMethodPlan, agentPlan: resolvedAgentPlan, hydrationEventId, webEvidenceEventId, worldSnapshotId: worldSnapshot?.id ?? null, worldContextRequested, worldContextUsed: useWorldContext },
     occurredAt: new Date().toISOString(), source: { sourceId: 'universal_signal_gateway', sourceType: resumed ? 'cognitive_runtime_resume' : 'cognitive_runtime' }, logbookId, lineage: lifecycleLineage,
   });
 
@@ -784,6 +801,8 @@ export async function closeUniversalCycle(input: { cycleId: string; objectKey?: 
     return { ok: false as const, error: 'CLOSURE_RECEIPT_NOT_OBSERVED' };
   }
   const closureClass = text(record(receiptPayload.closure).closureClass);
+  const frozen=record(project.returnPolicy);
+  if(frozen.contract==='SFI-RETURN-REQUIREMENT-1.0'&&closureClass!==frozen.closureClass)return {ok:false as const,error:'RETURN_POLICY_CLASS_MISMATCH'};
   if (!closureClass || !['DESCRIPTIVE_DELIMITED', 'EMPIRICAL_CONTRAST', 'LONGITUDINAL', 'INTERVENTION'].includes(closureClass)) {
     return { ok: false as const, error: 'CLOSURE_RECEIPT_CLASS_MISSING' };
   }

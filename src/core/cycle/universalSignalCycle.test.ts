@@ -80,6 +80,11 @@ test('latest linked contrast supersedes an earlier successful contrast without d
   assert.equal(result.returnContrasts.length, 2);
 });
 
+test('descriptive analysis does not enter AWAITING_RETURN when opening declares it optional', async()=>{
+  const opened={...lifecycleOpening,payload:{...lifecycleOpening.payload,returnPolicy:{contract:'SFI-RETURN-REQUIREMENT-1.0',closureClass:'DESCRIPTIVE_DELIMITED',required:false}}};
+  const result=await readHistory([opened,{event_id:'run',event_name:'SFI_UNIVERSAL_COGNITIVE_CYCLE_EXECUTED',payload:{}}],false);
+  assert.equal(result.state,'OPEN');
+});
 test('existing OPEN, AWAITING_RETURN and CLOSED projections retain their meanings', async () => {
   assert.equal((await readHistory([])).state, 'OPEN');
   assert.equal((await readHistory([{ event_id: 'run', event_name: 'SFI_UNIVERSAL_COGNITIVE_CYCLE_EXECUTED', payload: {} }])).state, 'AWAITING_RETURN');
@@ -235,6 +240,13 @@ test('O05: shared gateway and autonomous RETURN, closure, learning and preregist
     const submitResult = (body:Record<string,unknown>)=>postResult(new Request('https://test.invalid',{method:'POST',body:JSON.stringify(body)}));
     const unknownId = randomUUID();
     const signalRequest=(body:Record<string,unknown>)=>post(new Request('https://test.invalid',{method:'POST',body:JSON.stringify(body)}));
+    const missingReturnPolicy=await signalRequest({operation:'run',projectId,input:{signal:{kind:'document',name:'isolated'}}});
+    assert.equal(missingReturnPolicy.status,400);
+    assert.equal(missingReturnPolicy.body.error,'SFI_RETURN_POLICY_REQUIRED');
+    const incompleteRequired=await signalRequest({operation:'run',projectId,returnPolicy:{closureClass:'EMPIRICAL_CONTRAST',rationale:'test effect'},input:{signal:{kind:'document',name:'isolated'}}});
+    assert.equal(incompleteRequired.status,400);
+    assert.equal(incompleteRequired.body.error,'SFI_RETURN_POLICY_INCOMPLETE');
+
     for(const operation of ['intake','run']){
       const req={operation,input:{signal:{kind:'document',name:'isolated'}}};
       assert.equal((await signalRequest(req)).status,400,'projectless signal must be rejected before hydration');

@@ -83,3 +83,5 @@ Structured index: https://www.systemfriction.org/ai-index.json
 Public field schema: https://www.systemfriction.org/field-schema.json
 
 Discovery permission is limited to already-public resources. It is not blanket permission for model training or bulk data reuse.
+
+Research cycle opening: declare `returnPolicy.closureClass` and `rationale` before run. DESCRIPTIVE_DELIMITED does not require RETURN. EMPIRICAL_CONTRAST, LONGITUDINAL or INTERVENTION also require `observation` with target, source, expectedSignals, contradictionSignals, opensAt, closesAt and stoppingRule. Preserve the opening declaration on resume and close; never downgrade it after seeing an outcome.

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { assessUniversalClosure } from './universalClosure';
+import { assessUniversalClosure, declareReturnPolicy } from './universalClosure';
 
 // Regression boundary: closing a cycle must not require the caller to repeat
 // disposition fields that are already persisted in the latest RETURN outcome.
@@ -68,4 +68,34 @@ test('closure still reports missing disposition when neither request nor RETURN 
   assert.deepEqual(assessment.envelope.missingEvidence, []);
   assert.equal(assessment.missing.includes('LIMITATIONS_OR_MISSING_EVIDENCE'), true);
   assert.equal(assessment.ready, false);
+});
+
+test('a prospectively required RETURN cannot be downgraded at closure',()=>{
+  const opening={event_name:'SFI_UNIVERSAL_CYCLE_OPENED',payload:{returnPolicy:{contract:'SFI-RETURN-REQUIREMENT-1.0',closureClass:'EMPIRICAL_CONTRAST',required:true}}};
+  const history={...historyWithReturn({}),opened:opening,returns:[]};
+  const downgrade=assessUniversalClosure({history,requested:{closureClass:'DESCRIPTIVE_DELIMITED',conclusion:'Done',limitations:['bounded']}});
+  assert.equal(downgrade.ready,false);
+  assert.equal(downgrade.envelope.closureClass,'EMPIRICAL_CONTRAST');
+  assert.ok(downgrade.missing.includes('RETURN_POLICY_CLASS_MISMATCH'));
+  assert.ok(downgrade.missing.includes('OBSERVED_RETURN'));
+  const omitted=assessUniversalClosure({history,requested:{conclusion:'Done',limitations:['bounded']}});
+  assert.equal(omitted.ready,false);
+  assert.equal(omitted.envelope.closureClass,'EMPIRICAL_CONTRAST');
+});
+
+test('declared descriptive work can conclude without a RETURN',()=>{
+  const history={...historyWithReturn({}),opened:{payload:{returnPolicy:{contract:'SFI-RETURN-REQUIREMENT-1.0',closureClass:'DESCRIPTIVE_DELIMITED',required:false}}},returns:[]};
+  const assessment=assessUniversalClosure({history,requested:{conclusion:'Documented findings',limitations:['scope']}});
+  assert.equal(assessment.ready,true);
+  assert.equal(assessment.envelope.observedReturn,null);
+});
+
+
+test('RETURN requirement is a complete prospective declaration with windows, discriminators and stopping rule',()=>{
+  const observation={target:'Measured response',source:'Independent measurement',expectedSignals:['target reached'],contradictionSignals:['target not reached'],opensAt:'2027-01-02T00:00:00Z',closesAt:'2027-01-09T00:00:00Z',stoppingRule:'Stop at observation window or objective evidence'};
+  const policy=declareReturnPolicy({closureClass:'EMPIRICAL_CONTRAST',rationale:'Measure effect',observation});
+  assert.equal(policy.ok,true);
+  if(policy.ok){assert.equal(policy.policy.required,true);assert.deepEqual(policy.policy.observation,observation);}
+  assert.equal(declareReturnPolicy({closureClass:'EMPIRICAL_CONTRAST',rationale:'Measure effect',observation,required:false}).ok,false);
+  assert.equal(declareReturnPolicy({closureClass:'INTERVENTION',rationale:'Measure effect',observation:{...observation,closesAt:'2027-01-01T00:00:00Z'}}).ok,false);
 });

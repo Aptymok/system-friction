@@ -7,7 +7,7 @@ import { appendEpistemicEvent } from '@/memory/events/eventStore';
 import { evaluateUniversalAnalysisSufficiency } from '@/core/case-platform/epistemicSufficiency';
 import { resolveUniversalCaseIntake } from '@/core/case-platform/caseIntakeResolver';
 import { acquireUniversalWebEvidence, resolveUniversalEvidenceRequirements } from '@/core/case-platform/evidenceRequirementResolver';
-import { assessUniversalClosure } from '@/core/cycle/universalClosure';
+import { assessUniversalClosure, declareReturnPolicy, type DeclaredReturnPolicy } from '@/core/cycle/universalClosure';
 import { contrastLatestUniversalReturn } from '@/core/cycle/universalEmpiricalContinuation';
 import { synthesizeUniversalCycleWithAi } from '@/core/cycle/universalAiSynthesis';
 import { hydrateUniversalCycleInput } from '@/core/cycle/universalObservationHydrator';
@@ -63,10 +63,12 @@ function compactEventReferences(value: unknown) {
 function compactCycleHistory(history: UniversalCycleHistory | null) {
   if (!history) return null;
   const events = Array.isArray(history.events) ? history.events : [];
+  const policy=record(record(record(history.opened).payload).returnPolicy);
   return {
     ok: history.ok,
     cycleId: history.cycleId,
     state: history.state ?? null,
+    returnRequirement:policy.contract==='SFI-RETURN-REQUIREMENT-1.0'?{closureClass:policy.closureClass,required:policy.required}:null,
     error: history.error ?? null,
     eventCount: events.length,
     opened: compactEventReference(history.opened),
@@ -285,10 +287,24 @@ export async function POST(req: Request) {
   if(!project.ok)return NextResponse.json({ok:false,error:project.error},{status:project.status});
   const workProject={projectId:project.projectId,projectTenantId:project.projectTenantId,attractorRefId:project.attractorRefId};
   const requestedResumeCycleId = text(body.resumeCycleId);
+  let returnPolicy:DeclaredReturnPolicy|undefined;
+  if(!requestedResumeCycleId&&(operation==='run'||body.returnPolicy!==undefined)){
+    const parsed=declareReturnPolicy(body.returnPolicy);
+    if(!parsed.ok)return NextResponse.json({ok:false,error:parsed.error,missing:parsed.missing},{status:400});
+    returnPolicy=parsed.policy;
+  }
   if(requestedResumeCycleId){
     const prior=await readUniversalCycleHistory(requestedResumeCycleId);
     if(!prior.ok)return NextResponse.json({ok:false,error:'CYCLE_HISTORY_UNAVAILABLE'},{status:503});
     if(!boundWorkProjectMatches(record(prior.opened).payload,workProject))return NextResponse.json({ok:false,error:'SFI_CYCLE_PROJECT_BINDING_MISSING_OR_MISMATCH'},{status:409});
+    const opening=record(record(prior.opened).payload);
+    const frozen=declareReturnPolicy(opening.returnPolicy);
+    if(!frozen.ok)return NextResponse.json({ok:false,error:'SFI_CYCLE_RETURN_POLICY_NOT_OBSERVED'},{status:409});
+    if(body.returnPolicy!==undefined){
+      const requested=declareReturnPolicy(body.returnPolicy);
+      if(!requested.ok||JSON.stringify(requested.policy)!==JSON.stringify(frozen.policy))return NextResponse.json({ok:false,error:'SFI_RETURN_POLICY_IMMUTABLE'},{status:409});
+    }
+    returnPolicy=frozen.policy;
     try{await preflightUniversalResumeOwner({cycleId:requestedResumeCycleId,actorId,tenantId,options:{continuityOwnerId,authenticatedOAuthPrincipal}});}
     catch(error){const reason=error instanceof Error?error.message:'SFI_RESUME_SCOPE_UNVERIFIED';
       return NextResponse.json({ok:false,error:'resume_cycle_scope_forbidden',reason},{status:403});}
@@ -372,7 +388,7 @@ export async function POST(req: Request) {
   const cycleBlocked = cycleGate.blocking.length > 0 && !resumeMatchesBlocking && body.continueWithOpenCycles !== true;
 
   if (operation === 'intake') {
-    const persisted = await persistUniversalSignal(input, actorId, tenantId, workProject);
+    const persisted = await persistUniversalSignal(input, actorId, tenantId, workProject, returnPolicy);
     const suggestedResumeCycleId = cycleGate.blocking.length === 1 ? String(cycleGate.blocking[0].cycleId ?? '') || null : null;
     return NextResponse.json({
       ok: persisted.event.ok,
@@ -497,7 +513,7 @@ export async function POST(req: Request) {
     }, { status: 424 });
   }
 
-  const persisted = await persistUniversalSignal(input, actorId, tenantId, workProject);
+  const persisted = await persistUniversalSignal(input, actorId, tenantId, workProject, returnPolicy);
   if (!persisted.event.ok) return NextResponse.json(persisted.event, { status: 500 });
 
   const preparedInput: UniversalCycleInput = {
@@ -560,7 +576,7 @@ export async function POST(req: Request) {
 
   try {
     const cycle = await runUniversalCognitiveCycle(preparedInput, actorId, tenantId, {
-      continuityOwnerId,authenticatedOAuthPrincipal,workProject,
+      continuityOwnerId,authenticatedOAuthPrincipal,workProject,returnPolicy,
       ...(resumeValidation.valid ? {
       resumeCycleId: resumeValidation.cycleId ?? undefined,
       resumeReason: text(body.resumeReason) ?? 'CAPABILITY_REMEDIATION_OR_NEW_OBSERVATION',
@@ -653,7 +669,7 @@ export async function POST(req: Request) {
           authoritySensitive: evidenceRequirement.authoritySensitive,
           rule: 'Acquired SOURCE_CLAIMS may inform inference and discriminator design, but they do not become accepted EVIDENCE merely by retrieval, relevance, authority fit, or synthesis.',
         },
-        next: aiSynthesis.discriminatingObservations.length
+        next: returnPolicy?.required===false?'Finalize the bounded descriptive conclusion without inventing a RETURN.':aiSynthesis.discriminatingObservations.length
           ? 'Acquire and link one of the bounded discriminating observations before empirical closure; then contrast it against the primary and rival hypotheses.'
           : aiSynthesis.predictions.length
             ? 'Register/observe the discriminating return before empirical closure.'
@@ -661,7 +677,7 @@ export async function POST(req: Request) {
       } : null,
       metadata: cycle.result.context.metadata,
       reread: compactCycleHistory(history),
-      next: 'Keep the cycle open until the methodological return/contrast/closure contract is satisfied.',
+      next: returnPolicy?.required?'Acquire and contrast the declared RETURN within the opening observation plan.':'Complete the descriptive conclusion and limitations; optional later observations do not block closure.',
       epistemicBoundary: 'Resuming reuses the same methodological cycle/logbook; it does not erase prior failed/degraded runs. Deterministic observations, AI inference and source claims remain separate.',
     });
   } catch (error) {

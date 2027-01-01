@@ -2,7 +2,7 @@ import 'server-only';
 
 import { runLlmTask } from '@/integrations/ai/providerRouter';
 import { appendEpistemicEvent } from '@/memory/events/eventStore';
-import { assessUniversalClosure } from '@/core/cycle/universalClosure';
+import { assessUniversalClosure, declaredReturnClosureClass } from '@/core/cycle/universalClosure';
 import { empiricalContrastPrerequisite, returnContrastInputFingerprint, reusableReturnContrast, SFI_RETURN_CONTRAST_IDEMPOTENCY, wasRecordedBeforeReturn, evaluateIndependentIntervalReturn, SFI_INDEPENDENT_INTERVAL_RETURN, returnAdaptiveEventId } from '@/core/cycle/universalReturnContrastIdempotency';
 import { getCurrentUniversalClosureRecommendation, hasVerifiedLatestUniversalReturnCalibration } from '@/core/cycle/universalCalibrationState';
 import {
@@ -563,7 +563,7 @@ async function continueOne(cycleId: string) {
 
   const closureAssessment = assessUniversalClosure({
     history,
-    requested: { closureClass: 'EMPIRICAL_CONTRAST' },
+    requested: { closureClass: declaredReturnClosureClass(history)??'EMPIRICAL_CONTRAST' },
     evidenceRefs: strings(contrastPayload.returnEvidenceRefs),
   });
   if (!closureAssessment.ready) {

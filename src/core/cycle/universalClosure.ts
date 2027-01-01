@@ -8,6 +8,7 @@ type Row = Record<string, unknown>;
 type History = {
   ok?: boolean;
   cycleId?: string;
+  opened?: unknown;
   events?: unknown[];
   cognitiveRuns?: unknown[];
   structuredResults?: unknown[];
@@ -87,6 +88,43 @@ function closureClass(value: unknown): SfiClosureClass {
   return 'DESCRIPTIVE_DELIMITED';
 }
 
+export const SFI_RETURN_REQUIREMENT_CONTRACT='SFI-RETURN-REQUIREMENT-1.0' as const;
+const closureClasses=['DESCRIPTIVE_DELIMITED','EMPIRICAL_CONTRAST','LONGITUDINAL','INTERVENTION'] as const;
+function explicitClosureClass(value:unknown):SfiClosureClass|null{
+  return typeof value==='string'&&closureClasses.includes(value as SfiClosureClass)?value as SfiClosureClass:null;
+}
+export type DeclaredReturnPolicy={
+  contract:typeof SFI_RETURN_REQUIREMENT_CONTRACT;
+  closureClass:SfiClosureClass;
+  required:boolean;
+  rationale:string;
+  // Null for genuinely descriptive work. This is an intended observation, not evidence.
+  observation:null|{target:string;source:string;expectedSignals:string[];contradictionSignals:string[];opensAt:string;closesAt:string;stoppingRule:string};
+};
+export function declareReturnPolicy(raw:unknown){
+  const p=row(raw);
+  if(!Object.keys(p).length)return {ok:false as const,error:'SFI_RETURN_POLICY_REQUIRED',missing:['closureClass','rationale']};
+  const klass=explicitClosureClass(p.closureClass),rationale=text(p.rationale);
+  if(!klass||!rationale)return {ok:false as const,error:'SFI_RETURN_POLICY_INCOMPLETE',missing:[...(!klass?['closureClass']:[]),...(!rationale?['rationale']:[])]};
+  const required=klass!=='DESCRIPTIVE_DELIMITED';
+  if(p.required!==undefined&&p.required!==required)return {ok:false as const,error:'SFI_RETURN_POLICY_CONTRADICTION',missing:['required']};
+  if(!required)return {ok:true as const,policy:{contract:SFI_RETURN_REQUIREMENT_CONTRACT,closureClass:klass,required,rationale,observation:null} satisfies DeclaredReturnPolicy};
+  const o=row(p.observation),target=text(o.target),source=text(o.source),stoppingRule=text(o.stoppingRule);
+  const expectedSignals=stringList(o.expectedSignals),contradictionSignals=stringList(o.contradictionSignals);
+  const opensAt=text(o.opensAt),closesAt=text(o.closesAt);
+  const utc=(v:string|null)=>Boolean(v&&/^\d{4}-\d{2}-\d{2}T.*Z$/.test(v)&&Number.isFinite(Date.parse(v)));
+  const missing=[...(!target?['observation.target']:[]),...(!source?['observation.source']:[]),...(!expectedSignals.length?['observation.expectedSignals']:[]),...(!contradictionSignals.length?['observation.contradictionSignals']:[]),...(!utc(opensAt)||!utc(closesAt)||Date.parse(closesAt!)<=Date.parse(opensAt!)?['observation.window']:[]),...(!stoppingRule?['observation.stoppingRule']:[])];
+  if(missing.length)return {ok:false as const,error:'SFI_RETURN_POLICY_INCOMPLETE',missing};
+  return {ok:true as const,policy:{contract:SFI_RETURN_REQUIREMENT_CONTRACT,closureClass:klass,required,rationale,observation:{target:target!,source:source!,expectedSignals,contradictionSignals,opensAt:opensAt!,closesAt:closesAt!,stoppingRule:stoppingRule!}} satisfies DeclaredReturnPolicy};
+}
+export function declaredReturnClosureClass(history:History):SfiClosureClass|null{
+  const opening=history.opened??(history.events??[]).find(e=>row(e).event_name==='SFI_UNIVERSAL_CYCLE_OPENED');
+  const p=row(eventPayload(opening).returnPolicy);
+  if(p.contract!==SFI_RETURN_REQUIREMENT_CONTRACT)return null;
+  const klass=explicitClosureClass(p.closureClass);
+  return klass&&p.required===(klass!=='DESCRIPTIVE_DELIMITED')?klass:null;
+}
+
 function contrastEvents(history: History) {
   if (Array.isArray(history.returnContrasts) && history.returnContrasts.length) return history.returnContrasts;
   return (history.events ?? []).filter((event) => row(event).event_name === 'SFI_UNIVERSAL_RETURN_CONTRASTED');
@@ -98,7 +136,8 @@ export function assessUniversalClosure(input: {
   evidenceRefs?: string[];
 }) {
   const requested = row(input.requested);
-  const klass = closureClass(requested.closureClass);
+  const declaredClass=declaredReturnClosureClass(input.history);
+  const klass = declaredClass??closureClass(requested.closureClass);
   const empirical = klass !== 'DESCRIPTIVE_DELIMITED';
   const hypotheses = uniqueStatements(collectRunValues(input.history, 'hypotheses'));
   const predictions = uniqueStatements(collectRunValues(input.history, 'predictions'));
@@ -176,6 +215,7 @@ export function assessUniversalClosure(input: {
     : list(returnOutcome.limitations);
 
   const missing: string[] = [];
+  if(declaredClass&&requested.closureClass!==undefined&&requested.closureClass!==declaredClass)missing.push('RETURN_POLICY_CLASS_MISMATCH');
   if (klass === 'DESCRIPTIVE_DELIMITED') {
     if (!conclusion && !primaryHypothesis) missing.push('CONCLUSION_OR_PRIMARY_HYPOTHESIS');
     if (!limitations.length && !missingEvidence.length) missing.push('LIMITATIONS_OR_MISSING_EVIDENCE');
@@ -227,7 +267,7 @@ export function assessUniversalClosure(input: {
     missing,
     envelope,
     rule: klass === 'DESCRIPTIVE_DELIMITED'
-      ? 'A delimited descriptive case may close without a future prediction only if its conclusion and uncertainty/limitations are explicit.'
+      ? 'A prospectively delimited descriptive case may close without a future prediction only if its conclusion and uncertainty/limitations are explicit.'
       : 'Contrastable, longitudinal and intervention cases require persisted preregistration, an observed RETURN, verified evidence lineage, completed contrast and calibrated learning before closure. Request-scoped substitutes cannot satisfy those gates.',
   };
 }

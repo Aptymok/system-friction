@@ -155,3 +155,5 @@ The Hub presents public research, evidence and results. The operational Method L
 - Discovery Mesh: evidence-bound discovery lifecycle for canonical objects; exposure, discovery, recognition, interaction, relation, propagation, PULL and RETURN are not inferred without evidence.
 - Reality Passport: case-level reconstruction of what was knowable at a historical cutoff, including source, provenance, authority, execution and RETURN; implementation does not imply complete empirical coverage.
 - MCDC: NOT_OBSERVED. No canonical expansion or definition was found in the current indexed repository sources; do not infer one.
+
+Research cycle opening: declare `returnPolicy.closureClass` and `rationale` before run. DESCRIPTIVE_DELIMITED does not require RETURN. EMPIRICAL_CONTRAST, LONGITUDINAL or INTERVENTION also require `observation` with target, source, expectedSignals, contradictionSignals, opensAt, closesAt and stoppingRule. Preserve the opening declaration on resume and close; never downgrade it after seeing an outcome.

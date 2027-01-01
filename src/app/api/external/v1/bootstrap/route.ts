@@ -49,6 +49,14 @@ export async function GET(req: Request) {
         separateActionsProjection: false,
         authenticatedMcpOpenApiExposure: 'OUT_OF_BAND_MCP',
         ownerStudioContext,
+        returnRequirement:{
+          contract:'SFI-RETURN-REQUIREMENT-1.0',
+          operationId:'processSfiSignal',
+          field:'returnPolicy',
+          classes:{DESCRIPTIVE_DELIMITED:'OPTIONAL',EMPIRICAL_CONTRAST:'REQUIRED',LONGITUDINAL:'REQUIRED',INTERVENTION:'REQUIRED'},
+          requiredObservation:['target','source','expectedSignals','contradictionSignals','opensAt','closesAt','stoppingRule'],
+          instruction:'Declare purpose and observation requirements before opening a new research cycle. SFI agents establish the plan under existing authority; do not ask for routine approvals. A required RETURN cannot be downgraded at closure. Absence remains absent; no fabricated response.',
+        },
         projectDeliverables: {
           contract:'SFI-PROJECT-DELIVERABLE-1.0', writeOperationId:'persistSfiStructuredResult',readOperationId:'readSfiProjectDeliverables',
           path:'/api/external/v1/result',writeScope:'lab:write',readScope:'observe',intakeMode:'PROJECT_DELIVERABLE',
