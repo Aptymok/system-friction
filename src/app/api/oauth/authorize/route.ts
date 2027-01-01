@@ -1,4 +1,4 @@
-import { DOT_SCOPES, DOT_RESOURCE_PATH, dotRole, dotScopeRequest } from '@/integrations/mcp/dotChannelPolicy';
+import { DOT_SCOPES, DOT_RESOURCE_PATH, DOT_ISSUER_PATH, dotClientScopes, dotRole, dotScopeRequest } from '@/integrations/mcp/dotChannelPolicy';
 import { copilotResourceScope } from '@/integrations/auth/copilotCimd';
 import { createHash, randomBytes } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
@@ -95,7 +95,9 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ ok: false, error: 'oauth_not_configured' }, { status: 503 });
   }
 
-  const issuer = req.nextUrl.origin;
+  const origin = req.nextUrl.origin;
+  const dedicatedDot=req.nextUrl.pathname===DOT_ISSUER_PATH+'/authorize';
+  const issuer = dedicatedDot?origin+DOT_ISSUER_PATH:origin;
   const clientId = req.nextUrl.searchParams.get('client_id')?.trim() || '';
   const redirectUri = req.nextUrl.searchParams.get('redirect_uri')?.trim() || '';
   const responseType = req.nextUrl.searchParams.get('response_type')?.trim() || '';
@@ -103,7 +105,7 @@ export async function GET(req: NextRequest) {
   const rawScope = req.nextUrl.searchParams.get('scope')?.trim() || null;
   const codeChallenge = req.nextUrl.searchParams.get('code_challenge')?.trim() || null;
   const codeChallengeMethod = req.nextUrl.searchParams.get('code_challenge_method')?.trim() || null;
-  const resource = req.nextUrl.searchParams.get('resource')?.trim() || null;
+  const resource = req.nextUrl.searchParams.get('resource')?.trim() || (dedicatedDot?origin+DOT_RESOURCE_PATH:null);
 
   let client: Awaited<ReturnType<typeof resolveSfiOAuthClient>>;
   try {
@@ -203,10 +205,10 @@ export async function GET(req: NextRequest) {
   }
 
   const copilotReadOnly=client.source==='copilot_cimd';
-  const copilotScope=copilotReadOnly?copilotResourceScope(issuer,resource):null;
+  const copilotScope=copilotReadOnly?copilotResourceScope(origin,resource):null;
   if (copilotReadOnly && !copilotScope) return redirectOAuthError(redirectUri,state,'invalid_target','Select the exact SFI read-only MCP resource.',issuer);
   if (resource) {
-    const allowedResources = new Set([issuer, `${issuer}/api/mcp/authenticated`, `${issuer}/api/mcp/studio`, `${issuer}${DOT_RESOURCE_PATH}`]);
+    const allowedResources = new Set([origin, `${origin}/api/mcp/authenticated`, `${origin}/api/mcp/studio`, `${origin}${DOT_RESOURCE_PATH}`]);
     if (!allowedResources.has(resource)) return redirectOAuthError(redirectUri, state, 'invalid_target', 'The requested OAuth resource is not this SFI MCP server.', issuer);
   }
 
@@ -225,32 +227,36 @@ export async function GET(req: NextRequest) {
     return redirectOAuthError(redirectUri, state, 'invalid_request', 'Only PKCE S256 is supported.', issuer);
   }
 
+  const dotTarget=resource===origin+DOT_RESOURCE_PATH;
+  if(dedicatedDot&&!dotTarget) return redirectOAuthError(redirectUri,state,'invalid_target','DOT authorization requires the exact collaboration resource.',issuer);
+  const dotRequested=dotTarget||Boolean(rawScope?.split(/\s+/).some(s=>s.startsWith('dot:')));
+  const dotCeiling=dotRequested?dotClientScopes(client):[];
   const explicitlyRequestedScopes = rawScope
     ? [...new Set<string>(rawScope.split(/\s+/).filter(Boolean))]
-    : null;
+    : dotTarget?[...dotCeiling]:null;
   if (explicitlyRequestedScopes?.some((scope) => !SFI_SUPPORTED_SCOPES.has(scope))) {
     return redirectOAuthError(redirectUri, state, 'invalid_scope', 'One or more requested SFI scopes are not supported.', issuer);
   }
-  const clientScopes = new Set(copilotReadOnly && copilotScope ? [copilotScope] : client.allowedScopes);
+  const clientScopes = new Set<string>(dotRequested?dotCeiling:copilotReadOnly && copilotScope ? [copilotScope] : client.allowedScopes);
   if (explicitlyRequestedScopes?.some((scope) => !clientScopes.has(scope))) {
     return redirectOAuthError(redirectUri, state, 'invalid_scope', 'The OAuth client is not registered for one or more requested SFI scopes.', issuer);
   }
 
-  const dotMode = dotScopeRequest(explicitlyRequestedScopes ?? [...clientScopes],resource,issuer);
-  if (dotMode === 'DENY' || (resource === issuer+DOT_RESOURCE_PATH && dotMode !== 'DOT')) return redirectOAuthError(redirectUri,state,'invalid_scope','SFI_DOT grants only its exclusive collaboration scopes.',issuer);
-  if(dotMode==='DOT' && (!dotRole(context.user) || client.source !== 'dcr_stateless' || !codeChallenge || codeChallengeMethod !== 'S256')) return redirectOAuthError(redirectUri,state,'access_denied','A verified, admitted SFI_DOT principal and public PKCE client are required.',issuer);
+  const dotMode = dotScopeRequest(explicitlyRequestedScopes ?? [...clientScopes],resource,origin);
+  if (dotMode === 'DENY' || (resource === origin+DOT_RESOURCE_PATH && dotMode !== 'DOT')) return redirectOAuthError(redirectUri,state,'invalid_scope','SFI_DOT grants only its exclusive collaboration scopes.',issuer);
+  if(dotMode==='DOT' && (!dotRole(context.user) || !dotCeiling.length || !codeChallenge || !/^[A-Za-z0-9_-]{43}$/.test(codeChallenge) || codeChallengeMethod !== 'S256')) return redirectOAuthError(redirectUri,state,'access_denied','A verified, admitted SFI_DOT principal and public PKCE client are required.',issuer);
   const profileRole = String(context.profile.role || 'operator').toLowerCase();
   // Public dynamic-registration clients are always user-personal, never an
   // institutional or ROOT delegation—even when the authorizing user is ROOT.
   const dcrPersonal = client.source === 'dcr_stateless';
-  const rootDelegate = !dcrPersonal && (profileRole === 'root' || profileRole === 'system');
+  const rootDelegate = dotMode!=='DOT' && !dcrPersonal && (profileRole === 'root' || profileRole === 'system');
   // This new native-client admission is deliberately limited to the
   // founder's own already-authorized account; no other account is enrolled.
   if (copilotReadOnly && (!rootDelegate || !isConfiguredFounderIdentity({userId:context.user.id}))) {
     return redirectOAuthError(redirectUri,state,'access_denied','Copilot CLI is restricted to the authorized founder account.',issuer);
   }
   const institutionalScopes = context.member?.external?.scopes ?? null;
-  const personalPrincipal = dcrPersonal || (!rootDelegate && !context.member);
+  const personalPrincipal = dotMode==='DOT'||dcrPersonal || (!rootDelegate && !context.member);
 
   const principalScopes = new Set<string>(
     dotMode==='DOT' ? DOT_SCOPES : dcrPersonal
@@ -293,7 +299,7 @@ export async function GET(req: NextRequest) {
   const label = context.member?.displayName || String(context.profile.alias || context.user.email || 'SFI user');
   const slug = actorSlug(context.member?.displayName || String(context.profile.alias || ''));
   const actorId = slug ? `external:${slug}` : `external:user:${context.user.id}`;
-  const delegatedRole = copilotReadOnly ? 'agent' : dcrPersonal
+  const delegatedRole = dotMode==='DOT'?'personal_operator':copilotReadOnly ? 'agent' : dcrPersonal
     ? 'personal_operator'
     : rootDelegate
       ? 'root_delegate'
@@ -305,7 +311,7 @@ export async function GET(req: NextRequest) {
   try {
     await issueSfiOAuthAuthorizationCode({
       code_hash: codeHash(code),
-      ...(isSfiOAuthRefreshEnabled() ? { resource: dotMode==='DOT' ? issuer+DOT_RESOURCE_PATH : resource || issuer } : {}),
+      ...(isSfiOAuthRefreshEnabled() ? { resource: dotMode==='DOT' ? origin+DOT_RESOURCE_PATH : resource || origin } : {}),
       client_id: clientId,
       redirect_uri: redirectUri,
       subject_id: context.user.id,

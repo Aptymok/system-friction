@@ -1,4 +1,3 @@
-import { DOT_SCOPES } from '@/integrations/mcp/dotChannelPolicy';
 import { isSfiOAuthRefreshEnabled, SFI_ROOT_SCOPES } from '@/integrations/auth/oauthConfig';
 
 export const dynamic = 'force-dynamic';
@@ -20,7 +19,7 @@ export async function GET(request: Request) {
     token_endpoint_auth_methods_supported: ['none', 'client_secret_basic', 'client_secret_post'],
     client_id_metadata_document_supported: true,
     code_challenge_methods_supported: ['S256'],
-    scopes_supported: [...SFI_ROOT_SCOPES,...DOT_SCOPES],
+    scopes_supported: [...SFI_ROOT_SCOPES],
     authorization_response_iss_parameter_supported: true,
   }, {
     headers: {

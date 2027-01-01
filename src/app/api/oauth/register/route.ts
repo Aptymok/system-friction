@@ -1,3 +1,4 @@
+import { DOT_ISSUER_PATH,dotRegistrationScopes } from '@/integrations/mcp/dotChannelPolicy';
 import { NextRequest, NextResponse } from 'next/server';
 import { createStatelessSfiDcrClient } from '@/integrations/auth/oauthClientRegistry';
 import { isSfiOAuthRefreshEnabled, SFI_PERSONAL_SCOPES } from '@/integrations/auth/oauthConfig';
@@ -26,8 +27,9 @@ export async function POST(req: NextRequest) {
   if (!['none', 'client_secret_post', 'client_secret_basic'].includes(tokenMethod)) {
     return oauthRegistrationError('invalid_client_metadata', 'DCR clients must use none, client_secret_post, or client_secret_basic.');
   }
-  const requestedScopes = typeof body.scope === 'string' ? body.scope.split(/\s+/).filter(Boolean) : [...SFI_PERSONAL_SCOPES];
+  const dedicatedDot=req.nextUrl.pathname===DOT_ISSUER_PATH+'/register';
   try {
+    const requestedScopes = dedicatedDot?dotRegistrationScopes(body.scope):typeof body.scope === 'string' ? body.scope.split(/\s+/).filter(Boolean) : [...SFI_PERSONAL_SCOPES];
     const created = createStatelessSfiDcrClient({
       name: typeof body.client_name === 'string' ? body.client_name : 'Remote MCP client',
       redirectUris,

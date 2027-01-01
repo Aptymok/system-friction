@@ -5,7 +5,7 @@ import { hasVerifiedEmail, isConfiguredFounderIdentity } from '@/root/system/acc
 import { findInstitutionalMember } from '@/root/system/access/institutionalMembers';
 import { canSfiOAuthClientAuthorizeSubject, type ResolvedSfiOAuthClient } from './oauthClientRegistry';
 import { SFI_PERSONAL_SCOPES, SFI_ROOT_SCOPES } from './oauthConfig';
-import { DOT_SCOPES,dotRole,dotScopeRequest } from '../mcp/dotChannelPolicy';
+import { DOT_SCOPES,dotRole,dotScopeRequest,dotClientScopes } from '../mcp/dotChannelPolicy';
 import { copilotCodeScopesAllowed } from './copilotCimd';
 
 export function refreshTokenHash(token: string) { return createHash('sha256').update(token).digest('hex'); }
@@ -41,7 +41,14 @@ export function requestedRefreshScopes(granted: readonly string[], requested: st
 export function refreshPrincipalAllowed(grant: RefreshGrant, client: ResolvedSfiOAuthClient,
   user: { id: string; email?: string; banned_until?: string | null; email_confirmed_at?: string; confirmed_at?: string; app_metadata?: Record<string, unknown> }, profileRole: string, scopes: string[]) {
  if (grant.subject_id !== user.id || !hasVerifiedEmail(user) || (user.banned_until && Date.parse(user.banned_until)>Date.now())
-   || !canSfiOAuthClientAuthorizeSubject(client,user.id) || scopes.some(s=>!client.allowedScopes.includes(s))) return false;
+   || !canSfiOAuthClientAuthorizeSubject(client,user.id)) return false;
+ const dot=dotScopeRequest(scopes,grant.resource,new URL(grant.resource).origin);
+ if(dot!=='NOT_DOT'||grant.resource.endsWith('/api/mcp/dot')){
+  const ceiling=dotClientScopes(client);
+  return dot==='DOT'&&grant.resource===new URL(grant.resource).origin+'/api/mcp/dot'&&Boolean(dotRole(user))&&grant.role==='personal_operator'
+    &&grant.tenant_id===`user:${user.id}`&&scopes.every(s=>ceiling.includes(s));
+ }
+ if(scopes.some(s=>!client.allowedScopes.includes(s)))return false;
  const member=findInstitutionalMember(user.email);
  const dcr=client.source==='dcr_stateless';
  const root=!dcr && !member && ['root','system'].includes(profileRole.toLowerCase());
@@ -50,9 +57,7 @@ export function refreshPrincipalAllowed(grant: RefreshGrant, client: ResolvedSfi
  const tenant=personal?`user:${user.id}`:'sfi';
  if (grant.role!==role||grant.tenant_id!==tenant) return false;
  if(client.source==='copilot_cimd' && (!root||!isConfiguredFounderIdentity({userId:user.id}) || !copilotCodeScopesAllowed(scopes,new URL(grant.resource).origin,grant.resource))) return false;
- const dot=dotScopeRequest(scopes,grant.resource,new URL(grant.resource).origin);
- if(dot==='DENY'||(dot==='DOT'&&(!dcr||!dotRole(user))))return false;
- const ceiling=dot==='DOT'?DOT_SCOPES:dcr?SFI_PERSONAL_SCOPES:root?SFI_ROOT_SCOPES:member?.external.scopes??SFI_PERSONAL_SCOPES;
+ const ceiling=dcr?SFI_PERSONAL_SCOPES:root?SFI_ROOT_SCOPES:member?.external.scopes??SFI_PERSONAL_SCOPES;
  return scopes.every(s=>(ceiling as readonly string[]).includes(s));
 }
 export async function issueRefreshGrant(codeId: string, clientId: string, resource: string) {

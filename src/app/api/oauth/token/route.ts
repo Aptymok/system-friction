@@ -1,3 +1,4 @@
+import { DOT_ISSUER_PATH,DOT_RESOURCE_PATH,dotScopeRequest,dotClientScopes } from '@/integrations/mcp/dotChannelPolicy';
 import { isConfiguredFounderIdentity } from '@/root/system/access/founderAuthority';
 import { copilotCodeScopesAllowed } from '@/integrations/auth/copilotCimd';
 import { createHash, timingSafeEqual } from 'node:crypto';
@@ -50,7 +51,10 @@ export async function POST(req: NextRequest) {
   const code = String(form.get('code') || '').trim();
   const redirectUri = String(form.get('redirect_uri') || '').trim();
   const codeVerifier = String(form.get('code_verifier') || '').trim();
-  const resource = String(form.get('resource') || '').trim();
+  const dotOnly=req.nextUrl.pathname===DOT_ISSUER_PATH+'/token';
+  const expectedDotResource=req.nextUrl.origin+DOT_RESOURCE_PATH;
+  const resource = String(form.get('resource') || (dotOnly?expectedDotResource:'')).trim();
+  if(dotOnly&&resource!==expectedDotResource)return oauthError('invalid_target','DOT token exchange requires its exact collaboration resource.');
 
   let client: Awaited<ReturnType<typeof resolveSfiOAuthClient>>;
   try {
@@ -104,6 +108,11 @@ export async function POST(req: NextRequest) {
     return oauthError('invalid_grant', 'Authorization code is invalid, expired, or already consumed.');
   }
 
+  const dotGrant=dotScopeRequest(found.record.scopes,found.record.resource??null,req.nextUrl.origin);
+  if(dotOnly||dotGrant!=='NOT_DOT'||found.record.resource===expectedDotResource){
+    const ceiling=dotClientScopes(client);
+    if(dotGrant!=='DOT'||found.record.resource!==expectedDotResource||found.record.role!=='personal_operator'||found.record.tenant_id!==`user:${found.record.subject_id}`||!found.record.scopes.every(s=>ceiling.includes(s)))return oauthError('invalid_grant','DOT code scope or resource mismatch.');
+  }
   if (client.source==='copilot_cimd') {
     if (!found.record.code_challenge || !/^[A-Za-z0-9_-]{43}$/.test(String(found.record.code_challenge))
       || found.record.code_challenge_method!=='S256' || !/^[A-Za-z0-9._~-]{43,128}$/.test(codeVerifier)

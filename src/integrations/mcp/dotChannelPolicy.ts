@@ -3,6 +3,22 @@ import { findInstitutionalMember } from '../../root/system/access/institutionalM
 
 export const DOT_SCOPES = ['dot:read','dot:write'] as const;
 export const DOT_RESOURCE_PATH = '/api/mcp/dot';
+export const DOT_ISSUER_PATH = '/api/oauth/dot';
+export const DOT_CLAUDE_CLIENT_IDS = ['https://claude.ai/oauth/mcp-oauth-client-metadata','https://claude.ai/api/oauth/mcp-oauth-client-metadata'] as const;
+export function dotNativeClient(clientId:string) { return (DOT_CLAUDE_CLIENT_IDS as readonly string[]).includes(clientId); }
+export function dotClientIdAllowed(clientId:string) { return clientId.startsWith('sfi_dcr_')||dotNativeClient(clientId); }
+export function dotClientScopes(client:{source:string;clientId:string;allowedScopes:readonly string[]}) {
+  if(client.source==='claude_cimd'&&dotNativeClient(client.clientId))return DOT_SCOPES;
+  if(client.source==='dcr_stateless'&&client.allowedScopes.length&&client.allowedScopes.every(s=>(DOT_SCOPES as readonly string[]).includes(s)))return client.allowedScopes;
+  return [];
+}
+export function dotRegistrationScopes(scope:unknown) {
+  if(scope===undefined||scope===null||scope==='')return [...DOT_SCOPES];
+  if(typeof scope!=='string')throw new Error('SFI_DOT_SCOPES_MUST_BE_EXCLUSIVE');
+  const requested=[...new Set(scope.split(/\s+/).filter(Boolean))];
+  if(!requested.length||!requested.every(s=>(DOT_SCOPES as readonly string[]).includes(s)))throw new Error('SFI_DOT_SCOPES_MUST_BE_EXCLUSIVE');
+  return requested;
+}
 export const DOT_LOGBOOK = 'external-cognitive-peer:sfi-dot';
 export const DOT_EVENT = 'SFI_EXTERNAL_COGNITIVE_PEER_RESPONSE_RECEIVED';
 export const DOT_CONTRACT = 'SFI-DOT-COLLABORATION-1.0';

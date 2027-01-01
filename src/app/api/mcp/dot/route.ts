@@ -3,7 +3,7 @@ import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 import { authorizeExternalRequest } from '@/integrations/auth/externalAuth';
 import { appendEpistemicEvent } from '@/memory/events/eventStore';
 import { findForbiddenCognitivePeerKey,projectExternalCognitivePeerResponse,projectExternalCognitivePeerModel } from '@/agents/runtime/externalCognitivePeer';
-import { DOT_CONTRACT,DOT_EVENT,DOT_LOGBOOK,DOT_OBJECT_EVENT,DOT_SCOPES,dotObjectMatches,dotRole,validateDotObject } from '@/integrations/mcp/dotChannelPolicy';
+import { DOT_CONTRACT,DOT_EVENT,DOT_LOGBOOK,DOT_OBJECT_EVENT,DOT_SCOPES,dotClientIdAllowed,dotObjectMatches,dotRole,validateDotObject } from '@/integrations/mcp/dotChannelPolicy';
 
 export const dynamic='force-dynamic'; export const runtime='nodejs'; export const maxDuration=30;
 const tools=[
@@ -35,7 +35,7 @@ export async function POST(req:Request){
  if(!auth.credential)return result(id,{ok:false,error:'AUTH_REQUIRED'},true,401,challenge(req,scope));
  const c=auth.credential;
  // OAuth only; exclusive scopes prevent lateral authority. Verify membership on every call, not only token grant.
- if(c.authMethod!=='oauth'||!c.subjectId||!c.clientId?.startsWith('sfi_dcr_')||c.tenantId!==`user:${c.subjectId}`||!c.scopes?.length||!c.scopes.every(s=>(DOT_SCOPES as readonly string[]).includes(s)))return result(id,{ok:false,error:'DOT_EXCLUSIVE_OAUTH_REQUIRED'},true,403);
+ if(c.authMethod!=='oauth'||!c.subjectId||!c.clientId||!dotClientIdAllowed(c.clientId)||c.tenantId!==`user:${c.subjectId}`||!c.scopes?.length||!c.scopes.every(s=>(DOT_SCOPES as readonly string[]).includes(s)))return result(id,{ok:false,error:'DOT_EXCLUSIVE_OAUTH_REQUIRED'},true,403);
  if(!c.scopes.includes('dot:read'))return result(id,{ok:false,error:'DOT_READ_SCOPE_REQUIRED'},true,403,challenge(req,'dot:read dot:write'));
  try {
   const db=createServiceSupabaseClient();

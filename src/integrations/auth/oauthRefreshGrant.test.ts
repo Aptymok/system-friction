@@ -136,3 +136,14 @@ test('DCR refresh permission is cryptographically bound to the declared client g
   assert.equal((await resolveSfiOAuthClient(enabled.clientId))?.allowedScopes.includes('root:operate'),false);
  }finally{if(prev===undefined)delete process.env.SFI_EXTERNAL_SESSION_SECRET;else process.env.SFI_EXTERNAL_SESSION_SECRET=prev;}
 });
+
+test('Claude DOT grants can refresh without inheriting root scopes',()=>{
+ const claude:ResolvedSfiOAuthClient={...client,clientId:'https://claude.ai/api/oauth/mcp-oauth-client-metadata',source:'claude_cimd',ownerId:null,audience:'TRUSTED_MULTI_USER'};
+ const founder={id:'c0a71851-9c8b-4e1c-83fc-9f1f0c783fa2',email_confirmed_at:'2026-12-01'};
+ const dotGrant={...grant,client_id:claude.clientId,subject_id:founder.id,role:'personal_operator',tenant_id:'user:'+founder.id,scopes:['dot:read','dot:write'],resource:origin+'/api/mcp/dot'};
+ assert(refreshPrincipalAllowed(dotGrant,claude,founder,'root',['dot:read']));
+ assert(!refreshPrincipalAllowed({...dotGrant,role:'root_delegate'},claude,founder,'root',['dot:read']));
+ assert(!refreshPrincipalAllowed(dotGrant,claude,founder,'root',['dot:read','observe']));
+ assert(!refreshPrincipalAllowed({...dotGrant,resource:origin+'/api/mcp/authenticated'},claude,founder,'root',['dot:read']));
+ assert(!refreshPrincipalAllowed({...dotGrant,subject_id:'other',tenant_id:'user:other'},claude,{id:'other',email_confirmed_at:'2026-12-01'},'operator',['dot:read']));
+});
