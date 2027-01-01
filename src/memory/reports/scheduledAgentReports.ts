@@ -2,6 +2,8 @@ import 'server-only';
 
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 import { runReportAgent } from '@/agents/services/sfiAgents';
+import { runBoundedCommercialRadarDraft } from '@/integrations/commercial/commercialService';
+import { qualifyExternalDemand } from '@/agents/services/sfiServiceCatalog';
 import { runNoKeyProspectRadar } from '@/agents/services/noKeyProspectRadar';
 import { buildWorldVectorOperationalState } from '@/world/vector/operationalState';
 import { readObservedSfiCognitiveRuntime } from '@/agents/runtime/observedRuntime';
@@ -267,7 +269,7 @@ function attractorEnvelope(input: {
   };
 }
 
-function prospectEnvelope(report: Awaited<ReturnType<typeof runNoKeyProspectRadar>>, weekKey: string): ReportEnvelope {
+function prospectEnvelope(report: Awaited<ReturnType<typeof runNoKeyProspectRadar>>, weekKey: string, conversion:Row={}): ReportEnvelope {
   const candidates = report.candidates.length
     ? report.candidates.map((candidate) => `- ${candidate.company} · ${candidate.sector} · confidence ${candidate.confidence}: ${candidate.reason}`).join('\n')
     : '- MISSING · no se recuperaron candidatos verificables.';
@@ -278,6 +280,7 @@ function prospectEnvelope(report: Awaited<ReturnType<typeof runNoKeyProspectRada
     ...(report.externalNeeds?.length ? report.externalNeeds.map(n=>[
       `- ${n.title} · ${n.organization??'Organization not verified'} · ${n.evidenceState} · ${n.sourceUrl}`,
       `  Published due date: ${n.dueDate??'Not verified'}`,
+      `  Qualification: ${qualifyExternalDemand(n).state} · ${qualifyExternalDemand(n).action}`,
       `  Existing: ${n.comparison.existing.map(x=>x.id+' '+x.status).join(', ')||'No catalogue match'}`,
       `  Registry references, not execution: ${n.comparison.registeredMethods.map(m=>m.method+' '+(m.declaredState??m.status)).join('; ')}`,
       `  Missing: ${n.comparison.missing.join('; ')}`,
@@ -293,6 +296,9 @@ function prospectEnvelope(report: Awaited<ReturnType<typeof runNoKeyProspectRada
     `Ventana proyectada: ${report.criticalWindow.startDate} → ${report.criticalWindow.endDate}.`,
     `Contacto verificable: ${report.contact.verified ? 'sí' : 'no'}.`,
     '',
+    'PRIVATE COMMERCIAL DRAFT',
+    String(conversion.state??'COMMERCIAL_DRAFT_NOT_RUN')+(conversion.error?' · '+String(conversion.error):''),
+    '',
     'LÍMITE',
     'Este reporte descubre señales públicas y candidatos. No autoriza contacto, no afirma causalidad y no convierte titulares en dolor institucional confirmado.',
   ].join('\n');
@@ -304,13 +310,8 @@ function prospectEnvelope(report: Awaited<ReturnType<typeof runNoKeyProspectRada
     evidence: unique(report.sources.map((source) => source.url)),
     provider: report.researchProvider,
     warnings: unique([...report.warnings, ...report.limitations]),
-    trace: { runId: report.runId, queryPlan: report.queryPlan, confidence: report.confidence },
-    approval_queue: {
-      approval_required: true,
-      action: 'review_before_contact',
-      status: 'queued_for_approval',
-      reason: 'External contact remains founder-governed.',
-    },
+    trace: { runId: report.runId, queryPlan: report.queryPlan, confidence: report.confidence, commercialDraft:conversion },
+    approval_queue: conversion.state==='PRIVATE_DRAFT_RECORDED'?{approval_required:true,action:'review_private_draft',proposalId:conversion.proposalId,status:'draft_review_pending'}:{},
   };
 }
 
@@ -461,7 +462,8 @@ export async function runScheduledAgentReportCycle() {
         } satisfies ReportEnvelope;
       }
       const report = await runNoKeyProspectRadar({ mode: 'discover', region: 'New York City, United States', sector: 'institutional research and AI governance', painFocus: 'evidence, reconstruction, public accountability, research collaborations', lookbackDays: 30, maxCandidates: 3, allowProvisionalOffers: false }, actorId);
-      return prospectEnvelope(report, weekKey);
+      const conversion=await runBoundedCommercialRadarDraft(report.runId,actorId).catch(()=>({ok:false,state:'COMMERCIAL_DRAFT_RUNTIME_UNAVAILABLE'}));
+      return prospectEnvelope(report, weekKey, rec(conversion));
     },
   }));
 

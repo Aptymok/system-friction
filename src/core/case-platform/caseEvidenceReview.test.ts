@@ -198,3 +198,90 @@ test('large retained PDF custody requires a complete authorized matching retriev
  const receipt={sha256:hash,finalUrl:url,status:'FETCHED_COMPLETE',contentType:'application/pdf',byteCount:bytes.length};
  assert.equal((await verifyRetainedCaseSourceBytes({...common,receipts:[{retrievals:[receipt]}]},db)).length,1);assert.equal(calls,1);
 });
+
+test('public documentary study can recover its recorded SEC filing and exact issuer disclosures only; no evidence admission or historical claim',()=>{
+ const currentCase={...caseRecord,scope:'Estudio documental público de Anthropic PBC: reconstruir afirmaciones versionadas; sin certificación.',temporalWindow:{...window,cutoff:'2026-10-28T12:00:00-06:00'}};
+ const records=[
+  ['OFFICIAL_SEC_FILING_INDEX','https://www.sec.gov/Archives/edgar/data/2130357/000162828026067168/0001628280-26-067168-index.htm'],
+  ['OFFICIAL_SEC_SUBMITTED_DOCUMENT','https://www.sec.gov/Archives/edgar/data/2130357/000162828026067168/anthropicpbc-sx1.htm'],
+  ['ISSUER_TECHNICAL_DISCLOSURE','https://www.anthropic.com/system-cards'],
+  ['ISSUER_TECHNICAL_DISCLOSURE','https://www.anthropic.com/transparency'],
+  ['ISSUER_PUBLIC_STATEMENT','https://www.anthropic.com/news/an-update-on-independent-evaluators'],
+  ['ISSUER_VERSIONED_POLICY','https://www.anthropic.com/responsible-scaling-policy/updates'],
+ ].map(([sourceType,externalRef],i)=>({...source,canonicalRef:{id:'TEST-RECORDED-PUBLIC-SOURCE-'+i,hash:'a'.repeat(64)},payload:{...source.payload,sourceType,externalRef}}));
+ const denied=[
+  {...records[0],payload:{...records[0].payload,externalRef:'https://www.sec.gov/account'}},
+  {...records[2],payload:{...records[2].payload,externalRef:'https://www.anthropic.com/private'}},
+  {...records[2],payload:{...records[2].payload,externalRef:'https://www.anthropic.com/system-cards?token=private'}},
+  {...records[2],payload:{...records[2].payload,externalRef:'https://www.anthropic.com.evil.test/system-cards'}},
+  {...records[2],payload:{...records[2].payload,externalRef:'https://www.example.gov/doc'}},
+  {...records[2],payload:{...records[2].payload,metadata:{sourceStatus:'UNVERIFIED'}}},
+ ];
+ const plan=planCaseEvidenceReview({caseRecord:currentCase,objects:[...records,...denied],readiness:{missingSources:['SOURCE_PROTOCOL_UNAVAILABLE']},now:'2027-01-01T18:00:00Z'});
+ assert.deepEqual(plan.targets.map(t=>t.url),records.map(r=>r.payload.externalRef));
+ assert.equal(plan.closureAuthorized,false);
+ assert.equal(plan.discovery,null);
+ assert.equal(plan.acquisition.tasks.some(t=>t.stage==='PROTOCOL'),true);
+ assert.equal(plan.acquisition.tasks.some(t=>t.stage==='RETRIEVAL'),true);
+ assert.equal(plan.acquisition.tasks.some(t=>t.stage==='ADMISSION_REVIEW'),true);
+ assert.equal(plan.acquisition.externalQueryDerivedFromCaseProse,false);
+ assert.ok(plan.targets.every(t=>t.priorByteHash===null));
+ const blocked=planCaseEvidenceReview({caseRecord:{...currentCase,scope:'Estudio documental público; solo el paquete, sin internet.'},objects:records,now:'2027-01-01T18:00:00Z'});
+ assert.equal(blocked.policy,'PACKET_ONLY');
+ assert.equal(blocked.targets.length,0);
+});
+
+test('SEC EDGAR filing HTML receives the same bounded hash-only 16 MiB public case review as official PDFs',async()=>{
+ const {caseSourceResponseLimit,readIncomingMessageBounded}=await import('./evidenceRequirementResolver');
+ const {Readable}=await import('node:stream');const {createHash}=await import('node:crypto');
+ const filing='https://www.sec.gov/Archives/edgar/data/2130357/000162828026067168/anthropicpbc-sx1.htm';
+ const limit=caseSourceResponseLimit(filing,'text/html; charset=UTF-8',true);
+ assert.equal(limit,16*1024*1024);
+ assert.equal(caseSourceResponseLimit(filing,'text/html',false),120_000);
+ assert.equal(caseSourceResponseLimit('https://www.sec.gov/about','text/html',true),2_000_000);
+ assert.equal(caseSourceResponseLimit(filing,'application/json',true),2_000_000);
+ // TEST stream matches SEC's published nominal document size, not its real byte hash.
+ const size=14_169_143, bytes=Buffer.alloc(size,13);
+ const incoming=()=>{const s=Readable.from([bytes]) as any;s.headers={'content-length':size};s.complete=true;return s;};
+ const receipt=await readIncomingMessageBounded(incoming(),limit,false);
+ assert.deepEqual(receipt,{text:'',bytesRead:size,truncated:false,sha256:createHash('sha256').update(bytes).digest('hex')});
+ assert.equal((await readIncomingMessageBounded(incoming(),2_000_000,false)).sha256,null);
+});
+
+test('METR external-review retrieval requires the exact registered independent SOURCE and verified link, not broad host trust or bare authorization',async()=>{
+ const {publicOfficialUrl}=await import('./caseEvidenceReview');
+ const exactReview='https://metr.org/blog/2026-10-20-misalignment-risk-report-august-2026-review/';
+ const registered={...source,canonicalRef:{id:'TEST-METR-REGISTERED',hash:'f'.repeat(64)},payload:{sourceType:'INDEPENDENT_PUBLIC_EVALUATION',externalRef:exactReview,metadata:{sourceStatus:'PUBLIC_URL_VERIFIED__RAW_CONTENT_NOT_PERSISTED'}}};
+ assert.ok(publicOfficialUrl(exactReview));
+ for(const url of ['https://metr.org/', 'https://metr.org/risk-assessment/', 'https://metr.org/blog/other-review/',exactReview+'?token=private', 'https://metr.org.example.test/blog/2026-10-20-misalignment-risk-report-august-2026-review/'])assert.equal(publicOfficialUrl(url),null);
+ const plan=(objects:Parameters<typeof planCaseEvidenceReview>[0]['objects'])=>planCaseEvidenceReview({caseRecord:{...caseRecord,scope:'Estudio documental público'},objects,now:'2027-01-01T18:04:10Z'});
+ assert.equal(plan([registered]).targets.length,1);
+ assert.equal(plan([registered]).targets[0].sourceType,'INDEPENDENT_PUBLIC_EVALUATION');
+ assert.equal(plan([{...registered,payload:{...registered.payload,sourceType:'OFFICIAL_PUBLIC_DOCUMENT'}}]).targets.length,0);
+ assert.equal(plan([{...registered,payload:{...registered.payload,metadata:{sourceStatus:'UNVERIFIED'}}}]).targets.length,0);
+ assert.equal(plan([{...registered,canonicalRef:{id:'TEST-MISSING-HASH'}}]).targets.length,0);
+ const bareAuthorization={kind:'RECORD',canonicalRef:{id:'TEST-EXACT-ALLOWLIST',hash:'a'.repeat(64)},payload:{contract:'SFI-CASE-PUBLIC-EVIDENCE-SEARCH-1.0',policy:'PUBLIC_OFFICIAL_KNOWN_LINKS_ONLY',caseId:caseRecord.id,caseCutoff:window.cutoff,allowedUrls:[exactReview]}};
+ assert.equal(plan([bareAuthorization]).targets.length,0);
+ assert.equal(plan([bareAuthorization,registered]).targets.length,1);
+ assert.equal(plan([bareAuthorization,{...registered,payload:{...registered.payload,metadata:{sourceStatus:'UNVERIFIED'}}}]).targets.length,0);
+ assert.equal(plan([registered]).closureAuthorized,false);
+});
+
+test('exact on-demand review can recover a previously blocked no-egress case without repeating actual egress',async()=>{
+ const {runCaseEvidenceSeeking}=await import('./caseEvidenceSeeking');
+ const cases=['unrelated','target-review'].map(id=>({id,tenant_id:'test-tenant',owner_id:'test-owner',status:'OPEN',updated_at:'2026-12-25T00:00:00Z'}));
+ const events:Record<string,unknown>[]=[];
+ const db={from(table:string){let data:Record<string,unknown>[]=table==='sfi_cases'?cases:[...events].reverse();const q:any={select:()=>q,is:()=>q,in:(k:string,v:unknown[])=>{data=data.filter(r=>v.includes(r[k]));return q;},order:()=>q,limit:(n:number)=>{data=data.slice(0,n);return q;},eq:(k:string,v:unknown)=>{data=data.filter(r=>r[k]===v);return q;},maybeSingle:async()=>({data:data[0]??null,error:null}),then:(resolve:(v:unknown)=>unknown)=>Promise.resolve({data,error:null}).then(resolve)};return q;}};
+ let available=false,fetches=0;const ids:string[]=[];
+ const tick='2026-12-26T07:15:00.000Z';
+ const deps={db:db as never,readCase:async(id:string)=>{ids.push(id);return {caseRecord:{...caseRecord,id,status:'OPEN',scope:available?'Caso documental público':'Documentary scope not yet declared'},objects:[source],readiness:{missingSources:['TEST']}} as never;},
+ retrieve:async()=>{fetches++;return {status:'BLOCKED_RETRIEVAL',reason:'ISOLATED_TRANSPORT_TEST',sha256:null,requestedUrl:'https://www.example.gov/doc',finalUrl:null,redirects:[],retrievedAt:tick} as any;},
+ append:async(v:any)=>{events.push(await signedTestCaseReview(v,tick));return {ok:true,data:{event_id:v.eventId}} as any;}};
+ const first=await runCaseEvidenceSeeking({caseId:'target-review',now:tick},deps);
+ assert.equal(first.processed,1);assert.equal(first.results[0].state,'BLOCKED_NO_AUTHORIZED_SOURCE_OR_QUERY');assert.equal(fetches,0);
+ available=true;
+ const second=await runCaseEvidenceSeeking({caseId:'target-review',now:tick},deps);
+ assert.equal(second.processed,1,JSON.stringify({second,first,prior:events[0]?.payload,ids}));assert.equal(fetches,1);assert.equal(second.results[0].caseId,'target-review');
+ const third=await runCaseEvidenceSeeking({caseId:'target-review',now:tick},deps);
+ assert.equal(third.processed,0);assert.equal(fetches,1);assert.ok(ids.every(id=>id==='target-review'));
+});

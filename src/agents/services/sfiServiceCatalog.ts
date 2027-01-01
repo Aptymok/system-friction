@@ -226,3 +226,36 @@ export function compareExternalNeed(statement: string) {
     boundary: 'Catalog match is not verified delivery capacity, buyer interest, bid eligibility or authority. Provisional offers are not approved for external sale.',
   };
 }
+
+/** A demand signal is never itself an approved buyer, bid or contract.
+ * Evaluate only explicit dates and primary source identity; unknown stays unknown. */
+export function qualifyExternalDemand(input:{organization?:unknown;title?:unknown;sourceUrl?:unknown;demand?:unknown;dueDate?:unknown;evidenceState?:unknown}, asOf=new Date().toISOString().slice(0,10)){
+  const string=(v:unknown)=>typeof v==='string'?v.trim():'';
+  const parseDate=(v:unknown)=>{
+    const raw=string(v);
+    if(!/^(?:\d{4}-\d{2}-\d{2}(?:T.*)?|[A-Z][a-z]+\s+\d{1,2},?\s+\d{4})$/.test(raw))return null;
+    const parsed=Date.parse(raw);
+    return Number.isFinite(parsed)?new Date(parsed).toISOString().slice(0,10):null;
+  };
+  const demand=string(input.demand), organization=string(input.organization),dueDate=parseDate(input.dueDate);
+  let primary=false;
+  try{const url=new URL(string(input.sourceUrl));primary=url.protocol==='https:'&&!url.username&&!url.password&&!url.port&&!url.hash&&(/(^|\.)gov$|(^|\.)gob\.mx$/.test(url.hostname));}catch{}
+  const priorDates:string[]=[];
+  const participation=/pre[- ]?qualif|pre[- ]?admission|registration|mandatory|eligib|participat|admission/i;
+  for(const phrase of demand.split(/\n|[;.!?]\s+/)){
+    if(!participation.test(phrase)||!/(?:\bby\b|deadline|due|no later than|before|must)/i.test(phrase))continue;
+    for(const match of phrase.matchAll(/\b(?:\d{4}-\d{2}-\d{2}|(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},?\s+\d{4})\b/g)){
+      const date=parseDate(match[0]);if(date)priorDates.push(date);
+    }
+  }
+  const earlierParticipationDate=[...new Set(priorDates)].sort().find(d=>d<asOf&&(!dueDate||d<dueDate))??null;
+  const state=input.evidenceState!=='OFFICIAL_NOTICE'||!primary?'SOURCE_VERIFICATION_REQUIRED'
+    :!organization?'ORGANIZATION_UNVERIFIED'
+    :earlierParticipationDate?'PARTICIPATION_DATE_ELAPSED'
+    :dueDate&&dueDate<asOf?'RESPONSE_DATE_ELAPSED'
+    :!dueDate?'RESPONSE_DATE_UNVERIFIED'
+    :/\b(?:request for information|sources sought|public comment|no-cost pilot|unpaid pilot)\b/i.test(string(input.title)+' '+demand)?'NONCOMMERCIAL_SIGNAL_REVIEW_REQUIRED'
+    :'PRIMARY_NOTICE_REVIEW_REQUIRED';
+  return {state,asOf,dueDate,earlierParticipationDate,primary,requiresEligibilityReview:true,contactApproved:false,
+    action:state==='PRIMARY_NOTICE_REVIEW_REQUIRED'?'Verify full notice, eligibility, participation dates and scope before preparing a private proposal.':'Resolve the recorded source or timing restriction before any proposal or contact.'};
+}

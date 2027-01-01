@@ -237,10 +237,15 @@ export async function GET(request: NextRequest) {
   const founderCaseAlerts=scheduledReview&&authorization.trigger==='vercel_cron'&&primaryReviewMode==='NORMAL'
     ? await runScheduledFounderCaseAlerts().catch(()=>({ok:false,state:'ALERT_LANE_UNAVAILABLE',requestCount:0}))
     : {ok:primaryReviewMode!=='UNAVAILABLE',state:primaryReviewMode==='UNAVAILABLE'?'PRIMARY_REVIEW_AUTHORITY_UNAVAILABLE':'DEFERRED',requestCount:0};
+  // Documented closure cannot wait for an unrelated core/queue cycle.
+  // This bounded primary lane uses the same normal-mode and egress authority.
+  const documentedDisposition=scheduledReview&&primaryReviewMode==='NORMAL'
+    ? await runUniversalEmpiricalContinuation({limit:1,mode:'DOCUMENTED_ONLY'}).catch(()=>({ok:false as const,processed:0,results:[]}))
+    : {ok:primaryReviewMode!=='UNAVAILABLE',processed:0,results:[]};
   const founderAlertWrites=row(founderCaseAlerts).deliveryRecorded===true||row(founderCaseAlerts).claimRecorded===true||row(founderCaseAlerts).providerReceiptRecorded===true;
   // A claimed retrieval can have persisted even if its final receipt failed.
-  const primaryReviewWrites=caseEvidenceSeeking.results.some(v=>!!row(v).receiptId)||founderAlertWrites?true:caseEvidenceSeeking.processed>0||!caseEvidenceSeeking.ok||!founderCaseAlerts.ok?null:false;
-  const primaryReviewOk=caseEvidenceSeeking.ok&&founderCaseAlerts.ok;
+  const primaryReviewWrites=caseEvidenceSeeking.results.some(v=>!!row(v).receiptId)||founderAlertWrites||documentedDisposition.results.some(v=>!!row(v).closureEventId||!!row(v).envelopeId)?true:caseEvidenceSeeking.processed>0||documentedDisposition.processed>0||!caseEvidenceSeeking.ok||!founderCaseAlerts.ok||!documentedDisposition.ok?null:false;
+  const primaryReviewOk=caseEvidenceSeeking.ok&&founderCaseAlerts.ok&&documentedDisposition.ok;
 
   // C08 direct-Supabase lane, independent of legacy Neon continuity state.
   // This is an existing authenticated heartbeat, not another scheduler. It
@@ -250,7 +255,7 @@ export async function GET(request: NextRequest) {
     const missionWork = await readC08MissionWorkRequirement();
     if (missionWork.state === 'READ_UNAVAILABLE') {
       return NextResponse.json({
-        ok:false,status:'PRIMARY_C07_QUEUE_READ_UNAVAILABLE',caseEvidenceSeeking,founderCaseAlerts,writesPerformed:dailyAgentCoverage.recorded||primaryReviewWrites?true:null,
+        ok:false,status:'PRIMARY_C07_QUEUE_READ_UNAVAILABLE',caseEvidenceSeeking,founderCaseAlerts,documentedDisposition,writesPerformed:dailyAgentCoverage.recorded||primaryReviewWrites?true:null,
         executionRule:'Fail closed: a missing primary read is not an empty queue and never authorizes Neon fallback.',
       }, { status:503,headers:{'Cache-Control':'no-store'} });
     }
@@ -259,13 +264,13 @@ export async function GET(request: NextRequest) {
         .select('mode').eq('id','institution').maybeSingle();
       if (primary.error || !primary.data) {
         return NextResponse.json({
-          ok:false,status:'PRIMARY_CONTINUITY_AUTHORITY_UNAVAILABLE',caseEvidenceSeeking,founderCaseAlerts,writesPerformed:dailyAgentCoverage.recorded||primaryReviewWrites?true:null,
+          ok:false,status:'PRIMARY_CONTINUITY_AUTHORITY_UNAVAILABLE',caseEvidenceSeeking,founderCaseAlerts,documentedDisposition,writesPerformed:dailyAgentCoverage.recorded||primaryReviewWrites?true:null,
           executionRule:'No primary continuity authority state means no agent execution.',
         }, {status:503,headers:{'Cache-Control':'no-store'}});
       }
       if (primary.data.mode === 'EMERGENCY_HALT') {
         return NextResponse.json({
-          ok:primaryReviewOk&&dailyAgentCoverage.ok,status:'EMERGENCY_HALT',c07QueuedMission:{state:'HALTED',processed:0},dailyAgentCoverage,caseEvidenceSeeking,founderCaseAlerts,
+          ok:primaryReviewOk&&dailyAgentCoverage.ok,status:'EMERGENCY_HALT',c07QueuedMission:{state:'HALTED',processed:0},dailyAgentCoverage,caseEvidenceSeeking,founderCaseAlerts,documentedDisposition,
           writesPerformed:dailyAgentCoverage.recorded||primaryReviewWrites,
         }, {headers:{'Cache-Control':'no-store'}});
       }
@@ -274,8 +279,8 @@ export async function GET(request: NextRequest) {
       ).catch(()=>({ok:false as const,state:'WORKER_RUNTIME_ERROR',processed:0}));
       return NextResponse.json({
         ok:c07QueuedMission.ok&&dailyAgentCoverage.ok&&primaryReviewOk,trigger:authorization.trigger,status:c07QueuedMission.ok?'C07_PRIMARY_STEP_COMPLETE':'C07_PRIMARY_STEP_FAILED',
-        continuityScope:'C07_SUPABASE_PRIMARY_ONLY',c07QueuedMission,dailyAgentCoverage,caseEvidenceSeeking,founderCaseAlerts,
-        laneStatus:{c07QueuedMission:c07QueuedMission.state,dailyAgentCoverage:dailyAgentCoverage.state,caseEvidenceSeeking:caseEvidenceSeeking.state,founderCaseAlerts:founderCaseAlerts.state},
+        continuityScope:'C07_SUPABASE_PRIMARY_ONLY',c07QueuedMission,dailyAgentCoverage,caseEvidenceSeeking,founderCaseAlerts,documentedDisposition,
+        laneStatus:{c07QueuedMission:c07QueuedMission.state,dailyAgentCoverage:dailyAgentCoverage.state,caseEvidenceSeeking:caseEvidenceSeeking.state,founderCaseAlerts:founderCaseAlerts.state,documentedDisposition:documentedDisposition.ok?'DOCUMENTED_DISPOSITION_PASS':'DOCUMENTED_DISPOSITION_FAIL'},
         writesPerformed:c07QueuedMission.processed>0||dailyAgentCoverage.recorded||primaryReviewWrites,
         executionRule:'One previously authorized case mission per heartbeat. Queue fencing, actor WRITE, exact canary, SHA receipt and external RETURN boundaries remain mandatory.',
       },{status:c07QueuedMission.ok&&dailyAgentCoverage.ok&&primaryReviewOk?200:503,headers:{'Cache-Control':'no-store'}});
@@ -291,7 +296,7 @@ export async function GET(request: NextRequest) {
       requestedCycleId: requestedCycleId ?? null,
       mode: actionableGate.state?.continuityMode ?? 'NORMAL',
       status: 'IDLE',
-      dailyAgentCoverage,caseEvidenceSeeking,founderCaseAlerts,
+      dailyAgentCoverage,caseEvidenceSeeking,founderCaseAlerts,documentedDisposition,
       reason: actionableGate.reason,
       actionableGate,
       writesPerformed: dailyAgentCoverage.recorded||primaryReviewWrites,
@@ -306,8 +311,8 @@ export async function GET(request: NextRequest) {
       !work.activeProposal&&!work.activeCase&&!work.openUniversalCycle&&!work.activeStudioExperiment&&!work.mirrorMaintenanceRequired&&!work.c08MissionWork?.required){
     const historicalReconstruction=await advanceHistoricalReconstruction().catch(()=>({ok:false,status:'RUNTIME_UNAVAILABLE',processed:0}));
     return NextResponse.json({ok:historicalReconstruction.ok&&primaryReviewOk&&dailyAgentCoverage.ok,trigger:authorization.trigger,status:historicalReconstruction.status,
-      continuityScope:'HISTORICAL_RECONSTRUCTION_PRIMARY_ONLY',historicalReconstruction,dailyAgentCoverage,caseEvidenceSeeking,founderCaseAlerts,
-      laneStatus:{historicalReconstruction:historicalReconstruction.status,caseEvidenceSeeking:caseEvidenceSeeking.state,founderCaseAlerts:founderCaseAlerts.state},writesPerformed:historicalReconstruction.processed>0||primaryReviewWrites||dailyAgentCoverage.recorded?true:historicalReconstruction.status==='NO_PENDING_RECORDS_OBSERVED'?primaryReviewWrites:null},
+      continuityScope:'HISTORICAL_RECONSTRUCTION_PRIMARY_ONLY',historicalReconstruction,dailyAgentCoverage,caseEvidenceSeeking,founderCaseAlerts,documentedDisposition,
+      laneStatus:{historicalReconstruction:historicalReconstruction.status,caseEvidenceSeeking:caseEvidenceSeeking.state,founderCaseAlerts:founderCaseAlerts.state,documentedDisposition:documentedDisposition.ok?'DOCUMENTED_DISPOSITION_PASS':'DOCUMENTED_DISPOSITION_FAIL'},writesPerformed:historicalReconstruction.processed>0||primaryReviewWrites||dailyAgentCoverage.recorded?true:historicalReconstruction.status==='NO_PENDING_RECORDS_OBSERVED'?primaryReviewWrites:null},
       {status:historicalReconstruction.ok&&primaryReviewOk&&dailyAgentCoverage.ok?200:503,headers:{'Cache-Control':'no-store'}});
   }
 
@@ -415,7 +420,7 @@ export async function GET(request: NextRequest) {
       ? { ok: true as const, halted: true as const, processed: 0, results: [] }
       : neonCoreOnly
         ? deferredEffectfulLane('universalEmpiricalContinuation', requestedCycleId)
-        : await runUniversalEmpiricalContinuation({ limit: 3, cycleId: requestedCycleId }).catch((error) => ({
+        : await runUniversalEmpiricalContinuation({ limit: 3, cycleId: requestedCycleId, mode: scheduledReview ? 'RETURN_ONLY' : undefined }).catch((error) => ({
             ok: false as const,
             processed: 0,
             requestedCycleId: requestedCycleId ?? null,
@@ -451,7 +456,7 @@ export async function GET(request: NextRequest) {
       : null;
 
     const laneFailure = dailyAgentCoverage.ok === false || transitionWatchdog.ok === false
-      || caseEvidenceSeeking.ok === false || founderCaseAlerts.ok === false
+      || caseEvidenceSeeking.ok === false || founderCaseAlerts.ok === false || documentedDisposition.ok === false
       || operationalAutoAdvance.ok === false
       || governedExecution.ok === false
       || universalCycleContinuation.ok === false
@@ -484,7 +489,7 @@ export async function GET(request: NextRequest) {
       governedExecution: isDeferred(governedExecution) ? 'GOVERNED_EXECUTION_DEFERRED_PRIMARY_WRITE_REQUIRED' : governedExecution.ok === false ? 'GOVERNED_EXECUTION_FAIL' : 'GOVERNED_EXECUTION_PASS',
       studioAutonomy: isDeferred(studioAutonomy) ? 'STUDIO_AUTONOMY_DEFERRED_PRIMARY_WRITE_REQUIRED' : studioAutonomy.status === 'DEGRADED' ? 'STUDIO_AUTONOMY_FAIL' : 'STUDIO_AUTONOMY_PASS',
       c07QueuedMission: c07QueuedMission.state,
-      caseEvidenceSeeking:caseEvidenceSeeking.state,dailyAgentCoverage:dailyAgentCoverage.state,founderCaseAlerts:founderCaseAlerts.state,
+      caseEvidenceSeeking:caseEvidenceSeeking.state,dailyAgentCoverage:dailyAgentCoverage.state,founderCaseAlerts:founderCaseAlerts.state,documentedDisposition:documentedDisposition.ok?'DOCUMENTED_DISPOSITION_PASS':'DOCUMENTED_DISPOSITION_FAIL',
       historicalReconstruction: historicalReconstruction.status,
       targetCycleState: isDeferred(targetCycleState) ? 'TARGET_CYCLE_PROOF_DEFERRED_PRIMARY_WRITE_REQUIRED' : targetCycleState?.ok === false ? 'TARGET_CYCLE_PROOF_FAIL' : 'TARGET_CYCLE_PROOF_PASS',
     };
@@ -509,7 +514,7 @@ export async function GET(request: NextRequest) {
       returnPlanUpgradeAfter,
       universalEmpiricalContinuation,
       c07QueuedMission,
-      caseEvidenceSeeking,dailyAgentCoverage,founderCaseAlerts,
+      caseEvidenceSeeking,dailyAgentCoverage,founderCaseAlerts,documentedDisposition,
       historicalReconstruction,
       targetCycleState,
       executionRule: emergencyHalt
@@ -523,7 +528,7 @@ export async function GET(request: NextRequest) {
       ok: false,
       error: 'continuity_heartbeat_failed',
       details: sanitizeUniversalContinuationError(error, 'CONTINUATION_EXECUTION'),
-      caseEvidenceSeeking,founderCaseAlerts,dailyAgentCoverage,
+      caseEvidenceSeeking,founderCaseAlerts,documentedDisposition,dailyAgentCoverage,
     }, { status: 500 });
   }
 }

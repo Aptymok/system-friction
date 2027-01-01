@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto';
-import {publicOfficialUrl} from './caseEvidenceReview';
+import {publicOfficialUrl,isSecFiling} from './caseEvidenceReview';
 import { lookup } from 'node:dns/promises';
 import { request as httpRequest, type IncomingMessage } from 'node:http';
 import { request as httpsRequest } from 'node:https';
@@ -475,12 +475,14 @@ function coverageFor(content: string, terms: string[]) {
   return matched / terms.length;
 }
 
-// Public, already-authorized primary PDF documents can exceed the ordinary
-// text-response bound. Stream their exact digest without retaining chunks.
+// Public, already-authorized primary PDF and SEC EDGAR filing documents
+// can exceed the ordinary text-response bound. Stream their exact digest
+// without retaining chunks. The same bounded 16 MiB ceiling applies.
 export function caseSourceResponseLimit(urlValue:string,contentType:string|null,caseReview:boolean){
   if(!caseReview)return MAX_DIRECT_SOURCE_BYTES;
   const url=publicOfficialUrl(urlValue);
-  return url&&/\.pdf$/i.test(url.pathname)&&/^application\/pdf(?:;|$)/i.test(contentType??'')
+  return url&&(/\.pdf$/i.test(url.pathname)&&/^application\/pdf(?:;|$)/i.test(contentType??'')
+    ||isSecFiling(url)&&/^(text\/html|application\/xhtml\+xml)(?:;|$)/i.test(contentType??''))
     ?16*1024*1024:2_000_000;
 }
 

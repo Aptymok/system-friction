@@ -639,8 +639,74 @@ async function continueOne(cycleId: string) {
   };
 }
 
-export async function runUniversalEmpiricalContinuation(input: { limit?: number; cycleId?: string } = {}, dependencies: {db?: ReturnType<typeof createServiceSupabaseClient>; continueCycle?: (cycleId: string) => Promise<Row>} = {}) {
+async function documentedDisposition(cycleId:string, db:ReturnType<typeof createServiceSupabaseClient>) {
+  const history=await readUniversalCycleHistory(cycleId);
+  if(!history.ok)return {cycleId,state:'DOCUMENTED_HISTORY_FAILED',error:history.error};
+  if(history.closures?.length||history.returns?.length)return {cycleId,state:'DOCUMENTED_NOT_APPLICABLE'};
+  const opening=payload(history.opened), tenantId=text(opening.tenantId), projectId=text(opening.projectId), projectTenantId=text(opening.projectTenantId), checkpoint=text(history.events.at(-1)?.event_id);
+  const request=resolveUniversalClosureRequest(history,{});
+  if(!tenantId||!projectId||!projectTenantId||!checkpoint||!['RETROSPECTIVE_REPORTED','INCONCLUSIVE'].includes(String(request.disposition))||!request.reportRef)return {cycleId,state:'DOCUMENTED_NOT_APPLICABLE'};
+  const verifiedEvidenceRecords=await readUniversalDispositionEvidence(history,request);
+  const assessment=assessUniversalClosure({history,requested:request,verifiedEvidenceRecords});
+  if(!assessment.ready)return {cycleId,state:'DOCUMENTED_NOT_READY',missing:assessment.missing};
+  const project=await db.from('sfi_projects').select('id,tenant_id,status,attractor_ref').eq('id',projectId).maybeSingle();
+  const tenant=await db.from('sfi_tenants').select('status').eq('id',projectTenantId).maybeSingle();
+  if(project.error||tenant.error)return {cycleId,state:'DOCUMENTED_PROJECT_READ_FAILED'};
+  if(project.data?.status!=='ACTIVE'||project.data.tenant_id!==projectTenantId||tenant.data?.status!=='ACTIVE'||!opening.attractorRefId||row(project.data.attractor_ref).id!==opening.attractorRefId)return {cycleId,state:'DOCUMENTED_PROJECT_NOT_ACTIVE'};
+  const fresh=await readUniversalCycleHistory(cycleId);
+  if(!fresh.ok||fresh.closures?.length||fresh.returns?.length||fresh.events.at(-1)?.event_id!==checkpoint)return {cycleId,state:'DOCUMENTED_HISTORY_CHANGED'};
+  const actorId='sfi_empirical_continuation', reason=assessment.envelope.conclusion??'Documented methodological disposition';
+  const refs=[assessment.envelope.reportRef,...assessment.envelope.supportingEvidence].filter((ref):ref is string=>typeof ref==='string');
+  // Reuse an already accepted envelope after an interrupted close. The writer
+  // revalidates its exact checkpoint and rejects any superseding event.
+  const existing=row(fresh.events.at(-1));
+  let envelopeId=existing.event_name==='SFI_UNIVERSAL_CLOSURE_ENVELOPE_ACCEPTED'&&payload(existing).closure&&row(payload(existing).closure).reportRef===assessment.envelope.reportRef?text(existing.event_id):null;
+  if(!envelopeId){
+    const envelope=await appendEpistemicEvent({eventName:'SFI_UNIVERSAL_CLOSURE_ENVELOPE_ACCEPTED',epistemicClass:'derived',confidence:1,
+      payload:{cycleId,actorId,tenantId,projectId,projectTenantId,attractorRefId:opening.attractorRefId,reason,closure:assessment.envelope,assessedThroughEventId:checkpoint,
+        autonomousContinuation:true,epistemicBoundary:'Documented methodological disposition; no new RETURN, calibration, learning promotion or canon.'},
+      occurredAt:new Date().toISOString(),source:{sourceId:actorId,sourceType:'closure_gate'},logbookId:`universal-cycle:${cycleId}`,lineage:[...new Set([checkpoint,...refs])]});
+    if(!envelope.ok)return {cycleId,state:'DOCUMENTED_ENVELOPE_FAILED',error:envelope.error};
+    envelopeId=text(envelope.data.event_id);
+  }
+  if(!envelopeId)return {cycleId,state:'DOCUMENTED_ENVELOPE_FAILED'};
+  const closed=await closeUniversalCycle({cycleId,reason,closureReceiptId:envelopeId,evidenceRefs:refs},actorId,tenantId);
+  if(!closed.ok)return {cycleId,state:'DOCUMENTED_CLOSURE_FAILED',error:closed.error,envelopeId};
+  return {cycleId,state:'DOCUMENTED_CLOSED',disposition:request.disposition,closureEventId:closed.data.event_id,envelopeId};
+}
+
+async function runDocumentedDisposition(input:{limit?:number;cycleId?:string},db:ReturnType<typeof createServiceSupabaseClient>){
+  let query=db.from('epistemic_events').select('sequence,event_name,payload,occurred_at')
+    .in('event_name',['SFI_STRUCTURED_ANALYSIS_RESULT_RECEIVED','SFI_UNIVERSAL_CYCLE_CLOSED','SFI_UNIVERSAL_RETURN_RECORDED']);
+  const requested=text(input.cycleId);
+  if(requested)query=query.or(`logbook_id.eq.universal-cycle:${requested},logbook_id.eq.structured-result:${requested}`);
+  const recent=await query.order('occurred_at',{ascending:false}).limit(500);
+  if(recent.error)return {ok:false as const,processed:0,results:[] as Row[],error:recent.error.message};
+  const omitted=new Set<string>(), candidates=new Map<string,string>();
+  for(const value of recent.data??[]){
+    const event=row(value), p=payload(event), cycleId=text(p.cycleId);
+    if(!cycleId||(requested&&cycleId!==requested))continue;
+    if(event.event_name!=='SFI_STRUCTURED_ANALYSIS_RESULT_RECEIVED'){omitted.add(cycleId);continue;}
+    const kind=row(row(p.result).closureDisposition).kind;
+    if(['RETROSPECTIVE_REPORTED','INCONCLUSIVE'].includes(String(kind)))candidates.set(cycleId,text(event.occurred_at)??'');
+  }
+  const results:Row[]=[], skipped:Row[]=[], limit=Math.max(1,Math.min(10,input.limit??3));
+  // Oldest report first; closed cycles and incomplete reports do not consume
+  // the execution limit. Each candidate is re-read by exact cycle identity.
+  for(const [cycleId] of [...candidates].filter(([id])=>!omitted.has(id)).sort((a,b)=>a[1].localeCompare(b[1]))){
+    if(results.length>=limit)break;
+    try{
+      const result=await documentedDisposition(cycleId,db);
+      if(['DOCUMENTED_NOT_READY','DOCUMENTED_NOT_APPLICABLE','DOCUMENTED_PROJECT_NOT_ACTIVE','DOCUMENTED_HISTORY_CHANGED'].includes(result.state)){if(skipped.length<20)skipped.push(result);continue;}
+      results.push(result);
+    }catch(error){results.push({cycleId,state:'DOCUMENTED_CONTINUATION_FAILED',error:error instanceof Error?error.message:String(error)});}
+  }
+  return {ok:results.every(item=>!String(item.state).endsWith('_FAILED')),processed:results.length,results,skipped,scanLimit:500};
+}
+
+export async function runUniversalEmpiricalContinuation(input: { limit?: number; cycleId?: string; mode?:'DOCUMENTED_ONLY'|'RETURN_ONLY' } = {}, dependencies: {db?: ReturnType<typeof createServiceSupabaseClient>; continueCycle?: (cycleId: string) => Promise<Row>} = {}) {
   const db = dependencies.db ?? createServiceSupabaseClient();
+  if(input.mode==='DOCUMENTED_ONLY')return runDocumentedDisposition(input,db);
   const requestedCycleId = text(input.cycleId);
   let query = db.from('epistemic_events')
     .select('sequence,payload')
@@ -657,6 +723,7 @@ export async function runUniversalEmpiricalContinuation(input: { limit?: number;
     if (requestedCycleId && cycleId !== requestedCycleId) continue;
     cycleIds.push(cycleId);
   }
+  if(requestedCycleId&&!cycleIds.length&&input.mode!=='RETURN_ONLY')return runDocumentedDisposition(input,db);
   const selected = cycleIds.slice(0, requestedCycleId ? 1 : Math.max(1, Math.min(10, input.limit ?? 3)));
   const results: Row[] = [];
   for (const cycleId of selected) {

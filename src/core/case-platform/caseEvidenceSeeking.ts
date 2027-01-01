@@ -29,8 +29,8 @@ export async function verifyRetainedCaseSourceBytes(input:{caseId:string;tenantI
   const copy=input.objects.find(o=>o.kind==='SOURCE'&&o.canonicalRef.id!==original.canonicalRef.id&&o.canonicalRef.hash===original.canonicalRef.hash&&typeof o.payload.externalRef==='string'&&o.payload.externalRef.startsWith('storage://'+SFI_CASE_SOURCE_BUCKET+'/'));
   if(!copy||checked>=2)continue;
   const m=row(copy.payload.metadata),path=String(m.storagePath??''),size=Number(m.size);
-  const exactLargePdf=input.receipts.flatMap(r=>Array.isArray(r.retrievals)?r.retrievals.map(row):[]).some(r=>r.status==='FETCHED_COMPLETE'&&r.sha256===original.canonicalRef.hash&&r.finalUrl===original.payload.externalRef&&r.byteCount===size&&caseSourceResponseLimit(String(r.finalUrl),text(r.contentType),true)>=size);
-  if(m.caseId!==input.caseId||m.tenantId!==input.tenantId||m.visibility!=='private'||copy.payload.externalRef!=='storage://'+SFI_CASE_SOURCE_BUCKET+'/'+path||!Number.isSafeInteger(size)||size<1||(size>2*1024*1024&&!exactLargePdf))continue;
+  const exactLargeOfficialDocument=input.receipts.flatMap(r=>Array.isArray(r.retrievals)?r.retrievals.map(row):[]).some(r=>r.status==='FETCHED_COMPLETE'&&r.sha256===original.canonicalRef.hash&&r.finalUrl===original.payload.externalRef&&r.byteCount===size&&caseSourceResponseLimit(String(r.finalUrl),text(r.contentType),true)>=size);
+  if(m.caseId!==input.caseId||m.tenantId!==input.tenantId||m.visibility!=='private'||copy.payload.externalRef!=='storage://'+SFI_CASE_SOURCE_BUCKET+'/'+path||!Number.isSafeInteger(size)||size<1||(size>2*1024*1024&&!exactLargeOfficialDocument))continue;
   try{assertCaseSourceStoragePath({caseId:input.caseId,tenantId:input.tenantId,storagePath:path});checked++;
    const storage=db.storage.from(SFI_CASE_SOURCE_BUCKET),parts=path.split('/'),name=parts.pop();
    const listing=await storage.list(parts.join('/'),{limit:10,search:name});const entry=listing.data?.find(v=>v.name===name);
@@ -63,7 +63,7 @@ export async function readCaseEvidenceSearchReceipts(caseId:string,tenantId:stri
  * is used solely for tenant-authorized READ; worker actor is explicitly system
  * in the existing append-only event ledger, never impersonated. No case
  * objects, statuses, EVIDENCE, canonical or authority records are modified. */
-export async function runCaseEvidenceSeeking(input:{limit?:number;now?:string}={},deps:{
+export async function runCaseEvidenceSeeking(input:{limit?:number;now?:string;caseId?:string}={},deps:{
  db?:ReturnType<typeof createServiceSupabaseClient>;
  readCase?:typeof readOperationalCase;
  retrieve?:typeof retrieveAuthorizedCasePublicSource;
@@ -71,16 +71,19 @@ export async function runCaseEvidenceSeeking(input:{limit?:number;now?:string}={
  append?:typeof appendEpistemicEvent;
 }={}){
  const db=deps.db??createServiceSupabaseClient(),now=input.now??new Date().toISOString(),day=now.slice(0,10);
- const cases=await db.from('sfi_cases').select('id,tenant_id,owner_id,status,updated_at').is('deleted_at',null).in('status',ACTIVE).order('updated_at',{ascending:true}).order('id',{ascending:true}).limit(50);
+ const requestedCase=text(input.caseId);
+ let query=db.from('sfi_cases').select('id,tenant_id,owner_id,status,updated_at').is('deleted_at',null).in('status',ACTIVE);
+ if(requestedCase)query=query.eq('id',requestedCase);
+ const cases=await query.order('updated_at',{ascending:true}).order('id',{ascending:true}).limit(requestedCase?1:50);
  if(cases.error)return {ok:false as const,state:'CASE_REVIEW_INVENTORY_UNAVAILABLE',processed:0,results:[]};
  const results:Row[]=[],historyWarnings:Row[]=[],max=Math.max(1,Math.min(2,input.limit??1));
- const inventory=(cases.data??[]) as Row[];
+ const inventory=((cases.data??[]) as Row[]).filter(item=>!requestedCase||item.id===requestedCase);
  // Oldest due first, not clock-hour modulo: a daily tick advances 24 hours
  // and the old scheduler could permanently revisit the same index.
  // Inspect only the bounded inventory, with small concurrent read batches.
  // A verified incomplete claim also counts as a last attempt for fairness;
  // it does not count as a completed review or permit duplicate egress.
- const eligible:{item:Row;caseId:string;ownerId:string;tenantId:string;previous:Row;lastAttemptDay:string}[]=[];
+ const eligible:{item:Row;caseId:string;ownerId:string;tenantId:string;previous:Row;lastAttemptDay:string;priorNoEgressToday:boolean}[]=[];
  const reviewDay=(v:Row)=>typeof v.day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v.day)&&v.day<=day?v.day:'';
  for(let i=0;i<inventory.length;i+=5){
   await Promise.all(inventory.slice(i,i+5).map(async item=>{
@@ -92,14 +95,19 @@ export async function runCaseEvidenceSeeking(input:{limit?:number;now?:string}={
     const previous=history.receipts[0]??{};
     const attempts=[...history.receipts,...history.pendingClaims];
     if(attempts.some(r=>!reviewDay(r))){historyWarnings.push({caseId,state:'REVIEW_HISTORY_CLOCK_UNAVAILABLE'});return;}
-    if(attempts.some(r=>r.day===day&&r.caseUpdatedAt===item.updated_at))return;
+    const todayAttempts=attempts.filter(r=>r.day===day&&r.caseUpdatedAt===item.updated_at);
+    // A targeted review may retry only a prior blocked/no-egress review of
+    // the same revision when the planner now has an authorized source.
+    // Any actual request or pending claim retains the existing daily fence.
+    const priorNoEgressToday=!!requestedCase&&todayAttempts.length>0&&todayAttempts.every(r=>r.reviewEventName===EVENT&&r.state==='BLOCKED_NO_AUTHORIZED_SOURCE_OR_QUERY'&&r.attemptedTargetCount===0&&!r.discovery);
+    if(todayAttempts.length&&!priorNoEgressToday)return;
     const lastAttemptDay=attempts.map(reviewDay).sort().at(-1)??'';
-    eligible.push({item,caseId,ownerId,tenantId,previous,lastAttemptDay});
+    eligible.push({item,caseId,ownerId,tenantId,previous,lastAttemptDay,priorNoEgressToday});
    }catch{historyWarnings.push({caseId,state:'REVIEW_HISTORY_UNAVAILABLE'});}
   }));
  }
  eligible.sort((a,b)=>a.lastAttemptDay.localeCompare(b.lastAttemptDay)||a.caseId.localeCompare(b.caseId));
- for(const {item,caseId,ownerId,tenantId,previous} of eligible){
+ for(const {item,caseId,ownerId,tenantId,previous,priorNoEgressToday} of eligible){
   if(results.length>=max)break;
   // A case that cannot be re-read must not monopolize the next scheduled slot.
   let envelope:Awaited<ReturnType<typeof readOperationalCase>>;
@@ -108,6 +116,7 @@ export async function runCaseEvidenceSeeking(input:{limit?:number;now?:string}={
   if(envelope.caseRecord.tenantId!==tenantId||!ACTIVE.includes(envelope.caseRecord.status))continue;
   try{
    const plan=planCaseEvidenceReview({caseRecord:envelope.caseRecord,objects:envelope.objects,now,readiness:envelope.readiness,sourceProtocolReadiness:envelope.sourceProtocolReadiness});
+   if(priorNoEgressToday&&!plan.targets.length&&!plan.discovery)continue;
    const fingerprint=caseReviewHash({caseId,tenantId,day,caseUpdatedAt:item.updated_at,plan});
    const eventId=caseReviewId([CASE_EVIDENCE_REVIEW,fingerprint]);
    // An immutable receipt for the exact review means no additional egress.
@@ -145,5 +154,5 @@ export async function runCaseEvidenceSeeking(input:{limit?:number;now?:string}={
    results.push({caseId,state:receipt.ok?state:'REVIEW_RECEIPT_WRITE_FAILED',attempted:retrievals.length,receiptId:receipt.ok?receipt.data.event_id:null});
   }catch{results.push({caseId,state:'CASE_SCOPE_OR_READ_UNAVAILABLE'});}
  }
- return {ok:historyWarnings.length===0&&results.every(r=>!['REVIEW_HISTORY_UNAVAILABLE','REVIEW_IDENTITY_UNAVAILABLE','REVIEW_RECEIPT_WRITE_FAILED','CASE_SCOPE_OR_READ_UNAVAILABLE'].includes(String(r.state))),state:'BOUNDED_READ_ONLY_CASE_REVIEW',processed:results.length,results,historyWarnings,inventorySize:inventory.length,inventoryLimit:50,closureAuthorized:false,additionalModelCalls:0};
+ return {ok:historyWarnings.length===0&&results.every(r=>!['REVIEW_HISTORY_UNAVAILABLE','REVIEW_IDENTITY_UNAVAILABLE','REVIEW_RECEIPT_WRITE_FAILED','CASE_SCOPE_OR_READ_UNAVAILABLE'].includes(String(r.state))),state:'BOUNDED_READ_ONLY_CASE_REVIEW',processed:results.length,results,historyWarnings,inventorySize:inventory.length,inventoryLimit:requestedCase?1:50,requestedCaseId:requestedCase,closureAuthorized:false,additionalModelCalls:0};
 }

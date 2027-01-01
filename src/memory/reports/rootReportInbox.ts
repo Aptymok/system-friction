@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { qualifyExternalDemand } from '@/agents/services/sfiServiceCatalog';
 import { getLlmProviderStatus } from '@/integrations/ai/providerRouter';
 import { readContinuityRootReportSources } from '@/memory/data-plane/continuityPostgres';
 
@@ -170,6 +171,7 @@ function normalizeProspect(input: Row, sourceRows: Row[], runRows: Row[]): RootR
   const needs=rows(payload.externalNeeds);
   const demandText=needs.map((need,i)=>{
     const compare=row(need.comparison);
+    const qualification=qualifyExternalDemand(need);
     const existing=rows(compare.existing);
     const methods=rows(compare.registeredMethods);
     const gap=Array.isArray(compare.missing)?compare.missing.map(v=>text(v)).filter(Boolean):[];
@@ -180,6 +182,8 @@ function normalizeProspect(input: Row, sourceRows: Row[], runRows: Row[]): RootR
       `Source: ${text(need.sourceUrl)}`,
       `Evidence: ${need.evidenceState==='OFFICIAL_NOTICE'?'Official notice; verify current status and participation eligibility':'Search lead; verify the original publisher'}`,
       `Published response date: ${text(need.dueDate,'Not verified')}`,
+      `Qualification: ${qualification.state}; earlier participation date: ${qualification.earlierParticipationDate??'Not established'}`,
+      qualification.action,
       `External need: ${text(need.demand)}`,
       `SFI can draw on: ${existing.map(o=>text(o.id)+' · '+text(o.name)+' ('+(o.status==='canonical_public'?'catalogued':'provisional, not approved for sale')+')').join('; ')||'No demonstrated catalogue fit'}`,
       `Registered method references (not execution evidence): ${methods.map(m=>text(m.method)+' · '+text(m.declaredState,'not established')).join('; ')||'None established'}`,
@@ -215,8 +219,8 @@ function normalizeProspect(input: Row, sourceRows: Row[], runRows: Row[]): RootR
     evidence,
     warnings: unique([...strings(payload.limitations), ...strings(run.warnings)]),
     trace: { runId, sourceCount: sources.length, confidence: input.confidence ?? null },
-    approvalQueue: { approval_required: true, action: 'review_before_contact', status: 'queued_for_approval' },
-    metadata: { demandCount:needs.length, qualification: qualified ? 'candidate' : needs.length?'demand_assessment':'unqualified_scan', sector: input.sector ?? null, region: input.region ?? null, confidence: input.confidence ?? null, researchRun: { id: runId, mode: run.mode ?? null, searchProvider: run.search_provider ?? null, queryPlan: run.query_plan ?? [], status: run.status ?? null }, payload },
+    approvalQueue: qualified&&!needs.length ? {approval_required:true,action:'review_before_contact',status:'queued_for_approval'} : {},
+    metadata: { demandCount:needs.length, demandQualifications:needs.map(n=>({title:text(n.title),...qualifyExternalDemand(n)})), qualification: qualified ? 'candidate' : needs.length?'demand_assessment':'unqualified_scan', sector: input.sector ?? null, region: input.region ?? null, confidence: input.confidence ?? null, researchRun: { id: runId, mode: run.mode ?? null, searchProvider: run.search_provider ?? null, queryPlan: run.query_plan ?? [], status: run.status ?? null }, payload },
   };
 }
 

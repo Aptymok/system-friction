@@ -80,3 +80,13 @@ test('ordinary scheduled review and notification run before unrelated queue, arc
  assert.equal((route.match(/await runCaseEvidenceSeeking\(/g)||[]).length,1);
  assert.match(route,/primaryReviewMode==='NORMAL'/);
 });
+
+test('documented disposition has a single bounded primary lane before all normal early exits',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const route=readFileSync('src/app/api/cron/continuity-heartbeat/route.ts','utf8');
+ const lane=route.indexOf('const documentedDisposition=');
+ assert.ok(lane>route.indexOf('const egressGuard = scheduledEgressGuardResponse'));
+ assert.ok(lane<route.indexOf("if (!requestedCycleId && process.env.SFI_C07_MISSION_QUEUE_ENABLED"));
+ assert.ok(lane<route.indexOf('if (!actionableGate.shouldRun)'));
+ assert.match(route,/documentedDisposition=scheduledReview&&primaryReviewMode==='NORMAL'\s*\? await runUniversalEmpiricalContinuation\(\{limit:1,mode:'DOCUMENTED_ONLY'\}\)/);
+});

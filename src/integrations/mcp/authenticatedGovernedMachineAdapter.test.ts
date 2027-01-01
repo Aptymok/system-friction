@@ -408,6 +408,37 @@ test('gateway tool delegates only when the OAuth principal already has the opera
   assert.equal(gateway.authorityExpansionAllowed, false);
 });
 
+test('project delivery read is discoverable and delegates its exact GET query only with observe scope', async () => {
+  const tool = SFI_AUTHENTICATED_MACHINE_TOOLS.find((item) => item.name === SFI_AUTHENTICATED_GATEWAY_TOOL_NAME) as any;
+  assert.ok(tool.inputSchema.properties.operationId.enum.includes('readSfiProjectDeliverables'));
+  const query = { projectId: 'project-1', limit: 5 };
+  const request = buildAuthenticatedGatewayRequest({ operationId: 'readSfiProjectDeliverables', query });
+  assert.deepEqual({ method: request.method, path: request.path, scope: request.scope, query: request.query }, {
+    method: 'GET', path: '/api/external/v1/result', scope: 'observe', query,
+  });
+  const h = harness([]);
+  const call = { jsonrpc: '2.0', id: 2, method: 'tools/call', params: {
+    name: SFI_AUTHENTICATED_GATEWAY_TOOL_NAME,
+    arguments: { operationId: 'readSfiProjectDeliverables', query },
+  } };
+  let delegated = 0;
+  h.deps.invokeGateway = async (invocation) => {
+    delegated += 1;
+    assert.equal(invocation.operationId, 'readSfiProjectDeliverables');
+    assert.deepEqual(invocation.query, query);
+    return { status: 200, body: { ok: true, projectId: 'project-1', deliverables: [], workIntents: [], deliverableReturns: [] } };
+  };
+  const denied = await dispatchAuthenticatedMachineRequest(call, principal({ scopes: ['lab:write'] }), h.deps);
+  assert.equal(denied.status, 403);
+  assert.equal(delegated, 0);
+  const allowed = await dispatchAuthenticatedMachineRequest(call, principal({ scopes: ['observe'] }), h.deps);
+  assert.equal(allowed.status, 200);
+  assert.equal(delegated, 1);
+  assert.equal((allowed.body as any).result.structuredContent.machineGateway.requiredScope, 'observe');
+  assert.equal((allowed.body as any).result.structuredContent.machineGateway.authorityExpansionAllowed, false);
+  assert.deepEqual(h.events, []);
+});
+
 test('gateway tool fails closed before delegation when ROOT decision scope is absent', async () => {
   const h = harness([]);
   let invoked = 0;

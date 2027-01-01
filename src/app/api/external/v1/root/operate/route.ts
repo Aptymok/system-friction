@@ -1,3 +1,9 @@
+import { runCaseEvidenceSeeking } from '@/core/case-platform/caseEvidenceSeeking';
+import { readOperationalCase } from '@/core/case-platform/repository';
+import { resolveMemberWorkProject } from '@/core/case-platform/caseProjectAssignment';
+import { scheduledEgressEnabled } from '@/core/continuity/scheduledEgressGuard';
+import { operateCommercialRadarDraft } from '@/integrations/commercial/commercialService';
+import { qualifyExternalDemand } from '@/agents/services/sfiServiceCatalog';
 import { authenticatedGatewayCatalog } from '@/integrations/mcp/authenticatedGatewayProjection';
 import { SFI_CONVERGED_COGNITIVE_AGENT_REGISTRY } from '@/agents/runtime/convergedRegistry';
 import { SFI_AGENT_EXECUTION_MAP } from '@/agents/runtime/agentExecutionMap';
@@ -130,7 +136,7 @@ async function readRootControlPlane(service: ReturnType<typeof createServiceSupa
     const r=await service.from(table).select(select).order(orderColumn,{ascending:false}).limit(limit);
     return {available:!r.error, rows:r.data??[], error:r.error?.message??null};
   };
-  const [proposals,founderRules,hypotheses,outcomes,learning,cases,health,incidents,commercialProposals,commercialOpportunities]=await Promise.all([
+  const [proposals,founderRules,hypotheses,outcomes,learning,cases,health,incidents,commercialProposals,commercialOpportunities,prospectRadar]=await Promise.all([
     safe('action_proposals','id,proposal_type,title,description,status,expected_field_delta,proportionality_check,outcome,created_at',120),
     safe('sfi_cognitive_twin_decisions','id,decision_id,situation,rejected_condition,correct_state,general_rule,required_evidence,evidence_refs,status,decision_kind,created_at,updated_at',100),
     safe('world_hypotheses','id,phenomenon_key,statement,status,current_confidence,validation_starts_at,validation_ends_at,created_at',80),
@@ -141,8 +147,9 @@ async function readRootControlPlane(service: ReturnType<typeof createServiceSupa
     safe('sfi_institutional_incidents','*',80,'opened_at'),
     safe('commercial_proposals','*',80),
     safe('commercial_opportunities','*',80),
+    safe('prospect_opportunity_reports','id,run_id,payload,created_at',20),
   ]);
-  return {generatedAt:new Date().toISOString(),proposals,founderRules,world:{hypotheses,outcomes,learning},cases,health,incidents,commercial:{proposals:commercialProposals,opportunities:commercialOpportunities},boundaries:{observationDoesNotEqualEvidence:true,simulationDoesNotEqualReturn:true,reportDoesNotEqualAuthority:true,rootDoesNotRewriteHistory:true}};
+  return {generatedAt:new Date().toISOString(),proposals,founderRules,world:{hypotheses,outcomes,learning},cases,health,incidents,commercial:{proposals:commercialProposals,opportunities:commercialOpportunities,radar:{available:prospectRadar.available,error:prospectRadar.error,rows:(prospectRadar.rows as unknown as Record<string,unknown>[]).map(r=>({id:r.id,runId:r.run_id,createdAt:r.created_at,qualifications:(Array.isArray(record(r.payload).externalNeeds)?record(r.payload).externalNeeds as unknown[]:[]).map(n=>({title:record(n).title,...qualifyExternalDemand(record(n))}))}))}},boundaries:{observationDoesNotEqualEvidence:true,simulationDoesNotEqualReturn:true,reportDoesNotEqualAuthority:true,rootDoesNotRewriteHistory:true}};
 }
 
 async function readRootPending(service: ReturnType<typeof createServiceSupabaseClient>) {
@@ -461,6 +468,8 @@ export async function POST(req: Request) {
         { id: 'discovery_gemini_memory_probe', effect: 'BOUNDED_MODEL_OBSERVATION', description: 'Observe one Gemini API response with fixed public prompt, no web, no cross-provider fallback and explicit original text persistence.' },
         { id: 'discovery_gemini_grounded_probe', effect: 'ONE_SHOT_GROUNDED_OBSERVATION', description: 'One manual Gemini Google Search-grounded identity probe with canonical readback and no schedule; Google may charge per generated query.' },
         { id: 'reconcile_obsolete_remediation', effect: 'GOVERNED_SUPERSESSION', description: 'Supersede one queued remediation only after canonical evidence that its parent has completed or was itself superseded. Never claim material execution.' },
+        { id: 'case_source_review', effect: 'BOUNDED_SOURCE_REVIEW', description: 'Review one exact existing project case now, using its recorded source authorization, existing egress guard and single-winner receipt. No case status, evidence or RETURN mutation.' },
+        { id: 'commercial_radar_draft', effect: 'PRIVATE_DRAFT_ONLY', description: 'Prepare or persist one project-scoped commercial draft from an exact retained primary notice; no contact, quote approval, bid or payment.' },
         { id: 'sfi_state', effect: 'READ', description: 'Read one bounded cross-institution control-plane projection: WORLD hypotheses/outcomes/learning, Cases, health, incidents and commercial state.' },
         { id: 'capability_map', effect: 'READ', description: 'Describe the canonical surfaces ROOT can orchestrate without duplicating their authority.' },
         { id: 'proposals_record_observed_outcome', effect: 'GOVERNED_OUTCOME', description: 'Record one queued proposal outcome using its existing observed RETURN.' },
@@ -515,14 +524,14 @@ export async function POST(req: Request) {
       accounts:{read:'root:operate/accounts_list',invite:'root:operate/account_invite',recover:'root:operate/account_recover'},
       dataPlane:{read:'root:operate/data_plane_status',emergency:null,verifiedInsertReplay:null,retiredOperations:['data_plane_emergency','data_plane_copy_verified'],replicationEnabled:false,forceSwitchAllowed:false},
       pending:{read:'root:operate/pending',decide:'governance:decide'},
-      institution:{read:'root:operate/sfi_state'},
+      institution:{read:'root:operate/sfi_state',sourceReview:'root:operate/case_source_review (exact case, cases:write, existing normal-mode egress)'},
       reports:{read:'root:operate/reports',restrictedRun:'root:operate/reports_run_restricted (execute + explicit opt-in)'},
       lab:{delegate:'operateSfiLab'},
       agents:{delegate:'cognitive-runtime/invoke_cognitive_capability'},
       studio:{delegate:'SFI Studio MCP'},
       registry:{status:'READ_AVAILABLE_MUTATION_ADAPTER_PENDING'},
       health:{read:'root:operate/sfi_state.health',execution:'CANONICAL_QA_ADAPTER_PENDING'},
-      commercial:{read:'root:operate/sfi_state.commercial'},
+      commercial:{read:'root:operate/sfi_state.commercial',draft:'root:operate/commercial_radar_draft (propose + project membership; prepare or persist exact fingerprint)'},
       jr:{delegate:'operateSfiJr',readScope:'jr:read',runScope:'jr:run',materialPerturbationAllowed:false,governanceDecisionAuthorityInherited:false,canonicalPromotionAllowed:false}
     }},{headers:{'Cache-Control':'no-store'}});
   }
@@ -644,6 +653,27 @@ export async function POST(req: Request) {
       auditMode:'EXISTING_CYCLE_READ_ONLY_NO_WRITES',executedAgents:0,createdCycles:0,
       authorityExpanded:false,publicationExecuted:false,
     },{headers:{'Cache-Control':'no-store'}});
+  }
+
+  if(operation==='case_source_review'){
+    if(!(root.credential.scopes??[]).includes('cases:write'))return NextResponse.json({ok:false,error:'CASE_WRITE_SCOPE_REQUIRED'},{status:403});
+    const caseId=typeof body.caseId==='string'?body.caseId.trim():'';
+    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(caseId))return NextResponse.json({ok:false,error:'EXACT_CASE_ID_REQUIRED'},{status:400});
+    const envelope=await readOperationalCase(caseId,root.credential.subjectId!).catch(()=>null);
+    if(!envelope?.caseRecord.projectId)return NextResponse.json({ok:false,error:'SCOPED_CASE_PROJECT_REQUIRED'},{status:403});
+    const project=await resolveMemberWorkProject(root.service,root.credential.subjectId!,envelope.caseRecord.projectId,'write');
+    if(!project.ok||project.projectTenantId!==envelope.caseRecord.tenantId)return NextResponse.json({ok:false,error:'CASE_PROJECT_MEMBERSHIP_REQUIRED'},{status:403});
+    const mode=await root.service.from('sfi_continuity_state').select('mode').eq('id','institution').maybeSingle();
+    if(mode.error||mode.data?.mode!=='NORMAL'||!scheduledEgressEnabled())return NextResponse.json({ok:false,error:'CASE_REVIEW_EXISTING_EGRESS_OR_AUTHORITY_DEFERRED'},{status:409});
+    const result=await runCaseEvidenceSeeking({caseId,limit:1},{db:root.service});
+    return NextResponse.json({...result,operation},{status:result.ok?200:503,headers:{'Cache-Control':'no-store'}});
+  }
+
+  if(operation==='commercial_radar_draft'){
+    if(!(root.credential.scopes??[]).includes('propose'))return NextResponse.json({ok:false,error:'PROPOSE_SCOPE_REQUIRED'},{status:403});
+    if(!['prepare','persist'].includes(String(body.mode)))return NextResponse.json({ok:false,error:'RADAR_DRAFT_MODE_REQUIRED'},{status:400});
+    const result=await operateCommercialRadarDraft(body,root.credential.subjectId!,root.service);
+    return NextResponse.json({...result,operation},{status:result.ok?200:409,headers:{'Cache-Control':'no-store'}});
   }
 
   if (operation === 'sfi_state') {

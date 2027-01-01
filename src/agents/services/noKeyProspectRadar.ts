@@ -1,7 +1,7 @@
 import 'server-only';
 
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
-import { compareExternalNeed, matchSfiOffer } from './sfiServiceCatalog';
+import { compareExternalNeed, matchSfiOffer, qualifyExternalDemand } from './sfiServiceCatalog';
 import { readNycDemandNotices, runNoKeyNewsFeeds, type NoKeyFeedResult } from './noKeyNewsFeeds';
 import type { ProspectRadarInput, ProspectRadarReport } from './autonomousProspectRadar';
 import type { PublicResearchSource } from './publicResearch';
@@ -477,6 +477,7 @@ export async function runNoKeyProspectRadar(input: ProspectRadarInput, actorId: 
     ...notices.map(n=>({organization:n.organization,title:n.title,sourceUrl:n.url,demand:n.description||n.title,dueDate:n.dueDate,evidenceState:'OFFICIAL_NOTICE' as const,comparison:compareExternalNeed(n.title+' '+n.description)})),
     ...sources.filter(s=>s.id.startsWith('RSS-')&&/call for proposals|request for proposals|research grant|open call|funding opportunity|request for information|seeking proposals|convocatoria|licitacion/i.test(s.title+' '+s.snippet)).slice(0,8).map(s=>({organization:null,title:s.title,sourceUrl:s.url,demand:s.snippet||s.title,dueDate:null,evidenceState:'REPORTED_SIGNAL' as const,comparison:compareExternalNeed(s.title+' '+s.snippet)})),
   ];
+  report.externalNeeds=report.externalNeeds.map(need=>({...need,qualification:qualifyExternalDemand(need)}));
   report.researchProvider=direct.length?'public_rss_and_nyc_city_record_no_key':'public_rss_no_key';
   report.limitations.push('Official notice records establish a stated demand, not a confirmed open bid: inspect current notice, all earlier participation deadlines, full eligibility and scope. RSS leads require direct publisher verification.');
   await persistReport(report, input, actorId);

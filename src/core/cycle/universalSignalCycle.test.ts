@@ -345,7 +345,7 @@ test('O05: shared gateway and autonomous RETURN, closure, learning and preregist
     const future=()=>new Date(Date.now()+86400000).toISOString();
     const reportPolicy=async(required:boolean,closesAt:string,historicalClass='EMPIRICAL_CONTRAST')=>{
       const cycleId=randomUUID();
-      await record(cycleId,'SFI_UNIVERSAL_CYCLE_OPENED',{objectKey:'isolated-test',projectId,projectTenantId,
+      await record(cycleId,'SFI_UNIVERSAL_CYCLE_OPENED',{objectKey:'isolated-test',projectId,projectTenantId,attractorRefId:'test-attractor',
         returnPolicy:{contract:'SFI-RETURN-REQUIREMENT-1.0',closureClass:required?'INTERVENTION':historicalClass,required,rationale:'Study disposition',
           observation:required?{target:'A',source:'instrument A',expectedSignals:['A present'],contradictionSignals:['A absent'],opensAt:new Date(Date.now()-172800000).toISOString(),closesAt,stoppingRule:'Stop at window end if unavailable'}:null}});
       return cycleId;
@@ -369,6 +369,16 @@ test('O05: shared gateway and autonomous RETURN, closure, learning and preregist
     const inventedReport=await signalRequest({operation:'close',cycleId:retrospective,reason:'Unpersisted report',closure:{disposition:'RETROSPECTIVE_REPORTED',reportRef:randomUUID(),conclusion:'Invented',comparison:{A:2,B:3}}});
     assert.equal(inventedReport.status,409);
     assert.equal((await history(retrospective)).closures.length,0);
+    if(historicalClass==='EMPIRICAL_CONTRAST'){
+      const outcome=await continueCycle({cycleId:retrospective,mode:'DOCUMENTED_ONLY',limit:1});
+      assert.equal(outcome.processed,1,JSON.stringify(outcome));
+      assert.equal(outcome.results[0].state,'DOCUMENTED_CLOSED',JSON.stringify(outcome));
+      const reread=await history(retrospective);
+      assert.equal(reread.state,'CLOSED');assert.equal(reread.returns.length,0);assert.equal(reread.returnContrasts.length,0);
+      assert.equal(reread.closures[0].payload.disposition,'RETROSPECTIVE_REPORTED');
+      assert.equal((await continueCycle({cycleId:retrospective,mode:'DOCUMENTED_ONLY',limit:1})).processed,0);
+      continue;
+    }
     const retrospectiveClosure=await signalRequest({operation:'close',cycleId:retrospective,reason:'Historical comparison finished',...(historicalClass==='LONGITUDINAL'?{closure:{reportRef:retrospectiveReport.body.eventId}}:historicalClass==='INTERVENTION'?{closure:{disposition:'RETROSPECTIVE_REPORTED'}}:{})});
     assert.equal(retrospectiveClosure.status,201,JSON.stringify(retrospectiveClosure.body));
     assert.equal(retrospectiveClosure.body.reread.closureDisposition,'RETROSPECTIVE_REPORTED');
@@ -393,6 +403,15 @@ test('O05: shared gateway and autonomous RETURN, closure, learning and preregist
       const report=await submitResult({...data,projectId,cycleId,result:{...data.result,closureDisposition:{kind:'INCONCLUSIVE',
         checkedAt,checkedSource:'instrument A',method:'Read instrument log through observation cutoff',conclusion:'No observation retrieved',limitations:['Instrument data unavailable'],missingEvidence:['Target measurement A']}}});
       assert.equal(report.status,201);
+      const automatic=await continueCycle({cycleId,mode:'DOCUMENTED_ONLY',limit:1});
+      assert.equal(automatic.processed,expired?1:0,JSON.stringify(automatic));
+      if(expired){
+        assert.equal(automatic.results[0].state,'DOCUMENTED_CLOSED',JSON.stringify(automatic));
+        const reread=await history(cycleId);
+        assert.equal(reread.state,'CLOSED');assert.equal(reread.returns.length,0);assert.equal(reread.returnContrasts.length,0);
+        assert.equal(reread.closures[0].payload.disposition,'INCONCLUSIVE');assert.equal(reread.opened.payload.returnPolicy.required,true);
+        continue;
+      }
       const closure=await signalRequest({operation:'close',cycleId,reason:'Window disposition'});
       assert.equal(closure.status,expired?201:409,JSON.stringify(closure.body));
       const reread=await history(cycleId);

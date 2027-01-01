@@ -23,12 +23,22 @@ export const beforeOrAt=(a:unknown,b:unknown)=>{const x=validClock(a),y=validClo
 // Existing institutional source registry supplies known exact public hosts;
 // multi-tenant repository hosts cannot grant broad host trust.
 const registeredHosts=new Set(WORLDSPECT_SOURCE_REGISTRY.map(s=>new URL(s.documentation).hostname.toLowerCase()).filter(h=>h!=='github.com'));
+// Exact issuer disclosure routes already recorded in the public Anthropic
+// documentary case. A publisher's entire commercial domain is not trusted.
+const issuerDisclosurePaths=new Set(['/system-cards','/transparency','/news/an-update-on-independent-evaluators','/responsible-scaling-policy/updates']);
+const isMetrReview=(url:URL)=>url.hostname==='metr.org'&&url.pathname==='/blog/2026-10-20-misalignment-risk-report-august-2026-review/'&&!url.search;
+const isIssuerDisclosure=(url:URL)=>url.hostname==='www.anthropic.com'&&issuerDisclosurePaths.has(url.pathname)&&!url.search;
+export const isSecFiling=(url:URL)=>url.hostname==='www.sec.gov'&&/^\/Archives\/edgar\/data\/\d{1,10}\/\d{18}\/[A-Za-z0-9][A-Za-z0-9_.-]*\.htm$/i.test(url.pathname)&&!url.search;
+const eligibleDeclaredPublicType=(type:string|null,url:URL|null)=>url&&isMetrReview(url)?type==='INDEPENDENT_PUBLIC_EVALUATION':!!type&&(type.startsWith('OFFICIAL_PUBLIC_')
+ ||['PUBLIC_BENCHMARK_SCHEMA','PUBLIC_BENCHMARK_PORTAL','PUBLIC_PORTAL','PUBLIC_DOCUMENT','PUBLIC_BENCHMARK'].includes(type)
+ ||!!url&&(['OFFICIAL_SEC_FILING_INDEX','OFFICIAL_SEC_SUBMITTED_DOCUMENT'].includes(type)&&isSecFiling(url)
+ ||['ISSUER_TECHNICAL_DISCLOSURE','ISSUER_PUBLIC_STATEMENT','ISSUER_VERSIONED_POLICY'].includes(type)&&isIssuerDisclosure(url)));
 /** Known official/registered-public host namespace is a retrieval boundary, not certification of the source claim. */
 export function publicOfficialUrl(value:unknown):URL|null{
  if(typeof value!=='string'||value.length>2000)return null;
  try{const u=new URL(value),h=u.hostname.toLowerCase();
   const knownPublisher=(h==='open.spotify.com'&&/^\/album\/[A-Za-z0-9]{22}\/?$/.test(u.pathname))
-   ||(h==='miaa.mx'&&/^\/contabilidad\/\d{4}\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+\/[A-Za-z0-9_.-]+\.pdf$/i.test(u.pathname));
+   ||(h==='miaa.mx'&&/^\/contabilidad\/\d{4}\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+\/[A-Za-z0-9_.-]+\.pdf$/i.test(u.pathname))||isIssuerDisclosure(u)||isMetrReview(u);
   if(u.protocol!=='https:'||u.username||u.password||u.port||u.hash||(!/(^|\.)(gov|gob\.mx|gov\.[a-z]{2,}|europa\.eu)$/.test(h)&&!registeredHosts.has(h)&&!knownPublisher))return null;
   if(knownPublisher&&u.search)return null;
   if(h==='dof.gob.mx'&&u.pathname==='/abrirPDF.php'){
@@ -48,14 +58,20 @@ export function planCaseEvidenceReview(input:{caseRecord:CaseRow;objects:readonl
  const packetOnly=/(packet.only|supplied packet|supplied .*casebook|do not (use|import) external|sin (fuentes|informacion|hechos) extern|solo (el )?paquete|strictly from the supplied|confidential only|private only|personal case|caso personal|vida privada|sin internet|no internet|no public search)/.test(textScope)
   ||policies.some(o=>o.payload.policy==='PACKET_ONLY'||o.payload.webForbidden===true);
  const explicit=policies.length===1&&!!text(policies[0].canonicalRef?.id)&&sha(policies[0].canonicalRef?.hash)&&policies[0].payload.policy==='PUBLIC_OFFICIAL_KNOWN_LINKS_ONLY'&&policies[0].payload.caseId===caseRecord.id&&policies[0].payload.caseCutoff===caseRecord.temporalWindow.cutoff&&Array.isArray(policies[0].payload.allowedUrls)&&policies[0].payload.allowedUrls.length>0&&policies[0].payload.allowedUrls.every(u=>!!publicOfficialUrl(u));
- const publicScope=explicit||/caso documental publico|public documentary|independent public source|official public source/.test(textScope);
+ const publicScope=explicit||/(?:caso|estudio) documental publico|public documentary|independent public source|official public source/.test(textScope);
  const policy=packetOnly?'PACKET_ONLY':publicScope&&(policies.length===0||explicit)?'PUBLIC_KNOWN_LINKS_ONLY':'PUBLIC_SCOPE_NOT_DECLARED';
  const targets:{sourceRef:Ref;authorizationRef?:Ref;url:string;host:string;sourceType:string;declaredSourceVersion:unknown;declaredPublisher:unknown;priorByteHash:string|null}[]=[];
  const skipped:{sourceRef:string|null;reason:string}[]=[];
  if(policy==='PUBLIC_KNOWN_LINKS_ONLY'){
   for(const source of objects.filter(o=>o.kind==='SOURCE')){
    const p=source.payload,m=row(p.metadata),url=publicOfficialUrl(p.externalRef),type=text(p.sourceType);
-   if(!type?.startsWith('OFFICIAL_PUBLIC_')&&!explicit&&!['PUBLIC_BENCHMARK_SCHEMA','PUBLIC_BENCHMARK_PORTAL','PUBLIC_PORTAL','PUBLIC_DOCUMENT','PUBLIC_BENCHMARK'].includes(type??''))continue;
+   // This independently published review has one exact admitted public
+   // route. It may be retrieved only from an actually registered SOURCE
+   // with verified-link metadata, even when an explicit allowlist exists.
+   if(url&&isMetrReview(url)&&(type!=='INDEPENDENT_PUBLIC_EVALUATION'||!text(source.canonicalRef?.id)||!sha(source.canonicalRef?.hash)||!text(m.sourceStatus)?.startsWith('PUBLIC_URL_VERIFIED'))){
+    skipped.push({sourceRef:source.canonicalRef?.id??null,reason:'INDEPENDENT_REVIEW_REQUIRES_REGISTERED_VERIFIED_SOURCE'});continue;
+   }
+   if(!explicit&&!eligibleDeclaredPublicType(type,url))continue;
    if(!url||!text(source.canonicalRef?.id)){skipped.push({sourceRef:source.canonicalRef?.id??null,reason:'PUBLIC_OFFICIAL_HOST_OR_SAFE_URL_NOT_BOUND'});continue;}
    if(!explicit&&!(text(m.sourceStatus)?.startsWith('PUBLIC_URL_VERIFIED')||m.snapshotStatus==='OBSERVED_TOOL_FETCH'||m.publicRetrievalAuthorized===true)){
     skipped.push({sourceRef:source.canonicalRef?.id??null,reason:'PUBLIC_LINK_AUTHORIZATION_NOT_RECORDED'});continue;
@@ -79,7 +95,7 @@ export function planCaseEvidenceReview(input:{caseRecord:CaseRow;objects:readonl
   const declaration=policies[0];
   for(const value of declaration.payload.allowedUrls as unknown[]){
    const url=publicOfficialUrl(value)!;
-   if(targets.some(t=>t.url===url.toString()))continue;
+   if(targets.some(t=>t.url===url.toString())||isMetrReview(url))continue;
    const cutoff=validClock(caseRecord.temporalWindow.cutoff),current=validClock(now);
    if(/\/summary\/[^/]*(hour|day|week|month)\.geojson$/i.test(url.pathname)&&(!cutoff||!current||current.microseconds-cutoff.microseconds>86400000000n))continue;
    targets.push({sourceRef:{},authorizationRef:declaration.canonicalRef,url:url.toString(),host:url.hostname,sourceType:'UNCLASSIFIED_PUBLIC_CANDIDATE',declaredSourceVersion:null,declaredPublisher:null,priorByteHash:null});
@@ -117,7 +133,7 @@ function proposeAcquisitionTasks(input:{caseRecord:CaseRow;objects:readonly Obje
  }
  const targetRefs=targets.flatMap(t=>[t.sourceRef,t.authorizationRef].filter(x=>x?.id));
  const protocolRefs=objects.filter(o=>o.kind==='RECORD'&&o.payload.contract==='SFI-CASE-SOURCE-PROTOCOL-1.0'&&o.payload.caseCutoff===caseRecord.temporalWindow.cutoff).flatMap(o=>o.canonicalRef?.id?[o.canonicalRef]:[]);
- const candidateAnchors=policy==='PACKET_ONLY'?[]:objects.filter(o=>o.kind==='SOURCE'&&!!o.canonicalRef?.id&&/^(OFFICIAL_PUBLIC_|PUBLIC_)/.test(String(o.payload.sourceType))).flatMap(o=>{
+ const candidateAnchors=policy==='PACKET_ONLY'?[]:objects.filter(o=>o.kind==='SOURCE'&&!!o.canonicalRef?.id&&(/^PUBLIC_/.test(String(o.payload.sourceType))||eligibleDeclaredPublicType(text(o.payload.sourceType),publicOfficialUrl(o.payload.externalRef)))).flatMap(o=>{
   const u=publicOfficialUrl(o.payload.externalRef);
   return u?[{sourceRef:o.canonicalRef,url:u.toString(),sourceType:o.payload.sourceType,authority:'RECORDED_PUBLIC_SOURCE_LINK_NOT_NEW_AUTHORIZATION'}]:[];
  }).slice(0,8);
