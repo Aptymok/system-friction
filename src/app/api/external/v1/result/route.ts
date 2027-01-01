@@ -5,6 +5,7 @@ import { appendEpistemicEvent } from '@/memory/events/eventStore';
 import { readWritableCycle } from '@/core/cycle/universalSignalCycle';
 import { sha256 } from '@/core/operational/common';
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { resolveMaterialWorkIntent } from '@/core/case-platform/caseIntakeResolver';
 import { resolveExternalWorkProject, boundWorkProjectMatches } from '@/core/case-platform/caseProjectAssignment';
 
 export const dynamic='force-dynamic';
@@ -37,15 +38,58 @@ export async function GET(req:Request){
   const project=await resolveExternalWorkProject(db,auth.credential,url.searchParams.get('projectId'),'read');
   if(!project.ok)return NextResponse.json({ok:false,error:project.error},{status:project.status});
   const limit=Math.max(1,Math.min(50,Math.floor(Number(url.searchParams.get('limit'))||20)));
-  const found=await db.from('epistemic_events').select('event_id,sequence,event_name,epistemic_class,payload,occurred_at,hash_self').eq('event_name','SFI_PROJECT_DELIVERABLE_RECORDED').eq('logbook_id',`project-deliverables:${project.projectId}`).eq('payload->>projectTenantId',project.projectTenantId).order('sequence',{ascending:false}).limit(limit);
+  const found=await db.from('epistemic_events').select('event_id,sequence,event_name,epistemic_class,payload,occurred_at,hash_self').in('event_name',['SFI_PROJECT_WORK_INTENT_RECORDED','SFI_PROJECT_DELIVERABLE_RECORDED','SFI_PROJECT_DELIVERABLE_RETURN_RECORDED']).eq('logbook_id',`project-deliverables:${project.projectId}`).eq('payload->>projectTenantId',project.projectTenantId).order('sequence',{ascending:false}).limit(limit);
   if(found.error)return NextResponse.json({ok:false,error:'PROJECT_DELIVERABLE_READ_FAILED'},{status:503});
-  return NextResponse.json({ok:true,projectId:project.projectId,deliverables:found.data??[]},{status:200});
+  const rows=found.data??[];
+  return NextResponse.json({ok:true,projectId:project.projectId,deliverables:rows.filter(e=>e.event_name==='SFI_PROJECT_DELIVERABLE_RECORDED'),workIntents:rows.filter(e=>e.event_name==='SFI_PROJECT_WORK_INTENT_RECORDED'),deliverableReturns:rows.filter(e=>e.event_name==='SFI_PROJECT_DELIVERABLE_RETURN_RECORDED')},{status:200});
 }
 
 export async function POST(req:Request){
   const auth=authorizeExternalRequest(req,'lab:write');
   if(!auth.credential)return NextResponse.json(externalAuthError(auth,'lab:write'),{status:401});
   const body=await req.json().catch(()=>({})) as Row;
+  const mode=text(body.intakeMode);
+  const readProjectEvent=async(eventId:string,projectId:string,tenantId:string,eventName:string)=>{
+    const found=await createServiceSupabaseClient().from('epistemic_events').select('*').eq('event_id',eventId).eq('event_name',eventName).eq('logbook_id',`project-deliverables:${projectId}`).eq('payload->>projectTenantId',tenantId).maybeSingle();
+    return found.error?{ok:false as const,status:503,error:'PROJECT_RECORD_READ_FAILED'}:!found.data?{ok:false as const,status:409,error:'PROJECT_RECORD_NOT_OBSERVED'}:{ok:true as const,event:found.data};
+  };
+  if(mode==='PROJECT_WORK_INTENT'||mode==='PROJECT_DELIVERABLE_RETURN'){
+    if(body.cycleId!==undefined&&body.cycleId!==null)return NextResponse.json({ok:false,error:'PROJECT_WORK_MUST_NOT_DECLARE_RESEARCH_CYCLE'},{status:400});
+    const project=await resolveExternalWorkProject(createServiceSupabaseClient(),auth.credential,body.projectId);
+    if(!project.ok)return NextResponse.json({ok:false,error:project.error},{status:project.status});
+    const {projectId,projectTenantId,attractorRefId}=project;
+    const actorId=externalActor(auth.credential),tenantId=auth.credential.tenantId??'sfi';
+    const common={projectId,projectTenantId,attractorRefId,actorId,tenantId,cycleId:null};
+    const logbookId=`project-deliverables:${projectId}`;
+    if(mode==='PROJECT_WORK_INTENT'){
+      const clean=sanitize(body.workIntent);
+      if(!text(body.objective)||!clean||typeof clean!=='object'||Array.isArray(clean)||JSON.stringify(clean).length>100_000)return NextResponse.json({ok:false,error:'PROJECT_WORK_INTENT_INCOMPLETE'},{status:400});
+      const plan=resolveMaterialWorkIntent({objective:body.objective},clean,{verified:true,id:projectId});
+      const priorIntentEventId=text(body.priorIntentEventId);
+      if(priorIntentEventId){
+        const old=await readProjectEvent(priorIntentEventId,projectId,projectTenantId,'SFI_PROJECT_WORK_INTENT_RECORDED');
+        if(!old.ok)return NextResponse.json({ok:false,error:old.error},{status:old.status});
+      }
+      const event=await appendEpistemicEvent({eventName:'SFI_PROJECT_WORK_INTENT_RECORDED',epistemicClass:'declared',confidence:1,
+        payload:{...common,contract:'SFI-MATERIAL-WORK-INTENT-1.0',objective:text(body.objective),workIntent:clean,plan,priorIntentEventId,executionAuthorityGranted:false},
+        occurredAt:new Date().toISOString(),source:{sourceId:actorId,sourceType:'external_project_intent'},logbookId,lineage:[projectId,...(priorIntentEventId?[priorIntentEventId]:[])]});
+      if(!event.ok)return NextResponse.json(event,{status:500});
+      return NextResponse.json({ok:true,projectId,eventId:event.data.event_id,event:event.data,returnProposal:plan.returnProposal,plan,next:plan.readyForExecution?'Record actual completion only after execution under existing authority; include workIntentEventId.':'Resolve only the missing items; append a revised intent referencing this event.'},{status:201});
+    }
+    const deliverableEventId=text(body.deliverableEventId);
+    const feedback=sanitize(body.result) as Row|null;
+    const ret=feedback?.return&&typeof feedback.return==='object'&&!Array.isArray(feedback.return)?feedback.return as Row:{};
+    const observedAt=text(ret.observedAt),outcome=text(ret.outcome),sourceRef=text(ret.sourceRef),evidenceRefs=Array.isArray(ret.evidenceRefs)?ret.evidenceRefs.filter((x):x is string=>typeof x==='string'&&!!x.trim()):[];
+    if(!deliverableEventId||!observedAt||!/^\d{4}-\d{2}-\d{2}T.*Z$/.test(observedAt)||!Number.isFinite(Date.parse(observedAt))||Date.parse(observedAt)>Date.now()||!outcome||!sourceRef||!evidenceRefs.length||JSON.stringify(feedback).length>100_000)return NextResponse.json({ok:false,error:'PROJECT_RETURN_OBSERVATION_INCOMPLETE'},{status:400});
+    const linked=await readProjectEvent(deliverableEventId,projectId,projectTenantId,'SFI_PROJECT_DELIVERABLE_RECORDED');
+    if(!linked.ok)return NextResponse.json({ok:false,error:linked.error},{status:linked.status});
+    const event=await appendEpistemicEvent({eventName:'SFI_PROJECT_DELIVERABLE_RETURN_RECORDED',epistemicClass:'declared',confidence:1,
+      payload:{...common,contract:'SFI-PROJECT-DELIVERABLE-RETURN-1.0',deliverableEventId,observedAt,outcome,sourceRef,evidenceRefs,returnState:'REPORTED',verificationBasis:'AUTHENTICATED_OPERATOR_ATTESTATION',scientificCalibration:false},
+      occurredAt:new Date().toISOString(),source:{sourceId:actorId,sourceType:'external_project_feedback'},logbookId,lineage:[...new Set([projectId,deliverableEventId,sourceRef,...evidenceRefs])]});
+    if(!event.ok)return NextResponse.json(event,{status:500});
+    return NextResponse.json({ok:true,projectId,eventId:event.data.event_id,event:event.data,returnState:'REPORTED',cycleId:null},{status:201});
+  }
+
   const object=body.object&&typeof body.object==='object'&&!Array.isArray(body.object)?sanitize(body.object) as Row:null;
   const result=body.result&&typeof body.result==='object'&&!Array.isArray(body.result)?sanitize(body.result) as Row:null;
   if(!object||!result)return NextResponse.json({ok:false,error:'object_and_structured_result_required'},{status:400});
@@ -65,18 +109,29 @@ export async function POST(req:Request){
     const {projectId,projectTenantId,attractorRefId}=project;
     const actorId=externalActor(auth.credential), tenantId=auth.credential.tenantId??'sfi';
     const suppliedLineage=Array.isArray(body.lineage)?body.lineage.filter((v):v is string=>typeof v==='string'&&!!v.trim()).slice(0,95):[];
+    const workIntentEventId=text(body.workIntentEventId);
+    let returnProposal:Row={state:'NO_NEED_UNDECLARED',required:false};
+    if(workIntentEventId){
+      const linked=await readProjectEvent(workIntentEventId,projectId,projectTenantId,'SFI_PROJECT_WORK_INTENT_RECORDED');
+      if(!linked.ok)return NextResponse.json({ok:false,error:linked.error},{status:linked.status});
+      const plan=linked.event.payload?.plan as Row|undefined;
+      if(plan?.readyForExecution!==true||plan.mode!=='DELIVERABLE'||plan.purpose!==text(body.objective))return NextResponse.json({ok:false,error:'PROJECT_WORK_INTENT_NOT_RESOLVED_OR_MISMATCH'},{status:409});
+      returnProposal=(plan.returnProposal??{}) as Row;
+    }
+    const returnRequired=returnProposal.required===true;
+
     const event=await appendEpistemicEvent({
       eventName:'SFI_PROJECT_DELIVERABLE_RECORDED',epistemicClass:'declared',confidence:1,
-      payload:{contract:'SFI-PROJECT-DELIVERABLE-1.0',admissionMode:'PROJECT_DELIVERABLE',executionState:'COMPLETED',returnRequired:false,returnState:'NOT_OBSERVED',
+      payload:{contract:'SFI-PROJECT-DELIVERABLE-1.0',admissionMode:'PROJECT_DELIVERABLE',executionState:'COMPLETED',returnRequired,returnProposal,workIntentEventId,returnState:'NOT_OBSERVED',
         verificationBasis:'AUTHENTICATED_OPERATOR_ATTESTATION',confidenceBasis:'AUTHENTICATED_DECLARATION_RECEIVED',actorId,tenantId,projectId,projectTenantId,attractorRefId,cycleId:null,
         objectKey:text(object.objectKey),object,objective:text(body.objective),result,
         outputRef,outputSha256:digest.toLowerCase(),verification:{verifiedAt,method:verificationMethod,ref:verificationRef},rawObjectPersisted:false},
       occurredAt:new Date().toISOString(),source:{sourceId:actorId,sourceType:'external_project_deliverable'},
-      logbookId:`project-deliverables:${projectId}`,lineage:[...new Set([projectId,outputRef,digest,verificationRef,...suppliedLineage])],
+      logbookId:`project-deliverables:${projectId}`,lineage:[...new Set([projectId,outputRef,digest,verificationRef,...(workIntentEventId?[workIntentEventId]:[]),...suppliedLineage])],
     });
     if(!event.ok)return NextResponse.json(event,{status:500});
-    return NextResponse.json({ok:true,admissionMode:'PROJECT_DELIVERABLE',projectId,projectTenantId,attractorRefId,cycleId:null,executionState:'COMPLETED',returnRequired:false,returnState:'NOT_OBSERVED',
-      eventId:event.data.event_id,event:event.data,next:'The project deliverable is recorded as completed by the accountable operator. Optional feedback may be recorded separately; no research cycle or RETURN is required.'},{status:201});
+    return NextResponse.json({ok:true,admissionMode:'PROJECT_DELIVERABLE',projectId,projectTenantId,attractorRefId,cycleId:null,executionState:'COMPLETED',returnRequired,returnProposal,workIntentEventId,returnState:'NOT_OBSERVED',
+      eventId:event.data.event_id,event:event.data,next:returnRequired?'The delivery is completed; its declared feedback remains pending. Record later observations via PROJECT_DELIVERABLE_RETURN.':'Delivery complete; no later RETURN is required. Optional feedback can be linked later.'},{status:201});
   }
   const isNonemptyRecord=(v:unknown):v is Row=>Boolean(v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length);
   const partitionKeys=new Set(['observed','declared','derived','inferred','simulated','missing','unresolved']);

@@ -5,7 +5,7 @@ import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 import { resolveExternalWorkProject, boundWorkProjectMatches } from '@/core/case-platform/caseProjectAssignment';
 import { appendEpistemicEvent } from '@/memory/events/eventStore';
 import { evaluateUniversalAnalysisSufficiency } from '@/core/case-platform/epistemicSufficiency';
-import { resolveUniversalCaseIntake } from '@/core/case-platform/caseIntakeResolver';
+import { resolveUniversalCaseIntake, resolveMaterialWorkIntent } from '@/core/case-platform/caseIntakeResolver';
 import { acquireUniversalWebEvidence, resolveUniversalEvidenceRequirements } from '@/core/case-platform/evidenceRequirementResolver';
 import { assessUniversalClosure, declareReturnPolicy, type DeclaredReturnPolicy } from '@/core/cycle/universalClosure';
 import { contrastLatestUniversalReturn } from '@/core/cycle/universalEmpiricalContinuation';
@@ -312,6 +312,7 @@ export async function POST(req: Request) {
   const hydration = await hydrateUniversalCycleInput(rawInput, tenantId, { resumeCycleId: requestedResumeCycleId, projectId:workProject.projectId });
   const input = hydration.input;
 
+  const workContract=resolveMaterialWorkIntent(input,body.workIntent,{verified:true,id:workProject.projectId});
   const contract = describeUniversalSignalContract(input);
   const openCycles = await readUniversalOpenCycles();
   const normalizedSignal = normalizeUniversalSignal(input.signal);
@@ -388,7 +389,7 @@ export async function POST(req: Request) {
   const cycleBlocked = cycleGate.blocking.length > 0 && !resumeMatchesBlocking && body.continueWithOpenCycles !== true;
 
   if (operation === 'intake') {
-    const persisted = await persistUniversalSignal(input, actorId, tenantId, workProject, returnPolicy);
+    const persisted = await persistUniversalSignal({...input,context:{...record(input.context),workIntent:body.workIntent??null,workContract}}, actorId, tenantId, workProject, returnPolicy);
     const suggestedResumeCycleId = cycleGate.blocking.length === 1 ? String(cycleGate.blocking[0].cycleId ?? '') || null : null;
     return NextResponse.json({
       ok: persisted.event.ok,
@@ -401,7 +402,7 @@ export async function POST(req: Request) {
       signal: persisted.signal,
       eventId: persisted.event.ok ? String(persisted.event.data.event_id ?? '') : null,
       event: persisted.event.ok ? persisted.event.data : persisted.event,
-      intakePlan,
+      intakePlan,workContract,
       clarifyingQuestions,
       sufficiency,
       evidenceRequirement,
@@ -513,7 +514,7 @@ export async function POST(req: Request) {
     }, { status: 424 });
   }
 
-  const persisted = await persistUniversalSignal(input, actorId, tenantId, workProject, returnPolicy);
+  const persisted = await persistUniversalSignal({...input,context:{...record(input.context),workIntent:body.workIntent??null,workContract}}, actorId, tenantId, workProject, returnPolicy);
   if (!persisted.event.ok) return NextResponse.json(persisted.event, { status: 500 });
 
   const preparedInput: UniversalCycleInput = {

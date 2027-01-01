@@ -278,7 +278,7 @@ async function readLatestUnfinalizedCheckpoint(context: KernelContext): Promise<
 function returnPlan(context: KernelContext) {
   const requirement=row(context.metadata?.returnPolicy);
   const explicit=requirement.contract==='SFI-RETURN-REQUIREMENT-1.0';
-  const optional=explicit&&requirement.closureClass==='DESCRIPTIVE_DELIMITED'&&requirement.required===false;
+  const optional=explicit&&requirement.required===false;
   const required=explicit&&requirement.required===true;
   const observation=row(requirement.observation);
   const expectedSignals = [...new Set(context.predictions.flatMap((item) => item.expectedSignals ?? []))];

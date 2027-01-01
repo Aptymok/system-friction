@@ -188,11 +188,11 @@ test('O05: shared gateway and autonomous RETURN, closure, learning and preregist
       '@/integrations/auth/externalAuth': {authorizeExternalRequest:()=>({credential:{tenantId:tenant,authMethod:'oauth',subjectId}}),externalActor:()=> 'test-root',externalAuthError:()=>({})},
     };
     const real = new Set([
-      'src/core/case-platform/caseProjectAssignment.ts','src/core/cycle/universalSignalCycle.ts','src/core/cycle/universalEmpiricalContinuation.ts',
+      'src/core/case-platform/caseProjectAssignment.ts','src/core/case-platform/caseIntakeResolver.ts','src/core/cycle/universalSignalCycle.ts','src/core/cycle/universalEmpiricalContinuation.ts',
       'src/core/cycle/universalClosure.ts','src/core/cycle/universalCalibrationState.ts',
       'src/core/cycle/universalReturnContrastIdempotency.ts','src/core/validation/explicitUtcInstant.ts','src/memory/amv/universalLearningQuarantine.ts',
       'src/memory/events/eventStore.ts','src/memory/events/atomicAppend.ts','packages/events/src/schema.ts',
-      'src/app/api/external/v1/signal/route.ts','src/app/api/external/v1/result/route.ts','src/core/operational/common.ts','src/integrations/mcp/authenticatedGatewayProjection.ts','src/core/cognitive-twin/adaptiveLearningContext.ts',
+      'src/app/api/external/v1/signal/route.ts','src/app/api/external/v1/result/route.ts','src/app/api/external/v1/execution-contract/route.ts','src/core/operational/common.ts','src/integrations/mcp/authenticatedGatewayProjection.ts','src/core/cognitive-twin/adaptiveLearningContext.ts',
     ].map(p=>resolve(p)));
     const cache = new Map<string,any>();
     function load(file: string): any {
@@ -202,7 +202,7 @@ test('O05: shared gateway and autonomous RETURN, closure, learning and preregist
       const code=ts.transpileModule(readFileSync(full,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
       vm.runInNewContext(code,{URL,exports,require:(id: string)=>{
         if(Object.hasOwn(mocks,id))return mocks[id];
-        if(id==='crypto'||id==='node:crypto')return nodeRequire(id);
+        if(id==='crypto'||id==='node:crypto'){const crypto=nodeRequire(id);return {...crypto,default:crypto};}
         const base=id.startsWith('@/')?resolve('src',id.slice(2)):resolve(dirname(full),id);
         const path=[base,base+'.ts',resolve(base,'index.ts')].find(p=>real.has(p)&&existsSync(p));
         if(path)return load(path);
@@ -217,6 +217,16 @@ test('O05: shared gateway and autonomous RETURN, closure, learning and preregist
     const {promoteUniversalLearningCandidate:promote}=load('src/memory/amv/universalLearningQuarantine.ts');
     const {POST:post}=load('src/app/api/external/v1/signal/route.ts');
     const {POST:postResult,GET:getDeliverables}=load('src/app/api/external/v1/result/route.ts');
+    const {POST:describeWork}=load('src/app/api/external/v1/execution-contract/route.ts');
+    const planResponse=await describeWork(new Request('https://test.invalid',{method:'POST',body:JSON.stringify({projectId,input:{objective:'Deliver a master',signal:{kind:'audio',name:'Isolated fixture'}},workIntent:{mode:'DELIVERABLE',expectedOutput:'24-bit WAV',returnProposal:{required:true,expectation:'Artist response',rationale:'User requested acceptance',origin:'AGENT',disposition:'PROPOSED'},evidenceNeeds:[{key:'source',requirement:'Source authorization',phase:'BEFORE_EXECUTION',source:'Artist',responsibility:'USER'}]}})}));
+    assert.equal(planResponse.status,200);
+    assert.equal(planResponse.body.workContract.project.verified,true);
+    assert.equal(planResponse.body.workContract.readyForExecution,false);
+    assert.equal(planResponse.body.workContract.returnProposal.state,'PROPOSED');
+    assert.equal(planResponse.body.workContract.missingEvidence[0].key,'source');
+    assert.equal(planResponse.body.workContract.proposalWrite.body.intakeMode,'PROJECT_WORK_INTENT');
+    assert.equal(planResponse.body.methodPlan,null,'delivery does not invoke research method selection');
+
     async function record(cycleId: string,eventName: string,body: Record<string,unknown>,epistemicClass='derived'){
       const result=await append({eventName,epistemicClass,confidence:0.6,logbookId:'universal-cycle:'+cycleId,
         payload:{cycleId,tenantId:tenant,...body},occurredAt:new Date().toISOString()});
@@ -270,6 +280,12 @@ test('O05: shared gateway and autonomous RETURN, closure, learning and preregist
     assert.equal((await submitResult({...delivery,result:{delivery:{outputRef:'file:missing-hash'}}})).status,400);
     const lifecycleCount=async()=>Number((await db.query<{n:string}>("select count(*) as n from epistemic_events where event_name in ('SFI_UNIVERSAL_CYCLE_OPENED','SFI_UNIVERSAL_RETURN_RECORDED','SFI_UNIVERSAL_RETURN_CONTRASTED')")).rows[0].n);
     const beforeDeliveryLifecycle=await lifecycleCount();
+    const intentBody={projectId,intakeMode:'PROJECT_WORK_INTENT',objective:'Deliver the report',workIntent:{mode:'DELIVERABLE',expectedOutput:'Verified PDF',returnProposal:{required:true,expectation:'Owner confirms usability',rationale:'Requested acceptance',origin:'USER',disposition:'DECLARED'},evidenceNeeds:[]}};
+    const workIntent=await submitResult(intentBody);
+    assert.equal(workIntent.status,201);
+    assert.equal(workIntent.body.event.event_name,'SFI_PROJECT_WORK_INTENT_RECORDED');
+    assert.equal(workIntent.body.returnProposal.required,true);
+
     const delivered=await submitResult(delivery);
     assert.equal(delivered.status,201);
     assert.equal(delivered.body.admissionMode,'PROJECT_DELIVERABLE');
@@ -288,6 +304,16 @@ test('O05: shared gateway and autonomous RETURN, closure, learning and preregist
     assert.equal(checkDelivery.body.deliverables[0].payload.outputSha256,'b'.repeat(64));
     const forbidden=await getDeliverables(new Request('https://test.invalid?projectId='+randomUUID()));
     assert.equal(forbidden.status,403);
+    const linkedDelivery=await submitResult({...delivery,workIntentEventId:workIntent.body.eventId});
+    assert.equal(linkedDelivery.status,201);
+    assert.equal(linkedDelivery.body.returnRequired,true);
+    assert.equal(linkedDelivery.body.event.payload.workIntentEventId,workIntent.body.eventId);
+    const feedback=await submitResult({projectId,intakeMode:'PROJECT_DELIVERABLE_RETURN',deliverableEventId:linkedDelivery.body.eventId,result:{return:{outcome:'Owner confirmed usability',observedAt:'2027-01-01T13:00:00Z',sourceRef:'feedback:owner',evidenceRefs:['feedback:record']}}});
+    assert.equal(feedback.status,201);
+    assert.equal(feedback.body.event.event_name,'SFI_PROJECT_DELIVERABLE_RETURN_RECORDED');
+    assert.equal(feedback.body.event.payload.deliverableEventId,linkedDelivery.body.eventId);
+    assert.equal(await lifecycleCount(),beforeDeliveryLifecycle,'project feedback must not generate an empirical cycle');
+
 
     const candidate = await submitResult({...data,intakeMode:'PRE_CYCLE',projectId});
     assert.equal(candidate.status,201);

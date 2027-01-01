@@ -375,3 +375,48 @@ export function deriveHypothesisIntakeFromNarrative(inputValue: unknown) {
     boundary:'SFI GENERATED CANDIDATE, NOT PREREGISTERED. No metric calibration, source validation, observed RETURN, causal effect, autonomous governance or execution is inferred. User direction is not scored by external valuation.',
   };
 }
+
+/** Negotiated work purpose, not inferred from a file type or method category.
+ * This is a read-only preflight: the authenticated caller's proposal is not authority/evidence. */
+export function resolveMaterialWorkIntent(inputValue:unknown,workValue:unknown,project:{verified:boolean;id:string|null}){
+ const input=row(inputValue),work=row(workValue),proposal=row(work.returnProposal);
+ const purpose=text(work.purpose)??text(input.objective)??text(input.question);
+ const mode=['DELIVERABLE','RESEARCH','OBSERVATION','PROTOTYPE'].includes(String(work.mode))?String(work.mode):null;
+ const expectedOutput=text(work.expectedOutput);
+ const evidenceNeeds=(Array.isArray(work.evidenceNeeds)?work.evidenceNeeds:[]).slice(0,50).flatMap(value=>{
+   const n=row(value),key=text(n.key),requirement=text(n.requirement);
+   if(!key||!requirement)return [];
+   const phase=['BEFORE_EXECUTION','BEFORE_COMPLETION','LATER_RETURN'].includes(String(n.phase))?String(n.phase):'BEFORE_EXECUTION';
+   const reference=text(n.reference);
+   return [{key,requirement,phase,source:text(n.source),responsibility:text(n.responsibility)==='USER'?'USER':'SFI',reference,status:reference?'REFERENCE_DECLARED':'MISSING'}];
+ });
+ const missingEvidence=evidenceNeeds.filter(e=>e.status==='MISSING');
+ const explicit=typeof proposal.required==='boolean';
+ const required=explicit?proposal.required===true:mode==='DELIVERABLE'?false:null;
+ const origin=['USER','AGENT','SFI'].includes(String(proposal.origin))?String(proposal.origin):null;
+ const disposition=['PROPOSED','DECLARED','AUTHORIZED_SCOPE'].includes(String(proposal.disposition))?String(proposal.disposition):null;
+ const expectation=text(proposal.expectation),rationale=text(proposal.rationale);
+ const settled=explicit&&Boolean(origin&&rationale)&&(!required||Boolean(expectation))&&(disposition==='DECLARED'||disposition==='AUTHORIZED_SCOPE');
+ const state=settled?(required?'REQUIRED':'NO_NEED'):!explicit&&mode==='DELIVERABLE'?'NO_NEED_UNDECLARED':explicit?'PROPOSED':'UNRESOLVED';
+ const missing:string[]=[];
+ if(!project.verified)missing.push('AUTHORIZED_PROJECT');
+ if(!purpose)missing.push('WORK_PURPOSE');
+ if(!mode)missing.push('WORK_MODE');
+ if(mode==='DELIVERABLE'&&!expectedOutput)missing.push('EXPECTED_OUTPUT');
+ if(state==='PROPOSED'||state==='UNRESOLVED')missing.push('RETURN_DECISION');
+ if(missingEvidence.some(e=>e.phase==='BEFORE_EXECUTION'))missing.push('PRE_EXECUTION_EVIDENCE');
+ const readyForExecution=missing.length===0;
+ const nextOperation=readyForExecution?(mode==='DELIVERABLE'?'persistSfiStructuredResult':'processSfiSignal'):'getSfiExecutionContract';
+ return {contract:'SFI-MATERIAL-WORK-INTENT-1.0',project,purpose,mode,expectedOutput,returnProposal:{state,required,origin,disposition,expectation,rationale,
+   authorityBoundary:'Caller-attested proposal or declaration; authenticated actor is the recorder, not independent user acceptance.'},
+   requiredEvidence:{
+     beforeExecution:['authorized project and objective','source identity and permission where source material is processed','known constraints and accepted scope'],
+     beforeCompletion:mode==='DELIVERABLE'?['actual output reference','output SHA-256','verification timestamp, method and receipt','procedure/parameters and material exclusions appropriate to the goal']:['research method and scoped source/evidence references','observed or derived measurements with limitations'],
+     laterReturn:required?['declared expected outcome','source or observer','time/window','observed outcome and linked evidence references']:[],
+     note:'These are checkpoints, not additional mandatory user questions. Verify them using the tools and source material already available; only ask for what is irreducibly missing.',
+   },
+   evidenceNeeds,missingEvidence,missing,readyForExecution,nextOperation,
+   proposalWrite:project.verified&&purpose?{operationId:'persistSfiStructuredResult',body:{projectId:project.id,intakeMode:'PROJECT_WORK_INTENT',objective:purpose,workIntent:work},revisionField:'priorIntentEventId'}:null,
+   nextCall:nextOperation==='persistSfiStructuredResult'?{operationId:nextOperation,body:{projectId:project.id,intakeMode:'PROJECT_WORK_INTENT',objective:purpose,workIntent:work}}:nextOperation==='processSfiSignal'?{operationId:nextOperation,body:{operation:'intake',projectId:project.id,workIntent:work,input:{signal:{kind:row(input.signal).kind,name:row(input.signal).name,sourceUrl:row(input.signal).sourceUrl,assetRef:row(input.signal).assetRef},question:input.question,objective:purpose}}}:{operationId:nextOperation},
+   rule:'Select the work purpose semantically from the conversation. A return is proposed or declared according to the objective, never inferred from object type. Acquire authorized evidence yourself; ask the user only for unresolved intent, access, authority or material SFI cannot acquire. References are not evidence admission. Readiness is not execution authority.'};
+}

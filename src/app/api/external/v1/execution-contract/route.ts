@@ -1,6 +1,11 @@
 import { NextResponse } from 'next/server';
 import { authorizeExternalRequest, externalActor, externalAuthError } from '@/integrations/auth/externalAuth';
-import { resolveUniversalCaseIntake } from '@/core/case-platform/caseIntakeResolver';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { resolveExternalWorkProject } from '@/core/case-platform/caseProjectAssignment';
+import { listOperationalTenants } from '@/core/case-platform/repository';
+import { evaluateUniversalAnalysisSufficiency } from '@/core/case-platform/epistemicSufficiency';
+import { resolveUniversalEvidenceRequirements } from '@/core/case-platform/evidenceRequirementResolver';
+import { resolveUniversalCaseIntake, resolveMaterialWorkIntent } from '@/core/case-platform/caseIntakeResolver';
 import { describeUniversalSignalContract, normalizeUniversalSignal, type UniversalCycleInput } from '@/core/cycle/universalSignalCycle';
 
 export const dynamic = 'force-dynamic';
@@ -36,19 +41,44 @@ export async function POST(req:Request){
   const safeSignal={...input.signal,content:undefined};
   const safeInput={...input,signal:safeSignal};
   const signal=normalizeUniversalSignal(safeSignal);
-  const contract=describeUniversalSignalContract(safeInput);
-  const intakePlan=resolveUniversalCaseIntake(safeInput);
-  const clarifyingQuestions=intakePlan.questions.map((item)=>item.question);
   const declaredFunction=typeof input.declaredFunction==='string'?input.declaredFunction:'';
   const extracted=record(input.signal.extracted);
   const metadata=record(input.signal.metadata);
   const provenance=record(input.signal.provenance);
   const suppliedContentHash=text((input.signal as unknown as Row).objectHash)??text(extracted.objectHash)??text(extracted.contentHash)??text(metadata.objectHash)??text(provenance.objectHash);
+  const projectId=text(body.projectId);
+  const credential=auth.credential;
+  const db=createServiceSupabaseClient();
+  let project={verified:false,id:projectId};
+  let projectError:string|null=null;
+  let projectChoices:Array<{id:string;name:string}>=[];
+  if(projectId){
+    const check=await resolveExternalWorkProject(db,credential,projectId);
+    if(check.ok)project={verified:true,id:check.projectId};
+    else projectError=check.error;
+  }else if(credential.authMethod==='oauth'&&credential.subjectId){
+    try{
+      const tenants=await listOperationalTenants(credential.subjectId);
+      const authorized=tenants.filter(t=>t.status==='ACTIVE'&&['OWNER','ADMIN','OPERATOR'].includes(t.role)).map(t=>t.id);
+      if(authorized.length){
+        const projects=await db.from('sfi_projects').select('id,name,attractor_ref').in('tenant_id',authorized).eq('status','ACTIVE').limit(100);
+        if(projects.error)projectError='SFI_PROJECT_LIST_FAILED';
+        else projectChoices=(projects.data??[]).filter(p=>Boolean(p.attractor_ref?.id)).map(p=>({id:String(p.id),name:String(p.name)}));
+      }
+    }catch{projectError='SFI_PROJECT_LIST_FAILED';}
+  }
+  const workContract=resolveMaterialWorkIntent(safeInput,body.workIntent,project);
+  const deliverable=workContract.mode==='DELIVERABLE';
+  const contract=deliverable?null:describeUniversalSignalContract(safeInput);
+  const intakePlan=deliverable?null:resolveUniversalCaseIntake(safeInput);
+  const clarifyingQuestions=intakePlan?.questions.map(item=>item.question)??[];
+
 
   return NextResponse.json({
     ok:true,
     actor:externalActor(auth.credential),
-    contractVersion:'SFI-EXECUTION-CONTRACT-1.2',
+    contractVersion:'SFI-EXECUTION-CONTRACT-1.3',
+    workContract:{...workContract,projectError,projectChoices,projectSelectionRule:'Choose an existing active authorized project that actually matches the objective; do not invent a project or assign unrelated material to an umbrella.'},
     storagePolicy:{default:'REFERENCE_ONLY',rawObjectAccepted:false,rawObjectPersisted:false,exception:'PRESERVE_EVIDENCE only through a separate governed evidence workflow'},
     object:{
       kind:signal.kind,
@@ -62,14 +92,17 @@ export async function POST(req:Request){
       assetRef:signal.assetRef,
     },
     identityRule:'objectHash is reserved for a client-computed content fingerprint. referenceHash identifies the metadata/reference envelope and must not be compared as a content hash.',
-    intakePlan,
-    clarifyingQuestions,
-    ready:intakePlan.blockingQuestions.length===0,
-    readinessRule:'Only unresolved intent blocks pre-observation. Object function, system/temporal boundary, outcome criteria and privacy details should first be inferred from material observation when possible.',
-    methodPlan:contract.methodPlan,
-    agentPlan:contract.agentPlan,
-    requiredMeasurements:measurements(signal.kind,declaredFunction),
-    executionOrder:['individuate object','materially inspect the supplied object','infer representation/function/boundaries when observable','extract only required measurements','sanitize/minimize retained structured material','separate observed/declared/derived/inferred/simulated/missing','reconstruct relevant history','ask only genuinely unresolved questions','load only relevant SFI world/field context','generate primary and rival hypotheses','cross-impact and risk analysis','identify dynamic attractors/ejectors separately from declared targets/exclusions','preserve invariants and constraints','design minimal perturbation','register expected and contradiction signals','return structured result to SFI'],
-    resultContract:{endpoint:'/api/external/v1/result',admission:'Existing open cycle with same tenant/object; otherwise explicit intakeMode PRE_CYCLE without cycleId. Receipt does not open a cycle or record RETURN.',required:['object with content fingerprint when available','question/objective','measurements','epistemic partition','hypotheses+rivals','risks','invariants','perturbation/prediction when applicable'],forbidden:['raw binary','base64 object','complete private file unless explicitly required by governed evidence preservation']},
+    intakePlan:deliverable?{contract:'SFI-MATERIAL-WORK-INTENT-1.0',missingContext:workContract.missing,readyForObservation:true}:intakePlan,
+    clarifyingQuestions:deliverable?workContract.missing:clarifyingQuestions,
+    ready:body.workIntent!==undefined?workContract.readyForExecution:(intakePlan?.blockingQuestions.length??0)===0,
+    readyForMaterialWork:workContract.readyForExecution,
+    readinessRule:'Readiness to observe is distinct from readiness to execute a project. Use workContract to resolve purpose, project, RETURN proposal and evidence needs before writing; only ask for irreducibly missing data or authority.',
+    methodPlan:contract?.methodPlan??null,
+    agentPlan:contract?.agentPlan??null,
+    evidenceRequirement:deliverable?workContract.requiredEvidence:resolveUniversalEvidenceRequirements(safeInput),
+    evidenceSufficiency:deliverable?{missing:workContract.missingEvidence,verification:'REFERENCES_DECLARED_ONLY'}:evaluateUniversalAnalysisSufficiency(safeInput),
+    requiredMeasurements:deliverable?['source authorization and identity','output identity and reference','output SHA-256','verification method and receipt','only goal-relevant measurements and declared constraints']:measurements(signal.kind,declaredFunction),
+    executionOrder:deliverable?['resolve project and purpose','negotiate declared RETURN or no need','register work intent with PROJECT_WORK_INTENT','acquire only required authorized material','execute within authority','verify output and register PROJECT_DELIVERABLE linked to workIntentEventId','record later feedback only when observed']:['individuate object','materially inspect the supplied object','infer representation/function/boundaries when observable','extract only required measurements','sanitize/minimize retained structured material','separate observed/declared/derived/inferred/simulated/missing','reconstruct relevant history','ask only genuinely unresolved questions','load only relevant SFI world/field context','generate primary and rival hypotheses','cross-impact and risk analysis','identify dynamic attractors/ejectors separately from declared targets/exclusions','preserve invariants and constraints','design minimal perturbation','register expected and contradiction signals','return structured result to SFI'],
+    resultContract:{endpoint:'/api/external/v1/result',admission:deliverable?'PROJECT_WORK_INTENT before execution; PROJECT_DELIVERABLE linked to intent after verification; PROJECT_DELIVERABLE_RETURN only for later observed feedback. No research cycle.':'Existing open cycle with same project and object; otherwise explicit PRE_CYCLE research candidate. A receipt does not open a cycle.',required:deliverable?['projectId','objective','workIntentEventId','object.objectKey','result.delivery.outputRef','result.delivery.sha256','result.delivery.verifiedAt','result.delivery.verificationMethod','result.delivery.verificationRef']:['object with content fingerprint when available','question/objective','measurements','epistemic partition','hypotheses+rivals','risks','invariants','perturbation/prediction when applicable'],forbidden:['raw binary','base64 object','complete private file unless explicitly required by governed evidence preservation']},
   });
 }

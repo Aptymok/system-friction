@@ -238,6 +238,7 @@ api.components.schemas.StructuredAnalysisResult = {
   description: 'For analysis, measurements and epistemicPartition are mandatory. For PROJECT_DELIVERABLE, delivery is mandatory; an operational receipt is not a scientific evidence admission.',
   properties: {
     summary: { type: 'string' },
+    return:{type:'object',required:['outcome','observedAt','sourceRef','evidenceRefs'],properties:{outcome:{type:'string'},observedAt:{type:'string',format:'date-time'},sourceRef:{type:'string'},evidenceRefs:{type:'array',items:{type:'string'}}}},
     delivery: { type:'object', required:['outputRef','sha256','verifiedAt','verificationMethod','verificationRef'], properties:{
       outputRef:{type:'string'},sha256:{type:'string',description:'64-character SHA-256 of output, without prefix'},verifiedAt:{type:'string',format:'date-time'},verificationMethod:{type:'string'},verificationRef:{type:'string'}
     }, additionalProperties:false },
@@ -267,16 +268,34 @@ api.components.schemas.StructuredResultAnalyzer = {
   additionalProperties: true,
 };
 
+api.components.schemas.MaterialWorkIntent = {
+ type:'object',description:'Agent or user proposes purpose, expected output, later RETURN and actual evidence needs. No file type mechanically determines RETURN.',
+ properties:{
+  mode:{type:'string',enum:['DELIVERABLE','RESEARCH','OBSERVATION','PROTOTYPE']},purpose:{type:'string'},expectedOutput:{type:'string'},
+  returnProposal:{type:'object',properties:{required:{type:'boolean'},expectation:{type:'string'},rationale:{type:'string'},origin:{type:'string',enum:['USER','AGENT','SFI']},disposition:{type:'string',enum:['PROPOSED','DECLARED','AUTHORIZED_SCOPE']}},additionalProperties:false},
+  evidenceNeeds:{type:'array',items:{type:'object',required:['key','requirement','phase'],properties:{key:{type:'string'},requirement:{type:'string'},phase:{type:'string',enum:['BEFORE_EXECUTION','BEFORE_COMPLETION','LATER_RETURN']},source:{type:'string'},responsibility:{type:'string',enum:['USER','SFI']},reference:{type:'string'}}}}
+ },additionalProperties:false
+};
+const executionRequest=api.components.schemas.ExecutionContractRequest;
+if(executionRequest?.properties){
+ executionRequest.properties.projectId={type:'string',format:'uuid'};
+ executionRequest.properties.workIntent={$ref:'#/components/schemas/MaterialWorkIntent'};
+}
+signalRequest.properties.workIntent={$ref:'#/components/schemas/MaterialWorkIntent'};
+const executionRoute=api.paths['/api/external/v1/execution-contract']?.post;
+if(executionRoute)executionRoute.description='Ask SFI for the project-bound work contract before executing: purpose, proposed RETURN, evidence needs, missing items, next MCP operation. Supply workIntent from natural conversation. No raw content or execution authority.';
 api.components.schemas.StructuredResultRequest = {
   type: 'object',
-  required: ['projectId', 'object', 'result', 'objective'],
+  required: ['projectId', 'intakeMode'],
   description: 'Every formal work record needs an active authorized project. Use CYCLE_LINKED or PRE_CYCLE for research analysis; use PROJECT_DELIVERABLE for completed operational work with output verification. A receipt is never a cycle.',
   properties: {
     projectId: {type:'string',format:'uuid',description:'Active project of the authenticated member, required.'},
     cycleId: { type: 'string', format: 'uuid', description: 'Existing open cycle UUID, only for CYCLE_LINKED.' },
-    intakeMode: { type: 'string', enum: ['PRE_CYCLE', 'CYCLE_LINKED','PROJECT_DELIVERABLE'], description: 'PRE_CYCLE is a research candidate. CYCLE_LINKED requires an open cycle for the same project and object. PROJECT_DELIVERABLE records a completed output without a research cycle or required RETURN.' },
+    intakeMode: { type: 'string', enum: ['PRE_CYCLE', 'CYCLE_LINKED','PROJECT_WORK_INTENT','PROJECT_DELIVERABLE','PROJECT_DELIVERABLE_RETURN'], description: 'PRE_CYCLE is a research candidate. CYCLE_LINKED requires an open cycle for the same project and object. PROJECT_WORK_INTENT records a proposal or agreed scope before execution. PROJECT_DELIVERABLE records output completion; PROJECT_DELIVERABLE_RETURN links later feedback to delivery. No research cycle for operational work.' },
     question: { type: 'string', description:'Required for research analysis, optional for operational deliverable.' },
     objective: { type: 'string' },
+    workIntent:{$ref:'#/components/schemas/MaterialWorkIntent'},
+    priorIntentEventId:{type:'string'},workIntentEventId:{type:'string'},deliverableEventId:{type:'string'},
     confidence: { type: 'number', minimum: 0, maximum: 1 },
     lineage: { type: 'array', items: { type: 'string' } },
     object: { $ref: '#/components/schemas/StructuredResultObject' },
@@ -305,9 +324,9 @@ api.paths['/api/external/v1/result'].get={
   responses:{'200':{description:'Project deliverables',content:{'application/json':{schema:{$ref:'#/components/schemas/GenericResponse'}}}},'400':{description:'Project ID required'},'403':{description:'Unauthorized project'},'503':{description:'Read unavailable'}},
   'x-sfi-scope':'observe',security:[{sfiOAuth:['observe']}]
 };
-signalRequest.properties.returnPolicy={type:'object',description:'Declare at opening, before cognitive execution. Required on run unless resuming the same frozen policy. Descriptive work has optional RETURN; empirical, longitudinal and intervention work require observation design. No post-result downgrade.',required:['closureClass','rationale'],properties:{
+signalRequest.properties.returnPolicy={type:'object',description:'Declare at opening, before cognitive execution. Required on run unless resuming the same frozen policy. The objective determines whether a later RETURN is required, independent of methodological class. Required RETURN needs an observation design. No post-result downgrade.',required:['closureClass','required','rationale'],properties:{
   closureClass:{type:'string',enum:['DESCRIPTIVE_DELIMITED','EMPIRICAL_CONTRAST','LONGITUDINAL','INTERVENTION']},
-  rationale:{type:'string'},required:{type:'boolean',description:'Derived from closureClass; if supplied must agree.'},
+  rationale:{type:'string'},required:{type:'boolean',description:'Explicitly declared from the purpose; never mechanically derived from closure class.'},
   observation:{type:'object',required:['target','source','expectedSignals','contradictionSignals','opensAt','closesAt','stoppingRule'],properties:{
     target:{type:'string'},source:{type:'string'},expectedSignals:{type:'array',items:{type:'string'}},contradictionSignals:{type:'array',items:{type:'string'}},
     opensAt:{type:'string',format:'date-time'},closesAt:{type:'string',format:'date-time'},stoppingRule:{type:'string'}

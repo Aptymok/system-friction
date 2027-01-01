@@ -93,9 +93,10 @@ test('declared descriptive work can conclude without a RETURN',()=>{
 
 test('RETURN requirement is a complete prospective declaration with windows, discriminators and stopping rule',()=>{
   const observation={target:'Measured response',source:'Independent measurement',expectedSignals:['target reached'],contradictionSignals:['target not reached'],opensAt:'2027-01-02T00:00:00Z',closesAt:'2027-01-09T00:00:00Z',stoppingRule:'Stop at observation window or objective evidence'};
-  const policy=declareReturnPolicy({closureClass:'EMPIRICAL_CONTRAST',rationale:'Measure effect',observation});
+  const policy=declareReturnPolicy({closureClass:'EMPIRICAL_CONTRAST',required:true,rationale:'Measure effect',observation});
   assert.equal(policy.ok,true);
   if(policy.ok){assert.equal(policy.policy.required,true);assert.deepEqual(policy.policy.observation,observation);}
-  assert.equal(declareReturnPolicy({closureClass:'EMPIRICAL_CONTRAST',rationale:'Measure effect',observation,required:false}).ok,false);
-  assert.equal(declareReturnPolicy({closureClass:'INTERVENTION',rationale:'Measure effect',observation:{...observation,closesAt:'2027-01-01T00:00:00Z'}}).ok,false);
+  assert.equal(declareReturnPolicy({closureClass:'EMPIRICAL_CONTRAST',rationale:'Historical data',required:false}).ok,true);
+  assert.equal(declareReturnPolicy({closureClass:'DESCRIPTIVE_DELIMITED',rationale:'Owner-requested observable feedback',observation,required:true}).ok,true);
+  assert.equal(declareReturnPolicy({closureClass:'INTERVENTION',required:true,rationale:'Measure effect',observation:{...observation,closesAt:'2027-01-01T00:00:00Z'}}).ok,false);
 });

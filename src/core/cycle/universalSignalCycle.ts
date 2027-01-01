@@ -364,7 +364,7 @@ export async function readUniversalCycleHistory(cycleId: string): Promise<Univer
   const closures = events.filter((row) => row.event_name === 'SFI_UNIVERSAL_CYCLE_CLOSED');
   const hasAnalysis = structuredResults.length > 0 || cognitiveRuns.length > 0 || aiSyntheses.length > 0;
   const policy=record(record(opened?.payload).returnPolicy);
-  const optionalReturn=policy.contract==='SFI-RETURN-REQUIREMENT-1.0'&&policy.closureClass==='DESCRIPTIVE_DELIMITED'&&policy.required===false;
+  const optionalReturn=policy.contract==='SFI-RETURN-REQUIREMENT-1.0'&&policy.required===false;
   // A contrast is an assessment attempt, not proof of calibration. All
   // consumers share the same latest-RETURN, evidence-linked predicate.
   const isCalibrated = hasVerifiedLatestUniversalReturnCalibration(events);

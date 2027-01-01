@@ -42,7 +42,8 @@ export function HumanSignalIngress() {
   const [opens,setOpens]=useState('');
   const [closes,setCloses]=useState('');
   const [stopping,setStopping]=useState('');
-  const requiresReturn=Boolean(closureClass&&closureClass!=='DESCRIPTIVE_DELIMITED');
+  const [returnRequirement,setReturnRequirement]=useState('');
+  const requiresReturn=returnRequirement==='REQUIRED';
   useEffect(()=>{
     if(auth.status!=='authenticated'||cycleId)return;
     let cancelled=false;
@@ -112,7 +113,8 @@ export function HumanSignalIngress() {
       <label style={field}><span>Question · optional</span><textarea style={{...inputStyle,minHeight:80}} value={question} onChange={e=>setQuestion(e.target.value)} /></label>
       <label style={field}><span>Objective · optional</span><textarea style={{...inputStyle,minHeight:80}} value={objective} onChange={e=>setObjective(e.target.value)} /></label>
       <label style={field}><span>Project</span><select required style={inputStyle} value={projectId} onChange={e=>setProjectId(e.target.value)}><option value="">Select an active project</option>{projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
-      <label style={field}><span>Purpose and RETURN requirement</span><select required style={inputStyle} value={closureClass} onChange={e=>setClosureClass(e.target.value)}><option value="">Select purpose</option><option value="DESCRIPTIVE_DELIMITED">Descriptive work — optional RETURN</option><option value="EMPIRICAL_CONTRAST">Empirical contrast — required observation</option><option value="LONGITUDINAL">Longitudinal — required observation</option><option value="INTERVENTION">Intervention — required observation</option></select></label>
+      <label style={field}><span>Methodological purpose</span><select required style={inputStyle} value={closureClass} onChange={e=>setClosureClass(e.target.value)}><option value="">Select purpose</option><option value="DESCRIPTIVE_DELIMITED">Descriptive work</option><option value="EMPIRICAL_CONTRAST">Empirical contrast</option><option value="LONGITUDINAL">Longitudinal</option><option value="INTERVENTION">Intervention</option></select></label>
+      <label style={field}><span>Does the objective require later observation?</span><select required style={inputStyle} value={returnRequirement} onChange={e=>setReturnRequirement(e.target.value)}><option value="">Select requirement</option><option value="NO_NEED">No need / optional feedback</option><option value="REQUIRED">Return required by the objective</option></select></label>
       <label style={field}><span>Reason for this requirement</span><textarea required style={inputStyle} value={rationale} onChange={e=>setRationale(e.target.value)}/></label>
       {requiresReturn&&<>
         <label style={field}><span>Observable target</span><input required style={inputStyle} value={target} onChange={e=>setTarget(e.target.value)}/></label>
@@ -124,7 +126,7 @@ export function HumanSignalIngress() {
         <label style={field}><span>Stopping rule</span><input required style={inputStyle} value={stopping} onChange={e=>setStopping(e.target.value)}/></label>
       </>}
       {error&&<p style={{color:'#e5a0a0'}}>{error}</p>}
-      <button style={buttonStyle} disabled={busy || !projectId || !closureClass || !rationale.trim() || (!content.trim()&&!sourceUrl.trim())}>{busy?'PERSISTING…':'OPEN SIGNAL CYCLE'}</button>
+      <button style={buttonStyle} disabled={busy || !projectId || !closureClass || !returnRequirement || !rationale.trim() || (!content.trim()&&!sourceUrl.trim())}>{busy?'PERSISTING…':'OPEN SIGNAL CYCLE'}</button>
     </form>}
 
     {cycleId && <>

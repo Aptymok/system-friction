@@ -103,11 +103,10 @@ export type DeclaredReturnPolicy={
 };
 export function declareReturnPolicy(raw:unknown){
   const p=row(raw);
-  if(!Object.keys(p).length)return {ok:false as const,error:'SFI_RETURN_POLICY_REQUIRED',missing:['closureClass','rationale']};
+  if(!Object.keys(p).length)return {ok:false as const,error:'SFI_RETURN_POLICY_REQUIRED',missing:['closureClass','required','rationale']};
   const klass=explicitClosureClass(p.closureClass),rationale=text(p.rationale);
-  if(!klass||!rationale)return {ok:false as const,error:'SFI_RETURN_POLICY_INCOMPLETE',missing:[...(!klass?['closureClass']:[]),...(!rationale?['rationale']:[])]};
-  const required=klass!=='DESCRIPTIVE_DELIMITED';
-  if(p.required!==undefined&&p.required!==required)return {ok:false as const,error:'SFI_RETURN_POLICY_CONTRADICTION',missing:['required']};
+  if(!klass||!rationale||typeof p.required!=='boolean')return {ok:false as const,error:'SFI_RETURN_POLICY_INCOMPLETE',missing:[...(!klass?['closureClass']:[]),...(!rationale?['rationale']:[]),...(typeof p.required!=='boolean'?['required']:[])]};
+  const required=p.required;
   if(!required)return {ok:true as const,policy:{contract:SFI_RETURN_REQUIREMENT_CONTRACT,closureClass:klass,required,rationale,observation:null} satisfies DeclaredReturnPolicy};
   const o=row(p.observation),target=text(o.target),source=text(o.source),stoppingRule=text(o.stoppingRule);
   const expectedSignals=stringList(o.expectedSignals),contradictionSignals=stringList(o.contradictionSignals);
@@ -122,7 +121,7 @@ export function declaredReturnClosureClass(history:History):SfiClosureClass|null
   const p=row(eventPayload(opening).returnPolicy);
   if(p.contract!==SFI_RETURN_REQUIREMENT_CONTRACT)return null;
   const klass=explicitClosureClass(p.closureClass);
-  return klass&&p.required===(klass!=='DESCRIPTIVE_DELIMITED')?klass:null;
+  return klass&&typeof p.required==='boolean'?klass:null;
 }
 
 function contrastEvents(history: History) {
@@ -215,6 +214,8 @@ export function assessUniversalClosure(input: {
     : list(returnOutcome.limitations);
 
   const missing: string[] = [];
+  const frozenPolicy=row(eventPayload(input.history.opened).returnPolicy);
+  if(declaredClass&&frozenPolicy.required===true&&!lastReturn)missing.push('OBSERVED_RETURN');
   if(declaredClass&&requested.closureClass!==undefined&&requested.closureClass!==declaredClass)missing.push('RETURN_POLICY_CLASS_MISMATCH');
   if (klass === 'DESCRIPTIVE_DELIMITED') {
     if (!conclusion && !primaryHypothesis) missing.push('CONCLUSION_OR_PRIMARY_HYPOTHESIS');

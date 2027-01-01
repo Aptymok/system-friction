@@ -74,7 +74,7 @@
       "post": {
         "operationId": "getSfiExecutionContract",
         "summary": "Get the SFI method/measurement contract for an object without sending raw content",
-        "description": "Describe representation, function, question and objective. Supply a client-computed content hash when available.",
+        "description": "Ask SFI for the project-bound work contract before executing: purpose, proposed RETURN, evidence needs, missing items, next MCP operation. Supply workIntent from natural conversation. No raw content or execution authority.",
         "x-sfi-scope": "observe",
         "security": [
           {
@@ -212,14 +212,14 @@
             "description": "Read unavailable"
           }
         },
+        "x-sfi-scope": "observe",
         "security": [
           {
             "sfiOAuth": [
               "observe"
             ]
           }
-        ],
-        "x-sfi-scope": "observe"
+        ]
       }
     },
     "/api/external/v1/signal": {
@@ -263,7 +263,7 @@
       "post": {
         "operationId": "processSfiSignal",
         "summary": "Resolve, observe, run, resume, contrast and close a governed universal SFI cycle",
-        "description": "Supports status/intake/run/return/close for institutional signal cycles. Intake/run require an explicitly authorized active project; PROJECT_DELIVERABLE uses the result route instead. Intake returns unresolved questions, material-observation sufficiency, evidence requirements and any suggested same-object resume cycle. Run fails closed before cognitive inference when the object lacks material observation or required public evidence. Use resumeCycleId to rerun the same open cycle after ingestion/capability remediation; prior runs remain in the same logbook. A bounded AI synthesis may generate falsifiable primary/rival hypotheses and discriminating predictions after deterministic execution. Return is contrasted against predictions. Close is rejected until the methodological closure envelope is sufficient. Closure does not enter institutional learning automatically; learning remains quarantined until governed ROOT promotion. New run requires a prospectively declared returnPolicy; it cannot be changed at resume or closure.",
+        "description": "Supports status/intake/run/return/close for institutional signal cycles. Intake/run require an explicitly authorized active project; PROJECT_DELIVERABLE uses the result route instead. New run requires a prospective returnPolicy; this classification is immutable for the cycle. Intake returns unresolved questions, material-observation sufficiency, evidence requirements and any suggested same-object resume cycle. Run fails closed before cognitive inference when the object lacks material observation or required public evidence. Use resumeCycleId to rerun the same open cycle after ingestion/capability remediation; prior runs remain in the same logbook. A bounded AI synthesis may generate falsifiable primary/rival hypotheses and discriminating predictions after deterministic execution. Return is contrasted against predictions. Close is rejected until the methodological closure envelope is sufficient. Closure does not enter institutional learning automatically; learning remains quarantined until governed ROOT promotion.",
         "security": [
           {
             "sfiOAuth": [
@@ -1232,6 +1232,50 @@
           }
         }
       }
+    },
+    "/api/external/v1/bootstrap": {
+      "get": {
+        "operationId": "getSfiCognitiveBootstrap",
+        "summary": "Hydrate the authorized AI client with the current governed SFI cognitive contract",
+        "description": "Returns a versioned compact context capsule: constitution hash/reference, ontology, epistemic rules, methodology, learning policy, sealed Cognitive Spine snapshot identity, bounded memory/approved decisions, promoted calibrated learning and current open-cycle state. Prior context remains context, not a new observation.",
+        "x-sfi-scope": "observe",
+        "security": [
+          {
+            "sfiOAuth": [
+              "observe"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "caseId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Optional current case identifier used to bind the bootstrap capsule to the caller workflow. It does not expand visibility by itself."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Versioned SFI cognitive bootstrap capsule",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenericResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized or observe scope missing"
+          },
+          "503": {
+            "description": "Bootstrap materialization failed; caller must not silently substitute an unversioned persona prompt"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1365,6 +1409,13 @@
         "properties": {
           "input": {
             "$ref": "#/components/schemas/ExecutionContractInput"
+          },
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workIntent": {
+            "$ref": "#/components/schemas/MaterialWorkIntent"
           }
         },
         "additionalProperties": false
@@ -1373,9 +1424,7 @@
         "type": "object",
         "required": [
           "projectId",
-          "object",
-          "result",
-          "objective"
+          "intakeMode"
         ],
         "description": "Every formal work record needs an active authorized project. Use CYCLE_LINKED or PRE_CYCLE for research analysis; use PROJECT_DELIVERABLE for completed operational work with output verification. A receipt is never a cycle.",
         "properties": {
@@ -1394,15 +1443,29 @@
             "enum": [
               "PRE_CYCLE",
               "CYCLE_LINKED",
-              "PROJECT_DELIVERABLE"
+              "PROJECT_WORK_INTENT",
+              "PROJECT_DELIVERABLE",
+              "PROJECT_DELIVERABLE_RETURN"
             ],
-            "description": "PRE_CYCLE is a research candidate. CYCLE_LINKED requires an open cycle for the same project and object. PROJECT_DELIVERABLE records a completed output without a research cycle or required RETURN."
+            "description": "PRE_CYCLE is a research candidate. CYCLE_LINKED requires an open cycle for the same project and object. PROJECT_WORK_INTENT records a proposal or agreed scope before execution. PROJECT_DELIVERABLE records output completion; PROJECT_DELIVERABLE_RETURN links later feedback to delivery. No research cycle for operational work."
           },
           "question": {
             "type": "string",
             "description": "Required for research analysis, optional for operational deliverable."
           },
           "objective": {
+            "type": "string"
+          },
+          "workIntent": {
+            "$ref": "#/components/schemas/MaterialWorkIntent"
+          },
+          "priorIntentEventId": {
+            "type": "string"
+          },
+          "workIntentEventId": {
+            "type": "string"
+          },
+          "deliverableEventId": {
             "type": "string"
           },
           "confidence": {
@@ -1578,9 +1641,10 @@
           },
           "returnPolicy": {
             "type": "object",
-            "description": "Declare at opening before cognitive execution; required for new run. Immutable on resume or close.",
+            "description": "Declare at opening, before cognitive execution. Required on run unless resuming the same frozen policy. The objective determines whether a later RETURN is required, independent of methodological class. Required RETURN needs an observation design. No post-result downgrade.",
             "required": [
               "closureClass",
+              "required",
               "rationale"
             ],
             "properties": {
@@ -1597,7 +1661,8 @@
                 "type": "string"
               },
               "required": {
-                "type": "boolean"
+                "type": "boolean",
+                "description": "Explicitly declared from the purpose; never mechanically derived from closure class."
               },
               "observation": {
                 "type": "object",
@@ -1643,6 +1708,9 @@
                 }
               }
             }
+          },
+          "workIntent": {
+            "$ref": "#/components/schemas/MaterialWorkIntent"
           }
         },
         "additionalProperties": false
@@ -3468,6 +3536,33 @@
           "summary": {
             "type": "string"
           },
+          "return": {
+            "type": "object",
+            "required": [
+              "outcome",
+              "observedAt",
+              "sourceRef",
+              "evidenceRefs"
+            ],
+            "properties": {
+              "outcome": {
+                "type": "string"
+              },
+              "observedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "sourceRef": {
+                "type": "string"
+              },
+              "evidenceRefs": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "delivery": {
             "type": "object",
             "required": [
@@ -3567,6 +3662,99 @@
           }
         },
         "additionalProperties": true
+      },
+      "MaterialWorkIntent": {
+        "type": "object",
+        "description": "Agent or user proposes purpose, expected output, later RETURN and actual evidence needs. No file type mechanically determines RETURN.",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "DELIVERABLE",
+              "RESEARCH",
+              "OBSERVATION",
+              "PROTOTYPE"
+            ]
+          },
+          "purpose": {
+            "type": "string"
+          },
+          "expectedOutput": {
+            "type": "string"
+          },
+          "returnProposal": {
+            "type": "object",
+            "properties": {
+              "required": {
+                "type": "boolean"
+              },
+              "expectation": {
+                "type": "string"
+              },
+              "rationale": {
+                "type": "string"
+              },
+              "origin": {
+                "type": "string",
+                "enum": [
+                  "USER",
+                  "AGENT",
+                  "SFI"
+                ]
+              },
+              "disposition": {
+                "type": "string",
+                "enum": [
+                  "PROPOSED",
+                  "DECLARED",
+                  "AUTHORIZED_SCOPE"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "evidenceNeeds": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "key",
+                "requirement",
+                "phase"
+              ],
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "requirement": {
+                  "type": "string"
+                },
+                "phase": {
+                  "type": "string",
+                  "enum": [
+                    "BEFORE_EXECUTION",
+                    "BEFORE_COMPLETION",
+                    "LATER_RETURN"
+                  ]
+                },
+                "source": {
+                  "type": "string"
+                },
+                "responsibility": {
+                  "type": "string",
+                  "enum": [
+                    "USER",
+                    "SFI"
+                  ]
+                },
+                "reference": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "additionalProperties": false
       }
     },
     "securitySchemes": {
@@ -3607,11 +3795,20 @@
     "personalWorkspaceBoundary": "Normal OAuth accounts are tenant user:<subject_id>. Personal Cognitive, Personal Lab and Studio operations are owner-scoped and cannot access institutional proposal, execution, ROOT evidence or canonical promotion planes.",
     "studioOwnerBoundary": "OAuth subject_id must equal studio_objects.owner_id; shared/static tokens are rejected from the external Studio route.",
     "preferredObjectFlow": [
-      "execution-contract",
-      "client-side/agent-side processing",
-      "structured-result",
-      "cycle reread",
-      "SFI return/calibration"
+      "cognitive-bootstrap",
+      "case-intake-resolution",
+      "execution-contract or governed ingestion",
+      "material-observation hydration",
+      "sufficiency gate",
+      "evidence requirement resolution",
+      "bounded public source acquisition when required",
+      "minimum relevant cognitive runtime",
+      "bounded AI synthesis",
+      "return",
+      "contrast/calibration",
+      "methodological closure",
+      "learning quarantine",
+      "ROOT learning promotion when eligible"
     ],
     "evidenceCandidateFlow": [
       "request_evidence",
@@ -3661,6 +3858,10 @@
       "returnRequired": false,
       "rightsTransfer": false,
       "canonicalPromotionAllowed": false
-    }
+    },
+    "universalCycleBoundary": "SOURCE/OBSERVATION/DERIVATION/INFERENCE/SIMULATION/RETURN/CONTRAST/CLOSURE remain distinct. Same-cycle rerun preserves prior history. AI synthesis is inference only. Closure completeness does not canonize truth.",
+    "learningQuarantineBoundary": "SFI_STRUCTURED_ANALYSIS_RESULT_RECEIVED and closed cycles do not directly enter the Cognitive Spine. TEST_SYNTHETIC, FAILED_EXPERIMENT and unpromoted OPERATIONAL_EVIDENCE remain outside institutional learning. Only ROOT-governed SFI_UNIVERSAL_LEARNING_PROMOTED records derived from CALIBRATED_RETURN may enter the universal-cycle learning source plane.",
+    "cognitiveBootstrapBoundary": "Bootstrap exposes a sealed bounded institutional context for an authorized session. It does not mint evidence, authorize actions, inherit PERSON_CT into institutional state, or promote learning.",
+    "structuredResultActionBoundary": "The structured-result Action schema must expose the backend-required object + result payload, including measurements and epistemic partition. Tool-schema truncation is a blocking contract failure, not permission to degrade the payload into lineage or metadata."
   }
 }
