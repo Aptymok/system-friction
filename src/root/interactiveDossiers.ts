@@ -202,10 +202,10 @@ export async function readInteractiveCycleDossier(cycleId: string) {
   const denial = latestNamed(history, 'SFI_UNIVERSAL_REPORT_DENIED_BY_USER');
   const closure = history.closures?.length ? row(history.closures[history.closures.length - 1]) : null;
   const learningCandidate = latestNamed(history, 'SFI_UNIVERSAL_LEARNING_CANDIDATE_RECORDED');
-  const recommendationActive = Boolean(getCurrentUniversalClosureRecommendation(history.events ?? []));
+  const recommendationActive = Boolean(history.opened && getCurrentUniversalClosureRecommendation(history.events ?? []));
   const structured = structuredSection(history);
   const synthesis = synthesisSection(history);
-  const state = closure ? 'CLOSED' : recommendationActive ? 'AWAITING_USER_CLOSE' : history.state ?? 'OPEN';
+  const state = !history.opened ? 'UNOPENED' : closure ? 'CLOSED' : recommendationActive ? 'AWAITING_USER_CLOSE' : history.state ?? 'OPEN';
 
   return {
     contract: 'SFI-HUMAN-CASE-DOSSIER-1.1',
@@ -231,7 +231,7 @@ export async function readInteractiveCycleDossier(cycleId: string) {
     contrast: lastContrast ? { eventId: text(lastContrast.event_id), observedAt: text(lastContrast.occurred_at), classification: firstNonEmpty(payload(lastContrast).classification), calibrationStatus: firstNonEmpty(payload(lastContrast).calibrationStatus), expectedSignals: list(payload(lastContrast).expectedSignals, 50), contradictionSignals: list(payload(lastContrast).contradictionSignals, 50), evidenceRefs: strings(payload(lastContrast).returnEvidenceRefs), reason: firstNonEmpty(payload(lastContrast).classificationReason) } : null,
     closure: { readyForUser: recommendationActive, recommendationEventId: recommendation ? text(recommendation.event_id) : null, recommendation: recommendation ? payload(recommendation).closure ?? null : null, deniedEventId: denial ? text(denial.event_id) : null, closedEventId: closure ? text(closure.event_id) : null, finalAuthority: 'AUTHENTICATED_USER' },
     learning: learningCandidate ? { eventId: text(learningCandidate.event_id), candidate: payload(learningCandidate).candidate ?? null } : null,
-    next: closure ? 'Reporte cerrado por decisión humana. El aprendizaje queda sujeto a su propia gobernanza.' : recommendationActive ? 'SFI terminó el trabajo metodológico disponible. Revisa el reporte y decide ACEPTAR o DENEGAR.' : returnPlan.humanInputRequired === true ? 'SFI necesita evidencia o autorización humana indicada en el plan de retorno antes de continuar.' : 'SFI puede continuar automáticamente mientras exista una acción permitida y evidencia suficiente.',
+    next: !history.opened ? 'No existe apertura verificable. Conserva los registros como material histórico; no hay ciclo ni RETURN formal.' : closure ? 'Reporte cerrado por decisión humana. El aprendizaje queda sujeto a su propia gobernanza.' : recommendationActive ? 'SFI terminó el trabajo metodológico disponible. Revisa el reporte y decide ACEPTAR o DENEGAR.' : returnPlan.humanInputRequired === true ? 'SFI necesita evidencia o autorización humana indicada en el plan de retorno antes de continuar.' : 'SFI puede continuar automáticamente mientras exista una acción permitida y evidencia suficiente.',
     boundary: 'Este expediente reconstruye el mismo ciclo existente. No abre un Case, no reprocesa el material y no convierte inferencias en evidencia.',
     readPlan: { cycleHistoryReads: 1, fullWorkboardReads: 0, continuityDashboardReads: 0, duplicateCycleHistoryReads: 0 },
   };

@@ -88,7 +88,7 @@ export type UniversalCycleRunOptions = {
 export type UniversalCycleHistory = {
   ok: boolean;
   cycleId: string;
-  state?: 'OPEN' | 'AWAITING_RETURN' | 'RETURN_RECORDED' | 'CALIBRATED' | 'CLOSED';
+  state?: 'UNOPENED' | 'OPEN' | 'AWAITING_RETURN' | 'RETURN_RECORDED' | 'CALIBRATED' | 'CLOSED';
   opened?: RecordValue | null;
   resumptions?: RecordValue[];
   cognitiveRuns?: RecordValue[];
@@ -343,7 +343,12 @@ export async function readUniversalCycleHistory(cycleId: string): Promise<Univer
       return { ok: false, cycleId, events: [], error: 'CYCLE_HISTORY_TOO_LARGE_FOR_SAFE_RECONSTRUCTION' };
     }
   }
-  const opened = events.find((row) => row.event_name === 'SFI_UNIVERSAL_CYCLE_OPENED') ?? null;
+  const opened = events.find((row) => {
+    const identity = record(row.payload);
+    return row.event_name === 'SFI_UNIVERSAL_CYCLE_OPENED'
+      && Boolean(text(row.event_id) && text(identity.tenantId) && text(identity.objectKey))
+      && text(identity.cycleId) === cycleId;
+  }) ?? null;
   const resumptions = events.filter((row) => row.event_name === 'SFI_UNIVERSAL_CYCLE_RESUMED');
   const structuredResults = events.filter((row) => row.event_name === 'SFI_STRUCTURED_ANALYSIS_RESULT_RECEIVED');
   const cognitiveRuns = events.filter((row) => row.event_name === 'SFI_UNIVERSAL_COGNITIVE_CYCLE_EXECUTED');
@@ -359,7 +364,9 @@ export async function readUniversalCycleHistory(cycleId: string): Promise<Univer
   return {
     ok: true,
     cycleId,
-    state: closures.length
+    state: !opened
+      ? 'UNOPENED'
+      : closures.length
       ? 'CLOSED'
       : isCalibrated
         ? 'CALIBRATED'
@@ -736,7 +743,7 @@ export async function runUniversalCognitiveCycle(input: UniversalCycleInput, act
 }
 
 // The canonical lifecycle writer checks persisted identity before emitting RETURN or closure.
-async function readWritableCycle(cycleId: string, tenantId: string, objectKey?: string) {
+export async function readWritableCycle(cycleId: string, tenantId: string, objectKey?: string) {
   const history = await readUniversalCycleHistory(cycleId);
   if (!history.ok) return { ok: false as const, error: history.error ?? 'CYCLE_HISTORY_UNAVAILABLE' };
   const opening = record(history.opened);

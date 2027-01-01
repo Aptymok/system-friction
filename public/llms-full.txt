@@ -44,8 +44,8 @@ The preferred SFI architecture does not require raw-object storage.
 3. SFI returns `SFI-EXECUTION-CONTRACT-1.0`: required measurements, method routing, epistemic ordering, cognitive roles and structured-result requirements.
 4. The client executes those measurements using its own available capabilities. Deterministic measurements must not be invented when the client lacks the required tool.
 5. Call POST /api/external/v1/result with only structured identity, measurements, epistemic partition, hypotheses and rival hypotheses, cross-risk analysis, invariants, perturbation/prediction where applicable, analyzer provenance and lineage.
-6. SFI persists `SFI-STRUCTURED-RESULT-1.0`, not the raw object.
-7. If the analysis opens a longitudinal question, use the universal cycle return/close operations so prediction and outcome can later be contrasted and calibrated.
+6. If there is no observed opening, submit only with `intakeMode: PRE_CYCLE` and no cycleId; the derived candidate receipt does not open a cycle. For cycle-linked analysis use an existing open cycle UUID for the same tenant and object. SFI persists `SFI-STRUCTURED-RESULT-1.2`, not the raw object.
+7. Use a governed signal opening before a prospective intervention; record predictions and subsequent observed outcomes through RETURN and contrast. Never backdate an opening after the outcome.
 
 Default storage policy: REFERENCE_ONLY. `rawObjectPersisted=false`.
 

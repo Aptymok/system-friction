@@ -117,7 +117,7 @@
       "post": {
         "operationId": "persistSfiStructuredResult",
         "summary": "Return a structured analysis result to SFI without persisting the raw object",
-        "description": "Persists structured result metadata while raw/binary/base64 content is excluded.",
+        "description": "Verified open-cycle admission or explicit PRE_CYCLE candidate. Raw content excluded; neither operation creates a cycle or RETURN.",
         "x-sfi-scope": "lab:write",
         "security": [
           {
@@ -155,6 +155,15 @@
           },
           "413": {
             "description": "Structured result exceeds size limit"
+          },
+          "403": {
+            "description": "Cycle belongs to another tenant"
+          },
+          "409": {
+            "description": "Cycle opening missing, wrong object, or already closed"
+          },
+          "503": {
+            "description": "Cycle admission cannot be reconstructed"
           }
         }
       }
@@ -1282,11 +1291,15 @@
         "type": "object",
         "required": [
           "object",
-          "result"
+          "result",
+          "question",
+          "objective"
         ],
         "properties": {
           "cycleId": {
-            "type": "string"
+            "type": "string",
+            "format": "uuid",
+            "description": "Existing open cycle UUID; omit for PRE_CYCLE."
           },
           "question": {
             "type": "string"
@@ -1305,6 +1318,22 @@
           },
           "result": {
             "type": "object",
+            "required": [
+              "measurements",
+              "epistemicPartition"
+            ],
+            "properties": {
+              "measurements": {
+                "type": "object",
+                "minProperties": 1,
+                "additionalProperties": true
+              },
+              "epistemicPartition": {
+                "type": "object",
+                "minProperties": 1,
+                "additionalProperties": true
+              }
+            },
             "additionalProperties": true
           },
           "analyzer": {
@@ -1316,9 +1345,17 @@
             "items": {
               "type": "string"
             }
+          },
+          "intakeMode": {
+            "type": "string",
+            "enum": [
+              "PRE_CYCLE",
+              "CYCLE_LINKED"
+            ]
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "Structured derived result linked to an observed open cycle for the same tenant/object, or explicit PRE_CYCLE intake without cycleId. Receipt does not open a cycle."
       },
       "HypothesisInput": {
         "type": "object",

@@ -55,7 +55,7 @@ The client or agent retains the raw object and performs measurements locally whe
 1. POST https://www.systemfriction.org/api/external/v1/execution-contract with object representation, function, question and objective.
 2. Execute requested measurements locally using available tools.
 3. POST https://www.systemfriction.org/api/external/v1/result with structured identity, measurements, epistemic partition, hypotheses, rival hypotheses, provenance and lineage.
-4. Use the governed cycle return/close operations only when a real outcome is observed.
+4. Without an existing open cycle for the same tenant/object, specify `intakeMode: PRE_CYCLE` and omit cycleId. It is a candidate, not an open cycle or RETURN. For prospective interventions, open the governed cycle before execution; record observed outcomes through RETURN and contrast.
 
 Default storage policy: REFERENCE_ONLY. Raw-object persistence is false by default.
 

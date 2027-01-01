@@ -117,6 +117,7 @@ async function loadTarget(kind: SfiExecutionTargetKind, id: string, userId: stri
   if (kind === 'CYCLE') {
     const history = await readUniversalCycleHistory(id);
     if (!history.ok) throw new Error(history.error ?? 'SFI_CYCLE_NOT_FOUND');
+    if (!history.opened) throw new Error('SFI_CYCLE_OPENING_NOT_FOUND');
     const opened = row(history.opened);
     const openedPayload = row(opened.payload);
     return { kind, id, title: text(openedPayload.question) ?? text(openedPayload.objectKey) ?? `Ciclo ${id}`, data: history };

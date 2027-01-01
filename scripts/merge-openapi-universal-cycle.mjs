@@ -267,10 +267,11 @@ api.components.schemas.StructuredResultAnalyzer = {
 
 api.components.schemas.StructuredResultRequest = {
   type: 'object',
-  required: ['object', 'result'],
-  description: 'Persist one sanitized structured material-analysis result. object/result are mandatory; raw content must never be embedded.',
+  required: ['object', 'result', 'question', 'objective'],
+  description: 'Persist structured material analysis only against an observed open cycle or as explicitly labeled PRE_CYCLE intake. A receipt is never a cycle. Raw content must never be embedded.',
   properties: {
-    cycleId: { type: 'string' },
+    cycleId: { type: 'string', format: 'uuid', description: 'Existing open cycle UUID, not a generated receipt. Required unless intakeMode is PRE_CYCLE.' },
+    intakeMode: { type: 'string', enum: ['PRE_CYCLE', 'CYCLE_LINKED'], description: 'PRE_CYCLE explicitly admits a derived candidate without any cycleId. CYCLE_LINKED requires a verified opening for the same tenant and object.' },
     question: { type: 'string' },
     objective: { type: 'string' },
     confidence: { type: 'number', minimum: 0, maximum: 1 },
@@ -286,11 +287,14 @@ const structuredResultPath = api.paths['/api/external/v1/result']?.post;
 if (!structuredResultPath) throw new Error('SFI_OPENAPI_STRUCTURED_RESULT_PATH_MISSING');
 structuredResultPath.summary = 'Persist a sanitized structured material-analysis result without raw object persistence';
 structuredResultPath.description = [
-  'Persists one structured DERIVED analysis result associated with a cycle/object.',
+  'Persists one structured DERIVED result only after verifying an existing open cycle for the same tenant and object; alternatively specify PRE_CYCLE without cycleId to store a candidate, not a lifecycle.',
   'The Action surface explicitly exposes object identity/provenance, measurements, epistemic partition, primary/rival hypotheses, risks, invariants and optional perturbation/prediction.',
   'Raw binary/file/bytes/blob/base64 content remains forbidden and is stripped server-side.',
   'This operation does not create ACCEPTED EVIDENCE, canonical truth, RETURN, closure or learning promotion.',
 ].join(' ');
+structuredResultPath.responses['403'] = { description: 'Cycle belongs to another tenant' };
+structuredResultPath.responses['409'] = { description: 'Cycle opening missing, wrong object, or already closed' };
+structuredResultPath.responses['503'] = { description: 'Cycle admission cannot be reconstructed' };
 
 signalRequest.properties.continueWithOpenCycles = {
   type: 'boolean',

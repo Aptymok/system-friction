@@ -9,7 +9,9 @@ type Event = { event_id: string; event_name: string; payload: Record<string, unk
 const source = readFileSync('src/core/cycle/universalSignalCycle.ts', 'utf8');
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
 
-async function readHistory(events: Event[]) {
+const lifecycleOpening: Event = { event_id: 'opening-1', event_name: 'SFI_UNIVERSAL_CYCLE_OPENED', payload: { cycleId: 'qa-cycle', tenantId: 'qa', objectKey: 'qa-object' } };
+async function readHistory(events: Event[], withOpening = true) {
+  if (withOpening) events = [lifecycleOpening, ...events];
   const query = { select: () => query, or: () => query, order: () => query,
     range: async (from: number, to: number) => ({ data: events.slice(from, to + 1), error: null }) };
   const exports: Record<string, any> = {};
@@ -32,6 +34,15 @@ const recommended = (contrastId = 'contrast-1', id = 'recommendation-1'): Event 
 });
 const denied = (id = 'denial-1'): Event => ({ event_id: id, event_name: 'SFI_UNIVERSAL_REPORT_DENIED_BY_USER', payload: {} });
 const closed = (): Event => ({ event_id: 'closed', event_name: 'SFI_UNIVERSAL_CYCLE_CLOSED', payload: {} });
+
+test('history without a persisted opening does not project an open or advanced lifecycle', async () => {
+  for (const events of [[], [{event_id:'bad-opening',event_name:'SFI_UNIVERSAL_CYCLE_OPENED',payload:{cycleId:'qa-cycle'}}], [{event_id:'orphan-result',event_name:'SFI_STRUCTURED_ANALYSIS_RESULT_RECEIVED',payload:{}}], [returned(), contrasted(), closed()]]) {
+    const history = await readHistory(events, false);
+    assert.equal(history.state, 'UNOPENED');
+    assert.equal(history.opened, null);
+    assert.equal(history.events.length, events.length, 'legacy evidence remains readable');
+  }
+});
 
 test('failed contrasts never promote RETURN to CALIBRATED', async () => {
   for (const status of ['PREDICTION_MISSING', 'DISCRIMINATING_SIGNALS_MISSING', 'RETURN_EVIDENCE_VALIDATION_DEGRADED', 'RETURN_EVIDENCE_UNLINKED', 'RETURN_EVIDENCE_UNVERIFIED', 'REQUIRES_REVIEW']) {
@@ -171,7 +182,7 @@ test('O05: shared gateway and autonomous RETURN, closure, learning and preregist
       'src/core/cycle/universalClosure.ts','src/core/cycle/universalCalibrationState.ts',
       'src/core/cycle/universalReturnContrastIdempotency.ts','src/core/validation/explicitUtcInstant.ts','src/memory/amv/universalLearningQuarantine.ts',
       'src/memory/events/eventStore.ts','src/memory/events/atomicAppend.ts','packages/events/src/schema.ts',
-      'src/app/api/external/v1/signal/route.ts','src/integrations/mcp/authenticatedGatewayProjection.ts','src/core/cognitive-twin/adaptiveLearningContext.ts',
+      'src/app/api/external/v1/signal/route.ts','src/app/api/external/v1/result/route.ts','src/core/operational/common.ts','src/integrations/mcp/authenticatedGatewayProjection.ts','src/core/cognitive-twin/adaptiveLearningContext.ts',
     ].map(p=>resolve(p)));
     const cache = new Map<string,any>();
     function load(file: string): any {
@@ -195,6 +206,7 @@ test('O05: shared gateway and autonomous RETURN, closure, learning and preregist
     const {assessUniversalClosure:assess}=load('src/core/cycle/universalClosure.ts');
     const {promoteUniversalLearningCandidate:promote}=load('src/memory/amv/universalLearningQuarantine.ts');
     const {POST:post}=load('src/app/api/external/v1/signal/route.ts');
+    const {POST:postResult}=load('src/app/api/external/v1/result/route.ts');
     async function record(cycleId: string,eventName: string,body: Record<string,unknown>,epistemicClass='derived'){
       const result=await append({eventName,epistemicClass,confidence:0.6,logbookId:'universal-cycle:'+cycleId,
         payload:{cycleId,tenantId:tenant,...body},occurredAt:new Date().toISOString()});
@@ -214,6 +226,34 @@ test('O05: shared gateway and autonomous RETURN, closure, learning and preregist
       })}));
       return {cycleId,run,submit,evidenceRef};
     }
+    const data = {object:{objectKey:'isolated-test',kind:'dataset',objectHash:'a'.repeat(64)},question:'What was measured?',objective:'Measure a bounded result',result:{measurements:{rowCount:1},epistemicPartition:{observed:[{statement:'One row read'}]}}};
+    const submitResult = (body:Record<string,unknown>)=>postResult(new Request('https://test.invalid',{method:'POST',body:JSON.stringify(body)}));
+    const unknownId = randomUUID();
+    assert.equal((await submitResult({...data,cycleId:unknownId})).status,409);
+    assert.equal((await history(unknownId)).events.length,0);
+    assert.equal((await submitResult(data)).status,400);
+    assert.equal((await submitResult({...data,intakeMode:'PRE_CYCLE',cycleId:unknownId})).status,400);
+    assert.equal((await submitResult({...data,intakeMode:'PRE_CYCLE',result:{arbitrary:'unstructured'}})).status,400);
+    assert.equal((await submitResult({...data,intakeMode:'PRE_CYCLE',result:{...data.result,epistemicPartition:{observed:'unstructured'}}})).status,400);
+    const candidate = await submitResult({...data,intakeMode:'PRE_CYCLE'});
+    assert.equal(candidate.status,201);
+    assert.equal(candidate.body.cycleId,null);
+    assert.equal(candidate.body.admissionMode,'PRE_CYCLE');
+    assert.equal(candidate.body.event.payload.cycleId,null);
+    assert.equal(candidate.body.event.logbook_id.startsWith('structured-intake:'),true);
+    const admitted = await open(false);
+    const wrong = await submitResult({...data,cycleId:admitted.cycleId,object:{...data.object,objectKey:'other-object'}});
+    assert.equal(wrong.status,409);
+    const accepted = await submitResult({...data,cycleId:admitted.cycleId});
+    assert.equal(accepted.status,201);
+    assert.equal(accepted.body.admissionMode,'CYCLE_LINKED');
+    assert.equal(accepted.body.event.payload.openingEventId,(await history(admitted.cycleId)).opened.event_id);
+    assert.equal(accepted.body.event.lineage.includes(accepted.body.event.payload.openingEventId),true);
+    await record(admitted.cycleId,'SFI_UNIVERSAL_CYCLE_CLOSED',{objectKey:'isolated-test'});
+    assert.equal((await submitResult({...data,cycleId:admitted.cycleId})).status,409);
+    const anotherTenant=randomUUID();
+    await record(anotherTenant,'SFI_UNIVERSAL_CYCLE_OPENED',{objectKey:'isolated-test',tenantId:'different-tenant'});
+    assert.equal((await submitResult({...data,cycleId:anotherTenant})).status,403);
     const good=await open();
     const first=await good.submit();
     assert.equal(first.status,201);assert.equal(first.body.returnPersisted,true);
