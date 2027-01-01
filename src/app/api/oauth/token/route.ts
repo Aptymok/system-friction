@@ -63,7 +63,7 @@ export async function POST(req: NextRequest) {
   }
   if (resource) {
     const origin = req.nextUrl.origin;
-    if (resource !== origin && resource !== `${origin}/api/mcp/authenticated` && resource !== `${origin}/api/mcp/studio`) {
+    if (resource !== origin && resource !== `${origin}/api/mcp/authenticated` && resource !== `${origin}/api/mcp/studio` && resource !== `${origin}/api/mcp/dot`) {
       return oauthError('invalid_target', 'The requested OAuth resource is not this SFI MCP server.');
     }
   }

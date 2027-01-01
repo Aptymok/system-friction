@@ -5,6 +5,7 @@ import { hasVerifiedEmail, isConfiguredFounderIdentity } from '@/root/system/acc
 import { findInstitutionalMember } from '@/root/system/access/institutionalMembers';
 import { canSfiOAuthClientAuthorizeSubject, type ResolvedSfiOAuthClient } from './oauthClientRegistry';
 import { SFI_PERSONAL_SCOPES, SFI_ROOT_SCOPES } from './oauthConfig';
+import { DOT_SCOPES,dotRole,dotScopeRequest } from '../mcp/dotChannelPolicy';
 import { copilotCodeScopesAllowed } from './copilotCimd';
 
 export function refreshTokenHash(token: string) { return createHash('sha256').update(token).digest('hex'); }
@@ -49,7 +50,9 @@ export function refreshPrincipalAllowed(grant: RefreshGrant, client: ResolvedSfi
  const tenant=personal?`user:${user.id}`:'sfi';
  if (grant.role!==role||grant.tenant_id!==tenant) return false;
  if(client.source==='copilot_cimd' && (!root||!isConfiguredFounderIdentity({userId:user.id}) || !copilotCodeScopesAllowed(scopes,new URL(grant.resource).origin,grant.resource))) return false;
- const ceiling=dcr?SFI_PERSONAL_SCOPES:root?SFI_ROOT_SCOPES:member?.external.scopes??SFI_PERSONAL_SCOPES;
+ const dot=dotScopeRequest(scopes,grant.resource,new URL(grant.resource).origin);
+ if(dot==='DENY'||(dot==='DOT'&&(!dcr||!dotRole(user))))return false;
+ const ceiling=dot==='DOT'?DOT_SCOPES:dcr?SFI_PERSONAL_SCOPES:root?SFI_ROOT_SCOPES:member?.external.scopes??SFI_PERSONAL_SCOPES;
  return scopes.every(s=>(ceiling as readonly string[]).includes(s));
 }
 export async function issueRefreshGrant(codeId: string, clientId: string, resource: string) {

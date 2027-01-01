@@ -1,3 +1,4 @@
+import { DOT_SCOPES, DOT_RESOURCE_PATH, dotRole, dotScopeRequest } from '@/integrations/mcp/dotChannelPolicy';
 import { copilotResourceScope } from '@/integrations/auth/copilotCimd';
 import { createHash, randomBytes } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
@@ -205,7 +206,7 @@ export async function GET(req: NextRequest) {
   const copilotScope=copilotReadOnly?copilotResourceScope(issuer,resource):null;
   if (copilotReadOnly && !copilotScope) return redirectOAuthError(redirectUri,state,'invalid_target','Select the exact SFI read-only MCP resource.',issuer);
   if (resource) {
-    const allowedResources = new Set([issuer, `${issuer}/api/mcp/authenticated`, `${issuer}/api/mcp/studio`]);
+    const allowedResources = new Set([issuer, `${issuer}/api/mcp/authenticated`, `${issuer}/api/mcp/studio`, `${issuer}${DOT_RESOURCE_PATH}`]);
     if (!allowedResources.has(resource)) return redirectOAuthError(redirectUri, state, 'invalid_target', 'The requested OAuth resource is not this SFI MCP server.', issuer);
   }
 
@@ -235,6 +236,9 @@ export async function GET(req: NextRequest) {
     return redirectOAuthError(redirectUri, state, 'invalid_scope', 'The OAuth client is not registered for one or more requested SFI scopes.', issuer);
   }
 
+  const dotMode = dotScopeRequest(explicitlyRequestedScopes ?? [...clientScopes],resource,issuer);
+  if (dotMode === 'DENY' || (resource === issuer+DOT_RESOURCE_PATH && dotMode !== 'DOT')) return redirectOAuthError(redirectUri,state,'invalid_scope','SFI_DOT grants only its exclusive collaboration scopes.',issuer);
+  if(dotMode==='DOT' && (!dotRole(context.user) || client.source !== 'dcr_stateless' || !codeChallenge || codeChallengeMethod !== 'S256')) return redirectOAuthError(redirectUri,state,'access_denied','A verified, admitted SFI_DOT principal and public PKCE client are required.',issuer);
   const profileRole = String(context.profile.role || 'operator').toLowerCase();
   // Public dynamic-registration clients are always user-personal, never an
   // institutional or ROOT delegation—even when the authorizing user is ROOT.
@@ -249,7 +253,7 @@ export async function GET(req: NextRequest) {
   const personalPrincipal = dcrPersonal || (!rootDelegate && !context.member);
 
   const principalScopes = new Set<string>(
-    dcrPersonal
+    dotMode==='DOT' ? DOT_SCOPES : dcrPersonal
       ? SFI_PERSONAL_SCOPES
       : rootDelegate
         ? SFI_ROOT_SCOPES
@@ -301,7 +305,7 @@ export async function GET(req: NextRequest) {
   try {
     await issueSfiOAuthAuthorizationCode({
       code_hash: codeHash(code),
-      ...(isSfiOAuthRefreshEnabled() ? { resource: resource || issuer } : {}),
+      ...(isSfiOAuthRefreshEnabled() ? { resource: dotMode==='DOT' ? issuer+DOT_RESOURCE_PATH : resource || issuer } : {}),
       client_id: clientId,
       redirect_uri: redirectUri,
       subject_id: context.user.id,

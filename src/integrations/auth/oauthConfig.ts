@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { DOT_SCOPES } from '../mcp/dotChannelPolicy';
 import { SFI_AUTHENTICATED_MCP_SCOPES } from '../mcp/authenticatedGatewayProjection';
 
 export const SFI_ROOT_SCOPES = [
@@ -20,7 +21,7 @@ export const SFI_PERSONAL_SCOPES = [
   'studio:run',
 ] as const;
 
-export const SFI_SUPPORTED_SCOPES = new Set<string>(SFI_ROOT_SCOPES);
+export const SFI_SUPPORTED_SCOPES = new Set<string>([...SFI_ROOT_SCOPES, ...DOT_SCOPES]);
 
 export type SfiOAuthConfig = {
   clientId: string;
