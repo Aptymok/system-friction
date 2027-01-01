@@ -129,12 +129,102 @@ function contrastEvents(history: History) {
   return (history.events ?? []).filter((event) => row(event).event_name === 'SFI_UNIVERSAL_RETURN_CONTRASTED');
 }
 
+// The opening policy, not the research class, selects whether an
+// observation is needed. A caller may explicitly select a persisted report,
+// but omitting that selector must never recreate a mandatory RETURN.
+export function resolveUniversalClosureRequest(history:History,raw:unknown,now=new Date().toISOString()):Row {
+  const requested=row(raw);
+  const opening=history.opened??(history.events??[]).find(e=>row(e).event_name==='SFI_UNIVERSAL_CYCLE_OPENED');
+  const frozen=row(eventPayload(opening).returnPolicy),validated=declareReturnPolicy(frozen);
+  if(frozen.contract!==SFI_RETURN_REQUIREMENT_CONTRACT||!validated.ok)return requested;
+  const policy=validated.policy;
+  const observed=Boolean((history.returns??[]).length||(history.events??[]).some(e=>row(e).event_name==='SFI_UNIVERSAL_RETURN_RECORDED'));
+  const calibrated=Boolean(getVerifiedLatestUniversalReturnContrast((history.events??[]).map(row)));
+  const inferredDisposition=!policy.required&&policy.closureClass!=='DESCRIPTIVE_DELIMITED'&&!calibrated
+    ?'RETROSPECTIVE_REPORTED'
+    :policy.required&&!observed&&policy.observation&&Date.parse(policy.observation.closesAt)<=Date.parse(now)
+      ?'INCONCLUSIVE':null;
+  const disposition=requested.disposition??inferredDisposition;
+  if(disposition!=='RETROSPECTIVE_REPORTED'&&disposition!=='INCONCLUSIVE')return requested;
+  const report=[...(history.structuredResults??[])].reverse().find(e=>row(row(eventPayload(e).result).closureDisposition).kind===disposition);
+  return {...requested,disposition,reportRef:requested.reportRef??text(row(report).event_id)};
+}
+
+// Methodological disposition is separate from a material RETURN and from
+// calibration. A persisted same-project analysis can report a historical
+// comparison, or document that an authorized observation window expired.
+function assessNonReturnDisposition(history:History,requested:Row,now:string,evidenceRecords:unknown[]) {
+  const kind=text(requested.disposition);
+  if(kind!=='RETROSPECTIVE_REPORTED'&&kind!=='INCONCLUSIVE')return null;
+  const opening=row(history.opened),identity=eventPayload(opening);
+  const validated=declareReturnPolicy(identity.returnPolicy);
+  const policy=validated.ok?validated.policy:null;
+  const klass=policy?.closureClass??closureClass(requested.closureClass);
+  const reportRef=text(requested.reportRef);
+  const report=(history.events??[]).map(row).find(e=>e.event_id===reportRef&&e.event_name==='SFI_STRUCTURED_ANALYSIS_RESULT_RECEIVED');
+  const reportPayload=eventPayload(report),result=row(reportPayload.result),disposition=row(result.closureDisposition);
+  const missing:string[]=[];
+  if(!policy||row(identity.returnPolicy).contract!==SFI_RETURN_REQUIREMENT_CONTRACT)missing.push('DECLARED_RETURN_POLICY');
+  if(requested.closureClass!==undefined&&requested.closureClass!==klass)missing.push('RETURN_POLICY_CLASS_MISMATCH');
+  const recordedReturn=latest(history.returns)??latest((history.events??[]).filter(e=>row(e).event_name==='SFI_UNIVERSAL_RETURN_RECORDED'));
+  if(kind==='INCONCLUSIVE'&&recordedReturn)missing.push('EXISTING_RETURN_REQUIRES_CONTRAST');
+  if(!report||!reportRef||!text(report.hash_self)||!text(identity.projectId)||!text(identity.tenantId)||reportPayload.cycleId!==history.cycleId||
+    reportPayload.tenantId!==identity.tenantId||reportPayload.projectId!==identity.projectId||
+    reportPayload.objectKey!==identity.objectKey||reportPayload.openingEventId!==opening.event_id||
+    reportPayload.admissionMode!=='CYCLE_LINKED'||!stringList(report.lineage).includes(String(opening.event_id))||
+    disposition.kind!==kind)missing.push('PERSISTED_SCOPED_DISPOSITION_REPORT');
+  const conclusion=text(disposition.conclusion),limitations=stringList(disposition.limitations),missingEvidence=stringList(disposition.missingEvidence);
+  if(!text(disposition.method))missing.push('REPORTED_METHOD');
+  if(!conclusion)missing.push('CONCLUSION');
+  if(!limitations.length)missing.push('LIMITATIONS');
+  const evidenceRefs=stringList(disposition.evidenceRefs);
+  const verified=evidenceRefs.filter(ref=>evidenceRecords.map(row).some(e=>{
+    const ep=eventPayload(e);
+    return e.event_id===ref&&!!text(e.hash_self)&&['observed','imported','extracted','canonical'].includes(String(e.epistemic_class))&&
+      !String(e.event_name).startsWith('SFI_UNIVERSAL_RETURN_')&&
+      !String(e.event_name).startsWith('SFI_UNIVERSAL_CLOSURE_')&&
+      ep.tenantId===identity.tenantId&&
+      (ep.projectId===undefined||ep.projectId===identity.projectId)&&
+      Number(e.sequence)<Number(report?.sequence)&&stringList(report?.lineage).includes(ref);
+  }));
+  const historical=kind==='RETROSPECTIVE_REPORTED';
+  if(historical){
+    if(policy?.required!==false||klass==='DESCRIPTIVE_DELIMITED')missing.push('RETROSPECTIVE_OPTIONAL_EMPIRICAL_POLICY');
+    if(!text(disposition.primaryHypothesis)||!stringList(disposition.rivalHypotheses).length)missing.push('HYPOTHESIS_AND_RIVAL');
+    if(Object.keys(row(disposition.comparison)).length<2)missing.push('REPORTED_COMPARISON');
+    if(!verified.length||verified.length!==evidenceRefs.length)missing.push('PERSISTED_OBSERVATION_LINEAGE');
+    if(klass==='LONGITUDINAL'&&!text(disposition.recurrenceAssessment))missing.push('REPORTED_RECURRENCE_ASSESSMENT');
+    if(klass==='INTERVENTION'&&!verified.includes(text(disposition.interventionRef)??''))missing.push('PERSISTED_INTERVENTION_REFERENCE');
+  }else{
+    if(policy?.required!==true||!policy.observation)missing.push('REQUIRED_OBSERVATION_POLICY');
+    const end=Date.parse(policy?.observation?.closesAt??''),checked=Date.parse(text(disposition.checkedAt)??''),receipt=Date.parse(text(reportPayload.receivedAt)??'');
+    if(!Number.isFinite(end)||!Number.isFinite(checked)||!Number.isFinite(receipt)||end>Date.parse(now)||checked<end||checked>receipt||receipt>Date.parse(now))missing.push('OBSERVATION_WINDOW_EXPIRED_AND_CHECK_DOCUMENTED');
+    if(text(disposition.checkedSource)!==policy?.observation?.source)missing.push('DECLARED_SOURCE_CHECK');
+    if(!missingEvidence.length)missing.push('MISSING_OBSERVATION_DOCUMENTED');
+  }
+  return {contract:SFI_UNIVERSAL_CLOSURE_CONTRACT,ready:missing.length===0,missing,
+    envelope:{contract:SFI_UNIVERSAL_CLOSURE_CONTRACT,closureClass:klass,disposition:kind,reportRef,
+      primaryHypothesis:historical?text(disposition.primaryHypothesis):null,rivalHypotheses:historical?stringList(disposition.rivalHypotheses):[],
+      supportingEvidence:[...new Set(verified)],counterEvidence:[],missingEvidence,prediction:null,
+      expectedSignals:policy?.observation?.expectedSignals??[],contradictionSignals:policy?.observation?.contradictionSignals??[],
+      observationWindow:policy?.observation?{opensAt:policy.observation.opensAt,closesAt:policy.observation.closesAt}:null,
+      observedReturn:historical?eventPayload(recordedReturn).outcome??null:null,contrast:historical?{status:'REPORTED_NOT_CALIBRATED',comparison:row(disposition.comparison),method:text(disposition.method)}:null,
+      residualError:null,updatedConfidence:null,outcome:null,recurrenceAssessment:historical?text(disposition.recurrenceAssessment):null,learningCandidate:null,conclusion,limitations,
+      interventionRef:historical?text(disposition.interventionRef):null,interventionDescription:historical?text(disposition.interventionDescription):null,returnPolicy:policy},
+    rule:historical?'Close the historical comparison as reported, without manufacturing a prospective RETURN or calibration.':'Dispose as inconclusive only after the frozen observation window and a persisted check of the declared source; the required RETURN remains unobserved.'};
+}
+
 export function assessUniversalClosure(input: {
   history: History;
   requested?: unknown;
   evidenceRefs?: string[];
+  assessedAt?:string;
+  verifiedEvidenceRecords?:unknown[];
 }) {
-  const requested = row(input.requested);
+  const now=input.assessedAt??new Date().toISOString();
+  const requested = resolveUniversalClosureRequest(input.history,input.requested,now);
+  const alternative=assessNonReturnDisposition(input.history,requested,now,input.verifiedEvidenceRecords??[]);
+  if(alternative)return alternative;
   const declaredClass=declaredReturnClosureClass(input.history);
   const klass = declaredClass??closureClass(requested.closureClass);
   const empirical = klass !== 'DESCRIPTIVE_DELIMITED';
@@ -180,7 +270,7 @@ export function assessUniversalClosure(input: {
   const observationWindow = empirical
     ? list(lastContrastPayload.observationWindows)[0] ?? null
     : requested.observationWindow ?? predictionRow.observationWindow ?? null;
-  const observedReturn = empirical ? returnPayload.outcome ?? null : requested.observedReturn ?? returnPayload.outcome ?? null;
+  const observedReturn = empirical || declaredClass ? returnPayload.outcome ?? null : requested.observedReturn ?? returnPayload.outcome ?? null;
   const contrast = empirical ? (lastContrast ? lastContrastPayload : null) : requested.contrast ?? (lastContrast ? lastContrastPayload : null);
   const residualError = requested.residualError ?? null;
   const persistedUpdatedConfidence = typeof lastContrastPayload.updatedConfidence === 'number' && Number.isFinite(lastContrastPayload.updatedConfidence)
@@ -191,7 +281,7 @@ export function assessUniversalClosure(input: {
     : typeof requested.updatedConfidence === 'number' && Number.isFinite(requested.updatedConfidence)
       ? Math.max(0, Math.min(1, requested.updatedConfidence))
       : persistedUpdatedConfidence;
-  const outcome = empirical ? returnPayload.outcome ?? null : requested.outcome ?? observedReturn ?? null;
+  const outcome = empirical || declaredClass ? returnPayload.outcome ?? null : requested.outcome ?? observedReturn ?? null;
   const recurrenceAssessment = requested.recurrenceAssessment ?? null;
   const learningCandidate = empirical
     ? lastContrast && lastContrastPayload.calibrationStatus === 'CONTRAST_RECORDED'
@@ -214,7 +304,9 @@ export function assessUniversalClosure(input: {
     : list(returnOutcome.limitations);
 
   const missing: string[] = [];
+  if(requested.disposition!==undefined&&requested.disposition!==null)missing.push('INVALID_CLOSURE_DISPOSITION');
   const frozenPolicy=row(eventPayload(input.history.opened).returnPolicy);
+  if(frozenPolicy.contract===SFI_RETURN_REQUIREMENT_CONTRACT&&!declareReturnPolicy(frozenPolicy).ok)missing.push('DECLARED_RETURN_POLICY');
   if(declaredClass&&frozenPolicy.required===true&&!lastReturn)missing.push('OBSERVED_RETURN');
   if(declaredClass&&requested.closureClass!==undefined&&requested.closureClass!==declaredClass)missing.push('RETURN_POLICY_CLASS_MISMATCH');
   if (klass === 'DESCRIPTIVE_DELIMITED') {
@@ -240,6 +332,7 @@ export function assessUniversalClosure(input: {
   const envelope = {
     contract: SFI_UNIVERSAL_CLOSURE_CONTRACT,
     closureClass: klass,
+    disposition:null, reportRef:null,
     primaryHypothesis,
     rivalHypotheses,
     supportingEvidence: [...new Set(supportingEvidence)],

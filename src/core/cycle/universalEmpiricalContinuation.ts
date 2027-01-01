@@ -2,7 +2,7 @@ import 'server-only';
 
 import { runLlmTask } from '@/integrations/ai/providerRouter';
 import { appendEpistemicEvent } from '@/memory/events/eventStore';
-import { assessUniversalClosure, declaredReturnClosureClass } from '@/core/cycle/universalClosure';
+import { assessUniversalClosure, declaredReturnClosureClass, resolveUniversalClosureRequest } from '@/core/cycle/universalClosure';
 import { empiricalContrastPrerequisite, returnContrastInputFingerprint, reusableReturnContrast, SFI_RETURN_CONTRAST_IDEMPOTENCY, wasRecordedBeforeReturn, evaluateIndependentIntervalReturn, SFI_INDEPENDENT_INTERVAL_RETURN, returnAdaptiveEventId } from '@/core/cycle/universalReturnContrastIdempotency';
 import { getCurrentUniversalClosureRecommendation, hasVerifiedLatestUniversalReturnCalibration } from '@/core/cycle/universalCalibrationState';
 import {
@@ -205,6 +205,22 @@ async function validateReturnEvidenceRefs(input: {
   }
   const verifiedSet = new Set(verified);
   return { ok: true as const, verified, rejected: declaredRefs.filter((ref) => !verifiedSet.has(normalizeReturnEvidenceRef(ref))), warning: null as string | null, records:(result.data??[]).filter(v=>verifiedSet.has(String(v.event_id))) as Row[] };
+}
+
+// Same evidence admission used by the observed-RETURN path, without
+// registering a RETURN or treating the reported comparison as calibrated.
+export async function readUniversalDispositionEvidence(history:UniversalCycleHistory,requested:unknown){
+  const request=resolveUniversalClosureRequest(history,requested);
+  if(request.disposition!=='RETROSPECTIVE_REPORTED')return [];
+  const opening=payload(history.opened),cycleId=text(history.cycleId),tenantId=text(opening.tenantId);
+  if(!cycleId||!tenantId||!text(opening.projectId))return [];
+  const report=(history.structuredResults??[]).map(row).find(event=>event.event_id===request.reportRef);
+  const rp=payload(report),disposition=row(row(rp.result).closureDisposition);
+  if(!report||rp.projectId!==opening.projectId||rp.tenantId!==tenantId||rp.cycleId!==cycleId||
+    rp.openingEventId!==row(history.opened).event_id||disposition.kind!=='RETROSPECTIVE_REPORTED')return [];
+  const refs=strings(disposition.evidenceRefs);
+  const validation=await validateReturnEvidenceRefs({refs,cycleId,tenantId,history});
+  return validation.ok?validation.records??[]:[];
 }
 
 function parseAiClassification(value: string): { classification: Classification; reason: string; confidence: number | null } | null {

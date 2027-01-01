@@ -250,12 +250,16 @@ test('O05: shared gateway and autonomous RETURN, closure, learning and preregist
     const submitResult = (body:Record<string,unknown>)=>postResult(new Request('https://test.invalid',{method:'POST',body:JSON.stringify(body)}));
     const unknownId = randomUUID();
     const signalRequest=(body:Record<string,unknown>)=>post(new Request('https://test.invalid',{method:'POST',body:JSON.stringify(body)}));
+    const countOpenings=async()=>Number((await db.query<{n:string}>("select count(*) as n from epistemic_events where event_name='SFI_UNIVERSAL_CYCLE_OPENED'")).rows[0].n);
+    const openingsBeforeMissingPolicy=await countOpenings();
     const missingReturnPolicy=await signalRequest({operation:'run',projectId,input:{signal:{kind:'document',name:'isolated'}}});
     assert.equal(missingReturnPolicy.status,400);
     assert.equal(missingReturnPolicy.body.error,'SFI_RETURN_POLICY_REQUIRED');
     const incompleteRequired=await signalRequest({operation:'run',projectId,returnPolicy:{closureClass:'EMPIRICAL_CONTRAST',rationale:'test effect'},input:{signal:{kind:'document',name:'isolated'}}});
     assert.equal(incompleteRequired.status,400);
     assert.equal(incompleteRequired.body.error,'SFI_RETURN_POLICY_INCOMPLETE');
+    assert.ok(incompleteRequired.body.missing.includes('required'));
+    assert.equal(await countOpenings(),openingsBeforeMissingPolicy,'missing declaration must not open a real cycle or silently infer a RETURN obligation');
 
     for(const operation of ['intake','run']){
       const req={operation,input:{signal:{kind:'document',name:'isolated'}}};
@@ -336,6 +340,73 @@ test('O05: shared gateway and autonomous RETURN, closure, learning and preregist
     const anotherTenant=randomUUID();
     await record(anotherTenant,'SFI_UNIVERSAL_CYCLE_OPENED',{objectKey:'isolated-test',tenantId:'different-tenant'});
     assert.equal((await submitResult({...data,projectId,cycleId:anotherTenant})).status,403);
+    // Explicitly distinguish a retrospective result from an expected future RETURN.
+    const past=()=>new Date(Date.now()-86400000).toISOString();
+    const future=()=>new Date(Date.now()+86400000).toISOString();
+    const reportPolicy=async(required:boolean,closesAt:string,historicalClass='EMPIRICAL_CONTRAST')=>{
+      const cycleId=randomUUID();
+      await record(cycleId,'SFI_UNIVERSAL_CYCLE_OPENED',{objectKey:'isolated-test',projectId,projectTenantId,
+        returnPolicy:{contract:'SFI-RETURN-REQUIREMENT-1.0',closureClass:required?'INTERVENTION':historicalClass,required,rationale:'Study disposition',
+          observation:required?{target:'A',source:'instrument A',expectedSignals:['A present'],contradictionSignals:['A absent'],opensAt:new Date(Date.now()-172800000).toISOString(),closesAt,stoppingRule:'Stop at window end if unavailable'}:null}});
+      return cycleId;
+    };
+    for(const historicalClass of ['EMPIRICAL_CONTRAST','LONGITUDINAL','INTERVENTION']){
+    const retrospective=await reportPolicy(false,past(),historicalClass);
+    const noHistoricalReport=await signalRequest({operation:'close',cycleId:retrospective,reason:'No report yet'});
+    assert.equal(noHistoricalReport.status,409);
+    assert.ok(noHistoricalReport.body.closureAssessment.missing.includes('PERSISTED_SCOPED_DISPOSITION_REPORT'));
+    assert.ok(!noHistoricalReport.body.closureAssessment.missing.includes('OBSERVED_RETURN'),'optional policy cannot make a later RETURN mandatory simply because of study class');
+
+    const retainedSource=await append({eventName:'TEST_MEASUREMENT',epistemicClass:'observed',confidence:1,logbookId:'universal-evidence:'+retrospective,
+      payload:{cycleId:retrospective,tenantId:tenant,projectId,measurement:2},occurredAt:new Date().toISOString()});
+    assert.equal(retainedSource.ok,true);
+    const observation=retainedSource.data.event_id as string;
+    assert.equal((await history(retrospective)).events.some((e:any)=>e.event_id===observation),false,'retained evidence is in its own existing evidence logbook');
+    const retrospectiveReport=await submitResult({...data,projectId,cycleId:retrospective,lineage:[observation],result:{...data.result,
+      closureDisposition:{kind:'RETROSPECTIVE_REPORTED',method:'Compare retained recorded values',primaryHypothesis:'A exceeds B',rivalHypotheses:['A does not exceed B'],comparison:{A:2,B:3},conclusion:'Recorded A is below B',limitations:['Historical scope'],evidenceRefs:[observation],recurrenceAssessment:'Observed comparison within retained period',interventionRef:observation}}});
+    assert.equal(retrospectiveReport.status,201);
+    assert.equal(retrospectiveReport.body.nextClosureOperation.body.closure.reportRef,retrospectiveReport.body.eventId);
+    const inventedReport=await signalRequest({operation:'close',cycleId:retrospective,reason:'Unpersisted report',closure:{disposition:'RETROSPECTIVE_REPORTED',reportRef:randomUUID(),conclusion:'Invented',comparison:{A:2,B:3}}});
+    assert.equal(inventedReport.status,409);
+    assert.equal((await history(retrospective)).closures.length,0);
+    const retrospectiveClosure=await signalRequest({operation:'close',cycleId:retrospective,reason:'Historical comparison finished',...(historicalClass==='LONGITUDINAL'?{closure:{reportRef:retrospectiveReport.body.eventId}}:historicalClass==='INTERVENTION'?{closure:{disposition:'RETROSPECTIVE_REPORTED'}}:{})});
+    assert.equal(retrospectiveClosure.status,201,JSON.stringify(retrospectiveClosure.body));
+    assert.equal(retrospectiveClosure.body.reread.closureDisposition,'RETROSPECTIVE_REPORTED');
+    const retrospectiveRead=await history(retrospective);
+    assert.equal(retrospectiveRead.state,'CLOSED');
+    assert.equal(retrospectiveRead.closures[0].payload.disposition,'RETROSPECTIVE_REPORTED');
+    assert.equal(retrospectiveRead.returns.length,0);
+    assert.equal(retrospectiveRead.returnContrasts.length,0);
+    assert.equal(retrospectiveClosure.body.closureAssessment.envelope.learningCandidate,null);
+    assert.equal(retrospectiveRead.closures[0].payload.closureClass,historicalClass);
+    }
+    for(const expired of [false,true]){
+      const cycleId=await reportPolicy(true,expired?past():future());
+      if(expired){
+        const noCheck=await signalRequest({operation:'close',cycleId,reason:'Window elapsed without check'});
+        assert.equal(noCheck.status,409);
+        assert.ok(noCheck.body.closureAssessment.missing.includes('PERSISTED_SCOPED_DISPOSITION_REPORT'));
+        assert.ok(!noCheck.body.closureAssessment.missing.includes('OBSERVED_RETURN'));
+      }
+
+      const checkedAt=new Date().toISOString();
+      const report=await submitResult({...data,projectId,cycleId,result:{...data.result,closureDisposition:{kind:'INCONCLUSIVE',
+        checkedAt,checkedSource:'instrument A',method:'Read instrument log through observation cutoff',conclusion:'No observation retrieved',limitations:['Instrument data unavailable'],missingEvidence:['Target measurement A']}}});
+      assert.equal(report.status,201);
+      const closure=await signalRequest({operation:'close',cycleId,reason:'Window disposition'});
+      assert.equal(closure.status,expired?201:409,JSON.stringify(closure.body));
+      const reread=await history(cycleId);
+      assert.equal(reread.state,expired?'CLOSED':'AWAITING_RETURN');
+      assert.equal(reread.opened.payload.returnPolicy.required,true);
+      assert.equal(reread.returns.length,0);
+      assert.equal(reread.returnContrasts.length,0);
+      if(expired){
+        assert.equal(reread.closures[0].payload.disposition,'INCONCLUSIVE');
+        assert.equal(reread.closures[0].payload.reason,'Window disposition');
+        assert.equal(closure.body.reread.closureDisposition,'INCONCLUSIVE');
+        assert.equal(closure.body.closureAssessment.envelope.learningCandidate,null);
+      }
+    }
     const good=await open();
     const first=await good.submit();
     assert.equal(first.status,201);assert.equal(first.body.returnPersisted,true);

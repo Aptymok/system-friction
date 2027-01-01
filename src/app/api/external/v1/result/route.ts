@@ -216,6 +216,7 @@ export async function POST(req:Request){
     objectHashBasis,
     event:event.data,
     stored:{rawObject:false,structuredResult:true,storagePolicy:'REFERENCE_ONLY'},
-    next:preCycle?'Pre-cycle candidate only. Use the evidence reference when opening a real cycle; this receipt is not a cycleId or RETURN.':'Use this canonical eventId for reread/lineage verification. Close a descriptive cycle on its explicit conclusion and limitations; require observed RETURN and contrast only for empirical/intervention/longitudinal closure.'
+    next:preCycle?'Pre-cycle candidate only. Use the evidence reference when opening a real cycle; this receipt is not a cycleId or RETURN.':'Use this canonical eventId for reread/lineage verification. Follow the opening RETURN policy and methodological disposition: descriptive, reported retrospective contrast, observed calibrated RETURN, or documented inconclusive after expiry.',
+    nextClosureOperation:!preCycle&&['RETROSPECTIVE_REPORTED','INCONCLUSIVE'].includes(String((isNonemptyRecord(result.closureDisposition)?result.closureDisposition.kind:null)))?{operationId:'processSfiSignal',body:{operation:'close',cycleId,reason:'Dispose the documented methodological question',closure:{disposition:(isNonemptyRecord(result.closureDisposition)?result.closureDisposition.kind:null),reportRef:eventId}}}:null
   },{status:201});
 }

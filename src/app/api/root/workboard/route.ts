@@ -228,6 +228,8 @@ function buildCycleDossier(history: UniversalCycleHistory) {
       recommendation: recommendation ? payload(recommendation).closure ?? null : null,
       deniedEventId: denial ? text(denial.event_id) : null,
       closedEventId: closure ? text(closure.event_id) : null,
+      disposition: closure ? payload(closure).disposition??null : null,
+      declaredReturnPolicy:openedPayload.returnPolicy??null,
       finalAuthority: 'AUTHENTICATED_USER',
     },
     learning: learningCandidate ? {
@@ -235,7 +237,7 @@ function buildCycleDossier(history: UniversalCycleHistory) {
       candidate: payload(learningCandidate).candidate ?? null,
     } : null,
     next: closure
-      ? 'Reporte cerrado por decisión humana. El aprendizaje queda sujeto a su propia gobernanza.'
+      ? payload(closure).disposition==='INCONCLUSIVE'?'Cerrado como inconcluso: se documentó la búsqueda sin obtener el RETURN declarado.':payload(closure).disposition==='RETROSPECTIVE_REPORTED'?'Cerrado con contraste histórico reportado y trazable, sin RETURN posterior.':'Reporte cerrado. El aprendizaje queda sujeto a su propia gobernanza.'
       : recommendationActive
         ? 'SFI terminó el trabajo metodológico disponible. Revisa el reporte y decide ACEPTAR o DENEGAR.'
         : returnPlan.humanInputRequired === true

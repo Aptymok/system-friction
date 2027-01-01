@@ -8,7 +8,7 @@ import { evaluateUniversalAnalysisSufficiency } from '@/core/case-platform/epist
 import { resolveUniversalCaseIntake, resolveMaterialWorkIntent } from '@/core/case-platform/caseIntakeResolver';
 import { acquireUniversalWebEvidence, resolveUniversalEvidenceRequirements } from '@/core/case-platform/evidenceRequirementResolver';
 import { assessUniversalClosure, declareReturnPolicy, type DeclaredReturnPolicy } from '@/core/cycle/universalClosure';
-import { contrastLatestUniversalReturn } from '@/core/cycle/universalEmpiricalContinuation';
+import { contrastLatestUniversalReturn, readUniversalDispositionEvidence } from '@/core/cycle/universalEmpiricalContinuation';
 import { synthesizeUniversalCycleWithAi } from '@/core/cycle/universalAiSynthesis';
 import { hydrateUniversalCycleInput } from '@/core/cycle/universalObservationHydrator';
 import { resolveUniversalResumeIdentity } from '@/core/cycle/universalResumeIdentity';
@@ -81,6 +81,7 @@ function compactCycleHistory(history: UniversalCycleHistory | null) {
     returnContrasts: compactEventReferences(history.returnContrasts),
     closureEnvelopes: compactEventReferences(history.closureEnvelopes),
     closures: compactEventReferences(history.closures),
+    closureDisposition:record(record(history.closures?.at(-1)).payload).disposition??null,
     transportBoundary: 'COMPACT_EXTERNAL_CHECKPOINT_NO_EVENT_PAYLOADS',
   };
 }
@@ -226,17 +227,19 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, error: 'cycle_checkpoint_missing' }, { status: 409 });
     }
     const evidenceRefs = Array.isArray(body.evidenceRefs) ? body.evidenceRefs.filter((value): value is string => typeof value === 'string') : [];
-    const closureAssessment = assessUniversalClosure({ history: historyBefore, requested: body.closure, evidenceRefs });
+    const verifiedEvidenceRecords=await readUniversalDispositionEvidence(historyBefore,body.closure);
+    const closureAssessment = assessUniversalClosure({ history: historyBefore, requested: body.closure, evidenceRefs,verifiedEvidenceRecords });
     if (!closureAssessment.ready) {
       return NextResponse.json({
         ok: false,
         error: 'methodological_closure_incomplete',
         cycleId,
         closureAssessment,
-        instruction: 'Do not close the cycle. Resolve only the missing closure fields, record any required return/contrast, then retry close with the completed closure envelope.',
+        instruction: 'Resolve the missing fields and preserve the opening policy. For an expired unobserved required RETURN, persist an INCONCLUSIVE source-check report; for an optional retrospective contrast, persist a RETROSPECTIVE_REPORTED comparison report with observation lineage. The opening policy selects the applicable disposition; no explicit selector is needed when the matching report is already persisted.',
       }, { status: 409 });
     }
 
+    const dispositionRefs=[closureAssessment.envelope.reportRef,...closureAssessment.envelope.supportingEvidence].filter((ref):ref is string=>typeof ref==='string');
     const envelopeEvent = await appendEpistemicEvent({
       eventName: 'SFI_UNIVERSAL_CLOSURE_ENVELOPE_ACCEPTED',
       epistemicClass: 'derived',
@@ -254,7 +257,7 @@ export async function POST(req: Request) {
       occurredAt: new Date().toISOString(),
       source: { sourceId: actorId, sourceType: 'closure_gate' },
       logbookId: `universal-cycle:${cycleId}`,
-      lineage: [...new Set([assessedThroughEventId, ...evidenceRefs])],
+      lineage: [...new Set([assessedThroughEventId, ...evidenceRefs,...dispositionRefs])],
     });
     if (!envelopeEvent.ok) return NextResponse.json(envelopeEvent, { status: 500 });
 
@@ -262,7 +265,7 @@ export async function POST(req: Request) {
       cycleId,
       objectKey: typeof body.objectKey === 'string' ? body.objectKey : undefined,
       reason,
-      evidenceRefs,
+      evidenceRefs:[...new Set([...evidenceRefs,...dispositionRefs])],
       closureReceiptId: String(envelopeEvent.data.event_id ?? ''),
     }, actorId, tenantId);
     const history = event.ok ? await readUniversalCycleHistory(cycleId) : null;
@@ -678,7 +681,7 @@ export async function POST(req: Request) {
       } : null,
       metadata: cycle.result.context.metadata,
       reread: compactCycleHistory(history),
-      next: returnPolicy?.required?'Acquire and contrast the declared RETURN within the opening observation plan.':'Complete the descriptive conclusion and limitations; optional later observations do not block closure.',
+      next: returnPolicy?.required?'Acquire and contrast the declared RETURN within the opening observation plan.':'Complete the methodological disposition. A retrospective empirical result uses a persisted RETROSPECTIVE_REPORTED report and observation lineage; a descriptive result uses conclusion and limitations.',
       epistemicBoundary: 'Resuming reuses the same methodological cycle/logbook; it does not erase prior failed/degraded runs. Deterministic observations, AI inference and source claims remain separate.',
     });
   } catch (error) {

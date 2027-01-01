@@ -353,7 +353,8 @@ signalRequest.properties.aiSynthesis = {
 signalRequest.properties.closure = {
   type: 'object',
   additionalProperties: true,
-  description: 'Methodological closure envelope. Contrastable/longitudinal/intervention cycles require primary+rival hypothesis, prediction, expected/contradiction signals, observation window, observed return, contrast, updated confidence, outcome and learning candidate. DESCRIPTIVE_DELIMITED may close with explicit conclusion plus limitations/missing evidence.',
+  properties:{disposition:{type:'string',enum:['RETROSPECTIVE_REPORTED','INCONCLUSIVE']},reportRef:{type:'string',description:'Canonical persisted CYCLE_LINKED structured result event identifier'}},
+  description: 'Methodological closure envelope. Preserve the opening policy. Observed empirical RETURN requires verified contrast/calibration; descriptive closure requires conclusion and limitations. For optional historical contrast use {disposition: RETROSPECTIVE_REPORTED, reportRef: persisted CYCLE_LINKED result event ID}; for expired required observation without RETURN use {disposition: INCONCLUSIVE, reportRef: persisted source-check result event ID}. The opening policy chooses the applicable disposition if the caller omits the selector, using the latest matching persisted report. No calibration or learning claim for either.',
 };
 
 const signalPath = api.paths['/api/external/v1/signal']?.post;

@@ -29,6 +29,7 @@ import { listVerificationsForPrediction, closeVerification } from '@/methods/pre
 import { validateMihmP4IssuePacket, evaluateMihmP4ExistingRegistry } from '@/methods/mihm/foundationProspectiveScoring';
 import { readUniversalCycleHistory } from '@/core/cycle/universalSignalCycle';
 import { assessUniversalClosure } from '@/core/cycle/universalClosure';
+import { readUniversalDispositionEvidence } from '@/core/cycle/universalEmpiricalContinuation';
 import { getCurrentUniversalClosureRecommendation, hasVerifiedLatestUniversalReturnCalibration } from '@/core/cycle/universalCalibrationState';
 
 export const dynamic = 'force-dynamic';
@@ -567,7 +568,17 @@ export async function POST(req: Request) {
           if(typeof p[key]==='string'&&p[key])knownExternalEvidence.add(p[key] as string);
         }
       }
-      const empirical=assessUniversalClosure({history:h,requested:{closureClass:'EMPIRICAL_CONTRAST'}});
+      const returnPolicy=record(openedPayload.returnPolicy);
+      const isDeclared=returnPolicy.contract==='SFI-RETURN-REQUIREMENT-1.0';
+      const structuredDisposition=record(record(record(lastStructured).payload).result);
+      const reportKind=record(structuredDisposition.closureDisposition).kind;
+      const dispositionRequest=!lastReturn&&['RETROSPECTIVE_REPORTED','INCONCLUSIVE'].includes(String(reportKind))
+        ?{disposition:reportKind,reportRef:record(lastStructured).event_id}:null;
+      const request=dispositionRequest??{closureClass:isDeclared?returnPolicy.closureClass:'EMPIRICAL_CONTRAST'};
+      const verifiedEvidenceRecords=await readUniversalDispositionEvidence(h,request);
+      const empirical=assessUniversalClosure({history:h,requested:request,verifiedEvidenceRecords});
+      const closedDisposition=record(record(h.closures?.at(-1)).payload).disposition??null;
+      const windowExpired=isDeclared&&returnPolicy.required===true&&Date.parse(String(record(returnPolicy.observation).closesAt))<=Date.now();
       const calibrated=hasVerifiedLatestUniversalReturnCalibration(ev);
       const closureRecommendation=getCurrentUniversalClosureRecommendation(ev);
       const returnOutcome=record(returnPayload.outcome);
@@ -611,6 +622,8 @@ export async function POST(req: Request) {
           verifiedLatestReturnCalibration:calibrated,
           canonicalClosureRecommended:Boolean(closureRecommendation),
           closed:(h.closures??[]).length>0,
+          closureDisposition:closedDisposition,
+          returnRequirement:isDeclared?returnPolicy:null,
         },
         empiricalClosureAssessment:{
           ready:empirical.ready,
@@ -618,6 +631,8 @@ export async function POST(req: Request) {
           epistemicBoundary:'Read-only feasibility check using the preexisting empirical closure contract. No closure, calibration, external RETURN or learning promotion performed.',
         },
         pendingAction:(h.closures??[]).length?'NONE_CLOSED'
+          :!lastReturn&&isDeclared&&returnPolicy.required===false?(empirical.ready?'DISPOSE_REPORTED_OR_DESCRIPTIVE_RESULT':'COMPLETE_DECLARED_METHODOLOGICAL_REPORT')
+          :!lastReturn&&windowExpired?(empirical.ready?'DISPOSE_DOCUMENTED_INCONCLUSIVE_RESULT':'DOCUMENT_EXPIRED_WINDOW_SOURCE_CHECK')
           :!lastReturn?'OBTAIN_OBSERVED_AND_SUPPORTED_RETURN_BEFORE_CLOSURE'
           :!calibrated?'RESOLVE_RETURN_EVIDENCE_AND_CALIBRATION_BEFORE_CLOSURE'
           :empirical.ready?'REVIEW_EMPIRICAL_CLOSURE_WITH_OWNER'

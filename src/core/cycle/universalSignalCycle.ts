@@ -1,4 +1,4 @@
-import { declareReturnPolicy, type DeclaredReturnPolicy } from '@/core/cycle/universalClosure';
+import { assessUniversalClosure, declareReturnPolicy, type DeclaredReturnPolicy } from '@/core/cycle/universalClosure';
 import 'server-only';
 
 import { resolveUniversalMethodReferences } from '@/core/institutional/resolvedDevelopmentRegistry';
@@ -14,6 +14,7 @@ import { createKernelContext } from '@/agents/runtime/createKernelContext';
 import type {KernelContext} from '@/agents/runtime/kernelContext';
 import { executeCognitiveCycle, type CognitiveCycleResult } from '@/agents/runtime/cognitiveCycle';
 import { SFI_CONVERGED_COGNITIVE_AGENT_REGISTRY } from '@/agents/runtime/convergedRegistry';
+import { readUniversalDispositionEvidence } from '@/core/cycle/universalEmpiricalContinuation';
 import { getCurrentUniversalClosureRecommendation, hasVerifiedLatestUniversalReturnCalibration } from '@/core/cycle/universalCalibrationState';
 
 export const SFI_UNIVERSAL_SIGNAL_CONTRACT = 'SFI-UNIVERSAL-SIGNAL-1.1';
@@ -819,7 +820,15 @@ export async function closeUniversalCycle(input: { cycleId: string; objectKey?: 
     if (history.events.slice(receiptIndex + 1).some(event => supersedingNames.has(String(event.event_name)))) {
       return { ok: false as const, error: 'CLOSURE_ENVELOPE_SUPERSEDED' };
     }
-    if (closureClass !== 'DESCRIPTIVE_DELIMITED' && !hasVerifiedLatestUniversalReturnCalibration(history.events)) {
+    const closure=record(receiptPayload.closure);
+    if(closure.disposition==='RETROSPECTIVE_REPORTED'||closure.disposition==='INCONCLUSIVE'){
+      // Reassess against the canonical prefix and persisted report, rather than
+      // trusting a caller-supplied receipt or an altered observation policy.
+      const prefix={...history,events:history.events.slice(0,receiptIndex)};
+      const verifiedEvidenceRecords=await readUniversalDispositionEvidence(prefix,closure);
+      const disposition=assessUniversalClosure({history:prefix,requested:closure,verifiedEvidenceRecords});
+      if(!disposition.ready||!strings(receipt.lineage).includes(String(closure.reportRef)))return {ok:false as const,error:'CLOSURE_DISPOSITION_NOT_VERIFIED'};
+    } else if (closureClass !== 'DESCRIPTIVE_DELIMITED' && !hasVerifiedLatestUniversalReturnCalibration(history.events)) {
       return { ok: false as const, error: 'CLOSURE_RETURN_NOT_CALIBRATED' };
     }
   } else {
@@ -828,7 +837,7 @@ export async function closeUniversalCycle(input: { cycleId: string; objectKey?: 
   const evidenceRefs = strings(input.evidenceRefs);
   return appendEpistemicEvent({
     eventName: 'SFI_UNIVERSAL_CYCLE_CLOSED', epistemicClass: 'derived', confidence: 1,
-    payload: { cycleId: input.cycleId, objectKey: knownObject, actorId, tenantId, projectId:project.projectId??null,projectTenantId:project.projectTenantId??null,attractorRefId:project.attractorRefId??null, reason: input.reason, closureReceiptId: input.closureReceiptId, openingEventId: openingId, closureClass, evidenceRefs, closureBoundary: 'Closure means the methodological question has sufficient disposition; it does not mean the observed system is permanently resolved or canon promoted.' },
+    payload: { cycleId: input.cycleId, objectKey: knownObject, actorId, tenantId, projectId:project.projectId??null,projectTenantId:project.projectTenantId??null,attractorRefId:project.attractorRefId??null, reason: input.reason, closureReceiptId: input.closureReceiptId, openingEventId: openingId, closureClass, disposition:record(receiptPayload.closure).disposition??null, returnPolicy:project.returnPolicy??null, evidenceRefs, closureBoundary: 'Closure means the methodological question has sufficient disposition; it does not mean the observed system is permanently resolved or canon promoted.' },
     occurredAt: new Date().toISOString(), source: { sourceId: actorId, sourceType: 'external_cycle_closure' }, logbookId: `universal-cycle:${input.cycleId}`, lineage: [...new Set([openingId, input.closureReceiptId, ...evidenceRefs])],
   });
 }

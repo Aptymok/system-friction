@@ -84,10 +84,11 @@ test('a prospectively required RETURN cannot be downgraded at closure',()=>{
 });
 
 test('declared descriptive work can conclude without a RETURN',()=>{
-  const history={...historyWithReturn({}),opened:{payload:{returnPolicy:{contract:'SFI-RETURN-REQUIREMENT-1.0',closureClass:'DESCRIPTIVE_DELIMITED',required:false}}},returns:[]};
-  const assessment=assessUniversalClosure({history,requested:{conclusion:'Documented findings',limitations:['scope']}});
+  const history={...historyWithReturn({}),opened:{payload:{returnPolicy:{contract:'SFI-RETURN-REQUIREMENT-1.0',closureClass:'DESCRIPTIVE_DELIMITED',required:false,rationale:'Bounded descriptive study',observation:null}}},returns:[]};
+  const assessment=assessUniversalClosure({history,requested:{conclusion:'Documented findings',limitations:['scope'],observedReturn:{claim:'unrecorded'},outcome:{claim:'unrecorded'}}});
   assert.equal(assessment.ready,true);
   assert.equal(assessment.envelope.observedReturn,null);
+  assert.equal(assessment.envelope.outcome,null);
 });
 
 
@@ -99,4 +100,12 @@ test('RETURN requirement is a complete prospective declaration with windows, dis
   assert.equal(declareReturnPolicy({closureClass:'EMPIRICAL_CONTRAST',rationale:'Historical data',required:false}).ok,true);
   assert.equal(declareReturnPolicy({closureClass:'DESCRIPTIVE_DELIMITED',rationale:'Owner-requested observable feedback',observation,required:true}).ok,true);
   assert.equal(declareReturnPolicy({closureClass:'INTERVENTION',required:true,rationale:'Measure effect',observation:{...observation,closesAt:'2027-01-01T00:00:00Z'}}).ok,false);
+});
+
+test('a recorded but incomplete RETURN declaration cannot be inferred from the research class',()=>{
+  const history={...historyWithReturn({}),opened:{payload:{returnPolicy:{contract:'SFI-RETURN-REQUIREMENT-1.0',closureClass:'DESCRIPTIVE_DELIMITED',rationale:'Incomplete declaration'}}},returns:[]};
+  const result=assessUniversalClosure({history,requested:{conclusion:'Description complete',limitations:['Scope']}});
+  assert.equal(result.ready,false);
+  assert.ok(result.missing.includes('DECLARED_RETURN_POLICY'));
+  assert.ok(!result.missing.includes('OBSERVED_RETURN'));
 });
