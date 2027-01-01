@@ -179,7 +179,7 @@ export async function runMaterialProduction(input: { mode: MaterialProductionMod
     }
 
     const receipt: MaterialProductionReceipt = {
-      contract: 'SFI-MATERIAL-AUDIO-RETURN-1.0',
+      contract: 'SFI-MATERIAL-AUDIO-EXECUTION-1.1',
       runId,
       mode: input.mode,
       source: { ref: input.sourceRef, sha256: sourceHash },
@@ -193,7 +193,9 @@ export async function runMaterialProduction(input: { mode: MaterialProductionMod
       cleanupState: 'FAIL',
       rightsAssertions: input.mode === 'VOICE_MUSICALIZE' ? ['SOURCE_PROCESSING_AUTHORIZED_BY_CALLER', 'CANONICAL_INSTRUMENT_BANK_ELIGIBLE', 'SFI_RENDER_RIGHTS_BOUNDARY_PASS'] : ['SOURCE_PROCESSING_AUTHORIZED_BY_CALLER'],
       lineage,
-      returnState: 'RETURN_PASS',
+      executionState: 'GENERATED',
+      returnRequired: false,
+      returnState: 'NOT_OBSERVED',
     };
     return { receipt, finalPath, renderReceipts, performances, workspace };
   } catch (error) {

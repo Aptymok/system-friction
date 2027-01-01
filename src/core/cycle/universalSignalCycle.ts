@@ -73,7 +73,10 @@ export type UniversalCycleInput = {
   llmAugmentation?: boolean;
 };
 
+export type UniversalWorkProject = {projectId:string;projectTenantId:string;attractorRefId:string};
 export type UniversalCycleRunOptions = {
+  /** Server-resolved active project; never taken from caller context. */
+  workProject?: UniversalWorkProject;
   resumeCycleId?: string;
   resumeReason?: string;
   resumeLineageEventId?: string | null;
@@ -398,12 +401,12 @@ export function matchOpenCycles(objectKey: string, openCycles: Awaited<ReturnTyp
   };
 }
 
-export async function persistUniversalSignal(input: UniversalCycleInput, actorId: string, tenantId: string) {
+export async function persistUniversalSignal(input: UniversalCycleInput, actorId: string, tenantId: string, workProject?: UniversalWorkProject) {
   const signal = normalizeUniversalSignal(input.signal);
   const event = await appendEpistemicEvent({
     eventName: 'SFI_UNIVERSAL_SIGNAL_INGESTED', epistemicClass: 'declared', confidence: 1,
-    payload: { actorId, tenantId, signal, question: text(input.question), objective: text(input.objective), declaredFunction: text(input.declaredFunction), systemType: text(input.systemType), context: record(input.context), declaredTarget: input.declaredTarget ?? null, declaredExclusions: Array.isArray(input.declaredExclusions) ? input.declaredExclusions : [], invariants: Array.isArray(input.invariants) ? input.invariants : [], constraints: Array.isArray(input.constraints) ? input.constraints : [], epistemicBoundary: 'The supplied object and operator declarations are persisted as declared input. Extracted, derived, inferred and simulated states remain separate.' },
-    occurredAt: new Date().toISOString(), source: { sourceId: actorId, sourceType: 'external_signal_intake' }, logbookId: `signal:${signal.objectHash}`, lineage: [signal.objectHash],
+    payload: { actorId, tenantId, ...(workProject??{}), signal, question: text(input.question), objective: text(input.objective), declaredFunction: text(input.declaredFunction), systemType: text(input.systemType), context: record(input.context), declaredTarget: input.declaredTarget ?? null, declaredExclusions: Array.isArray(input.declaredExclusions) ? input.declaredExclusions : [], invariants: Array.isArray(input.invariants) ? input.invariants : [], constraints: Array.isArray(input.constraints) ? input.constraints : [], epistemicBoundary: 'The supplied object and operator declarations are persisted as declared input. Extracted, derived, inferred and simulated states remain separate.' },
+    occurredAt: new Date().toISOString(), source: { sourceId: actorId, sourceType: 'external_signal_intake' }, logbookId: `signal:${signal.objectHash}`, lineage: [signal.objectHash,...(workProject?[workProject.projectId]:[])],
   });
   return { signal, event };
 }
@@ -701,7 +704,7 @@ export async function runUniversalCognitiveCycle(input: UniversalCycleInput, act
 
   const resolvedAgentPlan = agentPlan(input);
   context.metadata = {
-    actorId, tenantId, question: text(input.question), objective: text(input.objective), declaredFunction: text(input.declaredFunction), systemType: text(input.systemType),
+    actorId, tenantId, ...(options.workProject??{}), question: text(input.question), objective: text(input.objective), declaredFunction: text(input.declaredFunction), systemType: text(input.systemType),
     signal: canonicalExtraction ? signal : { ...signal, extracted: {} },
     universalSignalContract: SFI_UNIVERSAL_SIGNAL_CONTRACT, universalCycleContract: SFI_UNIVERSAL_CYCLE_CONTRACT, methods: resolvedMethodPlan, declaredTarget: input.declaredTarget ?? null,
     declaredExclusions: Array.isArray(input.declaredExclusions) ? input.declaredExclusions : [], invariants: Array.isArray(input.invariants) ? input.invariants : [], constraints: Array.isArray(input.constraints) ? input.constraints : [],
@@ -722,7 +725,7 @@ export async function runUniversalCognitiveCycle(input: UniversalCycleInput, act
   const lifecycleLineage = [signal.objectHash, hydrationEventId, webEvidenceEventId, text(options.resumeLineageEventId),resumeScope?.bridgeId,resumeScope?.revision].filter((value): value is string => Boolean(value));
   const lifecycleEvent = await appendEpistemicEvent({
     eventName: resumed ? 'SFI_UNIVERSAL_CYCLE_RESUMED' : 'SFI_UNIVERSAL_CYCLE_OPENED', epistemicClass: 'derived', confidence: 1,
-    payload: { cycleId, taskId, resumed, resumeReason: text(options.resumeReason), objectKey: signal.objectKey, objectHash: signal.objectHash, referenceHash: signal.referenceHash, objectHashBasis: signal.objectHashBasis, actorId, tenantId, continuityOwnerId:ownerId, continuityOwnerBindingEventId:resumeScope?.bridgeId??null, priorFinalizedRunEventId:resumeScope?.revision??null, question: text(input.question), objective: text(input.objective), methodPlan: resolvedMethodPlan, agentPlan: resolvedAgentPlan, hydrationEventId, webEvidenceEventId, worldSnapshotId: worldSnapshot?.id ?? null, worldContextRequested, worldContextUsed: useWorldContext },
+    payload: { cycleId, taskId, resumed, resumeReason: text(options.resumeReason), objectKey: signal.objectKey, objectHash: signal.objectHash, referenceHash: signal.referenceHash, objectHashBasis: signal.objectHashBasis, actorId, tenantId, ...(options.workProject??{}), continuityOwnerId:ownerId, continuityOwnerBindingEventId:resumeScope?.bridgeId??null, priorFinalizedRunEventId:resumeScope?.revision??null, question: text(input.question), objective: text(input.objective), methodPlan: resolvedMethodPlan, agentPlan: resolvedAgentPlan, hydrationEventId, webEvidenceEventId, worldSnapshotId: worldSnapshot?.id ?? null, worldContextRequested, worldContextUsed: useWorldContext },
     occurredAt: new Date().toISOString(), source: { sourceId: 'universal_signal_gateway', sourceType: resumed ? 'cognitive_runtime_resume' : 'cognitive_runtime' }, logbookId, lineage: lifecycleLineage,
   });
 
@@ -760,10 +763,11 @@ export async function readWritableCycle(cycleId: string, tenantId: string, objec
 export async function recordUniversalReturn(input: { cycleId: string; objectKey?: string; outcome: unknown; evidenceRefs?: string[]; classification?: string; notes?: string }, actorId: string, tenantId: string) {
   const admission = await readWritableCycle(input.cycleId, tenantId, input.objectKey);
   if (!admission.ok) return admission;
+  const project=record(record(admission.history.opened).payload);
   const evidenceRefs = Array.isArray(input.evidenceRefs) ? input.evidenceRefs.filter((item) => typeof item === 'string' && item.trim().length > 0) : [];
   return appendEpistemicEvent({
     eventName: 'SFI_UNIVERSAL_RETURN_RECORDED', epistemicClass: 'observed', confidence: 1,
-    payload: { cycleId: input.cycleId, objectKey: admission.knownObject, actorId, tenantId, outcome: input.outcome, classification: text(input.classification), notes: text(input.notes), evidenceRefs, returnTraceability: evidenceRefs.length ? 'EVIDENCE_LINKED' : 'ACTOR_OBSERVED_UNLINKED', instruction: 'Return must be contrasted against preregistered prediction, rival hypotheses, invariants, secondary effects and stop conditions before sedimentation.' },
+    payload: { cycleId: input.cycleId, objectKey: admission.knownObject, actorId, tenantId, projectId:project.projectId??null,projectTenantId:project.projectTenantId??null,attractorRefId:project.attractorRefId??null, outcome: input.outcome, classification: text(input.classification), notes: text(input.notes), evidenceRefs, returnTraceability: evidenceRefs.length ? 'EVIDENCE_LINKED' : 'ACTOR_OBSERVED_UNLINKED', instruction: 'Return must be contrasted against preregistered prediction, rival hypotheses, invariants, secondary effects and stop conditions before sedimentation.' },
     occurredAt: new Date().toISOString(), source: { sourceId: actorId, sourceType: 'external_return' }, logbookId: `universal-cycle:${input.cycleId}`, lineage: [...new Set([admission.openingId, ...evidenceRefs])],
   });
 }
@@ -772,6 +776,7 @@ export async function closeUniversalCycle(input: { cycleId: string; objectKey?: 
   const admission = await readWritableCycle(input.cycleId, tenantId, input.objectKey);
   if (!admission.ok) return admission;
   const { history, openingId, knownObject } = admission;
+  const project=record(record(history.opened).payload);
   const receiptIndex = history.events.findIndex(event => event.event_id === input.closureReceiptId);
   const receipt = history.events[receiptIndex];
   const receiptPayload = record(receipt?.payload);
@@ -804,7 +809,7 @@ export async function closeUniversalCycle(input: { cycleId: string; objectKey?: 
   const evidenceRefs = strings(input.evidenceRefs);
   return appendEpistemicEvent({
     eventName: 'SFI_UNIVERSAL_CYCLE_CLOSED', epistemicClass: 'derived', confidence: 1,
-    payload: { cycleId: input.cycleId, objectKey: knownObject, actorId, tenantId, reason: input.reason, closureReceiptId: input.closureReceiptId, openingEventId: openingId, closureClass, evidenceRefs, closureBoundary: 'Closure means the methodological question has sufficient disposition; it does not mean the observed system is permanently resolved or canon promoted.' },
+    payload: { cycleId: input.cycleId, objectKey: knownObject, actorId, tenantId, projectId:project.projectId??null,projectTenantId:project.projectTenantId??null,attractorRefId:project.attractorRefId??null, reason: input.reason, closureReceiptId: input.closureReceiptId, openingEventId: openingId, closureClass, evidenceRefs, closureBoundary: 'Closure means the methodological question has sufficient disposition; it does not mean the observed system is permanently resolved or canon promoted.' },
     occurredAt: new Date().toISOString(), source: { sourceId: actorId, sourceType: 'external_cycle_closure' }, logbookId: `universal-cycle:${input.cycleId}`, lineage: [...new Set([openingId, input.closureReceiptId, ...evidenceRefs])],
   });
 }

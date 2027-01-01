@@ -11,6 +11,7 @@ export type SfiAudioCapabilityGovernance = Readonly<{
   mayPersistCanon: false;
   mayExpandAuthority: false;
   returnRequired: boolean;
+  outputVerificationRequired: boolean;
 }>;
 
 const READ: SfiAuthorityClass = 'READ';
@@ -18,17 +19,17 @@ const RECOMMEND: SfiAuthorityClass = 'RECOMMEND';
 const EXECUTE_REVERSIBLE: SfiAuthorityClass = 'EXECUTE_REVERSIBLE';
 
 export const SFI_AUDIO_CAPABILITY_GOVERNANCE: Readonly<Record<SfiAudioCapability, SfiAudioCapabilityGovernance>> = Object.freeze({
-  audio_observer: Object.freeze({ capabilityId: 'audio_observer', authorityCeiling: READ, epistemicOutput: 'OBSERVATION', externalObservationRequired: true, mayPersistCanon: false, mayExpandAuthority: false, returnRequired: false }),
-  audio_reference_resolver: Object.freeze({ capabilityId: 'audio_reference_resolver', authorityCeiling: READ, epistemicOutput: 'DERIVED', externalObservationRequired: false, mayPersistCanon: false, mayExpandAuthority: false, returnRequired: false }),
-  audio_cultural_vector: Object.freeze({ capabilityId: 'audio_cultural_vector', authorityCeiling: RECOMMEND, epistemicOutput: 'DERIVED', externalObservationRequired: false, mayPersistCanon: false, mayExpandAuthority: false, returnRequired: false }),
-  audio_score_planner: Object.freeze({ capabilityId: 'audio_score_planner', authorityCeiling: RECOMMEND, epistemicOutput: 'PLAN', externalObservationRequired: false, mayPersistCanon: false, mayExpandAuthority: false, returnRequired: false }),
-  audio_performance_planner: Object.freeze({ capabilityId: 'audio_performance_planner', authorityCeiling: RECOMMEND, epistemicOutput: 'PLAN', externalObservationRequired: false, mayPersistCanon: false, mayExpandAuthority: false, returnRequired: false }),
-  audio_instrument_resolver: Object.freeze({ capabilityId: 'audio_instrument_resolver', authorityCeiling: READ, epistemicOutput: 'DERIVED', externalObservationRequired: false, mayPersistCanon: false, mayExpandAuthority: false, returnRequired: false }),
-  audio_renderer: Object.freeze({ capabilityId: 'audio_renderer', authorityCeiling: EXECUTE_REVERSIBLE, epistemicOutput: 'GENERATED_RENDER', externalObservationRequired: false, mayPersistCanon: false, mayExpandAuthority: false, returnRequired: true }),
-  audio_stem_separator: Object.freeze({ capabilityId: 'audio_stem_separator', authorityCeiling: EXECUTE_REVERSIBLE, epistemicOutput: 'GENERATED_RENDER', externalObservationRequired: false, mayPersistCanon: false, mayExpandAuthority: false, returnRequired: true }),
-  audio_mix_master: Object.freeze({ capabilityId: 'audio_mix_master', authorityCeiling: EXECUTE_REVERSIBLE, epistemicOutput: 'GENERATED_RENDER', externalObservationRequired: false, mayPersistCanon: false, mayExpandAuthority: false, returnRequired: true }),
-  audio_candidate_evaluator: Object.freeze({ capabilityId: 'audio_candidate_evaluator', authorityCeiling: RECOMMEND, epistemicOutput: 'EVALUATION', externalObservationRequired: true, mayPersistCanon: false, mayExpandAuthority: false, returnRequired: false }),
-  audio_intersection_forecaster: Object.freeze({ capabilityId: 'audio_intersection_forecaster', authorityCeiling: RECOMMEND, epistemicOutput: 'DERIVED', externalObservationRequired: false, mayPersistCanon: false, mayExpandAuthority: false, returnRequired: false }),
+  audio_observer: Object.freeze({ capabilityId: 'audio_observer', authorityCeiling: READ, epistemicOutput: 'OBSERVATION', externalObservationRequired: true, mayPersistCanon: false, mayExpandAuthority: false, returnRequired: false, outputVerificationRequired: false }),
+  audio_reference_resolver: Object.freeze({ capabilityId: 'audio_reference_resolver', authorityCeiling: READ, epistemicOutput: 'DERIVED', externalObservationRequired: false, mayPersistCanon: false, mayExpandAuthority: false, returnRequired: false, outputVerificationRequired: false }),
+  audio_cultural_vector: Object.freeze({ capabilityId: 'audio_cultural_vector', authorityCeiling: RECOMMEND, epistemicOutput: 'DERIVED', externalObservationRequired: false, mayPersistCanon: false, mayExpandAuthority: false, returnRequired: false, outputVerificationRequired: false }),
+  audio_score_planner: Object.freeze({ capabilityId: 'audio_score_planner', authorityCeiling: RECOMMEND, epistemicOutput: 'PLAN', externalObservationRequired: false, mayPersistCanon: false, mayExpandAuthority: false, returnRequired: false, outputVerificationRequired: false }),
+  audio_performance_planner: Object.freeze({ capabilityId: 'audio_performance_planner', authorityCeiling: RECOMMEND, epistemicOutput: 'PLAN', externalObservationRequired: false, mayPersistCanon: false, mayExpandAuthority: false, returnRequired: false, outputVerificationRequired: false }),
+  audio_instrument_resolver: Object.freeze({ capabilityId: 'audio_instrument_resolver', authorityCeiling: READ, epistemicOutput: 'DERIVED', externalObservationRequired: false, mayPersistCanon: false, mayExpandAuthority: false, returnRequired: false, outputVerificationRequired: false }),
+  audio_renderer: Object.freeze({ capabilityId: 'audio_renderer', authorityCeiling: EXECUTE_REVERSIBLE, epistemicOutput: 'GENERATED_RENDER', externalObservationRequired: false, mayPersistCanon: false, mayExpandAuthority: false, returnRequired: false, outputVerificationRequired: true }),
+  audio_stem_separator: Object.freeze({ capabilityId: 'audio_stem_separator', authorityCeiling: EXECUTE_REVERSIBLE, epistemicOutput: 'GENERATED_RENDER', externalObservationRequired: false, mayPersistCanon: false, mayExpandAuthority: false, returnRequired: false, outputVerificationRequired: true }),
+  audio_mix_master: Object.freeze({ capabilityId: 'audio_mix_master', authorityCeiling: EXECUTE_REVERSIBLE, epistemicOutput: 'GENERATED_RENDER', externalObservationRequired: false, mayPersistCanon: false, mayExpandAuthority: false, returnRequired: false, outputVerificationRequired: true }),
+  audio_candidate_evaluator: Object.freeze({ capabilityId: 'audio_candidate_evaluator', authorityCeiling: RECOMMEND, epistemicOutput: 'EVALUATION', externalObservationRequired: true, mayPersistCanon: false, mayExpandAuthority: false, returnRequired: false, outputVerificationRequired: false }),
+  audio_intersection_forecaster: Object.freeze({ capabilityId: 'audio_intersection_forecaster', authorityCeiling: RECOMMEND, epistemicOutput: 'DERIVED', externalObservationRequired: false, mayPersistCanon: false, mayExpandAuthority: false, returnRequired: false, outputVerificationRequired: false }),
 });
 
 export function validateAudioCapabilityGovernance(): string[] {
@@ -48,6 +49,9 @@ export function validateAudioCapabilityGovernance(): string[] {
     if (contract.mayExpandAuthority !== false) errors.push(`AUDIO_CAPABILITY_AUTHORITY_EXPANSION:${capabilityId}`);
     if (contract.epistemicOutput === 'GENERATED_RENDER' && contract.authorityCeiling !== 'EXECUTE_REVERSIBLE') {
       errors.push(`AUDIO_RENDER_AUTHORITY_INVALID:${capabilityId}`);
+    }
+    if (contract.epistemicOutput === 'GENERATED_RENDER' && (!contract.outputVerificationRequired || contract.returnRequired)) {
+      errors.push(`AUDIO_RENDER_COMPLETION_POLICY_INVALID:${capabilityId}`);
     }
     if (contract.epistemicOutput === 'OBSERVATION' && !contract.externalObservationRequired) {
       errors.push(`AUDIO_OBSERVATION_WITHOUT_EXTERNAL_READ:${capabilityId}`);

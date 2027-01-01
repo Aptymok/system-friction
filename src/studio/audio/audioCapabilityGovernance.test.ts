@@ -24,7 +24,8 @@ test('material execution remains reversible and generated output remains non-obs
     const capability = SFI_AUDIO_CAPABILITY_GOVERNANCE[capabilityId];
     assert.equal(capability.authorityCeiling, 'EXECUTE_REVERSIBLE');
     assert.equal(capability.epistemicOutput, 'GENERATED_RENDER');
-    assert.equal(capability.returnRequired, true);
+    assert.equal(capability.returnRequired, false);
+    assert.equal(capability.outputVerificationRequired,true);
   }
 });
 
@@ -33,4 +34,14 @@ test('only an explicit observer may emit observation and evaluation requires obs
   assert.equal(SFI_AUDIO_CAPABILITY_GOVERNANCE.audio_observer.externalObservationRequired, true);
   assert.equal(SFI_AUDIO_CAPABILITY_GOVERNANCE.audio_candidate_evaluator.externalObservationRequired, true);
   assert.notEqual(SFI_AUDIO_CAPABILITY_GOVERNANCE.audio_candidate_evaluator.epistemicOutput, 'OBSERVATION');
+});
+
+test('readback of the exact output completes delivery, without manufacturing audience RETURN', async () => {
+  const mod = await import('../material/types');
+  const digest = 'a'.repeat(64);
+  const confirmed = mod.verifyMaterialOutputCompletion('sha256:'+digest, digest);
+  assert.equal(confirmed.executionState, 'COMPLETED');
+  assert.equal(confirmed.returnRequired, false);
+  assert.equal(confirmed.returnState, 'NOT_OBSERVED');
+  assert.throws(()=>mod.verifyMaterialOutputCompletion('sha256:'+digest, 'b'.repeat(64)), /MATERIAL_OUTPUT_HASH_MISMATCH/);
 });

@@ -22,6 +22,7 @@ export type RealityPassportNodeReading = {
   verificationState: string|null;
   authority: string|null;
   executionState: string|null;
+  returnRequired: boolean|null;
   expectedReturn: unknown|null;
   observedReturn: unknown|null;
   applicableObligation: unknown|null;
@@ -198,6 +199,7 @@ export function readRealityPassportNode(node:CanonicalGraphNode):RealityPassport
   const stage=explicitStage??ontologyStage??REALITY_PASSPORT_STAGES.find((candidate)=>value.includes(candidate.toLowerCase()))??'UNCLASSIFIED';
   const declared=text(first(node.attributes,['epistemicState','epistemic_state','epistemicClass','epistemic_class','state','verification_status']));
   const state=normalizedState(declared)??'UNKNOWN';
+  const materialDelivery=(node.attributes.contract==='SFI-PROJECT-DELIVERABLE-1.0'&&node.attributes.admissionMode==='PROJECT_DELIVERABLE'&&Boolean(text(node.attributes.projectId)))||node.attributes.contract==='SFI-MATERIAL-AUDIO-EXECUTION-1.1';
   return {
     stage,state,
     sourceVersion:text(first(node.attributes,['sourceVersion','source_version','version'])),
@@ -206,8 +208,9 @@ export function readRealityPassportNode(node:CanonicalGraphNode):RealityPassport
     verificationState:text(first(node.attributes,['verificationState','verification_state','verification_status','contrastStatus','contrast_status'])),
     authority:text(first(node.attributes,['authority','authorityClass','authority_class','authorizedBy','authorized_by','decisionAuthority','decision_authority'])),
     executionState:text(first(node.attributes,['executionState','execution_state','execution_status','status'])),
-    expectedReturn:first(node.attributes,['expectedReturn','expected_return','expectedOutcome','expected_outcome','prediction']),
-    observedReturn:first(node.attributes,['observedReturn','observed_return','outcome','observedOutcome','observed_outcome','return']),
+    returnRequired:materialDelivery&&node.attributes.returnRequired===false?false:null,
+    expectedReturn:first(node.attributes,materialDelivery?['expectedReturn','expected_return']:['expectedReturn','expected_return','expectedOutcome','expected_outcome','prediction']),
+    observedReturn:first(node.attributes,materialDelivery?['observedReturn','observed_return']:['observedReturn','observed_return','outcome','observedOutcome','observed_outcome','return']),
     applicableObligation:first(node.attributes,['applicableObligation','applicable_obligation','obligation','obligations']),
     verificationCost:first(node.attributes,['verificationCost','verification_cost','estimatedVerificationCost','estimated_verification_cost']),
     verificationBudget:first(node.attributes,['verificationBudget','verification_budget','budget']),
@@ -244,7 +247,7 @@ export function buildRealityPassport(node:CanonicalGraphNode,edges:CanonicalGrap
 
   const claimLike=['CLAIM','INFERENCE','HYPOTHESIS','ACTION'].includes(reading.stage);
   const authorityRequired=reading.stage==='ACTION';
-  const returnRequired=reading.stage==='ACTION'||reading.expectedReturn!==null;
+  const returnRequired=reading.expectedReturn!==null||(reading.stage==='ACTION'&&reading.returnRequired!==false);
 
   if (['UNKNOWN','MISSING','NOT OBSERVED'].includes(reading.state)) {
     reasons.push('Epistemic state is not sufficiently observed.');

@@ -200,3 +200,17 @@ test('verification provenance exposes method, verifier, cost units and process i
   assert.equal(passport.provenance.contentBinding.boundary,'PROVENANCE_BINDING_DOES_NOT_PROVE_EVENT_TRUTH');
   assert.equal(passport.methodBoundary,'PROJECTS_REALITY_WITHOUT_REDEFINING_REALITY_CHAIN_METHOD');
 });
+
+test('project deliverable completion is not a missing or observed RETURN',()=>{
+  const subject=node({nodeId:'delivered-report',ontologyType:'ACTION',attributes:{
+    contract:'SFI-PROJECT-DELIVERABLE-1.0',admissionMode:'PROJECT_DELIVERABLE',projectId:'project-1',
+    epistemicClass:'DECLARED',verificationState:'VERIFIED',authority:'OWNER',
+    executionState:'COMPLETED',outcome:'report delivered',returnRequired:false,
+  }});
+  const passport=buildRealityPassport(subject,[]);
+  assert.equal(passport.returnState.status,'NOT_APPLICABLE');
+  assert.equal(passport.returnState.observed,null);
+  assert.equal(passport.authority.executionState,'COMPLETED');
+  const intervention=node({nodeId:'intervention',ontologyType:'ACTION',attributes:{epistemicClass:'DERIVED',verificationState:'VERIFIED',authority:'OWNER',expectedReturn:'measured effect'}});
+  assert.equal(buildRealityPassport(intervention,[]).returnState.status,'PENDING');
+});

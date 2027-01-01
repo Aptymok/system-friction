@@ -9,7 +9,7 @@ import { persistSfiAudioRenderReceiptForOwner } from '@/studio/audio/acoustic/re
 import { buildStudioUploadDescriptor } from '@/studio/multimodal/detect';
 import { completeStudioSignedUpload, loadStudioObjectBytes, prepareStudioSignedUpload, STUDIO_OBJECT_BUCKET } from '@/studio/multimodal/storage';
 import { cleanupMaterialProductionWorkspace, runMaterialProduction } from './productionLoop';
-import type { MaterialProductionMode, MaterialProductionReceipt } from './types';
+import { verifyMaterialOutputCompletion, type MaterialProductionMode, type MaterialProductionReceipt } from './types';
 
 type Row = Record<string, unknown>;
 export type MaterialProductionAuthorization = { authorizedForProduction: true; basis: 'operator_owned' | 'authorized_by_rightsholder' | 'session_specific_permission'; note?: string | null };
@@ -121,7 +121,7 @@ export async function produceStudioAudioObject(input: { ownerId: string; sourceO
     materialWorkspace = null;
     produced.receipt.cleanupState = cleanupState;
     if (cleanupState !== 'PASS') {
-      produced.receipt.returnState = 'RETURN_FAIL';
+      produced.receipt.executionState = 'FAILED';
       const error = new Error('Material production workspace cleanup could not be proven.');
       Object.assign(error, { code: 'MATERIAL_WORKSPACE_CLEANUP_FAILED', status: 503 });
       throw error;
@@ -131,7 +131,7 @@ export async function produceStudioAudioObject(input: { ownerId: string; sourceO
     const outerCleanupState = cleanupStudioProductionWorkspace(workspace);
     outerWorkspaceCleaned = outerCleanupState === 'PASS';
     if (!outerWorkspaceCleaned) {
-      produced.receipt.returnState = 'RETURN_FAIL';
+      produced.receipt.executionState = 'FAILED';
       const error = new Error('Studio production workspace cleanup could not be proven before publication.');
       Object.assign(error, { code: 'STUDIO_PRODUCTION_WORKSPACE_CLEANUP_FAILED', status: 503 });
       throw error;
@@ -141,11 +141,13 @@ export async function produceStudioAudioObject(input: { ownerId: string; sourceO
     const finalName = input.mode === 'VOICE_MUSICALIZE' ? 'sfi-musicalized-master.wav' : 'sfi-adjusted-master.wav';
     const descriptor = buildStudioUploadDescriptor({ fileName: finalName, mimeType: 'audio/wav', sizeBytes: finalBytes.byteLength, title: input.mode === 'VOICE_MUSICALIZE' ? 'SFI Musicalized Master' : 'SFI Adjusted Master' });
     const prepared = await prepareStudioSignedUpload({ descriptor, ownerId: input.ownerId, metadata: { materialProduction: {
-      contract: 'SFI-MATERIAL-AUDIO-RETURN-1.0',
+      contract: 'SFI-MATERIAL-AUDIO-EXECUTION-1.1',
       mode: input.mode,
       sourceObjectId: input.sourceObjectId,
       authorization: { ...authorization, epistemicClass: 'DECLARED', legalEffect: 'PROCESSING_PERMISSION_ONLY_NOT_RIGHTS_TRANSFER' },
-      returnState: 'PENDING_REOBSERVATION',
+      executionState: 'GENERATED',
+      returnRequired: false,
+      returnState: 'NOT_OBSERVED',
       rightsTransfer: false,
       canonicalPromotion: false,
     } } });
@@ -187,6 +189,9 @@ export async function produceStudioAudioObject(input: { ownerId: string; sourceO
     published = true;
 
     const afterObservation = await analyzeStudioAudioObject(prepared.objectId, { force: true, requestedByUserId: input.ownerId });
+    const master=receipt.outputs.find(o=>o.kind==='master');
+    if(!master)throw new Error('MATERIAL_MASTER_OUTPUT_MISSING');
+    Object.assign(receipt,verifyMaterialOutputCompletion(master.sha256,afterObservation.checksumSha256));
     const metadataRead = await db.from('studio_objects').select('metadata').eq('id', prepared.objectId).eq('owner_id', input.ownerId).maybeSingle();
     if (metadataRead.error || !metadataRead.data) {
       const error = new Error(metadataRead.error?.message ?? 'Material output metadata could not be read.');
@@ -202,7 +207,10 @@ export async function produceStudioAudioObject(input: { ownerId: string; sourceO
         canonicalRenderRunRefs,
         renderReceipts: produced.renderReceipts,
         performanceArtifacts,
+        executionState: receipt.executionState,
+        returnRequired: receipt.returnRequired,
         returnState: receipt.returnState,
+        outputVerification: receipt.outputVerification,
         sourceObservationObjectId: input.sourceObjectId,
         resultObservationObjectId: prepared.objectId,
         beforeObservationRecorded: true,

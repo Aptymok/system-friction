@@ -23,6 +23,32 @@ export function requireCaseAttractorProject(project:CaseProjectSelection|null,te
  return project;
 }
 
+/** Resolve an explicit project for external institutional material work using
+ * the existing project, tenant and membership registry. Never infer a project
+ * from a title, scope, token tenant alias or historical receipt. */
+type ProjectDb=ReturnType<typeof import('@/integrations/supabase/server').createServiceSupabaseClient>;
+export async function resolveExternalWorkProject(db:ProjectDb,credential:{authMethod?:string;subjectId?:string},requested:unknown,access:'read'|'write'='write'){
+ const projectId=typeof requested==='string'?requested.trim():'';
+ if(!projectId)return {ok:false as const,status:400,error:'SFI_PROJECT_REQUIRED'};
+ if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(projectId))return {ok:false as const,status:400,error:'SFI_PROJECT_ID_INVALID'};
+ if(credential.authMethod!=='oauth'||!credential.subjectId)return {ok:false as const,status:403,error:'SFI_PROJECT_USER_BOUND_OAUTH_REQUIRED'};
+ const read=await db.from('sfi_projects').select('id,tenant_id,status,attractor_ref').eq('id',projectId).maybeSingle();
+ if(read.error)return {ok:false as const,status:503,error:'SFI_PROJECT_READ_FAILED'};
+ const row=read.data;
+ if(!row||row.status!=='ACTIVE'||typeof row.tenant_id!=='string'||!row.tenant_id||!row.attractor_ref||typeof row.attractor_ref.id!=='string'||!row.attractor_ref.id.trim())return {ok:false as const,status:403,error:'SFI_PROJECT_NOT_AUTHORIZED_OR_INACTIVE'};
+ const [tenant,member]=await Promise.all([
+  db.from('sfi_tenants').select('status').eq('id',row.tenant_id).maybeSingle(),
+  db.from('sfi_tenant_members').select('role,status').eq('tenant_id',row.tenant_id).eq('user_id',credential.subjectId).maybeSingle(),
+ ]);
+ if(tenant.error||member.error)return {ok:false as const,status:503,error:'SFI_PROJECT_ACCESS_READ_FAILED'};
+ if(tenant.data?.status!=='ACTIVE'||member.data?.status!=='ACTIVE'||!(access==='read'?['OWNER','ADMIN','OPERATOR','VIEWER','AUDITOR']:['OWNER','ADMIN','OPERATOR']).includes(member.data?.role??''))return {ok:false as const,status:403,error:'SFI_PROJECT_NOT_AUTHORIZED_OR_INACTIVE'};
+ return {ok:true as const,projectId:row.id as string,projectTenantId:row.tenant_id as string,attractorRefId:row.attractor_ref.id as string};
+}
+export function boundWorkProjectMatches(openingPayload:unknown,project:{projectId:string;projectTenantId:string}){
+ const p=openingPayload&&typeof openingPayload==='object'&&!Array.isArray(openingPayload)?openingPayload as Record<string,unknown>:{};
+ return p.projectId===project.projectId&&p.projectTenantId===project.projectTenantId;
+}
+
 /**
  * Read-only disclosed field relationships. A relationship is emitted only if
  * the relevant record is authorized in the same read. It is not a measured

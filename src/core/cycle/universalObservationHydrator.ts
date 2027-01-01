@@ -8,7 +8,7 @@ export const SFI_UNIVERSAL_OBSERVATION_HYDRATOR_CONTRACT = 'SFI-UNIVERSAL-OBSERV
 
 type Row = Record<string, unknown>;
 type ServiceDb = ReturnType<typeof createServiceSupabaseClient>;
-type HydrationOptions = { resumeCycleId?: string | null };
+type HydrationOptions = { resumeCycleId?: string | null; projectId?: string };
 type HydrationEvent = { event_id?: unknown; event_name?: unknown; payload?: unknown; occurred_at?: unknown };
 
 function row(value: unknown): Row {
@@ -172,6 +172,7 @@ export async function hydrateUniversalCycleInput(
       if (!tenantMatches(payload, tenantId)) continue;
       if (
         event.event_name === 'SFI_STRUCTURED_ANALYSIS_RESULT_RECEIVED'
+        && (!options.projectId || payload.projectId===options.projectId)
         && structuredResultMatchesSignalIdentity(payload, normalized, resumeCycleId)
       ) {
         const extracted = extractionFromStructuredResult(payload);

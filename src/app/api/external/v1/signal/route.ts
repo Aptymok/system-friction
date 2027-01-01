@@ -1,6 +1,8 @@
 import { readGatewayOperation } from '@/integrations/mcp/authenticatedGatewayProjection';
 import { NextResponse } from 'next/server';
 import { authorizeExternalRequest, externalActor, externalAuthError } from '@/integrations/auth/externalAuth';
+import { createServiceSupabaseClient } from '@/integrations/supabase/server';
+import { resolveExternalWorkProject, boundWorkProjectMatches } from '@/core/case-platform/caseProjectAssignment';
 import { appendEpistemicEvent } from '@/memory/events/eventStore';
 import { evaluateUniversalAnalysisSufficiency } from '@/core/case-platform/epistemicSufficiency';
 import { resolveUniversalCaseIntake } from '@/core/case-platform/caseIntakeResolver';
@@ -116,6 +118,7 @@ export async function POST(req: Request) {
   const auth = authorizeExternalRequest(req, requiredScope);
   const credential = auth.credential;
   if (!credential) return NextResponse.json(externalAuthError(auth, requiredScope), { status: 401 });
+  const admittedCredential=credential;
   const actorId = externalActor(credential);
   const tenantId = credential.tenantId ?? 'sfi';
   const continuityOwnerId=credential.authMethod==='oauth'&&credential.subjectId&&credential.tenantId?credential.subjectId:credential.actorId&&credential.tenantId?credential.actorId:null;
@@ -136,11 +139,25 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: openCycles.warnings.length === 0, operation, actor: actorId, openCycles });
   }
 
+  async function resolveExistingCycleProject(cycleId:string) {
+    const history=await readUniversalCycleHistory(cycleId);
+    if(!history.ok)return {ok:false as const,status:503,error:'CYCLE_HISTORY_UNAVAILABLE'};
+    const opening=record(record(history.opened).payload);
+    if(!history.opened||text(opening.tenantId)!==tenantId)return {ok:false as const,status:403,error:'CYCLE_OPENING_NOT_AUTHORIZED'};
+    if(!text(opening.projectId)||!text(opening.projectTenantId))return {ok:false as const,status:409,error:'SFI_CYCLE_PROJECT_BINDING_MISSING_OR_MISMATCH'};
+    const project=await resolveExternalWorkProject(createServiceSupabaseClient(),admittedCredential,opening.projectId);
+    if(!project.ok)return project;
+    if(!boundWorkProjectMatches(opening,project)||body.projectId!==undefined&&body.projectId!==project.projectId)return {ok:false as const,status:409,error:'SFI_CYCLE_PROJECT_BINDING_MISSING_OR_MISMATCH'};
+    return project;
+  }
+
   if (operation === 'return') {
     const cycleId = String(body.cycleId || '').trim();
     if (!cycleId || !('outcome' in body)) {
       return NextResponse.json({ ok: false, error: 'cycleId_and_outcome_required' }, { status: 400 });
     }
+    const project=await resolveExistingCycleProject(cycleId);
+    if(!project.ok)return NextResponse.json({ok:false,error:project.error},{status:project.status});
     const event = await recordUniversalReturn({
       cycleId,
       objectKey: typeof body.objectKey === 'string' ? body.objectKey : undefined,
@@ -200,6 +217,8 @@ export async function POST(req: Request) {
     if (typeof body.objectKey === 'string' && text(opening.objectKey) !== body.objectKey) {
       return NextResponse.json({ ok: false, error: 'cycle_object_identity_mismatch' }, { status: 409 });
     }
+    const project=await resolveExistingCycleProject(cycleId);
+    if(!project.ok)return NextResponse.json({ok:false,error:project.error},{status:project.status});
     const assessedThroughEventId = text(historyBefore.events.at(-1)?.event_id);
     if (!assessedThroughEventId) {
       return NextResponse.json({ ok: false, error: 'cycle_checkpoint_missing' }, { status: 409 });
@@ -224,6 +243,7 @@ export async function POST(req: Request) {
         cycleId,
         actorId,
         tenantId,
+        projectId:project.projectId, projectTenantId:project.projectTenantId, attractorRefId:project.attractorRefId,
         reason,
         closure: closureAssessment.envelope,
         assessedThroughEventId,
@@ -261,13 +281,19 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: 'input.signal_required' }, { status: 400 });
   }
 
+  const project=await resolveExternalWorkProject(createServiceSupabaseClient(),credential,body.projectId);
+  if(!project.ok)return NextResponse.json({ok:false,error:project.error},{status:project.status});
+  const workProject={projectId:project.projectId,projectTenantId:project.projectTenantId,attractorRefId:project.attractorRefId};
   const requestedResumeCycleId = text(body.resumeCycleId);
   if(requestedResumeCycleId){
+    const prior=await readUniversalCycleHistory(requestedResumeCycleId);
+    if(!prior.ok)return NextResponse.json({ok:false,error:'CYCLE_HISTORY_UNAVAILABLE'},{status:503});
+    if(!boundWorkProjectMatches(record(prior.opened).payload,workProject))return NextResponse.json({ok:false,error:'SFI_CYCLE_PROJECT_BINDING_MISSING_OR_MISMATCH'},{status:409});
     try{await preflightUniversalResumeOwner({cycleId:requestedResumeCycleId,actorId,tenantId,options:{continuityOwnerId,authenticatedOAuthPrincipal}});}
     catch(error){const reason=error instanceof Error?error.message:'SFI_RESUME_SCOPE_UNVERIFIED';
       return NextResponse.json({ok:false,error:'resume_cycle_scope_forbidden',reason},{status:403});}
   }
-  const hydration = await hydrateUniversalCycleInput(rawInput, tenantId, { resumeCycleId: requestedResumeCycleId });
+  const hydration = await hydrateUniversalCycleInput(rawInput, tenantId, { resumeCycleId: requestedResumeCycleId, projectId:workProject.projectId });
   const input = hydration.input;
 
   const contract = describeUniversalSignalContract(input);
@@ -346,7 +372,7 @@ export async function POST(req: Request) {
   const cycleBlocked = cycleGate.blocking.length > 0 && !resumeMatchesBlocking && body.continueWithOpenCycles !== true;
 
   if (operation === 'intake') {
-    const persisted = await persistUniversalSignal(input, actorId, tenantId);
+    const persisted = await persistUniversalSignal(input, actorId, tenantId, workProject);
     const suggestedResumeCycleId = cycleGate.blocking.length === 1 ? String(cycleGate.blocking[0].cycleId ?? '') || null : null;
     return NextResponse.json({
       ok: persisted.event.ok,
@@ -471,7 +497,7 @@ export async function POST(req: Request) {
     }, { status: 424 });
   }
 
-  const persisted = await persistUniversalSignal(input, actorId, tenantId);
+  const persisted = await persistUniversalSignal(input, actorId, tenantId, workProject);
   if (!persisted.event.ok) return NextResponse.json(persisted.event, { status: 500 });
 
   const preparedInput: UniversalCycleInput = {
@@ -534,7 +560,7 @@ export async function POST(req: Request) {
 
   try {
     const cycle = await runUniversalCognitiveCycle(preparedInput, actorId, tenantId, {
-      continuityOwnerId,authenticatedOAuthPrincipal,
+      continuityOwnerId,authenticatedOAuthPrincipal,workProject,
       ...(resumeValidation.valid ? {
       resumeCycleId: resumeValidation.cycleId ?? undefined,
       resumeReason: text(body.resumeReason) ?? 'CAPABILITY_REMEDIATION_OR_NEW_OBSERVATION',

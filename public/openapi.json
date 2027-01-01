@@ -116,8 +116,8 @@
     "/api/external/v1/result": {
       "post": {
         "operationId": "persistSfiStructuredResult",
-        "summary": "Return a structured analysis result to SFI without persisting the raw object",
-        "description": "Verified open-cycle admission or explicit PRE_CYCLE candidate. Raw content excluded; neither operation creates a cycle or RETURN.",
+        "summary": "Persist a sanitized structured material-analysis result without raw object persistence",
+        "description": "All writes require an active project and authenticated project membership. Research: CYCLE_LINKED or PRE_CYCLE. Operational work: PROJECT_DELIVERABLE records completion and an operator-attested verification reference, without research cycle, required RETURN or effect claim. The Action surface explicitly exposes object identity/provenance, measurements, epistemic partition, primary/rival hypotheses, risks, invariants and optional perturbation/prediction. Raw binary/file/bytes/blob/base64 content remains forbidden and is stripped server-side. This operation does not create ACCEPTED EVIDENCE, canonical truth, RETURN, closure or learning promotion.",
         "x-sfi-scope": "lab:write",
         "security": [
           {
@@ -153,19 +153,73 @@
           "401": {
             "description": "Unauthorized"
           },
-          "413": {
-            "description": "Structured result exceeds size limit"
-          },
           "403": {
-            "description": "Cycle belongs to another tenant"
+            "description": "Project membership/authority invalid or cycle belongs to another tenant"
           },
           "409": {
             "description": "Cycle opening missing, wrong object, or already closed"
+          },
+          "413": {
+            "description": "Structured result exceeds size limit"
           },
           "503": {
             "description": "Cycle admission cannot be reconstructed"
           }
         }
+      },
+      "get": {
+        "operationId": "readSfiProjectDeliverables",
+        "summary": "Read operational project delivery records",
+        "description": "Authenticated project-member readback of completed work records; no scientific claim or RETURN is implied.",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Project deliverables",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenericResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Project ID required"
+          },
+          "403": {
+            "description": "Unauthorized project"
+          },
+          "503": {
+            "description": "Read unavailable"
+          }
+        },
+        "security": [
+          {
+            "sfiOAuth": [
+              "observe"
+            ]
+          }
+        ],
+        "x-sfi-scope": "observe"
       }
     },
     "/api/external/v1/signal": {
@@ -208,8 +262,8 @@
       },
       "post": {
         "operationId": "processSfiSignal",
-        "summary": "Advanced universal signal cycle operation",
-        "description": "Supports status/intake/run/return/close for institutional signal cycles.",
+        "summary": "Resolve, observe, run, resume, contrast and close a governed universal SFI cycle",
+        "description": "Supports status/intake/run/return/close for institutional signal cycles. Intake/run require an explicitly authorized active project; PROJECT_DELIVERABLE uses the result route instead. Intake returns unresolved questions, material-observation sufficiency, evidence requirements and any suggested same-object resume cycle. Run fails closed before cognitive inference when the object lacks material observation or required public evidence. Use resumeCycleId to rerun the same open cycle after ingestion/capability remediation; prior runs remain in the same logbook. A bounded AI synthesis may generate falsifiable primary/rival hypotheses and discriminating predictions after deterministic execution. Return is contrasted against predictions. Close is rejected until the methodological closure envelope is sufficient. Closure does not enter institutional learning automatically; learning remains quarantined until governed ROOT promotion.",
         "security": [
           {
             "sfiOAuth": [
@@ -248,7 +302,10 @@
             "description": "Unauthorized"
           },
           "409": {
-            "description": "Clarification/open-cycle review required"
+            "description": "Clarification, object observation, same-cycle resume validation or methodological closure is incomplete"
+          },
+          "424": {
+            "description": "Required public evidence could not be acquired sufficiently"
           },
           "503": {
             "description": "Cognitive runtime failure"
@@ -504,8 +561,8 @@
     "/api/external/v1/studio": {
       "post": {
         "operationId": "operateOwnedSfiStudioObjects",
-        "summary": "List, inspect, read features/content, or analyze Studio objects owned by the OAuth principal",
-        "description": "User-bound Studio route. Every object operation resolves OAuth subject_id to studio_objects.owner_id.",
+        "summary": "Read owner context or operate owner-scoped Studio audio",
+        "description": "User-bound Studio route. context returns persisted owner sessions, objects, evidence traces, archive events and owner-attributed AMV memory without binary content. Other operations inspect, analyze, ingest or produce owner-scoped Studio material.",
         "security": [
           {
             "sfiOAuth": []
@@ -543,6 +600,31 @@
           "415": {
             "description": "Analyzer not exposed for modality"
           }
+        },
+        "x-sfi-operation-scopes": {
+          "context": "studio:read",
+          "list": "studio:read",
+          "inspect": "studio:read",
+          "features": "studio:read",
+          "content": "studio:content",
+          "analyze": "studio:run",
+          "ingest_analyze": "studio:run",
+          "produce": "studio:run"
+        },
+        "x-sfi-authority-boundary": {
+          "ownerBound": true,
+          "ownerContextContract": "SFI-STUDIO-OWNER-CONTEXT-1.0",
+          "ownerContextBinaryContentIncluded": false,
+          "ownerContextRootEvidenceIncluded": false,
+          "ownerContextInstitutionalCanonIncluded": false,
+          "rawAttachmentPersistence": "PRIVATE_OWNER_SCOPED_STUDIO_ONLY",
+          "intakeIdempotency": "owner_id + openaiFileId",
+          "materialExecutionWorkspace": "EPHEMERAL",
+          "analysisAuthorizationEpistemicClass": "DECLARED",
+          "productionAuthorizationEpistemicClass": "DECLARED",
+          "rightsTransfer": false,
+          "canonicalPromotionAllowed": false,
+          "externalPublicationAllowed": false
         }
       }
     },
@@ -1290,19 +1372,35 @@
       "StructuredResultRequest": {
         "type": "object",
         "required": [
+          "projectId",
           "object",
           "result",
-          "question",
           "objective"
         ],
+        "description": "Every formal work record needs an active authorized project. Use CYCLE_LINKED or PRE_CYCLE for research analysis; use PROJECT_DELIVERABLE for completed operational work with output verification. A receipt is never a cycle.",
         "properties": {
+          "projectId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Active project of the authenticated member, required."
+          },
           "cycleId": {
             "type": "string",
             "format": "uuid",
-            "description": "Existing open cycle UUID; omit for PRE_CYCLE."
+            "description": "Existing open cycle UUID, only for CYCLE_LINKED."
+          },
+          "intakeMode": {
+            "type": "string",
+            "enum": [
+              "PRE_CYCLE",
+              "CYCLE_LINKED",
+              "PROJECT_DELIVERABLE"
+            ],
+            "description": "PRE_CYCLE is a research candidate. CYCLE_LINKED requires an open cycle for the same project and object. PROJECT_DELIVERABLE records a completed output without a research cycle or required RETURN."
           },
           "question": {
-            "type": "string"
+            "type": "string",
+            "description": "Required for research analysis, optional for operational deliverable."
           },
           "objective": {
             "type": "string"
@@ -1312,50 +1410,23 @@
             "minimum": 0,
             "maximum": 1
           },
-          "object": {
-            "type": "object",
-            "additionalProperties": true
-          },
-          "result": {
-            "type": "object",
-            "required": [
-              "measurements",
-              "epistemicPartition"
-            ],
-            "properties": {
-              "measurements": {
-                "type": "object",
-                "minProperties": 1,
-                "additionalProperties": true
-              },
-              "epistemicPartition": {
-                "type": "object",
-                "minProperties": 1,
-                "additionalProperties": true
-              }
-            },
-            "additionalProperties": true
-          },
-          "analyzer": {
-            "type": "object",
-            "additionalProperties": true
-          },
           "lineage": {
             "type": "array",
             "items": {
               "type": "string"
             }
           },
-          "intakeMode": {
-            "type": "string",
-            "enum": [
-              "PRE_CYCLE",
-              "CYCLE_LINKED"
-            ]
+          "object": {
+            "$ref": "#/components/schemas/StructuredResultObject"
+          },
+          "result": {
+            "$ref": "#/components/schemas/StructuredAnalysisResult"
+          },
+          "analyzer": {
+            "$ref": "#/components/schemas/StructuredResultAnalyzer"
           }
         },
-        "additionalProperties": false,
-        "description": "Structured derived result linked to an observed open cycle for the same tenant/object, or explicit PRE_CYCLE intake without cycleId. Receipt does not open a cycle."
+        "additionalProperties": false
       },
       "HypothesisInput": {
         "type": "object",
@@ -1457,7 +1528,8 @@
             "$ref": "#/components/schemas/UniversalCycleInput"
           },
           "continueWithOpenCycles": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "Explicitly allow an independent parallel cycle for the same object. Do not use this to continue the same methodological question; use resumeCycleId instead."
           },
           "cycleId": {
             "type": "string"
@@ -1480,6 +1552,29 @@
             "items": {
               "type": "string"
             }
+          },
+          "projectId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Required for new intake/run; resume must match the persisted cycle project. Return/close inherit the verified opening project."
+          },
+          "resumeCycleId": {
+            "type": "string",
+            "description": "Open universal cycle id to reuse when a capability was remediated or a new observation for the same object becomes available. The existing logbook and prior failed/degraded runs are preserved."
+          },
+          "resumeReason": {
+            "type": "string",
+            "description": "Reason for same-cycle rerun, for example CAPABILITY_REMEDIATION_OR_NEW_OBSERVATION."
+          },
+          "aiSynthesis": {
+            "type": "boolean",
+            "default": true,
+            "description": "Run one bounded governed AI synthesis after deterministic cognitive execution. Set false only when deterministic outputs alone are desired."
+          },
+          "closure": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Methodological closure envelope. Contrastable/longitudinal/intervention cycles require primary+rival hypothesis, prediction, expected/contradiction signals, observation window, observed return, contrast, updated confidence, outcome and learning candidate. DESCRIPTIVE_DELIMITED may close with explicit conclusion plus limitations/missing evidence."
           }
         },
         "additionalProperties": false
@@ -1830,7 +1925,10 @@
               "inspect",
               "features",
               "content",
-              "analyze"
+              "analyze",
+              "context",
+              "ingest_analyze",
+              "produce"
             ]
           },
           "objectId": {
@@ -1838,6 +1936,125 @@
           },
           "force": {
             "type": "boolean"
+          },
+          "openaiFileIdRefs": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1,
+            "items": {
+              "type": "string"
+            },
+            "description": "For operation=ingest_analyze, attach exactly one conversation audio file. ChatGPT replaces this schema value at runtime with its file reference object."
+          },
+          "analysisAuthorization": {
+            "type": "object",
+            "description": "Operator declaration that SFI may ingest and analyze this attachment. Declared analysis permission only; no rights transfer or canonical authority.",
+            "required": [
+              "authorizedForAnalysis",
+              "basis"
+            ],
+            "properties": {
+              "authorizedForAnalysis": {
+                "type": "boolean",
+                "const": true
+              },
+              "basis": {
+                "type": "string",
+                "enum": [
+                  "operator_owned",
+                  "authorized_by_rightsholder",
+                  "session_specific_permission"
+                ]
+              },
+              "note": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          "productionAuthorization": {
+            "type": "object",
+            "description": "For operation=produce, declared permission to process/render the owned source object. This does not transfer ownership, exclusivity or canon.",
+            "required": [
+              "authorizedForProduction",
+              "basis"
+            ],
+            "properties": {
+              "authorizedForProduction": {
+                "type": "boolean",
+                "const": true
+              },
+              "basis": {
+                "type": "string",
+                "enum": [
+                  "operator_owned",
+                  "authorized_by_rightsholder",
+                  "session_specific_permission"
+                ]
+              },
+              "note": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "VOICE_MUSICALIZE",
+              "MASTER_ADJUST"
+            ]
+          },
+          "bpm": {
+            "type": "number",
+            "minimum": 60,
+            "maximum": 200
+          },
+          "key": {
+            "type": "string",
+            "maxLength": 24
+          },
+          "culturalProfile": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "instrumentIds": {
+            "type": "object",
+            "description": "Optional explicit production-eligible Instrument Bank IDs. Omit to let SFI resolve eligible instruments by cultural profile.",
+            "properties": {
+              "harmony": {
+                "type": "string"
+              },
+              "bass": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 240
+          },
+          "sessionId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Optional owner-owned Studio session. Omit for a new isolated session."
+          },
+          "fieldNodeId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Optional existing active Studio Field node, requiring a matching owned sessionId."
+          },
+          "expectedSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{64}$",
+            "description": "Optional independently verified SHA-256 of original attachment; Studio rejects any mismatch before upload."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "For context/list, bound the number of owner-scoped records returned per collection."
           }
         },
         "additionalProperties": false
@@ -2673,6 +2890,615 @@
             "additionalProperties": true
           }
         }
+      },
+      "StructuredResultObject": {
+        "type": "object",
+        "description": "Sanitized identity/provenance envelope for the materially inspected object. Raw content, bytes, blobs and base64 are forbidden.",
+        "properties": {
+          "objectKey": {
+            "type": "string",
+            "description": "Stable methodological object identity used to match/open/resume cycles."
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "description": "Representation kind such as dataset, document, text, image, audio, video, json, csv or conversation."
+          },
+          "name": {
+            "type": "string"
+          },
+          "mimeType": {
+            "type": "string"
+          },
+          "logicalFilename": {
+            "type": "string",
+            "description": "Logical/original filename when known."
+          },
+          "observedTransportFilename": {
+            "type": "string",
+            "description": "Filename exposed by the transport/client; preserve alias differences rather than silently renaming."
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "objectHash": {
+            "type": "string",
+            "description": "Client-computed material/content fingerprint when available; SHA-256 is preferred."
+          },
+          "contentHash": {
+            "type": "string",
+            "description": "Alias for a material/content fingerprint when objectHash is not used."
+          },
+          "fingerprint": {
+            "type": "string",
+            "description": "Alternative client content fingerprint."
+          },
+          "contentHashBasis": {
+            "type": "string",
+            "description": "Hash basis such as SHA256 or CLIENT_CONTENT_FINGERPRINT. Reference identity must remain distinct from content identity."
+          },
+          "materialIdentityVerified": {
+            "type": "boolean"
+          },
+          "sourceUrl": {
+            "type": "string"
+          },
+          "assetRef": {
+            "type": "string"
+          },
+          "metadata": {
+            "type": "object",
+            "description": "Sanitized non-raw metadata only.",
+            "additionalProperties": true
+          },
+          "provenance": {
+            "type": "object",
+            "description": "Sanitized provenance/lineage metadata. Do not place raw object content here.",
+            "properties": {
+              "sourceRef": {
+                "type": "string"
+              },
+              "caseId": {
+                "type": "string"
+              },
+              "acquisitionMethod": {
+                "type": "string"
+              },
+              "observedAt": {
+                "type": "string"
+              },
+              "logicalFilename": {
+                "type": "string"
+              },
+              "observedTransportFilename": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      },
+      "StructuredEpistemicEntry": {
+        "type": "object",
+        "required": [
+          "statement"
+        ],
+        "properties": {
+          "statement": {
+            "type": "string"
+          },
+          "basis": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "refs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "StructuredEpistemicPartition": {
+        "type": "object",
+        "description": "Keep observed/declared/derived/inferred/simulated/missing categories distinct. Nothing in this object is automatically ACCEPTED EVIDENCE.",
+        "properties": {
+          "observed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StructuredEpistemicEntry"
+            }
+          },
+          "declared": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StructuredEpistemicEntry"
+            }
+          },
+          "derived": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StructuredEpistemicEntry"
+            }
+          },
+          "inferred": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StructuredEpistemicEntry"
+            }
+          },
+          "simulated": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StructuredEpistemicEntry"
+            }
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StructuredEpistemicEntry"
+            }
+          },
+          "unresolved": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StructuredEpistemicEntry"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "StructuredHypothesis": {
+        "type": "object",
+        "required": [
+          "statement"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "statement": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "primary",
+              "rival"
+            ]
+          },
+          "confidence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "supportRefs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "contradictionRefs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "discriminatingTest": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      },
+      "StructuredRisk": {
+        "type": "object",
+        "required": [
+          "statement"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "statement": {
+            "type": "string"
+          },
+          "likelihood": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "impact": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "basis": {
+            "type": "string"
+          },
+          "refs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": true
+      },
+      "StructuredMeasurementBundle": {
+        "type": "object",
+        "description": "Sanitized material measurements. Use the explicit common fields when applicable and custom only for additional bounded measurements.",
+        "properties": {
+          "summary": {
+            "type": "string"
+          },
+          "sheetCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "rowCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "analyzableRowCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "malformedRows": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "headers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "timeCoverage": {
+            "type": "object",
+            "properties": {
+              "start": {
+                "type": "string"
+              },
+              "end": {
+                "type": "string"
+              },
+              "basis": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": true
+          },
+          "missingness": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "missing": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "share": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              },
+              "additionalProperties": true
+            }
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "dimension": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "share": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              },
+              "additionalProperties": true
+            }
+          },
+          "temporalConsistency": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "leftColumn": {
+                  "type": "string"
+                },
+                "rightColumn": {
+                  "type": "string"
+                },
+                "comparableRows": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "violations": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "violationShare": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "interpretation": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": true
+            }
+          },
+          "durations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "startColumn": {
+                  "type": "string"
+                },
+                "endColumn": {
+                  "type": "string"
+                },
+                "comparableRows": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "negativeRows": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "medianHours": {
+                  "type": "number"
+                },
+                "p90Hours": {
+                  "type": "number"
+                },
+                "meanHours": {
+                  "type": "number"
+                },
+                "maxHours": {
+                  "type": "number"
+                }
+              },
+              "additionalProperties": true
+            }
+          },
+          "recurrence": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "share": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "basis": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": true
+            }
+          },
+          "measurementLimitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "custom": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      },
+      "StructuredPerturbation": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "rationale": {
+            "type": "string"
+          },
+          "reversibility": {
+            "type": "string"
+          },
+          "riskLevel": {
+            "type": "string"
+          },
+          "expectedEffect": {
+            "type": "string"
+          },
+          "constraints": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": true
+      },
+      "StructuredPrediction": {
+        "type": "object",
+        "properties": {
+          "statement": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "expectedSignals": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "contradictionSignals": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "observationWindow": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      },
+      "StructuredAnalysisResult": {
+        "type": "object",
+        "description": "For analysis, measurements and epistemicPartition are mandatory. For PROJECT_DELIVERABLE, delivery is mandatory; an operational receipt is not a scientific evidence admission.",
+        "properties": {
+          "summary": {
+            "type": "string"
+          },
+          "delivery": {
+            "type": "object",
+            "required": [
+              "outputRef",
+              "sha256",
+              "verifiedAt",
+              "verificationMethod",
+              "verificationRef"
+            ],
+            "properties": {
+              "outputRef": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "description": "64-character SHA-256 of output, without prefix"
+              },
+              "verifiedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "verificationMethod": {
+                "type": "string"
+              },
+              "verificationRef": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          "measurements": {
+            "$ref": "#/components/schemas/StructuredMeasurementBundle"
+          },
+          "epistemicPartition": {
+            "$ref": "#/components/schemas/StructuredEpistemicPartition"
+          },
+          "hypotheses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StructuredHypothesis"
+            }
+          },
+          "rivals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StructuredHypothesis"
+            }
+          },
+          "risks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StructuredRisk"
+            }
+          },
+          "invariants": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "perturbation": {
+            "$ref": "#/components/schemas/StructuredPerturbation"
+          },
+          "prediction": {
+            "$ref": "#/components/schemas/StructuredPrediction"
+          },
+          "unresolved": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "metadata": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      },
+      "StructuredResultAnalyzer": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
       }
     },
     "securitySchemes": {
@@ -2744,6 +3570,29 @@
       "/api/external/v1/manifest"
     ],
     "caseWorkspaceBoundary": "Case Platform access is subject-bound and tenant-scoped. intake_plan creates no case. cases:write can create SOURCE/RECORD/INFERENCE/EPISTEMIC_ASSESSMENT objects only within the adapter allowlist; dedicated read and lifecycle Actions reuse the same canonical Case owner; REJECTED is a bounded lifecycle status, while INTERVENING and AWAITING_RETURN remain reserved. This interface cannot mint accepted EVIDENCE, GOVERNANCE_DECISION, INTERVENTION, RETURN or TRUTH_CLAIM authority.",
-    "cognitiveRuntimeBoundary": "The cognitive runtime API reuses canonical Execution Contracts and the existing execution event writer. observe is read-only; execute requires user-bound institutional OAuth. Context is not evidence, inference is not observation, model capability does not expand authority, and execution cannot imply approval, RETURN, learning or canon."
+    "cognitiveRuntimeBoundary": "The cognitive runtime API reuses canonical Execution Contracts and the existing execution event writer. observe is read-only; execute requires user-bound institutional OAuth. Context is not evidence, inference is not observation, model capability does not expand authority, and execution cannot imply approval, RETURN, learning or canon.",
+    "materialAudioProduction": {
+      "contract": "SFI-MATERIAL-AUDIO-EXECUTION-1.1",
+      "operation": "produce",
+      "modes": [
+        "VOICE_MUSICALIZE",
+        "MASTER_ADJUST"
+      ],
+      "scope": "studio:run",
+      "sourceTenant": "oauth.subjectId owner only",
+      "outputTenant": "oauth.subjectId owner only",
+      "acousticPackage": "SFI-ACOUSTIC-INSTRUMENT-PACKAGE-1.0",
+      "canonicalRenderAdapter": "SFI-SFZ-RENDER-1.0",
+      "performanceContract": "SFI-AUDIO-PERFORMANCE-1.0",
+      "midiIsSoundSource": false,
+      "realSamplePackagesRequiredForMusicalize": true,
+      "rightsAwareInstrumentRegistry": "public.sfi_instruments",
+      "ephemeralWorkspace": true,
+      "finalOutputPersistedToStudio": true,
+      "outputVerificationRequired": true,
+      "returnRequired": false,
+      "rightsTransfer": false,
+      "canonicalPromotionAllowed": false
+    }
   }
 }

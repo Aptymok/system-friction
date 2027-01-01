@@ -129,10 +129,15 @@ test('O05: shared gateway and autonomous RETURN, closure, learning and preregist
   const nodeRequire = createRequire(import.meta.url);
   let modelCalls = 0;
   const tenant = 'test-o05';
+  const projectId=randomUUID(), projectTenantId=randomUUID(), subjectId=randomUUID();
   try {
     await db.exec('create extension pgcrypto; create role anon; create role authenticated; create role service_role;');
     await db.exec(readFileSync('supabase/migrations/20260527082000_create_epistemic_events.sql', 'utf8'));
     await db.exec('alter table epistemic_events add column actor_id text, add column node_id uuid;');
+    await db.exec('create table sfi_tenants(id uuid primary key,status text); create table sfi_projects(id uuid primary key,tenant_id uuid,status text,attractor_ref jsonb); create table sfi_tenant_members(tenant_id uuid,user_id uuid,role text,status text);');
+    await db.query('insert into sfi_tenants values ($1,$2)',[projectTenantId,'ACTIVE']);
+    await db.query('insert into sfi_projects values ($1,$2,$3,$4)',[projectId,projectTenantId,'ACTIVE',JSON.stringify({id:'test-attractor'})]);
+    await db.query('insert into sfi_tenant_members values ($1,$2,$3,$4)',[projectTenantId,subjectId,'OWNER','ACTIVE']);
     await db.exec(readFileSync('supabase/migrations/20261014193000_mem002_atomic_epistemic_append.sql', 'utf8'));
 
     // A transport adapter only: every operation executes SQL against the
@@ -148,7 +153,7 @@ test('O05: shared gateway and autonomous RETURN, closure, learning and preregist
         } catch (error) { return {data:null,error:{message:String(error)}}; }
       },
       from(table: string) {
-        assert.equal(table, 'epistemic_events');
+        assert.ok(['epistemic_events','sfi_projects','sfi_tenants','sfi_tenant_members'].includes(table));
         const filters: string[] = [], params: unknown[] = [];
         let ascending = true, max = 5000, offset = 0, single = false;
         const column = (key: string) => key.startsWith('payload->>') ? "payload->>'"+key.slice(10)+"'" : '"'+key+'"';
@@ -164,7 +169,7 @@ test('O05: shared gateway and autonomous RETURN, closure, learning and preregist
           range: (from: number,to: number) => { offset=from;max=to-from+1;return query; },
           maybeSingle: () => { single=true;return query; },
           then: (done: (value: unknown)=>unknown, fail: (error: unknown)=>unknown) =>
-            db.query('select *, to_char(created_at at time zone ' + "'UTC'" + ' , ' + "'YYYY-MM-DD\"T\"HH24:MI:SS.US'" + ' ) || ' + "'+00:00'" + ' as created_at, to_char(occurred_at at time zone ' + "'UTC'" + ' , ' + "'YYYY-MM-DD\"T\"HH24:MI:SS.US'" + ' ) || ' + "'+00:00'" + ' as occurred_at from epistemic_events'+(filters.length?' where '+filters.join(' and '):'')+' order by sequence '+(ascending?'asc':'desc')+' limit '+max+' offset '+offset,params)
+            db.query(table!=='epistemic_events' ? 'select * from '+table+(filters.length?' where '+filters.join(' and '):'')+' limit '+max+' offset '+offset : 'select *, to_char(created_at at time zone ' + "'UTC'" + ' , ' + "'YYYY-MM-DD\"T\"HH24:MI:SS.US'" + ' ) || ' + "'+00:00'" + ' as created_at, to_char(occurred_at at time zone ' + "'UTC'" + ' , ' + "'YYYY-MM-DD\"T\"HH24:MI:SS.US'" + ' ) || ' + "'+00:00'" + ' as occurred_at from epistemic_events'+(filters.length?' where '+filters.join(' and '):'')+' order by sequence '+(ascending?'asc':'desc')+' limit '+max+' offset '+offset,params)
               .then(r=>{const rows=r.rows.map(v=>Object.fromEntries(Object.entries(v as Record<string,unknown>).map(([k,x])=>[k,x instanceof Date?x.toISOString():x])));return {data:single?rows[0]??null:rows,error:null};}, e=>({data:null,error:{message:String(e)}})).then(done,fail),
         };
         return query;
@@ -175,10 +180,10 @@ test('O05: shared gateway and autonomous RETURN, closure, learning and preregist
       '@/integrations/supabase/server': {createServiceSupabaseClient:()=>client},
       '@/integrations/ai/providerRouter': {runLlmTask:async()=>{modelCalls++;return {ok:true,result:'{"classification":"CONFIRMED","reason":"test observation","confidence":0.6}',provider:'isolated-test',model:'fixture',warnings:[]};}},
       'next/server': {NextResponse:{json:(body:unknown,options: {status?:number}={})=>({body,status:options.status??200})}},
-      '@/integrations/auth/externalAuth': {authorizeExternalRequest:()=>({credential:{tenantId:tenant}}),externalActor:()=> 'test-root',externalAuthError:()=>({})},
+      '@/integrations/auth/externalAuth': {authorizeExternalRequest:()=>({credential:{tenantId:tenant,authMethod:'oauth',subjectId}}),externalActor:()=> 'test-root',externalAuthError:()=>({})},
     };
     const real = new Set([
-      'src/core/cycle/universalSignalCycle.ts','src/core/cycle/universalEmpiricalContinuation.ts',
+      'src/core/case-platform/caseProjectAssignment.ts','src/core/cycle/universalSignalCycle.ts','src/core/cycle/universalEmpiricalContinuation.ts',
       'src/core/cycle/universalClosure.ts','src/core/cycle/universalCalibrationState.ts',
       'src/core/cycle/universalReturnContrastIdempotency.ts','src/core/validation/explicitUtcInstant.ts','src/memory/amv/universalLearningQuarantine.ts',
       'src/memory/events/eventStore.ts','src/memory/events/atomicAppend.ts','packages/events/src/schema.ts',
@@ -190,7 +195,7 @@ test('O05: shared gateway and autonomous RETURN, closure, learning and preregist
       if(cache.has(full))return cache.get(full);
       const exports: any={};cache.set(full,exports);
       const code=ts.transpileModule(readFileSync(full,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
-      vm.runInNewContext(code,{exports,require:(id: string)=>{
+      vm.runInNewContext(code,{URL,exports,require:(id: string)=>{
         if(Object.hasOwn(mocks,id))return mocks[id];
         if(id==='crypto'||id==='node:crypto')return nodeRequire(id);
         const base=id.startsWith('@/')?resolve('src',id.slice(2)):resolve(dirname(full),id);
@@ -206,7 +211,7 @@ test('O05: shared gateway and autonomous RETURN, closure, learning and preregist
     const {assessUniversalClosure:assess}=load('src/core/cycle/universalClosure.ts');
     const {promoteUniversalLearningCandidate:promote}=load('src/memory/amv/universalLearningQuarantine.ts');
     const {POST:post}=load('src/app/api/external/v1/signal/route.ts');
-    const {POST:postResult}=load('src/app/api/external/v1/result/route.ts');
+    const {POST:postResult,GET:getDeliverables}=load('src/app/api/external/v1/result/route.ts');
     async function record(cycleId: string,eventName: string,body: Record<string,unknown>,epistemicClass='derived'){
       const result=await append({eventName,epistemicClass,confidence:0.6,logbookId:'universal-cycle:'+cycleId,
         payload:{cycleId,tenantId:tenant,...body},occurredAt:new Date().toISOString()});
@@ -215,7 +220,7 @@ test('O05: shared gateway and autonomous RETURN, closure, learning and preregist
     }
     async function open(preregister=true,confidence: number|null=0.6){
       const cycleId=randomUUID();
-      await record(cycleId,'SFI_UNIVERSAL_CYCLE_OPENED',{objectKey:'isolated-test'});
+      await record(cycleId,'SFI_UNIVERSAL_CYCLE_OPENED',{objectKey:'isolated-test',projectId,projectTenantId});
       const run=()=>record(cycleId,'SFI_UNIVERSAL_COGNITIVE_CYCLE_EXECUTED',{hypotheses:[{statement:'H1',confidence},{statement:'H2',confidence:0.4}],
         predictions:[{statement:'P1',expectedSignals:['A'],contradictionSignals:['B'],observationWindow:'T+1'}],
         discriminatingObservations:['Read measurement A']});
@@ -229,31 +234,70 @@ test('O05: shared gateway and autonomous RETURN, closure, learning and preregist
     const data = {object:{objectKey:'isolated-test',kind:'dataset',objectHash:'a'.repeat(64)},question:'What was measured?',objective:'Measure a bounded result',result:{measurements:{rowCount:1},epistemicPartition:{observed:[{statement:'One row read'}]}}};
     const submitResult = (body:Record<string,unknown>)=>postResult(new Request('https://test.invalid',{method:'POST',body:JSON.stringify(body)}));
     const unknownId = randomUUID();
-    assert.equal((await submitResult({...data,cycleId:unknownId})).status,409);
+    const signalRequest=(body:Record<string,unknown>)=>post(new Request('https://test.invalid',{method:'POST',body:JSON.stringify(body)}));
+    for(const operation of ['intake','run']){
+      const req={operation,input:{signal:{kind:'document',name:'isolated'}}};
+      assert.equal((await signalRequest(req)).status,400,'projectless signal must be rejected before hydration');
+      assert.equal((await signalRequest({...req,projectId:randomUUID()})).status,403);
+    }
+
+    assert.equal((await submitResult({...data,projectId,cycleId:unknownId})).status,409);
     assert.equal((await history(unknownId)).events.length,0);
     assert.equal((await submitResult(data)).status,400);
     assert.equal((await submitResult({...data,intakeMode:'PRE_CYCLE',cycleId:unknownId})).status,400);
     assert.equal((await submitResult({...data,intakeMode:'PRE_CYCLE',result:{arbitrary:'unstructured'}})).status,400);
     assert.equal((await submitResult({...data,intakeMode:'PRE_CYCLE',result:{...data.result,epistemicPartition:{observed:'unstructured'}}})).status,400);
-    const candidate = await submitResult({...data,intakeMode:'PRE_CYCLE'});
+    const missingProject = await submitResult({...data,intakeMode:'PRE_CYCLE'});
+    assert.equal(missingProject.status,400,'PRE_CYCLE must not accept records without an explicit project');
+    assert.equal((await submitResult({...data,intakeMode:'PRE_CYCLE',projectId:randomUUID()})).status,403);
+    // Operational work is not a pre-cycle research candidate. A document or
+    // master can be completed without a future empirical observation.
+    const delivery = {projectId,intakeMode:'PROJECT_DELIVERABLE',object:{objectKey:'document-1',kind:'document'},objective:'Deliver the report',result:{delivery:{outputRef:'authorized-file:report.pdf',sha256:'b'.repeat(64),verifiedAt:'2027-01-01T13:00:00Z',verificationMethod:'file readback and SHA-256',verificationRef:'verification-receipt:1'}}};
+    assert.equal((await submitResult({...delivery,projectId:undefined})).status,400);
+    assert.equal((await submitResult({...delivery,cycleId:unknownId})).status,400);
+    assert.equal((await submitResult({...delivery,result:{delivery:{outputRef:'file:missing-hash'}}})).status,400);
+    const lifecycleCount=async()=>Number((await db.query<{n:string}>("select count(*) as n from epistemic_events where event_name in ('SFI_UNIVERSAL_CYCLE_OPENED','SFI_UNIVERSAL_RETURN_RECORDED','SFI_UNIVERSAL_RETURN_CONTRASTED')")).rows[0].n);
+    const beforeDeliveryLifecycle=await lifecycleCount();
+    const delivered=await submitResult(delivery);
+    assert.equal(delivered.status,201);
+    assert.equal(delivered.body.admissionMode,'PROJECT_DELIVERABLE');
+    assert.equal(delivered.body.cycleId,null);
+    assert.equal(delivered.body.event.event_name,'SFI_PROJECT_DELIVERABLE_RECORDED');
+    assert.equal(delivered.body.event.payload.executionState,'COMPLETED');
+    assert.equal(delivered.body.event.payload.returnRequired,false);
+    assert.equal(delivered.body.event.payload.returnState,'NOT_OBSERVED');
+    assert.equal(delivered.body.event.payload.projectId,projectId);
+    assert.equal(delivered.body.event.epistemic_class,'declared');
+    assert.equal(await lifecycleCount(),beforeDeliveryLifecycle,'delivery must not create any research cycle or RETURN');
+    const checkDelivery=await getDeliverables(new Request('https://test.invalid?projectId='+projectId));
+    assert.equal(checkDelivery.status,200);
+    assert.equal(checkDelivery.body.deliverables.length,1);
+    assert.equal(checkDelivery.body.deliverables[0].event_id,delivered.body.eventId);
+    assert.equal(checkDelivery.body.deliverables[0].payload.outputSha256,'b'.repeat(64));
+    const forbidden=await getDeliverables(new Request('https://test.invalid?projectId='+randomUUID()));
+    assert.equal(forbidden.status,403);
+
+    const candidate = await submitResult({...data,intakeMode:'PRE_CYCLE',projectId});
     assert.equal(candidate.status,201);
     assert.equal(candidate.body.cycleId,null);
     assert.equal(candidate.body.admissionMode,'PRE_CYCLE');
     assert.equal(candidate.body.event.payload.cycleId,null);
+    assert.equal(candidate.body.event.payload.projectId,projectId);
+    assert.equal(candidate.body.event.payload.projectTenantId,projectTenantId);
     assert.equal(candidate.body.event.logbook_id.startsWith('structured-intake:'),true);
     const admitted = await open(false);
-    const wrong = await submitResult({...data,cycleId:admitted.cycleId,object:{...data.object,objectKey:'other-object'}});
+    const wrong = await submitResult({...data,projectId,cycleId:admitted.cycleId,object:{...data.object,objectKey:'other-object'}});
     assert.equal(wrong.status,409);
-    const accepted = await submitResult({...data,cycleId:admitted.cycleId});
+    const accepted = await submitResult({...data,projectId,cycleId:admitted.cycleId});
     assert.equal(accepted.status,201);
     assert.equal(accepted.body.admissionMode,'CYCLE_LINKED');
     assert.equal(accepted.body.event.payload.openingEventId,(await history(admitted.cycleId)).opened.event_id);
     assert.equal(accepted.body.event.lineage.includes(accepted.body.event.payload.openingEventId),true);
     await record(admitted.cycleId,'SFI_UNIVERSAL_CYCLE_CLOSED',{objectKey:'isolated-test'});
-    assert.equal((await submitResult({...data,cycleId:admitted.cycleId})).status,409);
+    assert.equal((await submitResult({...data,projectId,cycleId:admitted.cycleId})).status,409);
     const anotherTenant=randomUUID();
     await record(anotherTenant,'SFI_UNIVERSAL_CYCLE_OPENED',{objectKey:'isolated-test',tenantId:'different-tenant'});
-    assert.equal((await submitResult({...data,cycleId:anotherTenant})).status,403);
+    assert.equal((await submitResult({...data,projectId,cycleId:anotherTenant})).status,403);
     const good=await open();
     const first=await good.submit();
     assert.equal(first.status,201);assert.equal(first.body.returnPersisted,true);

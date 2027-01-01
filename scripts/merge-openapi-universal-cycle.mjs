@@ -235,10 +235,12 @@ api.components.schemas.StructuredPrediction = {
 
 api.components.schemas.StructuredAnalysisResult = {
   type: 'object',
-  required: ['measurements', 'epistemicPartition'],
-  description: 'Sanitized structured analysis returned by an authorized extractor. This is a DERIVED result, not ACCEPTED EVIDENCE or canonical truth.',
+  description: 'For analysis, measurements and epistemicPartition are mandatory. For PROJECT_DELIVERABLE, delivery is mandatory; an operational receipt is not a scientific evidence admission.',
   properties: {
     summary: { type: 'string' },
+    delivery: { type:'object', required:['outputRef','sha256','verifiedAt','verificationMethod','verificationRef'], properties:{
+      outputRef:{type:'string'},sha256:{type:'string',description:'64-character SHA-256 of output, without prefix'},verifiedAt:{type:'string',format:'date-time'},verificationMethod:{type:'string'},verificationRef:{type:'string'}
+    }, additionalProperties:false },
     measurements: { $ref: '#/components/schemas/StructuredMeasurementBundle' },
     epistemicPartition: { $ref: '#/components/schemas/StructuredEpistemicPartition' },
     hypotheses: { type: 'array', items: { $ref: '#/components/schemas/StructuredHypothesis' } },
@@ -267,12 +269,13 @@ api.components.schemas.StructuredResultAnalyzer = {
 
 api.components.schemas.StructuredResultRequest = {
   type: 'object',
-  required: ['object', 'result', 'question', 'objective'],
-  description: 'Persist structured material analysis only against an observed open cycle or as explicitly labeled PRE_CYCLE intake. A receipt is never a cycle. Raw content must never be embedded.',
+  required: ['projectId', 'object', 'result', 'objective'],
+  description: 'Every formal work record needs an active authorized project. Use CYCLE_LINKED or PRE_CYCLE for research analysis; use PROJECT_DELIVERABLE for completed operational work with output verification. A receipt is never a cycle.',
   properties: {
-    cycleId: { type: 'string', format: 'uuid', description: 'Existing open cycle UUID, not a generated receipt. Required unless intakeMode is PRE_CYCLE.' },
-    intakeMode: { type: 'string', enum: ['PRE_CYCLE', 'CYCLE_LINKED'], description: 'PRE_CYCLE explicitly admits a derived candidate without any cycleId. CYCLE_LINKED requires a verified opening for the same tenant and object.' },
-    question: { type: 'string' },
+    projectId: {type:'string',format:'uuid',description:'Active project of the authenticated member, required.'},
+    cycleId: { type: 'string', format: 'uuid', description: 'Existing open cycle UUID, only for CYCLE_LINKED.' },
+    intakeMode: { type: 'string', enum: ['PRE_CYCLE', 'CYCLE_LINKED','PROJECT_DELIVERABLE'], description: 'PRE_CYCLE is a research candidate. CYCLE_LINKED requires an open cycle for the same project and object. PROJECT_DELIVERABLE records a completed output without a research cycle or required RETURN.' },
+    question: { type: 'string', description:'Required for research analysis, optional for operational deliverable.' },
     objective: { type: 'string' },
     confidence: { type: 'number', minimum: 0, maximum: 1 },
     lineage: { type: 'array', items: { type: 'string' } },
@@ -287,15 +290,22 @@ const structuredResultPath = api.paths['/api/external/v1/result']?.post;
 if (!structuredResultPath) throw new Error('SFI_OPENAPI_STRUCTURED_RESULT_PATH_MISSING');
 structuredResultPath.summary = 'Persist a sanitized structured material-analysis result without raw object persistence';
 structuredResultPath.description = [
-  'Persists one structured DERIVED result only after verifying an existing open cycle for the same tenant and object; alternatively specify PRE_CYCLE without cycleId to store a candidate, not a lifecycle.',
+  'All writes require an active project and authenticated project membership. Research: CYCLE_LINKED or PRE_CYCLE. Operational work: PROJECT_DELIVERABLE records completion and an operator-attested verification reference, without research cycle, required RETURN or effect claim.',
   'The Action surface explicitly exposes object identity/provenance, measurements, epistemic partition, primary/rival hypotheses, risks, invariants and optional perturbation/prediction.',
   'Raw binary/file/bytes/blob/base64 content remains forbidden and is stripped server-side.',
   'This operation does not create ACCEPTED EVIDENCE, canonical truth, RETURN, closure or learning promotion.',
 ].join(' ');
-structuredResultPath.responses['403'] = { description: 'Cycle belongs to another tenant' };
+structuredResultPath.responses['403'] = { description: 'Project membership/authority invalid or cycle belongs to another tenant' };
 structuredResultPath.responses['409'] = { description: 'Cycle opening missing, wrong object, or already closed' };
 structuredResultPath.responses['503'] = { description: 'Cycle admission cannot be reconstructed' };
 
+api.paths['/api/external/v1/result'].get={
+  operationId:'readSfiProjectDeliverables',summary:'Read operational project delivery records',description:'Authenticated project-member readback of completed work records; no scientific claim or RETURN is implied.',
+  parameters:[{name:'projectId',in:'query',required:true,schema:{type:'string',format:'uuid'}},{name:'limit',in:'query',schema:{type:'integer',minimum:1,maximum:50}}],
+  responses:{'200':{description:'Project deliverables',content:{'application/json':{schema:{$ref:'#/components/schemas/GenericResponse'}}}},'400':{description:'Project ID required'},'403':{description:'Unauthorized project'},'503':{description:'Read unavailable'}},
+  'x-sfi-scope':'observe',security:[{sfiOAuth:['observe']}]
+};
+signalRequest.properties.projectId={type:'string',format:'uuid',description:'Required for new intake/run; resume must match the persisted cycle project. Return/close inherit the verified opening project.'};
 signalRequest.properties.continueWithOpenCycles = {
   type: 'boolean',
   description: 'Explicitly allow an independent parallel cycle for the same object. Do not use this to continue the same methodological question; use resumeCycleId instead.',
@@ -323,7 +333,7 @@ const signalPath = api.paths['/api/external/v1/signal']?.post;
 if (!signalPath) throw new Error('SFI_OPENAPI_SIGNAL_PATH_MISSING');
 signalPath.summary = 'Resolve, observe, run, resume, contrast and close a governed universal SFI cycle';
 signalPath.description = [
-  'Supports status/intake/run/return/close for institutional signal cycles.',
+  'Supports status/intake/run/return/close for institutional signal cycles. Intake/run require an explicitly authorized active project; PROJECT_DELIVERABLE uses the result route instead.',
   'Intake returns unresolved questions, material-observation sufficiency, evidence requirements and any suggested same-object resume cycle.',
   'Run fails closed before cognitive inference when the object lacks material observation or required public evidence.',
   'Use resumeCycleId to rerun the same open cycle after ingestion/capability remediation; prior runs remain in the same logbook.',
