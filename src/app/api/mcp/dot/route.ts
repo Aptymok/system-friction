@@ -2,14 +2,14 @@ import { createHash } from 'node:crypto';
 import { createServiceSupabaseClient } from '@/integrations/supabase/server';
 import { authorizeExternalRequest } from '@/integrations/auth/externalAuth';
 import { appendEpistemicEvent } from '@/memory/events/eventStore';
-import { findForbiddenCognitivePeerKey,projectExternalCognitivePeerResponse,projectExternalCognitivePeerModel } from '@/agents/runtime/externalCognitivePeer';
-import { DOT_CONTRACT,DOT_EVENT,DOT_LOGBOOK,DOT_OBJECT_EVENT,DOT_SCOPES,dotClientIdAllowed,dotObjectMatches,dotRole,validateDotObject } from '@/integrations/mcp/dotChannelPolicy';
+import { findForbiddenCognitivePeerKey,projectExternalCognitivePeerModel } from '@/agents/runtime/externalCognitivePeer';
+import { DOT_CONTRACT,DOT_EVENT,DOT_LOGBOOK,DOT_OBJECT_EVENT,DOT_SCOPES,dotClientIdAllowed,dotObjectMatches,dotRole,validateDotObject,DOT_PEER_RESPONSE_SCHEMA,admitDotPeerResponse } from '@/integrations/mcp/dotChannelPolicy';
 
 export const dynamic='force-dynamic'; export const runtime='nodejs'; export const maxDuration=30;
 const tools=[
  {name:'sfi_dot_register_object',description:'Founder-only: register an authorized shared research object version as a declared reference. Never admit evidence or publish documents. Append-only.',inputSchema:{type:'object',required:['id','version','capsuleSha256','title','reference','summary'],properties:{id:{type:'string'},version:{type:'string'},capsuleSha256:{type:'string'},title:{type:'string'},reference:{type:'string'},summary:{type:'string'}},additionalProperties:false},annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:false}},
  {name:'sfi_dot_read',description:'Read bounded SFI_DOT shared object/version, current authenticated participant role and paginated peer proposals. No private memories or ROOT data.',inputSchema:{type:'object',properties:{afterSequence:{type:'integer',minimum:0},limit:{type:'integer',minimum:1,maximum:50}},additionalProperties:false},annotations:{readOnlyHint:true,openWorldHint:false}},
- {name:'sfi_dot_propose',description:'Append one inferred cognitive-peer contribution to the exact current shared object, with independently attributed OAuth identity. Not a governance decision, evidence admission or RETURN.',inputSchema:{type:'object',required:['objectId','version','capsuleHash','task','response'],properties:{objectId:{type:'string'},version:{type:'string'},capsuleHash:{type:'string'},task:{type:'object',properties:{question:{type:'string'},objective:{type:'string'}}},response:{type:'object',required:['summary'],properties:{summary:{type:'string'},claims:{type:'array',items:{type:'object'}},hypotheses:{type:'array',items:{type:'object'}},rivalHypotheses:{type:'array',items:{type:'object'}},proposedActions:{type:'array',items:{type:'object'}},missingEvidence:{type:'array',items:{type:'string'}},limitations:{type:'array',items:{type:'string'}}}},model:{type:'object'},lineage:{type:'array',items:{type:'string'}}},additionalProperties:false},annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:false}}
+ {name:'sfi_dot_propose',description:'Append one inferred cognitive-peer contribution to the exact current shared object, with independently attributed OAuth identity. Not a governance decision, evidence admission or RETURN.',inputSchema:{type:'object',required:['objectId','version','capsuleHash','task','response'],properties:{objectId:{type:'string'},version:{type:'string'},capsuleHash:{type:'string'},task:{type:'object',properties:{question:{type:'string'},objective:{type:'string'}}},response:DOT_PEER_RESPONSE_SCHEMA,model:{type:'object'},lineage:{type:'array',items:{type:'string'}}},additionalProperties:false},annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:false}}
 ];
 function row(v:unknown):Record<string,unknown>{return v&&typeof v==='object'&&!Array.isArray(v)?v as Record<string,unknown>:{};}
 function text(v:unknown,max=2000){return typeof v==='string'?v.trim().slice(0,max):'';}
@@ -69,7 +69,9 @@ export async function POST(req:Request){
   }
   if(!dotObjectMatches(args,object)||findForbiddenCognitivePeerKey(args))return result(id,{ok:false,error:'OBJECT_VERSION_OR_AUTHORITY_MISMATCH',object},true);
   if(!object)return result(id,{ok:false,error:'SHARED_OBJECT_PENDING'},true);
-  const task=row(args.task),response=projectExternalCognitivePeerResponse(args.response);
+  const admission=admitDotPeerResponse(args.response);
+  if(!admission.ok)return result(id,{ok:false,error:'DOT_INVALID_RESPONSE',path:admission.path,message:admission.message},true);
+  const task=row(args.task),response=admission.response;
   if(!response.summary||(!text(task.question)&&!text(task.objective)))return result(id,{ok:false,error:'TASK_AND_SUMMARY_REQUIRED'},true);
   const refs=Array.isArray(args.lineage)?args.lineage.filter(x=>typeof x==='string').slice(0,40).map(x=>text(x,256)):[];
   const event=await appendEpistemicEvent({eventName:DOT_EVENT,epistemicClass:'inferred',confidence:null,logbookId:DOT_LOGBOOK,source:{sourceId:participantId,sourceType:'external_cognitive_peer'},lineage:[object.capsuleSha256,...refs],uncertainty:'Peer inference; independent evidence and review required.',occurredAt:new Date().toISOString(),returnMode:'receipt',payload:{contract:DOT_CONTRACT,objectId:object.id,version:object.version,capsuleHash:object.capsuleSha256,participantId,role,task:{question:text(task.question),objective:text(task.objective)},model:projectExternalCognitivePeerModel(args.model),response}});

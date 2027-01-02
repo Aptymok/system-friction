@@ -26,3 +26,35 @@ test('DCR scope registry preserves exclusively scoped client and denies mixed re
   assert(!refreshPrincipalAllowed({...grant,resource:'https://www.systemfriction.org/api/mcp/authenticated'},resolved,user,'controller',['dot:read']));
  }finally{if(saved===undefined)delete process.env.SFI_EXTERNAL_SESSION_SECRET;else process.env.SFI_EXTERNAL_SESSION_SECRET=saved;}
 });
+
+test('DOT discovery requires nonblank statements, explicit action keys and bounded arrays',async()=>{
+ const list=await (await POST(new Request('https://www.systemfriction.org/api/mcp/dot',{method:'POST',body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/list'})}))).json();
+ const fields=list.result.tools.find((x:{name:string})=>x.name==='sfi_dot_propose').inputSchema.properties.response.properties;
+ for(const key of ['claims','hypotheses','rivalHypotheses']){
+  assert.deepEqual(fields[key].items.required,['statement']);
+  assert.equal(fields[key].items.properties.statement.pattern,'\\S');
+  assert.equal(fields[key].maxItems,100);
+ }
+ assert.deepEqual(fields.proposedActions.items.required,['action']);
+});
+
+test('DOT structured admission rejects mixed arrays before append, preserves valid retry and allows summary only',async()=>{
+ const policy=await import('@/integrations/mcp/dotChannelPolicy');
+ const admit=Reflect.get(policy,'admitDotPeerResponse');
+ assert.equal(typeof admit,'function');
+ const invalid=admit({summary:'Review',claims:[{statement:'Valid'},{claim:'Wrong field'}],rivalHypotheses:[{statement:'  '}]});
+ assert.equal(invalid.ok,false);
+ assert.equal(invalid.path,'response.claims[1].statement');
+ assert.equal('response' in invalid,false);
+ const valid=admit({summary:'Review',claims:[{statement:'Valid',confidence:null},{statement:'Corrected',confidence:0.8}],hypotheses:[{statement:'H1'}],rivalHypotheses:[{statement:'H0'},{statement:'H2'}]});
+ assert.equal(valid.ok,true);
+ assert.deepEqual([valid.response.claims.length,valid.response.hypotheses.length,valid.response.rivalHypotheses.length],[2,1,2]);
+ assert.equal(valid.response.claims[0].confidence,null);
+ assert.equal(valid.response.claims[1].confidence,0.8);
+ const only=admit({summary:'Intentionally summary only'});
+ assert.equal(only.ok,true);
+ assert.deepEqual(only.response.claims,[]);
+ for(const bad of [{claims:null},{claims:[null]},{proposedActions:[{proposal:'Wrong field'}]},{hypotheses:Array.from({length:101},()=>({statement:'Valid'}))}]){
+  assert.equal(admit({summary:'Review',...bad}).ok,false);
+ }
+});

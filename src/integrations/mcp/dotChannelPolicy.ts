@@ -1,3 +1,4 @@
+import { projectExternalCognitivePeerResponse } from '../../agents/runtime/externalCognitivePeer';
 import { canonicalFounderUserId, hasVerifiedEmail } from '../../root/system/access/founderAuthority';
 import { findInstitutionalMember } from '../../root/system/access/institutionalMembers';
 
@@ -52,4 +53,64 @@ export function dotDcrCeiling(scopes:unknown, personal:readonly string[]) {
 export function dotObjectMatches(x:unknown,object:DotObject|null) {
   const o=x as Record<string,unknown>|null;
   return !!object && !!o && o.objectId===object.id && o.version===object.version && o.capsuleHash===object.capsuleSha256;
+}
+
+
+// Keep discovery and admission in sync; cached/hand-built calls are validated here too.
+// Only DOT uses this strict boundary; the shared ROOT projection retains its contract.
+const nonblank = (maxLength:number) => ({type:'string',pattern:'\\S',maxLength});
+const optionalText = (maxLength:number) => ({type:['string','null'],pattern:'\\S',maxLength});
+const stringList = (maxItems:number) => ({type:'array',maxItems,items:nonblank(2000)});
+const claimProperties = {
+ statement:nonblank(6000),confidence:{type:['number','null'],minimum:0,maximum:1},
+ evidenceRefs:stringList(100),uncertainty:optionalText(2000),
+};
+const hypothesisProperties = {...claimProperties,falsification:optionalText(4000),expectedSignals:stringList(40),contradictionSignals:stringList(40)};
+const actionProperties = {action:nonblank(6000),rationale:optionalText(6000),authorityRequired:{type:'boolean'},reversible:{type:['boolean','null']},evidenceRefs:stringList(100)};
+const structuredRows = (required:string, properties:Record<string,unknown>) => ({
+ type:'array',maxItems:100,items:{type:'object',required:[required],properties,additionalProperties:false},
+});
+export const DOT_PEER_RESPONSE_SCHEMA = {
+ type:'object',required:['summary'],additionalProperties:false,
+ properties:{summary:nonblank(20000),claims:structuredRows('statement',claimProperties),
+ hypotheses:structuredRows('statement',hypothesisProperties),rivalHypotheses:structuredRows('statement',hypothesisProperties),
+ proposedActions:structuredRows('action',actionProperties),missingEvidence:stringList(100),limitations:stringList(100)},
+};
+type Schema = {type:string|string[];required?:string[];properties?:Record<string,unknown>;additionalProperties?:boolean;items?:unknown;maxItems?:number;maxLength?:number;pattern?:string;minimum?:number;maximum?:number};
+function validateDotResponse(value:unknown,schema:Schema,path:string):{path:string;message:string}|null {
+ const types=Array.isArray(schema.type)?schema.type:[schema.type];
+ const kind=value===null?'null':Array.isArray(value)?'array':typeof value;
+ if(!types.includes(kind))return {path,message:'Expected '+types.join(' or ')};
+ if(kind==='string'){
+  const v=value as string;
+  if(schema.pattern&&!new RegExp(schema.pattern).test(v))return {path,message:'Expected nonblank text'};
+  if(schema.maxLength!==undefined&&v.trim().length>schema.maxLength)return {path,message:'Text exceeds maximum length '+schema.maxLength};
+ }else if(kind==='number'){
+  const v=value as number;
+  if(!Number.isFinite(v)||(schema.minimum!==undefined&&v<schema.minimum)||(schema.maximum!==undefined&&v>schema.maximum))return {path,message:'Number outside allowed range'};
+ }else if(kind==='array'){
+  const v=value as unknown[];
+  if(schema.maxItems!==undefined&&v.length>schema.maxItems)return {path,message:'Array exceeds maximum '+schema.maxItems};
+  for(let i=0;i<v.length;i++){const issue=validateDotResponse(v[i],schema.items as Schema,path+'['+i+']');if(issue)return issue;}
+ }else if(kind==='object'){
+  const v=value as Record<string,unknown>;
+  for(const key of schema.required??[])if(!Object.hasOwn(v,key))return {path:path+'.'+key,message:'Required field; use '+key};
+  for(const [key,item] of Object.entries(v)){
+   if(!schema.properties||!Object.hasOwn(schema.properties,key)){if(schema.additionalProperties===false)return {path:path+'.'+key,message:'Unrecognized field'};continue;}
+   const issue=validateDotResponse(item,schema.properties[key] as Schema,path+'.'+key);if(issue)return issue;
+  }
+ }
+ return null;
+}
+export function admitDotPeerResponse(value:unknown){
+ const issue=validateDotResponse(value,DOT_PEER_RESPONSE_SCHEMA,'response');
+ if(issue)return {ok:false as const,...issue};
+ const response=projectExternalCognitivePeerResponse(value);
+ // Explicit null is unknown, not zero confidence. Correct only this channel.
+ const input=value as Record<string,unknown>;
+ for(const key of ['claims','hypotheses','rivalHypotheses'] as const){
+  const original=input[key] as Array<Record<string,unknown>>|undefined;
+  response[key].forEach((entry,index)=>{if(original?.[index]?.confidence===null)entry.confidence=null;});
+ }
+ return {ok:true as const,response};
 }
